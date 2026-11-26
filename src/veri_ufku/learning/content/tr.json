@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "content_version": 92,
+  "content_version": 93,
   "locale": "tr",
   "articles": [
     {
@@ -19186,6 +19186,1155 @@
         }
       ],
       "try_action": null
+    },
+    {
+      "id": "chart-step",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Çizelge (basamaklı) ve adım değişimi",
+      "category": "Grafikler",
+      "summary": "Değerler ölçüm aralığı boyunca sabit, sıçrama noktalarında değişir; çizim steps-post kuralıyla üretilir. Aradaki gerçek gözlem yoktur.",
+      "purpose": "Değerler ölçüm aralığı boyunca sabit, sıçrama noktalarında değişir; çizim steps-post kuralıyla üretilir. Aradaki gerçek gözlem yoktur.",
+      "when": "Ölçüm adım adım değişen bir sayım veya sayaç verisinde.",
+      "when_not": "Sürekli değişen bir ölçümü basamaklı göstererek yorumlamak için.",
+      "example": {
+        "before": "Sayaç günlük0, 5, 5, 12 olarak kaydedilmiş.",
+        "after": "Adım çizgisi değeri aralıkta sabit tutar; 5 ile12 arası sıçrama noktasıdır."
+      },
+      "interpretation": "Değerler ölçüm aralığı boyunca sabit, sıçrama noktalarında değişir; çizim steps-post kuralıyla üretilir. Aradaki gerçek gözlem yoktur.",
+      "common_mistake": "Basamaklı çizgiyi iki ölçüm arasında gerçek bir ara değer varmış gibi okumak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Değerler ölçüm aralığı boyunca sabit, sıçrama noktalarında değişir; çizim steps-post kuralıyla üretilir. Aradaki gerçek gözlem yoktur."
+        },
+        {
+          "kind": "note",
+          "text": "Adım aralığı veri sıklığına bağlıdır; çizim kaynağa göre yeniden örneklenmez."
+        }
+      ],
+      "related": [
+        "chart-summary"
+      ],
+      "contexts": [
+        "chart.step"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.plot.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.bar.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Adım aralığı veri sıklığına bağlıdır; çizim kaynağa göre yeniden örneklenmez.",
+      "try_action": null
+    },
+    {
+      "id": "chart-stem-leaf",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Dalga-yaprak ve dağılım ayrımı",
+      "category": "Grafikler",
+      "summary": "Gövde tam kısım, yaprak tek ondalık basamaktır; her nokta bir gözlemdir. Gözlem sayısı ve üyelik korunur.",
+      "purpose": "Gövde tam kısım, yaprak tek ondalık basamaktır; her nokta bir gözlemdir. Gözlem sayısı ve üyelik korunur.",
+      "when": "Küçük ve orta büyüklükte sayı örneklerinde dağılımın ayrıntısını korumak için.",
+      "when_not": "Binlerce gözlemi çizgisel histogram yerine kompakt göstermek için.",
+      "example": {
+        "before": "Değerler 12, 15, 16, 24.",
+        "after": "Gövde1 ve2; yapraklar2, 5, 6 ve4. Her rakam bir gözlemdir."
+      },
+      "interpretation": "Gövde tam kısım, yaprak tek ondalık basamaktır; her nokta bir gözlemdir. Gözlem sayısı ve üyelik korunur.",
+      "common_mistake": "Yaprak rakamını yuvarlanan bir gösterim sanıp kayıp saymak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Gövde tam kısım, yaprak tek ondalık basamaktır; her nokta bir gözlemdir. Gözlem sayısı ve üyelik korunur."
+        },
+        {
+          "kind": "note",
+          "text": "Yaprak yalnız tek ondalık basamağa yuvarlanır; uyarı satırında yuvarlanan gözlem sayısı yazılır."
+        }
+      ],
+      "related": [
+        "chart-density",
+        "chart-summary"
+      ],
+      "contexts": [
+        "chart.stem-leaf"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.scatter.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.bar.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Yaprak yalnız tek ondalık basamağa yuvarlanır; uyarı satırında yuvarlanan gözlem sayısı yazılır.",
+      "try_action": null
+    },
+    {
+      "id": "chart-dot-matrix",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Nokta matrisi ve yığılma",
+      "category": "Grafikler",
+      "summary": "Her kategori bir satırdır; aynı ölçüm hücresindeki gözlemler dikeyde yığılır. Nokta sayısı kayıt sayısıdır.",
+      "purpose": "Her kategori bir satırdır; aynı ölçüm hücresindeki gözlemler dikeyde yığılır. Nokta sayısı kayıt sayısıdır.",
+      "when": "Kategoriler arası sayı dağılımını tek bakışta karşılaştırmak için.",
+      "when_not": "Dağılımın yoğunluk kuyruklarını gizleyen histogram yerine sayısal yığılma görmek için.",
+      "example": {
+        "before": "Bir kategoride 8 kayıt, diğerinde 2 kayıt var.",
+        "after": "Kalabalık satırda 8 nokta üst üste, seyrek satırda 2 nokta görünür."
+      },
+      "interpretation": "Her kategori bir satırdır; aynı ölçüm hücresindeki gözlemler dikeyde yığılır. Nokta sayısı kayıt sayısıdır.",
+      "common_mistake": "Nokta yığınını birikimli bir eğri sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Her kategori bir satırdır; aynı ölçüm hücresindeki gözlemler dikeyde yığılır. Nokta sayısı kayıt sayısıdır."
+        },
+        {
+          "kind": "note",
+          "text": "Hücre genişliği bin sayısına bağlıdır; noktaların üyelikleri tabloyu korur."
+        }
+      ],
+      "related": [
+        "chart-summary",
+        "chart-density"
+      ],
+      "contexts": [
+        "chart.dot-matrix"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.scatter.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.hist.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Hücre genişliği bin sayısına bağlıdır; noktaların üyelikleri tabloyu korur.",
+      "try_action": null
+    },
+    {
+      "id": "chart-marimekko",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Marimekko ve değişken genişlik",
+      "category": "Grafikler",
+      "summary": "Sütun genişliği o kategorinin toplamına, segment yüksekliği seri payına orantılıdır; iki ölçek bir arada okunur.",
+      "purpose": "Sütun genişliği o kategorinin toplamına, segment yüksekliği seri payına orantılıdır; iki ölçek bir arada okunur.",
+      "when": "Hem büyüklük hem bileşim payını aynı grafikte karşılaştırmak için.",
+      "when_not": "Toplam ve payı ayrı grafiklerde görmekten daha hızlı karar vermek için.",
+      "example": {
+        "before": "A toplamı10, B toplamı30.",
+        "after": "A sütunu toplamın1/4'ü, B 3/4'ü genişlikte; segmentler seri payıdır."
+      },
+      "interpretation": "Sütun genişliği o kategorinin toplamına, segment yüksekliği seri payına orantılıdır; iki ölçek bir arada okunur.",
+      "common_mistake": "Genişliği değişen sütunu sabit genişlikli sütun sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Sütun genişliği o kategorinin toplamına, segment yüksekliği seri payına orantılıdır; iki ölçek bir arada okunur."
+        },
+        {
+          "kind": "note",
+          "text": "Genişlik toplam payıdır; yükseklik mutlak değerdir. İkisi aynı ölçekte değildir."
+        }
+      ],
+      "related": [
+        "chart-denominator",
+        "chart-summary"
+      ],
+      "contexts": [
+        "chart.marimekko"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.bar.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.patches.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Genişlik toplam payıdır; yükseklik mutlak değerdir. İkisi aynı ölçekte değildir.",
+      "try_action": null
+    },
+    {
+      "id": "chart-target",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Hedef (bullet) grafiği ve gerçekleşme",
+      "category": "Grafikler",
+      "summary": "Çubuk uzunluğu gerçekleşen değerdir, dikey işaret açık hedef değeridir. Hedef sütunu kategori başına tek değerdir.",
+      "purpose": "Çubuk uzunluğu gerçekleşen değerdir, dikey işaret açık hedef değeridir. Hedef sütunu kategori başına tek değerdir.",
+      "when": "Gerçekleşmeyi hedefe karşı tek eksende karşılaştırmak için.",
+      "when_not": "Hedefsiz bir çubuk grafiğinden daha az yer kaplayarak aynı soruyu sormak için.",
+      "example": {
+        "before": "Gerçekleşen8, hedef10.",
+        "after": "Çubuk8 birim, hedef işareti10 birimde; erişim oranı%80."
+      },
+      "interpretation": "Çubuk uzunluğu gerçekleşen değerdir, dikey işaret açık hedef değeridir. Hedef sütunu kategori başına tek değerdir.",
+      "common_mistake": "Hedef işaretini çubuk ucu sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Çubuk uzunluğu gerçekleşen değerdir, dikey işaret açık hedef değeridir. Hedef sütunu kategori başına tek değerdir."
+        },
+        {
+          "kind": "note",
+          "text": "Hedef değeri negatif olamaz; kategori içinde hedef değişiyorsa grafik reddedilir."
+        }
+      ],
+      "related": [
+        "chart-denominator",
+        "chart-summary"
+      ],
+      "contexts": [
+        "chart.target"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.bar.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.plot.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Hedef değeri negatif olamaz; kategori içinde hedef değişiyorsa grafik reddedilir.",
+      "try_action": null
+    },
+    {
+      "id": "chart-circle-packing",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Daire paketleme ve alan",
+      "category": "Grafikler",
+      "summary": "Her düğüm bir dairedir; çocuk dairenin alanı ebeveyn değeriyle orantılıdır. İç düğüm değeri sıfır olmalıdır.",
+      "purpose": "Her düğüm bir dairedir; çocuk dairenin alanı ebeveyn değeriyle orantılıdır. İç düğüm değeri sıfır olmalıdır.",
+      "when": "Hiyerarşide büyüklük ve iç içe geçmişliği tek alanda göstermek için.",
+      "when_not": "Aynı veriyi treemap veya sunburst yerine daire olarak görmek için.",
+      "example": {
+        "before": "Kök0, A0, B6, a1 2, a2 2.",
+        "after": "B dairesi toplamın%75'ini, a1 ve a2 kardeşleri eşit alanı kaplar."
+      },
+      "interpretation": "Her düğüm bir dairedir; çocuk dairenin alanı ebeveyn değeriyle orantılıdır. İç düğüm değeri sıfır olmalıdır.",
+      "common_mistake": "Daire alanını doğrudan toplam olarak okumak; paketleme verimi alanı küçültür.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Her düğüm bir dairedir; çocuk dairenin alanı ebeveyn değeriyle orantılıdır. İç düğüm değeri sıfır olmalıdır."
+        },
+        {
+          "kind": "note",
+          "text": "Çocuk alanı ebeveyn içinde orantılıdır; daireler üst üste binmez."
+        }
+      ],
+      "related": [
+        "chart-hierarchy-flow",
+        "chart-double-counting"
+      ],
+      "contexts": [
+        "chart.circle-packing"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.patches.Circle.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.patches.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Çocuk alanı ebeveyn içinde orantılıdır; daireler üst üste binmez.",
+      "try_action": null
+    },
+    {
+      "id": "chart-pyramid",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Nüfus piramidi ve aynalı eksen",
+      "category": "Grafikler",
+      "summary": "Yaş bandı yatayda, iki seri ortak merkezde aynalı çizilir. Her taraf kendi toplamını kullanır, ortak payda yoktur.",
+      "purpose": "Yaş bandı yatayda, iki seri ortak merkezde aynalı çizilir. Her taraf kendi toplamını kullanır, ortak payda yoktur.",
+      "when": "İki grubun yaş dağılımını karşılaştırmak için.",
+      "when_not": "Yüzdeye çevirmeden ham sayıyı korumak istediğinizde.",
+      "example": {
+        "before": "0-9 bandı kadın3 erkek4; 10-19 bandı kadın5 erkek6.",
+        "after": "Kadın sola, erkek sağa; iki tarafın toplamı ayrı ayrı yazılır."
+      },
+      "interpretation": "Yaş bandı yatayda, iki seri ortak merkezde aynalı çizilir. Her taraf kendi toplamını kullanır, ortak payda yoktur.",
+      "common_mistake": "İki tarafın uzunluklarını ortak bir payda gibi karşılaştırmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Yaş bandı yatayda, iki seri ortak merkezde aynalı çizilir. Her taraf kendi toplamını kullanır, ortak payda yoktur."
+        },
+        {
+          "kind": "note",
+          "text": "Tam iki seri ister; negatif sayım kabul edilmez."
+        }
+      ],
+      "related": [
+        "chart-summary",
+        "chart-denominator"
+      ],
+      "contexts": [
+        "chart.pyramid"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.bar.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.patches.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Tam iki seri ister; negatif sayım kabul edilmez.",
+      "try_action": null
+    },
+    {
+      "id": "chart-radial-column",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Radyal sütun ve yarıçap",
+      "category": "Grafikler",
+      "summary": "Her kategori eşit açılı bir dilimdir ve yarıçap değerle orantılıdır. Alan, uzunluk kadar hızlı okunmaz.",
+      "purpose": "Her kategori eşit açılı bir dilimdir ve yarıçap değerle orantılıdır. Alan, uzunluk kadar hızlı okunmaz.",
+      "when": "Çok sayıda kategoriyi çember etrafında sıralı göstermek için.",
+      "when_not": "Uzun bir yatay sütun grafiğine sığmayan çok kategorili karşılaştırmada.",
+      "example": {
+        "before": "Üç kategori 1, 4, 2.",
+        "after": "En büyük değer en uzun yarıçap; dilimler eşit açılı."
+      },
+      "interpretation": "Her kategori eşit açılı bir dilimdir ve yarıçap değerle orantılıdır. Alan, uzunluk kadar hızlı okunmaz.",
+      "common_mistake": "Dilim alanını doğrudan değer sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Her kategori eşit açılı bir dilimdir ve yarıçap değerle orantılıdır. Alan, uzunluk kadar hızlı okunmaz."
+        },
+        {
+          "kind": "note",
+          "text": "Yarıçap doğrusal; alan karesel büyür. Değeri okumak için uzunluğa bakın."
+        }
+      ],
+      "related": [
+        "chart-area-perception",
+        "chart-summary"
+      ],
+      "contexts": [
+        "chart.radial-column"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.subplot.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.bar.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Yarıçap doğrusal; alan karesel büyür. Değeri okumak için uzunluğa bakın.",
+      "try_action": null
+    },
+    {
+      "id": "chart-radial-bar",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Radyal çubuk ve halkalar",
+      "category": "Grafikler",
+      "summary": "Her seri ayrı bir halkadır; kategori açıklıkla bölünür ve yarıçap değerle orantılıdır.",
+      "purpose": "Her seri ayrı bir halkadır; kategori açıklıkla bölünür ve yarıçap değerle orantılıdır.",
+      "when": "Aynı kategorileri birden çok seriyle çemberde karşılaştırmak için.",
+      "when_not": "Gruplu sütun grafiğinin çemberdeki karşılığını istediğinizde.",
+      "example": {
+        "before": "İki seri, üç kategori.",
+        "after": "Dış halka birinci seri, iç halka ikinci seri; her dilim kendi değeri."
+      },
+      "interpretation": "Her seri ayrı bir halkadır; kategori açıklıkla bölünür ve yarıçap değerle orantılıdır.",
+      "common_mistake": "Halkaları birbirine eklenmiş toplam sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Her seri ayrı bir halkadır; kategori açıklıkla bölünür ve yarıçap değerle orantılıdır."
+        },
+        {
+          "kind": "note",
+          "text": "Halka yüksekliği seri sayısıyla belirlenir; değerler halka içinde ölçeklenir."
+        }
+      ],
+      "related": [
+        "chart-area-perception",
+        "chart-summary"
+      ],
+      "contexts": [
+        "chart.radial-bar"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.subplot.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.bar.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Halka yüksekliği seri sayısıyla belirlenir; değerler halka içinde ölçeklenir.",
+      "try_action": null
+    },
+    {
+      "id": "chart-rose",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Gül (rose) grafiği ve alan oranı",
+      "category": "Grafikler",
+      "summary": "Eşit açılı dilimlerde yarıçap değerin kareköküyle orantılıdır, böylece dilim alanı değerle orantılı olur.",
+      "purpose": "Eşit açılı dilimlerde yarıçap değerin kareköküyle orantılıdır, böylece dilim alanı değerle orantılı olur.",
+      "when": "Daire dilimlerinin alanını değerle karşılaştırmak istediğinizde.",
+      "when_not": "Pie grafiğine benzer ama ondalık dilim sınırı olmayan çok kategorili payları göstermek için.",
+      "example": {
+        "before": "Üç kategori 1, 4, 2.",
+        "after": "Alanlar 1:4:2 oranında; en büyük dilim yarıçapta iki kat."
+      },
+      "interpretation": "Eşit açılı dilimlerde yarıçap değerin kareköküyle orantılıdır, böylece dilim alanı değerle orantılı olur.",
+      "common_mistake": "Yarıçapı doğrudan değer sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Eşit açılı dilimlerde yarıçap değerin kareköküyle orantılıdır, böylece dilim alanı değerle orantılı olur."
+        },
+        {
+          "kind": "note",
+          "text": "Alan oranı korunur; yarıçap değerin kareköküdür."
+        }
+      ],
+      "related": [
+        "chart-area-perception",
+        "chart-denominator"
+      ],
+      "contexts": [
+        "chart.rose"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.patches.Wedge.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.subplot.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Alan oranı korunur; yarıçap değerin kareköküdür.",
+      "try_action": null
+    },
+    {
+      "id": "chart-joint",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Joint plot ve kenar dağılımları",
+      "category": "Grafikler",
+      "summary": "Saçılım grafiğinin yanında X ve Y için ayrı kenar histogramları bulunur; panellerin eksenleri bağımsızdır.",
+      "purpose": "Saçılım grafiğinin yanında X ve Y için ayrı kenar histogramları bulunur; panellerin eksenleri bağımsızdır.",
+      "when": "İki ölçümün ilişkisini ve tek tek dağılımlarını birlikte görmek için.",
+      "when_not": "Yalnız saçılım noktalarının dağılımı gizlediği durumlarda.",
+      "example": {
+        "before": "X 1..10, Y=X bağıntılı.",
+        "after": "Merkezde saçılım, üstte X histogramı, sağda Y histogramı."
+      },
+      "interpretation": "Saçılım grafiğinin yanında X ve Y için ayrı kenar histogramları bulunur; panellerin eksenleri bağımsızdır.",
+      "common_mistake": "Kenar histogramlarının ortak ölçekli olduğunu varsaymak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Saçılım grafiğinin yanında X ve Y için ayrı kenar histogramları bulunur; panellerin eksenleri bağımsızdır."
+        },
+        {
+          "kind": "note",
+          "text": "Sistematik örnekleme yapılırsa dışarıda kalan kayıt sayısı uyarıda yazılır."
+        }
+      ],
+      "related": [
+        "chart-overplotting",
+        "chart-summary"
+      ],
+      "contexts": [
+        "chart.joint"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.scatter.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.hist.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Sistematik örnekleme yapılırsa dışarıda kalan kayıt sayısı uyarıda yazılır.",
+      "try_action": null
+    },
+    {
+      "id": "chart-candlestick",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Mum grafiği ve fiyat sözleşmesi",
+      "category": "Grafikler",
+      "summary": "Gövde açılış ile kapanış arasındaki farktır, fitil yüksek ile düşük arasındadır. Dört sütun da sonlu olmalıdır.",
+      "purpose": "Gövde açılış ile kapanış arasındaki farktır, fitil yüksek ile düşük arasındadır. Dört sütun da sonlu olmalıdır.",
+      "when": "Bir dönem içinde açılış, kapanış ve aralık değişimini birlikte görmek için.",
+      "when_not": "Yalnız kapanış serisini göstereceğiniz hâlde aralık bilgisi gerektiğinde.",
+      "example": {
+        "before": "Açılış10, yüksek13, düşük9, kapanış12.",
+        "after": "Gövde10'dan12'ye, fitil9'dan13'e."
+      },
+      "interpretation": "Gövde açılış ile kapanış arasındaki farktır, fitil yüksek ile düşük arasındadır. Dört sütun da sonlu olmalıdır.",
+      "common_mistake": "Gövdeyi günlük hareketin tamamı sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Gövde açılış ile kapanış arasındaki farktır, fitil yüksek ile düşük arasındadır. Dört sütun da sonlu olmalıdır."
+        },
+        {
+          "kind": "note",
+          "text": "Yüksek değer açılış/kapanıştan küçükse veya düşük yüksekten büyükse grafik reddedilir."
+        }
+      ],
+      "related": [
+        "chart-summary",
+        "chart-log"
+      ],
+      "contexts": [
+        "chart.candlestick"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.bar.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.patches.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Yüksek değer açılış/kapanıştan küçükse veya düşük yüksekten büyükse grafik reddedilir.",
+      "try_action": null
+    },
+    {
+      "id": "chart-ohlc",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "OHLC grafiği ve çubuk gövdesiz okuma",
+      "category": "Grafikler",
+      "summary": "Dikey çizgi yüksek-düşük aralığını, iki yatay çentik açılış ve kapanışı gösterir. Gövde çizilmez.",
+      "purpose": "Dikey çizgi yüksek-düşük aralığını, iki yatay çentik açılış ve kapanışı gösterir. Gövde çizilmez.",
+      "when": "Mum gövdesine gerek kalmadan fiyat aralığını okumak istediğinizde.",
+      "when_not": "Çok sayıda dönemde gövde kalabalığı yaratmamak için.",
+      "example": {
+        "before": "Açılış10, yüksek13, düşük9, kapanış12.",
+        "after": "Dikey çizgi9-13, sol çentik10, sağ çentik12."
+      },
+      "interpretation": "Dikey çizgi yüksek-düşük aralığını, iki yatay çentik açılış ve kapanışı gösterir. Gövde çizilmez.",
+      "common_mistake": "Çentikleri gövde gibi okumak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Dikey çizgi yüksek-düşük aralığını, iki yatay çentik açılış ve kapanışı gösterir. Gövde çizilmez."
+        },
+        {
+          "kind": "note",
+          "text": "Kapanış ekseni; yüksek ve düşük aynı eksende çizilir."
+        }
+      ],
+      "related": [
+        "chart-summary",
+        "chart-log"
+      ],
+      "contexts": [
+        "chart.ohlc"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.plot.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.patches.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Kapanış ekseni; yüksek ve düşük aynı eksende çizilir.",
+      "try_action": null
+    },
+    {
+      "id": "chart-kama",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Kama (mum) grafiği ve açık gövde",
+      "category": "Grafikler",
+      "summary": "Açılış-kapalış gövdesi boş çerçeve olarak çizilir, yüksek-düşük fitil eklenir; OHLC ile aynı eksen sözleşmesini kullanır.",
+      "purpose": "Açılış-kapalış gövdesi boş çerçeve olarak çizilir, yüksek-düşük fitil eklenir; OHLC ile aynı eksen sözleşmesini kullanır.",
+      "when": "Mum grafiğinin gövdesini daha açık okumak istediğinizde.",
+      "when_not": "Hacim paneli veya gösterge aralığı seçimi gerektiğinde.",
+      "example": {
+        "before": "Açılış10, yüksek13, düşük9, kapanış12.",
+        "after": "10-12 arası boş gövde, 9-13 fitil."
+      },
+      "interpretation": "Açılış-kapalış gövdesi boş çerçeve olarak çizilir, yüksek-düşük fitil eklenir; OHLC ile aynı eksen sözleşmesini kullanır.",
+      "common_mistake": "Boş gövdeyi veri eksikliği sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Açılış-kapalış gövdesi boş çerçeve olarak çizilir, yüksek-düşük fitil eklenir; OHLC ile aynı eksen sözleşmesini kullanır."
+        },
+        {
+          "kind": "note",
+          "text": "HACim paneli bu fazın kapsamı dışındadır."
+        }
+      ],
+      "related": [
+        "chart-summary",
+        "chart-log"
+      ],
+      "contexts": [
+        "chart.kama"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.bar.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.patches.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "HACim paneli bu fazın kapsamı dışındadır.",
+      "try_action": null
+    },
+    {
+      "id": "chart-gantt",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Gantt ve görev aralığı",
+      "category": "Grafikler",
+      "summary": "Her görev için çubuk başlangıçtan bitişe uzanır; görev etiketi yatay eksende, zaman yatay koordinattır.",
+      "purpose": "Her görev için çubuk başlangıçtan bitişe uzanır; görev etiketi yatay eksende, zaman yatay koordinattır.",
+      "when": "İş planı, proje takvimi veya kayıt yaşam döngüsü göstermek için.",
+      "when_not": "Tarih sıralı bir çizgi grafiğinde aralıkları göstermek için.",
+      "example": {
+        "before": "Görevler A 1-5 gün, B 3-9 gün.",
+        "after": "A çubuğu 1-5, B çubuğu 3-9 arası; bitiş başlangıçtan önce olamaz."
+      },
+      "interpretation": "Her görev için çubuk başlangıçtan bitişe uzanır; görev etiketi yatay eksende, zaman yatay koordinattır.",
+      "common_mistake": "Çubuk uzunluğunu ilerleme yüzdesi sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Her görev için çubuk başlangıçtan bitişe uzanır; görev etiketi yatay eksende, zaman yatay koordinattır."
+        },
+        {
+          "kind": "note",
+          "text": "Başlangıç ve bitiş sayı ya da tarih olmalıdır; metin tarih sessizce ayrıştırılmaz."
+        }
+      ],
+      "related": [
+        "chart-summary"
+      ],
+      "contexts": [
+        "chart.gantt"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.bar.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.patches.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Başlangıç ve bitiş sayı ya da tarih olmalıdır; metin tarih sessizce ayrıştırılmaz.",
+      "try_action": null
+    },
+    {
+      "id": "chart-spiral",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Sarmal çizim ve sıralama",
+      "category": "Grafikler",
+      "summary": "Gözlemler X'e göre sıralanır ve bir sarmal üzerine değerleriyle orantılı yarıçapla yerleştirilir. Konum gösterge koordinatıdır.",
+      "purpose": "Gözlemler X'e göre sıralanır ve bir sarmal üzerine değerleriyle orantılı yarıçapla yerleştirilir. Konum gösterge koordinatıdır.",
+      "when": "Uzun bir sıralı seriyi çevrimsel bir desende göstermek için.",
+      "when_not": "X ekseninden doğrudan okunacak bir zaman çizgisi istediğinizde.",
+      "example": {
+        "before": "10 zaman noktası artan değerlerle.",
+        "after": "Değer büyüdükçe yarıçap artar; iki turlu sarmal."
+      },
+      "interpretation": "Gözlemler X'e göre sıralanır ve bir sarmal üzerine değerleriyle orantılı yarıçapla yerleştirilir. Konum gösterge koordinatıdır.",
+      "common_mistake": "Sarmal koordinatı bir ölçüm birimi sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Gözlemler X'e göre sıralanır ve bir sarmal üzerine değerleriyle orantılı yarıçapla yerleştirilir. Konum gösterge koordinatıdır."
+        },
+        {
+          "kind": "note",
+          "text": "Sıralama X'e göre artandır; sarmal konumu veri koordinatı değildir."
+        }
+      ],
+      "related": [
+        "chart-summary"
+      ],
+      "contexts": [
+        "chart.spiral"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.plot.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.scatter.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Sıralama X'e göre artandır; sarmal konumu veri koordinatı değildir.",
+      "try_action": null
+    },
+    {
+      "id": "chart-stream",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Akım grafiği ve merkezlenmiş taban",
+      "category": "Grafikler",
+      "summary": "Seriler yığılmış ve her zaman diliminde sıfıra merkezlenmiştir; kalınlık o serinin kendi değeridir.",
+      "purpose": "Seriler yığılmış ve her zaman diliminde sıfıra merkezlenmiştir; kalınlık o serinin kendi değeridir.",
+      "when": "Zaman içinde bileşim değişimini akış gibi göstermek için.",
+      "when_not": "Mutlak toplamı da görmek istediğinizde yığılmış alan yerine.",
+      "example": {
+        "before": "İki seri üç zaman noktasında.",
+        "after": "Her dilimde kalınlıklar serilere göre dağılır, taban sıfırda."
+      },
+      "interpretation": "Seriler yığılmış ve her zaman diliminde sıfıra merkezlenmiştir; kalınlık o serinin kendi değeridir.",
+      "common_mistake": "Alt tabanı negatif veri sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Seriler yığılmış ve her zaman diliminde sıfıra merkezlenmiştir; kalınlık o serinin kendi değeridir."
+        },
+        {
+          "kind": "note",
+          "text": "Merkezleme yalnız görsel kaydırmadır; negatif değer anlamı taşımaz."
+        }
+      ],
+      "related": [
+        "chart-summary",
+        "chart-area-perception"
+      ],
+      "contexts": [
+        "chart.stream"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.bar.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.patches.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Merkezleme yalnız görsel kaydırmadır; negatif değer anlamı taşımaz.",
+      "try_action": null
+    },
+    {
+      "id": "chart-dot-shape",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Nokta ve şekil kodlaması",
+      "category": "Grafikler",
+      "summary": "Konum iki ölçümü, işaret şekli kategoriyi, işaret alanı boyut ölçümünü kodlar; üç kodlama birbirine karışmaz.",
+      "purpose": "Konum iki ölçümü, işaret şekli kategoriyi, işaret alanı boyut ölçümünü kodlar; üç kodlama birbirine karışmaz.",
+      "when": "Üçüncü ve dördüncü bir bilgiyi aynı saçılıma eklemek için.",
+      "when_not": "Yalnız renk ve boyutla kodlama okunabilirliğini kaybettiğinde.",
+      "example": {
+        "before": "X, Y, kategori ve boyut sütunu.",
+        "after": "Her kategori farklı işaret; boyut alanı değerle orantılı."
+      },
+      "interpretation": "Konum iki ölçümü, işaret şekli kategoriyi, işaret alanı boyut ölçümünü kodlar; üç kodlama birbirine karışmaz.",
+      "common_mistake": "İşaret alanını doğrudan değer sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Konum iki ölçümü, işaret şekli kategoriyi, işaret alanı boyut ölçümünü kodlar; üç kodlama birbirine karışmaz."
+        },
+        {
+          "kind": "note",
+          "text": "Boyut alanı en büyük değere göre ölçeklenir; sıfır değerler dışlanır."
+        }
+      ],
+      "related": [
+        "chart-overplotting",
+        "chart-summary"
+      ],
+      "contexts": [
+        "chart.dot-shape"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.scatter.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.patches.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Boyut alanı en büyük değere göre ölçeklenir; sıfır değerler dışlanır.",
+      "try_action": null
+    },
+    {
+      "id": "chart-parallel-sets",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Paralel setler ve akış",
+      "category": "Grafikler",
+      "summary": "Her kategorik eksende bantlar komşu eksen çiftleri arasındaki kayıt sayısını gösterir; bant genişliği sayıdır.",
+      "purpose": "Her kategorik eksende bantlar komşu eksen çiftleri arasındaki kayıt sayısını gösterir; bant genişliği sayıdır.",
+      "when": "Çok aşamalı kategorik akışı izlemek için.",
+      "when_not": "Paralel koordinatların sayısal eksen gerektirmesi nedeniyle kategori kullanıldığında.",
+      "example": {
+        "before": "Aşama1 ve aşama2 kategorik sütunlar.",
+        "after": "Her bant bir kategori çiftindeki kayıt sayısıdır."
+      },
+      "interpretation": "Her kategorik eksende bantlar komşu eksen çiftleri arasındaki kayıt sayısını gösterir; bant genişliği sayıdır.",
+      "common_mistake": "Bant genişliğini akış hızı sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Her kategorik eksende bantlar komşu eksen çiftleri arasındaki kayıt sayısını gösterir; bant genişliği sayıdır."
+        },
+        {
+          "kind": "note",
+          "text": "Eksik kategori sessizce atılmaz; eksen başına en fazla20 kategori."
+        }
+      ],
+      "related": [
+        "chart-hierarchy-flow",
+        "chart-summary"
+      ],
+      "contexts": [
+        "chart.parallel-sets"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.path.Path.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.patches.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Eksik kategori sessizce atılmaz; eksen başına en fazla20 kategori.",
+      "try_action": null
+    },
+    {
+      "id": "chart-venn",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Venn ve küme üyeliği",
+      "category": "Grafikler",
+      "summary": "Her satır 0/1 üyelik bayrakları taşır; bölge sayıları bu bayrakların birleşimidir. Hiçbir kümeye girmeyen satır dışlanır.",
+      "purpose": "Her satır 0/1 üyelik bayrakları taşır; bölge sayıları bu bayrakların birleşimidir. Hiçbir kümeye girmeyen satır dışlanır.",
+      "when": "İki veya üç kümenin örtüşmesini nicelleştirmek için.",
+      "when_not": "Dört veya daha çok küme için.",
+      "example": {
+        "before": "A üyesi3, B üyesi4, ikisi de2.",
+        "after": "Yalnız A3, yalnız B2, ikisinde2; toplam7."
+      },
+      "interpretation": "Her satır 0/1 üyelik bayrakları taşır; bölge sayıları bu bayrakların birleşimidir. Hiçbir kümeye girmeyen satır dışlanır.",
+      "common_mistake": "Bölge sayılarının küme toplamlarının toplamına eşit olduğunu varsaymak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Her satır 0/1 üyelik bayrakları taşır; bölge sayıları bu bayrakların birleşimidir. Hiçbir kümeye girmeyen satır dışlanır."
+        },
+        {
+          "kind": "note",
+          "text": "Üyelik sütunu 0/1 veya doğru/yanlış olmalıdır; başka değer reddedilir."
+        }
+      ],
+      "related": [
+        "chart-double-counting",
+        "chart-summary"
+      ],
+      "contexts": [
+        "chart.venn"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.patches.Circle.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.patches.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Üyelik sütunu 0/1 veya doğru/yanlış olmalıdır; başka değer reddedilir.",
+      "try_action": null
+    },
+    {
+      "id": "chart-arc",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Ark diyagramı ve düğüm sırası",
+      "category": "Grafikler",
+      "summary": "Düğümler bir çizgi üzerinde ilk görülme sırasıyla dizilir, kenarlar yukarı doğru yay olarak çizilir.",
+      "purpose": "Düğümler bir çizgi üzerinde ilk görülme sırasıyla dizilir, kenarlar yukarı doğru yay olarak çizilir.",
+      "when": "İki düğüm arasındaki çok sayıda bağlantıyı göstermek için.",
+      "when_not": "Yön ve ağırlık anlamı olmayan bağlantı listelerinde.",
+      "example": {
+        "before": "A-B üç bağ, B-C bir bağ.",
+        "after": "Düğümler çizgi üzerinde, her bağ bir yay."
+      },
+      "interpretation": "Düğümler bir çizgi üzerinde ilk görülme sırasıyla dizilir, kenarlar yukarı doğru yay olarak çizilir.",
+      "common_mistake": "Yay yüksekliğini bağ sayısı sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Düğümler bir çizgi üzerinde ilk görülme sırasıyla dizilir, kenarlar yukarı doğru yay olarak çizilir."
+        },
+        {
+          "kind": "note",
+          "text": "Düğüm sırası ilk görülmeye bağlıdır; kenar ağırlığı toplamdır."
+        }
+      ],
+      "related": [
+        "chart-summary",
+        "chart-hierarchy-flow"
+      ],
+      "contexts": [
+        "chart.arc"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.patches.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.plot.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Düğüm sırası ilk görülmeye bağlıdır; kenar ağırlığı toplamdır.",
+      "try_action": null
+    },
+    {
+      "id": "chart-chord",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Akor diyagramı ve şerit",
+      "category": "Grafikler",
+      "summary": "Düğümler çemberde yay olarak, kenarlar iki yay arasında şerit olarak çizilir. Yay uzunluğu bağlı toplamla orantılıdır.",
+      "purpose": "Düğümler çemberde yay olarak, kenarlar iki yay arasında şerit olarak çizilir. Yay uzunluğu bağlı toplamla orantılıdır.",
+      "when": "Güçlü düğümler arasındaki ilişkiyi dairesel olarak göstermek için.",
+      "when_not": "Yönsüz ve toplulaştırılmış bağlantılar için.",
+      "example": {
+        "before": "Üç düğüm, altı kenar.",
+        "after": "En çok bağlı düğümün yayı en uzundur."
+      },
+      "interpretation": "Düğümler çemberde yay olarak, kenarlar iki yay arasında şerit olarak çizilir. Yay uzunluğu bağlı toplamla orantılıdır.",
+      "common_mistake": "Şerit genişliğini doğrudan kenar sayısı sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Düğümler çemberde yay olarak, kenarlar iki yay arasında şerit olarak çizilir. Yay uzunluğu bağlı toplamla orantılıdır."
+        },
+        {
+          "kind": "note",
+          "text": "Kenar ağırlığı negatif olamaz; düğüm en fazla40, kenar en fazla200."
+        }
+      ],
+      "related": [
+        "chart-summary",
+        "chart-hierarchy-flow"
+      ],
+      "contexts": [
+        "chart.chord"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.patches.Wedge.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.path.Path.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Kenar ağırlığı negatif olamaz; düğüm en fazla40, kenar en fazla200.",
+      "try_action": null
+    },
+    {
+      "id": "chart-map-connection",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Bağlantı haritası ve kenar",
+      "category": "Grafikler",
+      "summary": "Her kayıt bir kenardır: kaynak ve hedef koordinatı verilir, çizgi bu iki noktayı birleştirir.",
+      "purpose": "Her kayıt bir kenardır: kaynak ve hedef koordinatı verilir, çizgi bu iki noktayı birleştirir.",
+      "when": "İki mekân arasındaki bağlantıları çevrimdışı koordinat haritasında göstermek için.",
+      "when_not": "Ağ topolojisini kurmadan yalnız coğrafi bağlantıyı göstermek için.",
+      "example": {
+        "before": "Kaynak (30,40), hedef (35,45).",
+        "after": "İki nokta arasında bir çizgi; her kayıt bir kenar."
+      },
+      "interpretation": "Her kayıt bir kenardır: kaynak ve hedef koordinatı verilir, çizgi bu iki noktayı birleştirir.",
+      "common_mistake": "Çizgiyi bir yol veya güzergâh sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Her kayıt bir kenardır: kaynak ve hedef koordinatı verilir, çizgi bu iki noktayı birleştirir."
+        },
+        {
+          "kind": "note",
+          "text": "CRS açıkça seçilir; çevrimdışı yerel koordinat haritası kullanılır."
+        }
+      ],
+      "related": [
+        "geo-crs",
+        "geo-maup"
+      ],
+      "contexts": [
+        "chart.map-connection"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.plot.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.scatter.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "CRS açıkça seçilir; çevrimdışı yerel koordinat haritası kullanılır.",
+      "try_action": null
+    },
+    {
+      "id": "chart-map-flow",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Akış haritası ve büyüklük",
+      "category": "Grafikler",
+      "summary": "Bağlantı haritasına ek olarak her kenarın sayısal büyüklüğü vardır ve çizgi kalınlığı bu büyüklükle orantılıdır.",
+      "purpose": "Bağlantı haritasına ek olarak her kenarın sayısal büyüklüğü vardır ve çizgi kalınlığı bu büyüklükle orantılıdır.",
+      "when": "Kaynaktan hedefe akan miktarı coğrafi bağlamda göstermek için.",
+      "when_not": "Yalnız bağlantı varlığını göstermek istediğinizde.",
+      "example": {
+        "before": "Kaynak (30,40), hedef (35,45), büyüklük12.",
+        "after": "Çizgi kalınlığı büyüklükle orantılı; en büyük akış en kalın."
+      },
+      "interpretation": "Bağlantı haritasına ek olarak her kenarın sayısal büyüklüğü vardır ve çizgi kalınlığı bu büyüklükle orantılıdır.",
+      "common_mistake": "Çizgi kalınlığını mesafe sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Bağlantı haritasına ek olarak her kenarın sayısal büyüklüğü vardır ve çizgi kalınlığı bu büyüklükle orantılıdır."
+        },
+        {
+          "kind": "note",
+          "text": "Büyüklük negatif olamaz; ölçek en büyük değere göredir."
+        }
+      ],
+      "related": [
+        "geo-crs",
+        "geo-maup"
+      ],
+      "contexts": [
+        "chart.map-flow"
+      ],
+      "sources": [
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.plot.html",
+          "reviewed": "2026-11-26"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.scatter.html",
+          "reviewed": "2026-11-26"
+        }
+      ],
+      "critical": "Büyüklük negatif olamaz; ölçek en büyük değere göredir.",
+      "try_action": null
     }
   ],
   "contexts": {
@@ -19928,7 +21077,31 @@
     "plugin.sdk": "plugins-sdk",
     "environment.inspect": "environment-distribution",
     "environment.profile": "environment-distribution",
-    "environment.update-plan": "environment-distribution"
+    "environment.update-plan": "environment-distribution",
+    "chart.step": "chart-step",
+    "chart.stem-leaf": "chart-stem-leaf",
+    "chart.dot-matrix": "chart-dot-matrix",
+    "chart.marimekko": "chart-marimekko",
+    "chart.target": "chart-target",
+    "chart.circle-packing": "chart-circle-packing",
+    "chart.pyramid": "chart-pyramid",
+    "chart.radial-column": "chart-radial-column",
+    "chart.radial-bar": "chart-radial-bar",
+    "chart.rose": "chart-rose",
+    "chart.joint": "chart-joint",
+    "chart.candlestick": "chart-candlestick",
+    "chart.ohlc": "chart-ohlc",
+    "chart.kama": "chart-kama",
+    "chart.gantt": "chart-gantt",
+    "chart.spiral": "chart-spiral",
+    "chart.stream": "chart-stream",
+    "chart.dot-shape": "chart-dot-shape",
+    "chart.parallel-sets": "chart-parallel-sets",
+    "chart.venn": "chart-venn",
+    "chart.arc": "chart-arc",
+    "chart.chord": "chart-chord",
+    "chart.map-connection": "chart-map-connection",
+    "chart.map-flow": "chart-map-flow"
   },
   "actions": {
     "learn.example": {

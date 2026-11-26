@@ -12,7 +12,7 @@ import pytest
 from scipy.cluster.hierarchy import leaves_list, linkage
 from test_dataset import column, prepare
 
-from veri_ufku.charts.contracts import MULTIVARIATE_KINDS, ChartSpec
+from veri_ufku.charts.contracts import MULTIVARIATE_KINDS, PHASE_H_KINDS, ChartSpec
 from veri_ufku.charts.engine import calculate, select
 from veri_ufku.charts.multivariate import preflight
 from veri_ufku.charts.plot import render
@@ -54,7 +54,9 @@ def specification(r, kind):
     )
 
 
-@pytest.mark.parametrize("kind", MULTIVARIATE_KINDS)
+@pytest.mark.parametrize(
+    "kind", [kind for kind in MULTIVARIATE_KINDS if kind not in PHASE_H_KINDS]
+)
 def test_render_memberships_save_reopen_source(tmp_path, kind):
     store, r, work = fixture(tmp_path)
     root = store.root

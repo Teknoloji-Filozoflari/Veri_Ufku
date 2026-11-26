@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
+import "FocusScroll.js" as FocusScroll
 
 Item {
     id: root
@@ -276,6 +277,57 @@ Item {
                         StructuredOptions {
                             Layout.fillWidth: true
                             visible: imports.formatId !== "csv" && imports.formatId !== "tsv"
+                        }
+                        // Şema V-04: sütun türü içe aktarmadan önce elle atanır.
+                        UiLabel {
+                            visible: imports.columns.length > 0
+                            text: qsTr("Sütun türleri")
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            font.bold: true
+                        }
+                        ListView {
+                            objectName: "importTypeList"
+                            visible: imports.columns.length > 0
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Math.min(contentHeight, 180 * Theme.scale)
+                            clip: true
+                            model: imports.columns
+                            ScrollBar.vertical: ScrollBar {}
+                            delegate: RowLayout {
+                                id: typeDelegate
+                                required property var modelData
+                                required property int index
+                                width: ListView.view.width
+                                UiLabel {
+                                    Layout.minimumWidth: 0
+                                    Layout.fillWidth: true
+                                    text: modelData.name + " · öneri: " + modelData.suggestion
+                                    elide: Text.ElideRight
+                                    font.pixelSize: Theme.small
+                                }
+                                UiCombo {
+                                    objectName: "importType_" + modelData.name
+                                    Accessible.name: qsTr("Sütun türü: ") + modelData.name
+                                    accessibleLabel: qsTr("Sütun türleri")
+                                    Layout.preferredWidth: Math.max(120, 160 * Theme.scale)
+                                    model: imports.columnTypes
+                                    currentIndex: model.indexOf(modelData.type)
+                                    enabled: !imports.busy && imports.typeEditable
+                                    onActivated: {
+                                        FocusScroll.retainPickerFocus(this)
+                                        imports.setType(typeDelegate.index, currentText)
+                                    }
+                                }
+                            }
+                        }
+                        UiButton {
+                            objectName: "importResetTypes"
+                            visible: imports.columns.length > 0
+                            text: qsTr("Sütun türlerini sıfırla")
+                            Layout.fillWidth: true
+                            enabled: !imports.busy
+                            onClicked: imports.resetTypes()
                         }
                         UiButton {
                             objectName: "previewCsvButton"

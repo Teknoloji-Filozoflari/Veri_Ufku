@@ -12,9 +12,9 @@ from PySide6.QtCore import QObject, Qt
 from PySide6.QtTest import QTest
 from test_import_gui import setup, spin, teardown
 
-from veri_ufku.charts.contracts import COMPOSITION_KINDS
+from veri_ufku.charts.contracts import COMPOSITION_KINDS, PHASE_H_KINDS
 
-CASES = COMPOSITION_KINDS
+CASES = tuple(kind for kind in COMPOSITION_KINDS if kind not in PHASE_H_KINDS)
 
 
 @pytest.mark.parametrize("kind", CASES)

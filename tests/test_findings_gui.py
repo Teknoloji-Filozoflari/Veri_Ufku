@@ -138,3 +138,57 @@ def test_drawer_lists_the_finding_and_marks_it_out_of_date(tmp_path, monkeypatch
         assert row["stale_reason"]
     finally:
         teardown(app, window)
+
+
+def test_missing_impact_preview_becomes_a_durable_finding(tmp_path, monkeypatch):
+    """İncele'deki «silersem etki» önizlemesi kalıcı bulguya dönüşür."""
+    from test_import_gui import setup
+
+    app, window, bridge, projects, imports = setup(tmp_path, monkeypatch)
+    engine = app._veri_ufku_resources[0]
+    findings = engine._findings_resources
+    data = engine._dataset_resources
+    try:
+        csv_path = tmp_path / "missing.csv"
+        csv_path.write_text(
+            "id,noter\n"
+            + "".join(
+                f"{i:03},{'NA' if i % 3 == 0 else 'not ' + str(i)}\n" for i in range(30)
+            ),
+            encoding="utf-8",
+        )
+        imports.choose(str(csv_path))
+        spin(app, lambda: not imports.busy)
+        # NA işareti bu dosyada null olarak eşleşir.
+        imports.setOption("null_markers", "NA")
+        imports.refreshPreview()
+        spin(app, lambda: not imports.busy)
+        imports.importData()
+        spin(app, lambda: not imports.busy and not projects.busy)
+        assert imports.errorText == ""
+
+        dataset = data.dataset()
+        column = next(
+            c for c in dataset["import_metadata"]["columns"] if c["name"] == "noter"
+        )
+        data.previewMissingDrop(column["id"])
+        spin(app, lambda: not data.busy)
+        impact = data.missingImpact
+        assert impact.get("dataset_version")
+        assert impact.get("missing_n", 0) == 10
+
+        assert findings.addMissingImpact() is True
+        spin(app, lambda: not projects.busy)
+        assert findings.count == 1
+        row = findings.findings[0]
+        assert row["stage"] == "incele"
+        assert "noter" in row["question"]
+        assert row["result_status"] == "recorded"
+        assert "kaybolur" in str(row["result"])
+        assert len(projects.draft["findings"]) == 1
+
+        # Kayıt proje kaydında kalıcıdır.
+        spin(app, lambda: not projects.busy)
+        assert projects.draft["findings"][0]["method"].startswith("Eksik satır silme")
+    finally:
+        teardown(app, window)

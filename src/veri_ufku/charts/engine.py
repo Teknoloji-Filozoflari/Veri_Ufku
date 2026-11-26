@@ -377,7 +377,7 @@ def calculate(request, spec, workspace, control=None):
         other_rows=0,
         excluded_rows=0,
     )
-    if spec.kind in ("map-point", "map-choropleth", "map-density", "map-raster"):
+    if spec.kind.startswith("map-"):
         from veri_ufku.geo.charts import calculate as geo_calculate
 
         geo_calculate(request, spec, values, numbers, add, used, details, control)
@@ -433,6 +433,10 @@ def calculate(request, spec, workspace, control=None):
         from veri_ufku.charts.multivariate import calculate as multi_calculate
 
         multi_calculate(spec, values, numbers, add, used, details, warnings, control)
+    elif spec.kind == "stem-leaf":
+        stem_leaf(spec, values, numbers, add, used, details, warnings)
+    elif spec.kind == "dot-matrix":
+        dot_matrix(spec, values, numbers, add, used, details, warnings)
     elif distribution_enabled(spec):
         from veri_ufku.charts.distributions import calculate as distribution_calculate
 
@@ -511,11 +515,11 @@ def calculate(request, spec, workspace, control=None):
             warnings.append(
                 "Kutu grafiğinde ilk1000 aykırı işaret çizildi; tam aykırı sayısı veri tablosunda. Grup seçimi tüm sonlu üyeleri kapsar."
             )
-    elif spec.kind in ("bar", "line", "array-profile"):
+    elif spec.kind in ("bar", "line", "array-profile", "step"):
         y = numbers(spec.y) if spec.y else [None] * used
         grouped = defaultdict(list)
         temporal = schema[names[spec.x]].is_temporal()
-        if spec.kind in ("line", "array-profile") and not (
+        if spec.kind in ("line", "array-profile", "step") and not (
             temporal or schema[names[spec.x]].is_numeric()
         ):
             raise ProjectError("Çizgi X ekseni sayı veya Date/Datetime olmalı.")
@@ -523,7 +527,7 @@ def calculate(request, spec, workspace, control=None):
             frame[names[spec.x]].cast(pl.Int64).to_list() if temporal else None
         )
         for i, v in enumerate(values[spec.x]):
-            if spec.kind in ("line", "array-profile") and (
+            if spec.kind in ("line", "array-profile", "step") and (
                 not finite(v) or y[i] is None
             ):
                 continue
@@ -538,7 +542,7 @@ def calculate(request, spec, workspace, control=None):
                 "Kategori/tarih grup sayısı100.000 sınırını aştı; açık filtre/örneklem seçin."
             )
         ordered = list(grouped.items())
-        if spec.kind in ("line", "array-profile"):
+        if spec.kind in ("line", "array-profile", "step"):
             ordered.sort(key=lambda pair: (pair[0][0], pair[0][1]))
             if len(ordered) > spec.point_limit:
                 raise ProjectError(
@@ -578,7 +582,7 @@ def calculate(request, spec, workspace, control=None):
         labels, category_coordinates = [], {}
         for (g, key), m in ordered:
             value = aggregate(m, y, spec.aggregation)
-            if spec.kind in ("line", "array-profile") and temporal:
+            if spec.kind in ("line", "array-profile", "step") and temporal:
                 original = values[spec.x][m[0]]
                 # Date/datetime plotted as native ordinal or seconds; formatter carries original label.
                 coordinate = float(key) / (
@@ -593,7 +597,7 @@ def calculate(request, spec, workspace, control=None):
                     else 1
                 )
                 label = str(original)
-            elif spec.kind in ("line", "array-profile"):
+            elif spec.kind in ("line", "array-profile", "step"):
                 coordinate = numeric(key, spec.precision, losses)
                 label = str(key)
             else:
@@ -881,4 +885,104 @@ def select(result, point_ids, row_ids=(), limit=200, page_row_ids=()):
         shown_limit=limit,
         membership_ref=result["paths"]["members"],
         scope="Seçilen nokta/grupların tüm kayıtları; kimlik listesi ilk200, tablo eşleşmesi görünen sayfada",
+    )
+
+
+def stem_leaf(spec, values, numbers, add, used, details, warnings):
+    """Dalga-yaprak: gövde tam kısım, yaprak tek ondalık basamak."""
+    x = numbers(spec.x)
+    eligible = [i for i in range(used) if x[i] is not None]
+    if not eligible:
+        raise ProjectError("Dalga-yaprak için sonlu ölçüm yok.")
+    stems = defaultdict(list)
+    rounded = 0
+    for i in eligible:
+        stem = math.floor(x[i])
+        leaf_value = (x[i] - stem) * 10
+        leaf = int(round(leaf_value))
+        if leaf == 10:
+            stem += 1
+            leaf = 0
+        if abs(leaf_value - leaf) > 1e-9:
+            rounded += 1
+        stems[stem].append((leaf, i))
+    ordered_stems = sorted(stems)
+    for k, stem in enumerate(ordered_stems):
+        leaves = sorted(stems[stem])
+        repeats = defaultdict(int)
+        for leaf, i in leaves:
+            offset = repeats[leaf]
+            repeats[leaf] += 1
+            add(
+                leaf + offset * 0.08,
+                k,
+                [i],
+                label=str(stem) + " | " + str(leaf),
+                stem=float(stem),
+                leaf=leaf,
+                rank=offset,
+                leaf_count=len(leaves),
+            )
+    details["stem_leaf"] = dict(
+        stems=len(ordered_stems),
+        stem_labels=[str(stem) for stem in ordered_stems],
+        observations=len(eligible),
+        leaf_rule="stem=floor(x); leaf=round((x-stem)*10); single decimal digit",
+        rounded_values=rounded,
+    )
+    if rounded:
+        warnings.append(
+            f"Dalga-yaprak yaprak rakamı tek ondalığa yuvarlandı: {rounded} gözlem. "
+            "Gözlem sayısı ve üyelik korunur; yalnız basamak gösterimi yuvarlanmıştır."
+        )
+
+
+def dot_matrix(spec, values, numbers, add, used, details, warnings):
+    """Nokta matrisi: kategori satırı, aynı hücrede üst üste binen gözlem noktaları."""
+    from veri_ufku.charts.distributions import labels as category_labels
+
+    x = numbers(spec.x)
+    categories = category_labels(values[spec.group])
+    eligible = [
+        i for i in range(used) if x[i] is not None and values[spec.group][i] is not None
+    ]
+    if not eligible:
+        raise ProjectError("Nokta matrisi için sonlu ölçüm ve kategori gerekli.")
+    order = list(dict.fromkeys(categories[i] for i in eligible))
+    if len(order) > 40:
+        raise ProjectError("Nokta matrisi en fazla40 kategori satırı.")
+    low = min(x[i] for i in eligible)
+    high = max(x[i] for i in eligible)
+    width = (high - low) / spec.bins if high > low else 1.0
+    rows = defaultdict(list)
+    for i in eligible:
+        rows[categories[i]].append(i)
+    placed = []
+    max_stack = 1
+    for k, category in enumerate(order):
+        levels = defaultdict(int)
+        for i in sorted(rows[category], key=lambda j: x[j]):
+            cell = int((x[i] - low) / width) if width else 0
+            level = levels[cell]
+            levels[cell] += 1
+            max_stack = max(max_stack, level + 1)
+            placed.append((i, k, level))
+    step = 0.8 / max_stack
+    for i, k, level in placed:
+        add(
+            x[i],
+            k + level * step,
+            [i],
+            group=order[k],
+            rank=level,
+            stack=level + 1,
+        )
+    details["dot_matrix"] = dict(
+        rows=len(order),
+        row_labels=list(order),
+        group_order=list(order),
+        observations=len(eligible),
+        cell_width=width,
+        stack_step=step,
+        rule="observations in the same X bin stack vertically inside their category row",
     )

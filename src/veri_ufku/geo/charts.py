@@ -8,7 +8,14 @@ from veri_ufku.geo.core import crs, geographic_check, geometries, inspect, metri
 from veri_ufku.geo.operations import metadata
 from veri_ufku.storage.project_model import ProjectError
 
-KINDS = ("map-point", "map-choropleth", "map-density", "map-raster")
+KINDS = (
+    "map-point",
+    "map-choropleth",
+    "map-density",
+    "map-raster",
+    "map-connection",
+    "map-flow",
+)
 
 
 def calculate(request, spec, values, numbers, add, used, details, control):
@@ -61,6 +68,11 @@ def calculate(request, spec, values, numbers, add, used, details, control):
             .get("connector", {})
             .get("spec", {})
             .get("cache_policy"),
+        )
+        return
+    if spec.kind in ("map-connection", "map-flow"):
+        connection(
+            request, spec, values, numbers, add, used, details, control, system, c
         )
         return
     if used > 10000:
@@ -277,6 +289,28 @@ def draw(result, spec, fig, palette):
             interpolation="nearest",
         )
 
+    elif geo["mode"] in ("connection", "flow"):
+        peak = geo.get("maximum_magnitude") or 1
+        for p in points:
+            width = (
+                0.4 + 3.6 * p.get("magnitude", 1) / peak
+                if geo["mode"] == "flow"
+                else 0.9
+            )
+            ax.plot(
+                [p["x"], p["target_x"]],
+                [p["y"], p["target_y"]],
+                color=palette[0],
+                linewidth=width,
+                alpha=0.75,
+                zorder=2,
+            )
+            ax.scatter([p["x"]], [p["y"]], s=16, color=palette[1], zorder=3)
+            ax.scatter(
+                [p["target_x"]], [p["target_y"]], s=16, color=palette[2], zorder=3
+            )
+            point_axes[p["point_id"]] = ax
+
     else:
         ax.scatter(
             [p["x"] for p in points], [p["y"] for p in points], s=24, color=palette[0]
@@ -300,3 +334,62 @@ def draw(result, spec, fig, palette):
         "y / latitude" if crs(geo["crs"]).is_geographic else "Northing (CRS unit)"
     )
     return [ax], point_axes
+
+
+def connection(request, spec, values, numbers, add, used, details, control, system, c):
+    """Bağlantı ve akış haritası: kaynak/hedef koordinat çiftleri."""
+    target_x, target_y = spec.columns[0], spec.columns[1]
+    magnitude_column = spec.columns[2] if spec.kind == "map-flow" else ""
+    xs = numbers(spec.x)
+    ys = numbers(spec.y)
+    tx = numbers(target_x)
+    ty = numbers(target_y)
+    magnitudes = numbers(magnitude_column) if magnitude_column else None
+    if any(v is None for v in xs + ys + tx + ty):
+        raise ProjectError("Eksik bağlantı koordinatı; sessiz dışlama yok.")
+    if magnitudes is not None and any(v is None or v < 0 for v in magnitudes):
+        raise ProjectError("Akış büyüklüğü eksik veya negatif olamaz.")
+    sources = [shapely.Point(a, b) for a, b in zip(xs, ys)]
+    targets = [shapely.Point(a, b) for a, b in zip(tx, ty)]
+    geographic_check(sources, c)
+    geographic_check(targets, c)
+    info = inspect([g.wkt for g in sources + targets], system)
+    peak = max(magnitudes) if magnitudes else 1
+    for i in range(used):
+        add(
+            float(xs[i]),
+            float(ys[i]),
+            [i],
+            target_x=float(tx[i]),
+            target_y=float(ty[i]),
+            value=float(magnitudes[i]) if magnitudes is not None else 1.0,
+            magnitude=float(magnitudes[i]) if magnitudes is not None else 1.0,
+            label=f"{xs[i]:g},{ys[i]:g} → {tx[i]:g},{ty[i]:g}",
+        )
+    info.update(
+        mode="connection" if spec.kind == "map-connection" else "flow",
+        thresholds=[],
+        value_semantics="edge count" if magnitudes is None else "edge magnitude",
+        normalization="none; one edge per source row",
+        aggregation="none; source rows are kept one by one",
+        columns=dict(
+            source_x=spec.x,
+            source_y=spec.y,
+            target_x=target_x,
+            target_y=target_y,
+            magnitude=magnitude_column,
+        ),
+        maximum_magnitude=peak,
+        input_schema=SCHEMAS[spec.kind],
+        offline=True,
+        basemap="none; local coordinate map",
+        tiles="disabled; no network on calculate/reopen",
+        included_n=used,
+    )
+    info["attribution"] = (
+        request.get("format_metadata", {})
+        .get("connector", {})
+        .get("spec", {})
+        .get("attribution")
+    )
+    details["geospatial"] = info

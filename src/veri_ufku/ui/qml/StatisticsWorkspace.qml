@@ -47,6 +47,26 @@ ColumnLayout {
               + qsTr(" · eşleşmeyen kişi: ") + (e.unmatched_people || 0)
               + qsTr(" · eksik ölçümlü çift: ") + (e.incomplete_pairs || 0)
     }
+    function violationsText(list) {
+        if (!list || !list.length)
+            return ""
+        return list.map(v => (v.severity === "error" ? qsTr("İhlal: ") : v.severity === "warning" ? qsTr("Risk: ") : qsTr("Not: ")) + v.message).join("\n")
+    }
+    function normalityText(info) {
+        if (!info || !info.normality)
+            return ""
+        let rows = (info.normality.groups || []).map(g => {
+            let s = g.shapiro || {}
+            let w = s.status === "computed"
+                ? qsTr("Shapiro–Wilk W=") + number(s.statistic) + qsTr(" · p=") + pvalue(s.p_value) + qsTr(" (yalnız destekleyici kanıt)")
+                : qsTr("Shapiro–Wilk hesaplanmadı: ") + (s.reason || "")
+            return g.label + qsTr(" · n=") + g.n + qsTr(" · çarpıklık=") + number(g.skewness) + qsTr(" · basıklık=") + number(g.kurtosis) + "\n" + w
+        })
+        let center = info.normality.center || {}
+        if (center.reason)
+            rows.push(qsTr("Ortalama mı medyan mı: ") + center.reason)
+        return rows.join("\n")
+    }
     function runPreflight() {
         if (root.catalogControls && root.catalogControls.runPreflight)
             root.catalogControls.runPreflight()
@@ -88,8 +108,22 @@ ColumnLayout {
         UiLabel { objectName: "statisticsAdviceQuestion"; text: statistics.advice.question || ""; Layout.fillWidth: true; wrapMode: Text.Wrap; font.bold: true }
         UiLabel { objectName: "statisticsAdviceStructure"; text: statistics.advice.structure || ""; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap }
         UiLabel { objectName: "statisticsAdviceSuggestion"; text: statistics.advice.suggestion || ""; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        UiLabel { objectName: "statisticsAdviceRationale"; text: statistics.advice.rationale || ""; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
         UiLabel { objectName: "statisticsAdviceAssumption"; text: statistics.advice.assumption || ""; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.warning }
+        UiLabel { objectName: "statisticsAdviceViolations"; text: root.violationsText(statistics.advice.violations); visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.warning }
         UiLabel { objectName: "statisticsAdviceSelection"; text: statistics.advice.selection || ""; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap }
+    }
+    UiLabel {
+        objectName: "statisticsTrialLog"
+        visible: (statistics.trialLog.trial_count || 0) > 0
+        text: qsTr("Kayıtlı deneme sayısı: ") + (statistics.trialLog.trial_count || 0)
+              + qsTr(" · hipotez testi: ") + (statistics.trialLog.hypothesis_test_count || 0)
+              + ((statistics.trialLog.multiple_test_warning || "").length > 0
+                  ? "\n" + statistics.trialLog.multiple_test_warning
+                  : "")
+        color: Theme.warning
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
     }
     UiLabel {
         visible: !((statistics.advice.question || "").length > 0)
@@ -133,6 +167,14 @@ ColumnLayout {
                     : ""
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
+            }
+            UiLabel {
+                objectName: "statisticsNormality"
+                visible: root.hasResult && root.normalityText(result).length > 0
+                text: root.normalityText(result)
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.secondary
             }
             UiLabel {
                 visible: root.hasPreflight && !root.hasResult

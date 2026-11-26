@@ -27,7 +27,8 @@ def expression(obj, source):
 
 def test_structural_audit_and_missing_help_rejection(tmp_path):
     result = audit(ROOT)
-    assert len(result["articles"]) == 414 and result["core_english_messages"] >= 216
+    # Makale sayısı yeni kapsamla büyüyebilir; sözleşme "silinmedi" garantisidir.
+    assert len(result["articles"]) >= 414 and result["core_english_messages"] >= 216
     assert {
         "dashboard-question",
         "dashboard-filter-scope",
@@ -128,31 +129,52 @@ def luminance(color):
 
 def test_empty_tables_do_not_trap_keyboard_focus(tmp_path, monkeypatch):
     app, window, *_ = setup(tmp_path, monkeypatch)
+    engine = app._veri_ufku_resources[0]
+    imports = engine._imports_resources
+    data = engine._dataset_resources
+    projects = engine._projects_resources
     try:
         window.setProperty("selectedSection", 1)
         tabs = window.findChild(QObject, "datasetTabs")
-        for index, name in ((0, "datasetTable"), (1, "csvPreviewTable")):
-            tabs.setProperty("currentIndex", index)
-            app.processEvents()
-            if index == 0:
-                window.setProperty("dataPane", "rows")
-                app.processEvents()
-            table = window.findChild(QObject, name)
-            if index == 1:
-                # Empty import previews are hidden in the beginner flow.
-                assert not table.isVisible()
-                origin = window.findChild(QObject, "importAdvancedButton")
-                origin.forceActiveFocus()
-                QTest.keyClick(window, Qt.Key_Tab)
-                assert window.activeFocusItem() is not table
-                QTest.keyClick(window, Qt.Key_Tab, Qt.ShiftModifier)
-                assert origin.hasActiveFocus()
-                continue
-            table.forceActiveFocus()
-            QTest.keyClick(window, Qt.Key_Tab)
-            assert window.activeFocusItem() is not table
-            QTest.keyClick(window, Qt.Key_Tab, Qt.ShiftModifier)
-            assert window.activeFocusItem() is table
+        tabs.setProperty("currentIndex", 1)
+        app.processEvents()
+        preview = window.findChild(QObject, "csvPreviewTable")
+        # (1) Kaynak yokken önizleme tablosu gizlidir; odak zincirine giremez.
+        assert not preview.isVisible()
+        source = tmp_path / "focus.csv"
+        source.write_text("name,value\nalpha,1\nbeta,2\n")
+        imports.choose(str(source))
+        spin(app, lambda: not imports.busy)
+        imports.refreshPreview()
+        spin(app, lambda: not imports.busy)
+        origin = window.findChild(QObject, "importAdvancedButton")
+        assert origin.isVisible()
+        origin.forceActiveFocus()
+        QTest.keyClick(window, Qt.Key_Tab)
+        assert window.activeFocusItem() is not preview
+        QTest.keyClick(window, Qt.Key_Tab, Qt.ShiftModifier)
+        assert origin.hasActiveFocus()
+
+        # (2) Görünür ama boş veri tablosu: veri var, filtre hiçbir satırı eşleştirmiyor.
+        imports.importData()
+        spin(app, lambda: not imports.busy)
+        assert data.datasets
+        data.selectDataset(projects.draft["datasets"][-1]["dataset_id"])
+        spin(app, lambda: not data.busy)
+        data.addFilter(data.datasetColumns[0]["id"], "eq", "___none___")
+        spin(app, lambda: not data.busy)
+        tabs.setProperty("currentIndex", 0)
+        app.processEvents()
+        window.setProperty("dataPane", "rows")
+        app.processEvents()
+        table = window.findChild(QObject, "datasetTable")
+        # Boş tablo görünür ve odak tuzağı olmamalı: Tab çıkarır, Shift+Tab geri alır.
+        assert table.isVisible()
+        table.forceActiveFocus()
+        QTest.keyClick(window, Qt.Key_Tab)
+        assert window.activeFocusItem() is not table
+        QTest.keyClick(window, Qt.Key_Tab, Qt.ShiftModifier)
+        assert window.activeFocusItem() is table
     finally:
         teardown(app, window)
 
@@ -214,6 +236,26 @@ def test_textarea_tab_exits_and_picker_survives_type_update(tmp_path, monkeypatc
         imports.setOption("header_row", 1)
         imports.refreshPreview()
         spin(app, lambda: not imports.busy)
+        # Sütun türü ataması içe aktarma yüzeyindedir (veri yokken boş kart).
+        window.findChild(QObject, "importAdvancedButton").clicked.emit()
+        QTest.qWait(50)
+        picker = visual_item(window.contentItem(), "importType_x")
+        assert picker and picker.isVisible()
+        picker.forceActiveFocus()
+        initial = picker.property("currentIndex")
+        for expected in (initial + 1, initial + 2):
+            QTest.keyClick(window, Qt.Key_Down)
+            QTest.qWait(30)
+            replacement = visual_item(window.contentItem(), "importType_x")
+            assert replacement.property("currentIndex") == expected
+            # Tür değişimi delegeyi yeniden kurar; klavye odağı kaybolmamalıdır.
+            assert replacement.hasActiveFocus()
+            # Seçilen tür içe aktarma ayarına gerçekten yazılır.
+            assert imports.columns[0]["type"] == replacement.property("displayText")
+        # Sıfırla düğmesi elle atanan türleri geri alır; önizleme yeniden doğrulanır.
+        window.findChild(QObject, "importResetTypes").clicked.emit()
+        imports.refreshPreview()
+        spin(app, lambda: not imports.busy)
         imports.importData()
         spin(app, lambda: not imports.busy)
         engine = app._veri_ufku_resources[0]
@@ -231,20 +273,5 @@ def test_textarea_tab_exits_and_picker_survives_type_update(tmp_path, monkeypatc
         original = field.property("text")
         QTest.keyClick(window, Qt.Key_Tab, Qt.ShiftModifier)
         assert field.hasActiveFocus() and field.property("text") == original
-        imports.refreshPreview()
-        spin(app, lambda: not imports.busy)
-        window.findChild(QObject, "datasetTabs").setProperty("currentIndex", 1)
-        window.findChild(QObject, "importAdvancedButton").clicked.emit()
-        QTest.qWait(50)
-        picker = visual_item(window.contentItem(), "importType_x")
-        assert picker
-        picker.forceActiveFocus()
-        initial = picker.property("currentIndex")
-        for expected in (initial + 1, initial + 2):
-            QTest.keyClick(window, Qt.Key_Down)
-            QTest.qWait(30)
-            replacement = visual_item(window.contentItem(), "importType_x")
-            assert replacement.property("currentIndex") == expected
-            assert replacement.hasActiveFocus()
     finally:
         teardown(app, window)

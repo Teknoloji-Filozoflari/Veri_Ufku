@@ -337,3 +337,26 @@ def test_xlsx_trailing_all_null_rows_reimported(tmp_path):
             None,
             None,
         ]
+
+
+def test_report_share_mode_omits_cells_in_summary_and_keeps_sample(tmp_path):
+    """Paylaşım biçimi rapor tablosunu gerçekten yönetir: özette hücre metni yok."""
+    store, request, work = prepare(
+        tmp_path,
+        pl.DataFrame({"key": [1, 2, 3], "name": ["ilk", "ikinci", "son"]}),
+    )
+    with closing(store):
+        summary, _, info = build(
+            request, ReportSpec("html", share_mode="ozet"), Control()
+        )
+        assert "<td>" not in summary
+        assert "hücre metni yazılmadı" in summary
+        assert info["shown_rows"] == 0 and info["share_mode"] == "ozet"
+        sample, _, sample_info = build(
+            request, ReportSpec("html", share_mode="orneklem"), Control()
+        )
+        assert "<td>ilk</td>" in sample
+        assert sample_info["shown_rows"] == 3
+        assert sample_info["rows"] == 3
+        with pytest.raises(ProjectError, match="özet veya örneklem"):
+            ReportSpec("html", share_mode="full-copy").validate(request["columns"])

@@ -10,7 +10,12 @@ import pytest
 from phase37_fixtures import frame, options
 from test_dataset import column, prepare
 
-from veri_ufku.charts.contracts import COMPOSITION_KINDS, COMPOSITION_SCHEMAS, ChartSpec
+from veri_ufku.charts.contracts import (
+    COMPOSITION_KINDS,
+    COMPOSITION_SCHEMAS,
+    PHASE_H_KINDS,
+    ChartSpec,
+)
 from veri_ufku.charts.engine import calculate, select
 from veri_ufku.charts.plot import render
 from veri_ufku.domain.capabilities import CAPABILITIES
@@ -19,7 +24,9 @@ from veri_ufku.storage.project_model import ProjectError
 from veri_ufku.storage.project_store import ProjectStore
 
 
-@pytest.mark.parametrize("kind", COMPOSITION_KINDS)
+@pytest.mark.parametrize(
+    "kind", [kind for kind in COMPOSITION_KINDS if kind not in PHASE_H_KINDS]
+)
 def test_every_composition_schema_render_membership_publish_reopen(tmp_path, kind):
     store, r, work = prepare(tmp_path, frame(kind))
     root = store.root

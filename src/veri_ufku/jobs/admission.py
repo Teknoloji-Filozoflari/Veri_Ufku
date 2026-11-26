@@ -71,6 +71,27 @@ def start(process, budget):
     return spawn(launch, budget)
 
 
+def close_process(process):
+    """Stop and close a worker process; tolerate a still-running or closed child."""
+    if process is None:
+        return
+    try:
+        if process.pid is None:
+            return
+        process.join(0.1)
+        if process.is_alive():
+            process.terminate()
+            process.join(0.2)
+        if process.is_alive():
+            process.kill()
+            process.join()
+        if not process.is_alive():
+            process.close()
+    except (ValueError, OSError, AssertionError):
+        # Süreç hâlâ canlı ya da zaten kapatılmışsa kapatma hatası yutulur.
+        pass
+
+
 def start_controller(controller, sender):
     """Reject before spawn; keep saved results and user datasets untouched."""
     try:
@@ -78,7 +99,7 @@ def start_controller(controller, sender):
         return True
     except (ValueError, OSError) as error:
         sender.close()
-        controller.process.close()
+        close_process(controller.process)
         controller.process = None
         if controller.connection:
             controller.connection.close()

@@ -1022,6 +1022,18 @@ ApplicationWindow {
                     onActivated: window.reportTool = currentIndex
                 }
                 Connections { target:launchRequests; function onNavigate(section,tab) { window.selectedSection=section; if(section===1) dataTabs.currentIndex=tab } }
+                Connections {
+                    target: guide
+                    function onNavigate(section, tab) {
+                        // Yol haritası adımı: önce bölümün aracı seçilir, sonra bölüme girilir.
+                        if (section === 1) dataTabs.currentIndex = tab
+                        else if (section === 2) window.prepareTool = tab
+                        else if (section === 3) window.chartTool = tab
+                        else if (section === 4) window.examineTool = tab
+                        else if (section === 6) window.reportTool = tab
+                        window.navigate(section, null)
+                    }
+                }
                 JourneyGuide {
                     visible: !window.advanced && window.selectedSection > 0 && window.selectedSection < 7
                     section: window.selectedSection
@@ -1091,6 +1103,8 @@ ApplicationWindow {
                 WorkspacePanel {
                     objectName: "deferredReproPanel"
                     requested: window.selectedSection===6 && (window.advanced || window.reportTool===1)
+                    // Rapor bölümü açılınca panel hazırlanır; görünürlük araç seçimine bağlıdır.
+                    construct: window.selectedSection===6
                     sourceComponent: ReproPanel {
                         onHelpRequested:function(origin,context){window.openInformation(origin,"",context)}
                     }
@@ -1272,6 +1286,13 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     visible: false
                     onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
+                }
+                WorkspacePanel {
+                    objectName: "deferredModuleManagerPanel"
+                    requested: window.selectedSection === 1 && window.advanced
+                    sourceComponent: ModuleManagerPanel {
+                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
+                    }
                 }
                 WorkspacePanel {
                     id: deferredChartPanel

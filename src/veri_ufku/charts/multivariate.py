@@ -2,6 +2,7 @@
 
 import math
 from collections import defaultdict
+from datetime import date, datetime
 
 import numpy as np
 from scipy.cluster.hierarchy import leaves_list, linkage
@@ -248,6 +249,10 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
             normalization="per-column minmax; constant=0.5",
             category_policy="reject; no continuous category interpolation",
         )
+    elif spec.kind in ADVANCED_KINDS:
+        included.update(
+            advanced(spec, values, numbers, add, used, details, warnings, control)
+        )
     else:
         xs, ys = numbers(spec.x), numbers(spec.y)
         sizes = numbers(spec.size) if spec.kind == "bubble" else None
@@ -411,3 +416,550 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
             f"Facet/panel eksenleri: {spec.facet_scale}; pair eksenleri seçili değişkene göre; diagonal count ayrı ölçek."
         )
     control.check()
+
+
+ADVANCED_KINDS = (
+    "joint",
+    "candlestick",
+    "ohlc",
+    "kama",
+    "gantt",
+    "spiral",
+    "stream",
+    "dot-shape",
+    "parallel-sets",
+    "venn",
+    "arc",
+    "chord",
+)
+
+
+def ordered_axis(values, column, used):
+    """Sıralı sayısal koordinat; tarihler gün cinsine çevrilir, string parse edilmez."""
+    coords, labels_out = [], []
+    for value in values[column][:used]:
+        if isinstance(value, datetime):
+            coords.append(value.timestamp() / 86400)
+            labels_out.append(str(value))
+        elif isinstance(value, date):
+            coords.append(float(value.toordinal()))
+            labels_out.append(str(value))
+        elif (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and math.isfinite(value)
+        ):
+            coords.append(float(value))
+            labels_out.append(str(value))
+        else:
+            raise ProjectError("Zaman ekseni sayı veya Date/Datetime olmalı.")
+    return coords, labels_out
+
+
+def price_candles(spec, values, numbers, add, used, details, warnings, control):
+    """Mum / OHLC / kama: açılış, yüksek, düşük, kapanış sözleşmesi."""
+    open_c, high_c, low_c, close_c = spec.columns
+    o = numbers(open_c)
+    h = numbers(high_c)
+    low = numbers(low_c)
+    c = numbers(close_c)
+    if any(v is None for v in o + h + low + c):
+        raise ProjectError(
+            "Mum/OHLC/kama dört sütunun tamamı sonlu olmalı; eksik gözlem sessizce atlanmaz."
+        )
+    for i in range(used):
+        if h[i] < max(o[i], c[i]) or low[i] > min(o[i], c[i]) or low[i] > h[i]:
+            raise ProjectError(
+                "Yüksek değer açılış/kapanıştan küçük, düşük değer yüksekten büyük olamaz."
+            )
+    pid = new_panel(details, "Açılış–kapanış", spec.x, spec.y)
+    if spec.x:
+        coords, coord_labels = ordered_axis(values, spec.x, used)
+    else:
+        coords = [float(i) for i in range(used)]
+        coord_labels = [str(i) for i in range(used)]
+    for i in range(used):
+        add(
+            coords[i],
+            c[i],
+            [i],
+            panel=pid,
+            label=coord_labels[i],
+            open=o[i],
+            high=h[i],
+            low=low[i],
+            close=c[i],
+            direction=1 if c[i] >= o[i] else -1,
+        )
+    details["price"] = dict(
+        count=used,
+        columns=dict(open=open_c, high=high_c, low=low_c, close=close_c),
+        axis="close; high/low fitiller aynı eksende",
+        rule="high>=max(open,close); low<=min(open,close)",
+        ordering="source row order; X sütunu verilirse onun artan sırası",
+    )
+    return range(used)
+
+
+def joint_plot(spec, values, numbers, add, used, details, warnings, control):
+    """Joint plot: saçılım ve iki kenar histogramı."""
+    xs = numbers(spec.x)
+    ys = numbers(spec.y)
+    valid = [i for i in range(used) if xs[i] is not None and ys[i] is not None]
+    if not valid:
+        raise ProjectError("Joint plot için ortak sonlu gözlem yok.")
+    if len(valid) > spec.point_limit:
+        take = spec.point_limit
+        valid = [valid[i * len(valid) // take] for i in range(take)]
+        warnings.append(
+            f"Joint {take}/{len(valid)} sonlu kayıt; dışarıda {len(valid) - take}. "
+            "Sistematik seçim temsil garantisi değildir."
+        )
+    marginal_x = new_panel(details, "X dağılımı", spec.x, spec.y, kind="marginal-x")
+    centre = new_panel(details, "İlişki", spec.x, spec.y, kind="joint")
+    marginal_y = new_panel(details, "Y dağılımı", spec.x, spec.y, kind="marginal-y")
+    group = labels(values[spec.group]) if spec.group else [""] * used
+    for i in valid:
+        add(xs[i], ys[i], [i], panel=centre, group=group[i])
+    for i in valid:
+        add(xs[i], 0, [i], panel=marginal_x, group=group[i])
+        add(ys[i], 0, [i], panel=marginal_y, group=group[i])
+    details["joint"] = dict(
+        valid_pairs=len(valid),
+        excluded_rows=used - len(valid),
+        marginals="same bin rule as the histogram; per-panel counts",
+        semantics="scatter plus marginal counts; panel axes are independent",
+    )
+    return valid
+
+
+def gantt_chart(spec, values, numbers, add, used, details, warnings, control):
+    """Gantt: görev etiketi, başlangıç ve bitiş koordinatı."""
+    task_labels = labels(values[spec.x])
+    start_c, end_c = spec.columns
+    starts, _ = ordered_axis(values, start_c, used)
+    ends, _ = ordered_axis(values, end_c, used)
+    for i in range(used):
+        if ends[i] < starts[i]:
+            raise ProjectError("Gantt bitiş koordinatı başlangıçtan önce olamaz.")
+    order = list(dict.fromkeys(task_labels[i] for i in range(used)))
+    if len(order) > 60:
+        raise ProjectError("Gantt en fazla60 görev.")
+    buckets = defaultdict(list)
+    for i in range(used):
+        buckets[task_labels[i]].append(i)
+    pid = new_panel(details, "Görevler", spec.x, "")
+    for k, task in enumerate(order):
+        members = buckets[task]
+        left = min(starts[i] for i in members)
+        right = max(ends[i] for i in members)
+        add(
+            k,
+            right - left,
+            members,
+            panel=pid,
+            label=task,
+            left=left,
+            right=right,
+            start=left,
+            end=right,
+        )
+    temporal = isinstance(values[start_c][0], (date, datetime))
+    details["gantt"] = dict(
+        tasks=len(order),
+        columns=dict(start=start_c, end=end_c),
+        unit="day" if temporal else "coordinate unit",
+        semantics="task bar spans the earliest start to the latest end of its rows",
+    )
+    return range(used)
+
+
+def spiral_chart(spec, values, numbers, add, used, details, warnings, control):
+    """Sarmal çizim: sıralı gözlemler değerleriyle uyumlu spiral koordinata taşınır."""
+    coords, coord_labels = ordered_axis(values, spec.x, used)
+    measure = numbers(spec.y)
+    rows = [(coords[i], measure[i], i) for i in range(used) if measure[i] is not None]
+    if len(rows) < 2:
+        raise ProjectError("Sarmal çizim en az2 sonlu gözlem ister.")
+    if len(rows) > 400:
+        raise ProjectError("Sarmal çizim en fazla400 gözlem.")
+    rows.sort(key=lambda row: row[0])
+    magnitudes = [row[1] for row in rows]
+    low, high = min(magnitudes), max(magnitudes)
+    span = (high - low) or 1.0
+    turns = 2.0
+    pid = new_panel(details, "Sarmal", spec.x, spec.y)
+    for k, (coord, value, i) in enumerate(rows):
+        theta = 2 * math.pi * turns * k / len(rows)
+        radius = 0.15 + 0.85 * (value - low) / span
+        add(
+            0.5 + radius * math.cos(theta) * 0.45,
+            0.5 + radius * math.sin(theta) * 0.45,
+            [i],
+            panel=pid,
+            label=coord_labels[i],
+            original_x=coord,
+            original_value=value,
+            order=k,
+        )
+    details["spiral"] = dict(
+        points=len(rows),
+        turns=turns,
+        radius_rule="radius proportional to the normalized value; 0.15–1.0",
+        ordering="ascending X; spiral position is a display coordinate, not a measurement",
+    )
+    return [row[2] for row in rows]
+
+
+def stream_graph(spec, values, numbers, add, used, details, warnings, control):
+    """Akım: merkezlenmiş yığılmış alan; her seri kendi katkısıyla akar."""
+    coords, coord_labels = ordered_axis(values, spec.x, used)
+    group = labels(values[spec.group])
+    measure = numbers(spec.y)
+    cells = defaultdict(list)
+    for i in range(used):
+        if measure[i] is None:
+            continue
+        cells[coords[i], group[i]].append(i)
+    if not cells:
+        raise ProjectError("Akım grafiği için sonlu ölçüm yok.")
+    order = sorted({coord for coord, _ in cells})
+    series_order = list(dict.fromkeys(series for _, series in cells))
+    if len(order) < 2 or len(series_order) < 2:
+        raise ProjectError("Akım grafiği en az2 zaman noktası ve2 seri ister.")
+    if len(order) > 400:
+        raise ProjectError("Akım grafiği en fazla400 zaman noktası.")
+    amounts = {}
+    for (coord, series), members in cells.items():
+        amounts[coord, series] = math.fsum(measure[i] for i in members)
+    totals = {
+        coord: math.fsum(amounts.get((coord, s), 0.0) for s in series_order)
+        for coord in order
+    }
+    index_of = {coord: k for k, coord in enumerate(order)}
+    pid = new_panel(details, "Akım", spec.x, spec.y)
+    for coord in order:
+        cursor = 0.0
+        for series in series_order:
+            value = amounts.get((coord, series), 0.0)
+            bottom = cursor - totals[coord] / 2
+            members = cells.get((coord, series), [])
+            if members:
+                add(
+                    coord,
+                    bottom + value,
+                    members,
+                    panel=pid,
+                    label=coord_labels[index_of[coord]],
+                    group=series,
+                    bottom=bottom,
+                    top=bottom + value,
+                    value=value,
+                )
+            cursor += value
+    details["stream"] = dict(
+        series_order=series_order,
+        points=len(order),
+        baseline="centered: each X stack is centered on zero; no negative values implied",
+        semantics="series totals per X; the band thickness is that series' own value",
+    )
+    return sorted({i for members in cells.values() for i in members})
+
+
+def dot_shape(spec, values, numbers, add, used, details, warnings, control):
+    """Nokta ve şekil: konum, işaret şekli ve boyut ayrı kodlamalar."""
+    xs = numbers(spec.x)
+    ys = numbers(spec.y)
+    sizes = numbers(spec.size) if spec.size else None
+    if sizes is not None and any(v is None or v < 0 for v in sizes):
+        raise ProjectError("Nokta ve şekil boyutu eksik/negatif olamaz.")
+    group = labels(values[spec.group]) if spec.group else [""] * used
+    eligible = [
+        i
+        for i in range(used)
+        if xs[i] is not None
+        and ys[i] is not None
+        and (sizes is None or sizes[i] is not None)
+    ]
+    if not eligible:
+        raise ProjectError("Nokta ve şekil için sonlu gözlem yok.")
+    if len(eligible) > spec.point_limit:
+        take = spec.point_limit
+        eligible = [eligible[i * len(eligible) // take] for i in range(take)]
+    peak = max((sizes[i] for i in eligible), default=0) or 1
+    pid = new_panel(details, "Nokta ve şekil", spec.x, spec.y)
+    for i in eligible:
+        extras = dict(group=group[i], shape=group[i], panel=pid)
+        if sizes is not None:
+            extras.update(size_value=sizes[i], marker_area=120 * (sizes[i] / peak))
+        add(xs[i], ys[i], [i], **extras)
+    details["dot_shape"] = dict(
+        shapes=list(dict.fromkeys(group[i] for i in eligible)),
+        size_column=spec.size,
+        maximum=peak,
+        formula="s=120*v/max" if sizes is not None else "fixed marker size",
+        encoding="position=x/y; marker shape=category; marker area=size measurement",
+    )
+    return eligible
+
+
+def parallel_sets(spec, values, numbers, add, used, details, warnings, control):
+    """Paralel setler: kategorik eksenler arası akış bantları."""
+    axes = list(spec.columns)
+    if len(axes) < 2:
+        raise ProjectError("Paralel setler en az2 kategorik sütun ister.")
+    axis_labels = []
+    per_axis = []
+    for column in axes:
+        raw = values[column]
+        if any(v is None for v in raw):
+            raise ProjectError("Paralel set ekseni eksik kategoriyi sessizce atmaz.")
+        column_labels = labels(raw)
+        categories = list(dict.fromkeys(column_labels))
+        if len(categories) > 20:
+            raise ProjectError("Paralel set ekseni en fazla20 kategori.")
+        per_axis.append(column_labels)
+        axis_labels.append(
+            dict(column=column, categories=categories, count=len(categories))
+        )
+    pid = new_panel(details, "Paralel setler", "", "")
+    for k in range(len(axes) - 1):
+        buckets = defaultdict(list)
+        for i in range(used):
+            buckets[per_axis[k][i], per_axis[k + 1][i]].append(i)
+        for (a, b), members in sorted(buckets.items()):
+            add(
+                k,
+                0,
+                members,
+                panel=pid,
+                label=a + " → " + b,
+                group=a,
+                source=a,
+                target=b,
+                value=len(members),
+                source_axis=k,
+                target_axis=k + 1,
+            )
+    details["parallel_sets"] = dict(
+        axes=axis_labels,
+        semantics="ribbon width is the number of rows sharing the adjacent category pair",
+    )
+    return range(used)
+
+
+def venn(spec, values, numbers, add, used, details, warnings, control):
+    """Venn: 2 veya3 küme için bölge sayıları."""
+    sets = list(spec.columns)
+    if len(sets) not in (2, 3):
+        raise ProjectError("Venn 2–3 küme üyelik sütunu ister.")
+    flags = []
+    for column in sets:
+        column_flags = []
+        for value in values[column]:
+            if value is None:
+                raise ProjectError("Venn üyelik sütunu eksik olamaz.")
+            if isinstance(value, bool):
+                column_flags.append(1 if value else 0)
+            elif isinstance(value, (int, float)) and value in (0, 1):
+                column_flags.append(int(value))
+            else:
+                raise ProjectError("Venn üyelik sütunu 0/1 veya doğru/yanlış olmalı.")
+        flags.append(column_flags)
+    buckets = defaultdict(list)
+    for i in range(used):
+        buckets[tuple(flag[i] for flag in flags)].append(i)
+    pid = new_panel(details, "Venn", "", "")
+    regions = []
+    included = set()
+    for combo, members in sorted(buckets.items()):
+        if not any(combo):
+            continue
+        included.update(members)
+        label = " ∩ ".join(
+            "Küme " + str(index + 1) for index, bit in enumerate(combo) if bit
+        )
+        point_id = add(
+            len(regions),
+            len(members),
+            members,
+            panel=pid,
+            label=label,
+            value=len(members),
+            membership=list(combo),
+        )
+        regions.append(
+            dict(
+                count=len(members),
+                membership=list(combo),
+                point_id=point_id,
+                label=label,
+            )
+        )
+    if not regions:
+        raise ProjectError("Venn için hiçbir küme üyeliği bulunamadı.")
+    details["venn"] = dict(
+        sets=sets,
+        regions=regions,
+        semantics="membership flags per row; a row in no set is excluded",
+        excluded_rows=sum(
+            len(members) for combo, members in buckets.items() if not any(combo)
+        ),
+    )
+    return sorted(included)
+
+
+def graph_edges(spec, values, numbers, used):
+    """Ortak kenar listesi: kaynak/hedef düğüm ve ağırlık."""
+    sources = labels(values[spec.x])
+    targets = labels(values[spec.target])
+    weights = numbers(spec.y) if spec.y else None
+    if weights is not None and any(v is None or v < 0 for v in weights):
+        raise ProjectError("Ark/akor ağırlığı eksik veya negatif olamaz.")
+    edges = defaultdict(list)
+    for i in range(used):
+        edges[sources[i], targets[i]].append(i)
+    nodes = list(dict.fromkeys(sources + targets))
+    if len(nodes) > 40:
+        raise ProjectError("Ark/akor en fazla40 düğüm ister.")
+    if len(edges) > 200:
+        raise ProjectError("Ark/akor en fazla200 kenar ister.")
+    if not edges:
+        raise ProjectError("Ark/akor için kenar bulunamadı.")
+    return nodes, edges, weights
+
+
+def arc_diagram(spec, values, numbers, add, used, details, warnings, control):
+    """Ark diyagramı: düğümler bir çizgi üzerinde, kenarlar yay olarak."""
+    nodes, edges, weights = graph_edges(spec, values, numbers, used)
+    positions = {node: index for index, node in enumerate(nodes)}
+    pid = new_panel(details, "Ark", spec.x, spec.target)
+    for (source, target), members in sorted(edges.items()):
+        value = (
+            math.fsum(weights[i] for i in members)
+            if weights is not None
+            else len(members)
+        )
+        add(
+            (positions[source] + positions[target]) / 2,
+            0,
+            members,
+            panel=pid,
+            label=source + " → " + target,
+            source=source,
+            target=target,
+            value=value,
+            source_pos=positions[source],
+            target_pos=positions[target],
+        )
+    details["arc"] = dict(
+        nodes=nodes,
+        node_count=len(nodes),
+        edges=len(edges),
+        positions=positions,
+        semantics="node order follows first appearance; edge weight is the aggregated magnitude",
+    )
+    return range(used)
+
+
+def chord_diagram(spec, values, numbers, add, used, details, warnings, control):
+    """Akor diyagramı: düğümler çemberde, kenarlar şerit olarak."""
+    nodes, edges, weights = graph_edges(spec, values, numbers, used)
+    incident = defaultdict(float)
+    edge_values = {}
+    for (source, target), members in sorted(edges.items()):
+        value = (
+            math.fsum(weights[i] for i in members)
+            if weights is not None
+            else len(members)
+        )
+        edge_values[source, target] = value
+        incident[source] += value
+        incident[target] += value
+    total = math.fsum(incident.values())
+    if total <= 0:
+        raise ProjectError("Akor diyagramı pozitif kenar toplamı ister.")
+    angles, cursor = {}, 0.0
+    for node in nodes:
+        span = 360 * incident[node] / total
+        angles[node] = (cursor, cursor + span)
+        cursor += span
+    pid = new_panel(details, "Akor", spec.x, spec.target)
+    for (source, target), members in sorted(edges.items()):
+        value = edge_values[source, target]
+        add(
+            (angles[source][0] + angles[target][0]) / 2,
+            0,
+            members,
+            panel=pid,
+            label=source + " → " + target,
+            source=source,
+            target=target,
+            value=value,
+            source_angles=angles[source],
+            target_angles=angles[target],
+        )
+    details["chord"] = dict(
+        nodes=nodes,
+        edges=len(edges),
+        angles={k: list(v) for k, v in angles.items()},
+        incident=dict(incident),
+        total=total,
+        semantics="arc length is proportional to the incident weight; ribbons are the edges",
+    )
+    return range(used)
+
+
+def advanced(spec, values, numbers, add, used, details, warnings, control):
+    """Faz H ilişki, zaman, hiyerarşi ve ağ grafiklerini hesaplar."""
+    kind = spec.kind
+    if kind in ("candlestick", "ohlc", "kama"):
+        included = price_candles(
+            spec, values, numbers, add, used, details, warnings, control
+        )
+    elif kind == "joint":
+        included = joint_plot(
+            spec, values, numbers, add, used, details, warnings, control
+        )
+    elif kind == "gantt":
+        included = gantt_chart(
+            spec, values, numbers, add, used, details, warnings, control
+        )
+    elif kind == "spiral":
+        included = spiral_chart(
+            spec, values, numbers, add, used, details, warnings, control
+        )
+    elif kind == "stream":
+        included = stream_graph(
+            spec, values, numbers, add, used, details, warnings, control
+        )
+    elif kind == "dot-shape":
+        included = dot_shape(
+            spec, values, numbers, add, used, details, warnings, control
+        )
+    elif kind == "parallel-sets":
+        included = parallel_sets(
+            spec, values, numbers, add, used, details, warnings, control
+        )
+    elif kind == "venn":
+        included = venn(spec, values, numbers, add, used, details, warnings, control)
+    elif kind == "arc":
+        included = arc_diagram(
+            spec, values, numbers, add, used, details, warnings, control
+        )
+    elif kind == "chord":
+        included = chord_diagram(
+            spec, values, numbers, add, used, details, warnings, control
+        )
+    else:
+        raise ProjectError("Desteklenmeyen Faz H grafiği: " + kind)
+    details["included_indices"] = sorted(included)
+    return included
+
+
+def new_panel(details, title, xcol, ycol, **extra):
+    index = len(details["panels"])
+    details["panels"].append(
+        dict(index=index, title=title, xcol=xcol, ycol=ycol, **extra)
+    )
+    return index

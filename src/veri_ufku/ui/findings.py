@@ -9,7 +9,7 @@ the dataset.
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from veri_ufku.storage import finding_store as storage
-from veri_ufku.storage.project_model import ProjectError
+from veri_ufku.storage.project_model import ProjectError, decode, encode, uid
 
 
 class FindingsController(QObject):
@@ -109,6 +109,70 @@ class FindingsController(QObject):
                 version=self._current_version(),
             )
             storage.append(draft, finding)
+            self._error = ""
+            self.projects.changed.emit()
+            self.projects.save()
+            self.changed.emit()
+            return True
+        except (ProjectError, ValueError, TypeError, KeyError) as error:
+            self._error = str(error)
+            self.changed.emit()
+            return False
+
+    @Slot(result=bool)
+    def addMissingImpact(self):
+        """Turn the "if I delete the missing rows" preview into a durable finding.
+
+        The preview is read-only: nothing is deleted here. The computed impact
+        becomes a recorded result and a finding bound to the current data version.
+        """
+        try:
+            self._require_project()
+            impact = dict(self.data.missingImpact or {})
+            if not impact.get("dataset_version"):
+                raise ProjectError("Önce «silersem etki» önizlemesini hesaplatın.")
+            dataset = self.data.dataset()
+            if not dataset or impact["dataset_version"] != dataset["version_id"]:
+                raise ProjectError("Etki önizlemesi eski veri sürümüne ait; yenileyin.")
+            names = {
+                column["id"]: column["name"]
+                for column in dataset["import_metadata"]["columns"]
+            }
+            column = names.get(impact.get("column_id"), "")
+            missing_n = int(impact.get("missing_n", 0))
+            total_n = int(impact.get("total_n", 0))
+            ratio = float(impact.get("lost_ratio", 0.0))
+            remaining = int(impact.get("remaining_n", total_n - missing_n))
+            self.projects.draft["results"].append(
+                dict(
+                    id="result:" + uid(),
+                    dataset_version_ids=[dataset["version_id"]],
+                    seed=None,
+                    capability_id="dataset.missing_impact",
+                    quality=decode(
+                        encode(
+                            dict(
+                                columns=dataset["import_metadata"]["columns"],
+                                row_count=total_n,
+                                missing_impact=impact,
+                            )
+                        )
+                    ),
+                )
+            )
+            finding = storage.create(
+                self.projects.draft,
+                "incele",
+                f"«{column}» sütunundaki eksik satırlar silinirse ne kaybolur?",
+                "Eksik satır silme etki önizlemesi (salt okunur; veri değiştirilmedi)",
+                interpretation=(
+                    f"{missing_n} / {total_n} satır (%{ratio * 100:.2f}) kaybolur; "
+                    f"kalan {remaining}."
+                ),
+                decision="Karar Hazırla aşamasında verilir.",
+                version=dataset["version_id"],
+            )
+            storage.append(self.projects.draft, finding)
             self._error = ""
             self.projects.changed.emit()
             self.projects.save()

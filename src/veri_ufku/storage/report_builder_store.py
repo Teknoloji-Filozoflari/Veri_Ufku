@@ -6,12 +6,23 @@ import os
 from pathlib import Path
 
 from veri_ufku.exports.report_contracts import LIMITATIONS, RECORD_KINDS, recipe, redact
+from veri_ufku.exports.report_preflight import build as build_preflight
 from veri_ufku.importers.delimited import Control
 from veri_ufku.modeling.validation import digest
 from veri_ufku.storage.project_model import ProjectError, encode, uid
 from veri_ufku.storage.project_model import digest as byte_digest
 from veri_ufku.storage.project_store import file_hash
 from veri_ufku.storage.validation_store import prior_uses, transaction
+
+EXPORT_NAMES = (
+    "report.md",
+    "report.html",
+    "report.pdf",
+    "report.docx",
+    "report-interactive.html",
+    "report-slides.html",
+    "report-package.zip",
+)
 
 
 def file_hash_bytes(raw):
@@ -163,6 +174,15 @@ def request_for(store, state, parameters):
         for c in d.get("import_metadata", {}).get("columns", [])
         if c["id"] in spec["masked_columns"]
     ]
+    # The notebook travels whole: a report without every recorded finding is
+    # refused instead of quietly dropping one.
+    carried = set(findings)
+    missing = [f["id"] for f in state.get("findings") or [] if f["id"] not in carried]
+    if missing:
+        raise ProjectError(
+            "Rapor bulgu defterindeki kayıtların tamamını taşımalı; eksik bulgu: "
+            + ", ".join(missing)
+        )
     if any(r["fingerprint"]["size"] > 64 * 1024**2 for r in sources.values()):
         raise ProjectError("Rapor snapshot64MiB sınırı; daha dar dataset seçin.")
     safe_spec, redactions = redact(spec, masked_names)
@@ -172,7 +192,7 @@ def request_for(store, state, parameters):
         raise ProjectError(
             "Tarifte secret/path/sensitive alan var. Önce Önizleme maskesi ile temizlenmiş tarifi kullanın."
         )
-    return dict(
+    request = dict(
         spec=spec,
         sources=sources,
         records=selected,
@@ -214,6 +234,46 @@ def request_for(store, state, parameters):
         },
         experiment_capture=capture(spec),
     )
+    # The four pre-report checks are computed from the recorded project state
+    # and travel with the request so every renderer shows the same warnings.
+    request["preflight"] = build_preflight(
+        state, spec, request, refresh=recorded_refresh(state, spec)
+    )
+    return request
+
+
+def recorded_refresh(state, spec):
+    """Refresh witness of a report built from the same recipe, if any."""
+    from veri_ufku.storage import report_schedule_store
+
+    schedules = report_schedule_store.for_spec(state, spec)
+    if not schedules:
+        return None
+    return dict(max(schedules, key=lambda p: p["last_refreshed_at"] or ""))
+
+
+def refresh_report(store, state, ident, workspace, control=None):
+    """Regenerate a recorded report from its own recipe and publish the copy."""
+    control = control or Control()
+    record = next(
+        (r for r in state["results"] if r["id"] == ident and "scientific_report" in r),
+        None,
+    )
+    if record is None:
+        raise ProjectError("Yenilenecek kayıtlı rapor bulunamadı.")
+    spec = record["scientific_report"]["spec"]
+    request = request_for(store, state, spec)
+    from veri_ufku.exports.report_builder import calculate
+
+    value = calculate(request, spec, workspace, control)
+    new_state = publish(store, state, value, control)
+    published = next(
+        r
+        for r in new_state["results"]
+        if "scientific_report" in r
+        and r["scientific_report"].get("review_hash") == value["review_hash"]
+    )
+    return dict(state=new_state, record_id=published["id"], value=value)
 
 
 def artifact(store, uri):
@@ -393,13 +453,7 @@ def export_file(store, state, ident, name, destination, review_hash, control=Non
     for a in current["artifacts"].values():
         if file_hash(Path(a["path"])) != a["fingerprint"]:
             raise ProjectError("Rapor referans artifact değişmiş.")
-    if name not in value["file_refs"] or name not in (
-        "report.md",
-        "report.html",
-        "report.pdf",
-        "report.docx",
-        "report-package.zip",
-    ):
+    if name not in value["file_refs"] or name not in EXPORT_NAMES:
         raise ProjectError("Rapor formatı desteklenmiyor.")
     if Path(destination).suffix.lower() != Path(name).suffix:
         raise ProjectError("Çıktı uzantısı seçilen formatla aynı olmalı.")

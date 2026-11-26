@@ -16,7 +16,7 @@ from PySide6.QtQuick import QQuickImageProvider
 from veri_ufku.charts.contracts import COMPOSITION_KINDS, MULTIVARIATE_KINDS, ChartSpec
 from veri_ufku.charts.engine import suggest
 from veri_ufku.charts.worker import process_entry
-from veri_ufku.jobs.admission import start_controller
+from veri_ufku.jobs.admission import close_process, start_controller
 from veri_ufku.storage.chart_store import publish
 from veri_ufku.storage.project_model import ProjectError, uid
 from veri_ufku.ui.projects import project_error_text
@@ -386,15 +386,7 @@ class ChartController(QObject):
 
     def release(self, keep=False):
         if self.process:
-            if self.process.pid is not None:
-                self.process.join(0.1)
-                if self.process.is_alive():
-                    self.process.terminate()
-                    self.process.join(0.2)
-                if self.process.is_alive():
-                    self.process.kill()
-                    self.process.join()
-                self.process.close()
+            close_process(self.process)
             self.process = None
         if self.connection:
             self.connection.close()

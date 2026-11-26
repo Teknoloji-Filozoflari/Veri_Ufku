@@ -12,7 +12,7 @@ import pytest
 from scipy import stats
 from test_dataset import column, prepare
 
-from veri_ufku.charts.contracts import DISTRIBUTION_KINDS, ChartSpec
+from veri_ufku.charts.contracts import DISTRIBUTION_KINDS, PHASE_H_KINDS, ChartSpec
 from veri_ufku.charts.engine import calculate, select
 from veri_ufku.charts.export import export
 from veri_ufku.charts.plot import render
@@ -22,7 +22,14 @@ from veri_ufku.storage.project_model import ProjectError
 from veri_ufku.storage.project_store import ProjectStore
 
 
-@pytest.mark.parametrize("kind", DISTRIBUTION_KINDS + ("histogram", "box"))
+@pytest.mark.parametrize(
+    "kind",
+    [
+        kind
+        for kind in DISTRIBUTION_KINDS + ("histogram", "box")
+        if kind not in PHASE_H_KINDS
+    ],
+)
 def test_every_distribution_render_export_membership_and_reopen(tmp_path, kind):
     frame = pl.DataFrame(
         {

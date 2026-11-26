@@ -51,6 +51,27 @@ ColumnLayout {
     readonly property bool canExport: {
         return !reportBuilder.busy && root.reviewed && !!(reportBuilder.saved && reportBuilder.saved.length)
     }
+    readonly property bool hasSaved: {
+        return !!(reportBuilder.saved && reportBuilder.saved.length)
+    }
+
+    function latestReportId() {
+        if (!reportBuilder.saved || !reportBuilder.saved.length)
+            return ""
+        return reportBuilder.saved[reportBuilder.saved.length - 1].id
+    }
+    function scheduleSelected() {
+        let ident = root.latestReportId()
+        if (!ident)
+            return
+        reportBuilder.scheduleReport(ident, frequency.currentValue || "each_open")
+    }
+    function refreshSelected() {
+        let ident = root.latestReportId()
+        if (!ident)
+            return
+        reportBuilder.refreshNow(ident)
+    }
 
     function statusColor(index) {
         if (root.selectedSections[String(index)])
@@ -349,6 +370,13 @@ ColumnLayout {
                 text: reportBuilder.freshnessText || ""
             }
             UiLabel {
+                objectName: "reportPreflightSummary"
+                Layout.fillWidth: true
+                wrapMode: Text.WrapAnywhere
+                font.pixelSize: Theme.small
+                text: reportBuilder.preflightText || ""
+            }
+            UiLabel {
                 objectName: "reportLimitationsNote"
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
@@ -486,17 +514,76 @@ ColumnLayout {
                 objectName: "reportAdvancedModuleNote"
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                color: Theme.muted
+                color: Theme.secondary
                 font.pixelSize: Theme.small
-                text: qsTr("Modül: indir — etkileşimli HTML rapor, sunum (slayt) çıktısı ve zamanlanmış rapor bu kurulumda yok. Kurulu olmayan modülün kutusu soluk görünür; indirme yalnız açık tıklamayla başlar.")
+                text: qsTr("Etkileşimli HTML rapor, sunum (slayt) çıktısı ve zamanlanmış rapor yenileme çekirdekte üretilir; yeni modül kurulumu gerekmez, ağ isteği yapılmaz.")
             }
             UiButton {
-                objectName: "reportAdvancedModuleInstall"
-                text: qsTr("Modül: indir")
+                objectName: "reportExportInteractive"
+                text: qsTr("Etkileşimli HTML dışa aktar")
+                Layout.fillWidth: true
+                enabled: root.canExport
+                onClicked: root.runExport("interactive")
+            }
+            UiButton {
+                objectName: "reportExportSlides"
+                text: qsTr("Sunum (HTML slayt) dışa aktar")
                 quiet: true
                 Layout.fillWidth: true
-                enabled: false
-                Accessible.description: qsTr("Modül sistemi bu kurulumda etkin değil; açık tıklamayla indirme başlatılmaz.")
+                enabled: root.canExport
+                onClicked: root.runExport("slides")
+            }
+            UiLabel {
+                objectName: "reportScheduleTitle"
+                text: qsTr("Zamanlanmış rapor yenileme")
+                font.bold: true
+                Layout.fillWidth: true
+            }
+            UiLabel {
+                objectName: "reportScheduleNote"
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.secondary
+                font.pixelSize: Theme.small
+                text: qsTr("Gerçek zamanlayıcı yok; hiçbir şey otomatik başlamaz. Plan kaydedilir, «Şimdi yenile» dediğinizde rapor yeniden üretilir ve zaman damgası güncellenir.")
+            }
+            UiLabel {
+                objectName: "reportScheduleStatus"
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.muted
+                font.pixelSize: Theme.small
+                text: (reportBuilder.scheduleText || "")
+                      + (reportBuilder.scheduleDue ? qsTr(" · yenilemeye hazır") : "")
+            }
+            UiCombo {
+                id: frequency
+                objectName: "reportScheduleFrequency"
+                Layout.fillWidth: true
+                model: [
+                    { id: "each_open", label: qsTr("Her açılışta") },
+                    { id: "daily", label: qsTr("Günlük") },
+                    { id: "weekly", label: qsTr("Haftalık") }
+                ]
+                textRole: "label"
+                valueRole: "id"
+                accessibleLabel: qsTr("Yenileme sıklığı")
+            }
+            UiButton {
+                objectName: "reportScheduleSave"
+                text: qsTr("Yenileme planını kaydet")
+                Layout.fillWidth: true
+                enabled: root.hasSaved && !reportBuilder.busy && projects.opened
+                onClicked: root.scheduleSelected()
+            }
+            UiButton {
+                objectName: "reportScheduleRefresh"
+                text: qsTr("Şimdi yenile")
+                tone: "violet"
+                primary: true
+                Layout.fillWidth: true
+                enabled: root.hasSaved && !reportBuilder.busy && projects.opened
+                onClicked: root.refreshSelected()
             }
         }
     }

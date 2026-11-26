@@ -48,11 +48,20 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
         structural_rows=0,
     )
     included = set()
-    if spec.kind in ("treemap", "sunburst"):
-        hierarchy(spec, values, numbers, add, used, details, control)
+    if spec.kind in ("treemap", "sunburst", "circle-packing"):
+        if spec.kind == "circle-packing":
+            circle_packing(spec, values, numbers, add, used, details, control)
+        else:
+            hierarchy(spec, values, numbers, add, used, details, control)
         included.update(details.pop("included_indices"))
     elif spec.kind in ("sankey", "alluvial"):
         flow(spec, values, numbers, add, used, details, control)
+        included.update(details.pop("included_indices"))
+    elif spec.kind == "target":
+        target_bullet(spec, values, numbers, add, used, details, warnings)
+        included.update(details.pop("included_indices"))
+    elif spec.kind == "pyramid":
+        pyramid(spec, values, numbers, add, used, details, warnings)
         included.update(details.pop("included_indices"))
     elif spec.kind == "radar":
         arrays = {c: numbers(c) for c in spec.columns}
@@ -194,6 +203,10 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
             "percent-bar",
             "stacked-area",
             "percent-area",
+            "marimekko",
+            "radial-bar",
+            "radial-column",
+            "rose",
         ) and any(measure[i] is not None and measure[i] < 0 for i in eligible):
             raise ProjectError(
                 "Pay/stacked grafik negatif katkı kabul etmez; waterfall/dot seçin."
@@ -364,7 +377,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
                     category_order=order,
                     parts_policy="mutually exclusive X categories; each source row once",
                 )
-            elif spec.kind in ("dot", "lollipop"):
+            elif spec.kind in ("dot", "lollipop", "radial-column", "rose"):
                 if spec.group:
                     raise ProjectError(
                         "Dot/lollipop tek kategori; grup karşılaştırması için facet seçin."
@@ -372,6 +385,15 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
                 for k, c in enumerate(order):
                     add(k, amounts[c, ""], buckets[c, ""], label=c)
                 details["category_order"] = order
+                if spec.kind in ("radial-column", "rose"):
+                    peak = max(amounts.values())
+                    details["radial"] = dict(
+                        radius_rule="radius proportional to value"
+                        if spec.kind == "radial-column"
+                        else "radius proportional to sqrt(value); sector area proportional to value",
+                        maximum=peak,
+                        categories=len(order),
+                    )
             else:
                 denominators = {
                     c: total(amounts.get((c, g), 0) for g in series) for c in order
@@ -439,7 +461,8 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
     control.check()
 
 
-def hierarchy(spec, values, numbers, add, used, details, control):
+def tree(spec, values, numbers, used, control):
+    """Hiyerarşi ağacını doğrular; sonuç çizim düzenine bağlı değildir."""
     nodes = values[spec.x]
     parents = values[spec.parent]
     measure = numbers(spec.y)
@@ -501,7 +524,31 @@ def hierarchy(spec, values, numbers, add, used, details, control):
             visit(n, 0)
     if len(roots) != 1 or sums[roots[0]] <= 0:
         raise ProjectError("Hiyerarşi bir root ve pozitif yaprak toplamı ister.")
-    root = roots[0]
+    return dict(
+        nodes=nodes,
+        parents=parents,
+        indices=indices,
+        children=children,
+        roots=roots,
+        depth=depth,
+        desc=desc,
+        sums=sums,
+        root=roots[0],
+    )
+
+
+def hierarchy(spec, values, numbers, add, used, details, control):
+    t = tree(spec, values, numbers, used, control)
+    nodes, parents, indices = t["nodes"], t["parents"], t["indices"]
+    children, depth, desc, sums, root = (
+        t["children"],
+        t["depth"],
+        t["desc"],
+        t["sums"],
+        t["root"],
+    )
+    numbers(spec.y)
+
     rects = {}
     angles = {}
 
@@ -572,6 +619,222 @@ def hierarchy(spec, values, numbers, add, used, details, control):
             if spec.kind == "treemap"
             else "angular fraction of parent; radial depth rings",
             double_counting="internal source values must be0; descendant sums are display totals, never re-summed",
+        ),
+    )
+
+
+def find_spot(cx, cy, radius, r, placed):
+    """Ebeveyn dairesi içinde çakışmayan bir konum ara; deterministik ızgara."""
+    angles, steps = 36, 12
+    for a in range(angles):
+        theta = 2 * math.pi * a / angles
+        for s in range(steps + 1):
+            d = (radius - r) * s / steps
+            px, py = cx + d * math.cos(theta), cy + d * math.sin(theta)
+            if all(
+                (px - ox) ** 2 + (py - oy) ** 2 >= (r + or_) ** 2 - 1e-12
+                for ox, oy, or_ in placed
+            ):
+                return px, py, r
+    return None
+
+
+def pack_children(cx, cy, radius, shares):
+    """Çocuk daireleri ebeveyn dairesine paketler; ortak faktör alan oranını korur."""
+    for factor in (0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2):
+        items = sorted(
+            ((key, math.sqrt(share) * radius * factor) for key, share in shares),
+            key=lambda item: -item[1],
+        )
+        placed, result = [], {}
+        for key, r in items:
+            spot = find_spot(cx, cy, radius, r, placed)
+            if spot is None:
+                break
+            placed.append(spot)
+            result[key] = spot
+        if len(result) == len(items):
+            return result, factor
+    return {}, None
+
+
+def circle_packing(spec, values, numbers, add, used, details, control):
+    """Daire paketleme: iç içe daireler, çocuk alanı ebeveyn değeriyle orantılı."""
+    t = tree(spec, values, numbers, used, control)
+    nodes, indices, parents = t["nodes"], t["indices"], t["parents"]
+    children, depth, sums, root = t["children"], t["depth"], t["sums"], t["root"]
+    circles = {root: (0.5, 0.5, 0.5)}
+    factors = {}
+    order = sorted(nodes, key=lambda n: depth[n])
+    for n in order:
+        control.check()
+        kids = children.get(n, [])
+        if not kids or sums[n] <= 0:
+            continue
+        cx, cy, radius = circles[n]
+        shares = [(c, sums[c] / sums[n] if sums[n] else 0) for c in kids]
+        packed, factor = pack_children(cx, cy, radius, shares)
+        factors[n] = factor
+        for key, spot in packed.items():
+            circles[key] = spot
+    represented = set(indices.values())
+    for n in nodes:
+        if n not in circles or children.get(n):
+            continue
+        cx, cy, radius = circles[n]
+        members = [indices[n]] + [
+            indices[p] for p in ancestor_chain(n, indices, parents)
+        ]
+        add(
+            cx,
+            cy,
+            members,
+            label=n,
+            value=sums[n],
+            radius=radius,
+            depth=depth[n],
+            percent=100 * sums[n] / sums[root],
+        )
+    for n in nodes:
+        if n not in circles or not children.get(n):
+            continue
+        cx, cy, radius = circles[n]
+        add(
+            cx,
+            cy,
+            [indices[n]],
+            label=n,
+            value=sums[n],
+            radius=radius,
+            depth=depth[n],
+            group="parent",
+            percent=100 * sums[n] / sums[root],
+        )
+    if not represented:
+        raise ProjectError("Daire paketleme için yerleştirilebilir yaprak yok.")
+    details.update(
+        denominator=sums[root],
+        included_indices=list(represented),
+        structural_rows=sum(bool(children[n]) for n in nodes),
+        hierarchy=dict(
+            root=root,
+            zero_nodes=[n for n in nodes if sums[n] == 0],
+            leaf_total=sums[root],
+            node_totals=sums,
+            depth=depth,
+            parent=dict(zip(nodes, parents)),
+            layout="hierarchical circle packing; child area proportional to the leaf amount inside its parent circle",
+            packing_factors={k: v for k, v in factors.items() if v is not None},
+            double_counting="internal source values must be0; descendant sums are display totals, never re-summed",
+        ),
+    )
+
+
+def target_bullet(spec, values, numbers, add, used, details, warnings):
+    """Hedef (bullet) grafiği: gerçekleşen değer ve hedef işareti."""
+    raw = values[spec.x]
+    categories = labels(raw)
+    actual = numbers(spec.y)
+    goal = numbers(spec.target)
+    if any(actual[i] is None or goal[i] is None for i in range(used)):
+        raise ProjectError(
+            "Hedef grafiği eksiksiz gerçekleşme ve hedef değeri ister; sessiz dışlama yok."
+        )
+    if any(actual[i] < 0 or goal[i] < 0 for i in range(used)):
+        raise ProjectError("Hedef grafiği negatif değer kabul etmez.")
+    buckets = defaultdict(list)
+    for i in range(used):
+        buckets[categories[i]].append(i)
+    order = ordered(spec, [categories[i] for i in range(used)])
+    if len(order) > 100:
+        raise ProjectError("Hedef grafiği en fazla100 kategori.")
+    rows = []
+    for k, c in enumerate(order):
+        members = buckets[c]
+        goals = {goal[i] for i in members}
+        if len(goals) != 1:
+            raise ProjectError(
+                "Hedef grafiği kategori başına tek hedef ister; hedef sütunu kategori içinde değişiyor."
+            )
+        target_value = goals.pop()
+        value = (
+            total([actual[i] for i in members])
+            if spec.aggregation == "sum"
+            else len(members)
+        )
+        add(
+            k,
+            value,
+            members,
+            label=c,
+            target=target_value,
+            attainment=(value / target_value if target_value else None),
+            percent=100 * value / target_value if target_value else None,
+        )
+        rows.append((c, value, target_value))
+    actual_total = total([v for _, v, _ in rows])
+    goal_total = total([t for _, _, t in rows])
+    details.update(
+        included_indices=[i for c in order for i in buckets[c]],
+        denominator=goal_total,
+        target=dict(
+            rows=rows,
+            actual_total=actual_total,
+            goal_total=goal_total,
+            attainment=actual_total / goal_total if goal_total else None,
+            unit="category",
+            semantics="actual bar length versus explicit target marker; no imputation",
+        ),
+    )
+
+
+def pyramid(spec, values, numbers, add, used, details, warnings):
+    """Nüfus piramidi: yaş bandı × iki seri, aynalı yatay sütunlar."""
+    raw = values[spec.x]
+    categories = labels(raw)
+    series = labels(values[spec.group])
+    measure = numbers(spec.y)
+    eligible = [
+        i
+        for i in range(used)
+        if measure[i] is not None
+        and not (raw[i] is None and spec.missing_category == "exclude")
+    ]
+    if not eligible:
+        raise ProjectError("Nüfus piramidi için uygun ölçüm yok.")
+    if any(measure[i] < 0 for i in eligible):
+        raise ProjectError("Nüfus piramidi negatif sayım kabul etmez.")
+    order = ordered(spec, [categories[i] for i in eligible])
+    series_order = list(dict.fromkeys(series[i] for i in eligible))
+    if len(series_order) != 2:
+        raise ProjectError("Nüfus piramidi tam iki seri ister (kadın/erkek).")
+    if len(order) > 60:
+        raise ProjectError("Nüfus piramidi en fazla60 yaş bandı.")
+    buckets = defaultdict(list)
+    for i in eligible:
+        buckets[categories[i], series[i]].append(i)
+    rows = []
+    for k, c in enumerate(order):
+        for j, g in enumerate(series_order):
+            members = buckets.get((c, g), [])
+            value = (
+                total([measure[i] for i in members])
+                if spec.aggregation == "sum"
+                else len(members)
+            )
+            add(k, value, members, label=c, group=g, side=j)
+            rows.append((c, g, value))
+    side_totals = {g: total([v for _, s, v in rows if s == g]) for g in series_order}
+    details.update(
+        included_indices=[i for i in eligible],
+        denominator=total(side_totals.values()),
+        pyramid=dict(
+            series_order=series_order,
+            side_totals=side_totals,
+            bands=len(order),
+            left_series=series_order[0],
+            right_series=series_order[1],
+            semantics="mirrored horizontal bars; each side uses its own series total, not a shared denominator",
         ),
     )
 
@@ -693,7 +956,7 @@ def flow(spec, values, numbers, add, used, details, control):
 
 def preflight(spec, used, control):
     """Reject exact node/step explosions before materializing selected data."""
-    if spec.kind in ("treemap", "sunburst") and used > 200:
+    if spec.kind in ("treemap", "sunburst", "circle-packing") and used > 200:
         raise ProjectError(
             "Hiyerarşi önkontrolü: en fazla200 kaynak node; açık filtre seçin."
         )

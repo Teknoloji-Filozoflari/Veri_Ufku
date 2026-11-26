@@ -111,6 +111,8 @@ class AnalysisSpec:
     reml: bool = True
     max_iterations: int = 1000
     missing_policy: str = "reject"
+    repeated_measures: str = "unsure"
+    bootstrap: bool = False
 
     resampling_unit: str = "observation"
     dependence: str = "independent"
@@ -222,6 +224,22 @@ class AnalysisSpec:
         for name in ("independent", "measurement_confirmed", "assumptions_confirmed"):
             if type(getattr(self, name)) is not bool:
                 raise ProjectError("Ölçüm/bağımsızlık onayı geçersiz.")
+        if self.repeated_measures not in ("no", "yes", "unsure"):
+            raise ProjectError(
+                "Bağımlılık sorusu (aynı kayıtlar tekrar ölçülmüş mü) "
+                "yanıtlanmalı: no/yes/unsure."
+            )
+        if type(self.bootstrap) is not bool:
+            raise ProjectError("Önyükleme seçimi boolean olmalı.")
+        if self.bootstrap and (
+            type(self.resamples) is not int
+            or not 200 <= self.resamples <= 10000
+            or type(self.seed) is not int
+            or not 0 <= self.seed < 2**32
+        ):
+            raise ProjectError(
+                "Önyükleme için tekrar200–10000 ve seed 0–2³²−1 aralığında olmalı."
+            )
         if not self.independent or not self.measurement_confirmed:
             raise ProjectError(
                 "Ölçüm/kategori rolünü ve bağımsız gözlem birimlerini onaylayın."

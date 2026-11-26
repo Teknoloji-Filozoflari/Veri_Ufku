@@ -20,7 +20,7 @@ def test_qml_apply_undo_redo_reopen_stale_history(tmp_path, monkeypatch):
         window.setProperty("prepareTool", 0)
         spin(app, lambda: window.property("hazirlaOpen"))
         spin(app, lambda: window.findChild(QObject, "operationKind") is not None)
-        chip = window.findChild(QObject, "prepareCatalogChip_1")
+        chip = window.findChild(QObject, "prepareCatalogChip_3")
         if chip is not None:
             chip.clicked.emit()
             app.processEvents()

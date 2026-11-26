@@ -381,7 +381,16 @@ for adapter in ("ods", "sqlite", "ipc", "ipc_stream"):
         evidence_refs=("docs/evidence/PHASE11.md",),
     )
 
-for kind in ("histogram", "box", "bar", "line", "scatter", "correlation", "missing"):
+for kind in (
+    "histogram",
+    "box",
+    "bar",
+    "line",
+    "step",
+    "scatter",
+    "correlation",
+    "missing",
+):
     CAPABILITIES["chart." + kind] = Capability(
         "chart." + kind,
         ExecutionKind.CPU,

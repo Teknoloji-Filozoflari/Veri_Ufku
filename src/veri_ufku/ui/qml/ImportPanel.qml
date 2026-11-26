@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
-import "FocusScroll.js" as FocusScroll
 
 ColumnLayout {
     id: panel
@@ -60,6 +59,14 @@ ColumnLayout {
     UiLabel { text: imports.errorText; visible: text.length > 0; color: Theme.error; Layout.fillWidth: true; wrapMode: Text.Wrap }
     UiLabel { objectName: "importStatus"; visible: text.length > 0; text: imports.statusText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
     UiLabel { visible: text.length > 0; text: imports.previewWarnings; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.warning }
+    UiLabel {
+        objectName: "importPersonalDataWarning"
+        visible: imports.personalDataWarning.length > 0
+        text: imports.personalDataWarning
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        color: Theme.warning
+    }
     UiButton { objectName: "cancelImportButton"; visible: imports.busy; text: qsTr("İptal"); onClicked: imports.cancel() }
     UiButton { objectName: "importAdvancedButton"; text: panel.showAdvanced ? qsTr("Gelişmiş · ayrıntılar açık") : qsTr("Gelişmiş"); checked: panel.showAdvanced; tone: "violet"; onClicked: panel.detailsOpen = !panel.detailsOpen }
     ColumnLayout {
@@ -103,23 +110,6 @@ ColumnLayout {
         UiButton { objectName: "previewCsvButton"; text: qsTr("Önizlemeyi güncelle"); enabled: !imports.busy && imports.sourcePath.length > 0; onClicked: imports.refreshPreview() }
         UiLabel { text: imports.message; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
 
-        UiLabel { text: qsTr("Sütun türleri"); wrapMode: Text.Wrap; visible: imports.columns.length > 0; font.bold: true; Layout.fillWidth: true }
-        ListView {
-            Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(contentHeight, 180 * Theme.scale)
-            clip: true
-            model: imports.columns
-            ScrollBar.vertical: ScrollBar {}
-            delegate: RowLayout {
-                id: columnDelegate
-                required property var modelData
-                required property int index
-                width: ListView.view.width
-                UiLabel { Layout.minimumWidth: 0; text: modelData.name + " · öneri: " + modelData.suggestion; Layout.fillWidth: true; elide: Text.ElideRight }
-                UiCombo { accessibleLabel: qsTr("Sütun türleri"); objectName: "importType_" + modelData.name; Accessible.name: "Sütun türü: " + modelData.name; Layout.maximumWidth: panel.width / 2; model: imports.formatId === "csv" || imports.formatId === "tsv" ? ["text", "int64", "float64", "decimal", "date", "datetime", "boolean"] : ["auto", "text", "int64", "float64", "decimal", "date", "datetime", "boolean"]; currentIndex: model.indexOf(modelData.type); enabled: !imports.busy && ["postgresql", "mysql", "mariadb", "duckdb", "http", "s3", "parquet", "ipc", "ipc_stream", "parquet_dataset", "arrow_dataset", "avro", "orc", "hdf5", "spss", "stata", "sas", "netcdf", "zarr", "hdf5_array"].indexOf(imports.formatId) < 0; onActivated: { FocusScroll.retainPickerFocus(this); imports.setType(columnDelegate.index, currentText) } }
-            }
-        }
-        UiButton { text: qsTr("Sütun türlerini sıfırla"); enabled: !imports.busy; onClicked: imports.resetTypes(); Layout.fillWidth: true }
     }
     HorizontalHeaderView { visible: imports.columns.length > 0; id: header; Layout.fillWidth: true; syncView: table; clip: true; activeFocusOnTab: false; keyNavigationEnabled: false }
     TableView {

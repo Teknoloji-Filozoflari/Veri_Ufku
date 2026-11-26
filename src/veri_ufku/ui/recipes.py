@@ -11,7 +11,7 @@ from PySide6.QtCore import Property, Signal, Slot
 
 from veri_ufku.domain.json import raw_json
 from veri_ufku.importers.delimited import Control
-from veri_ufku.jobs.admission import start_controller
+from veri_ufku.jobs.admission import close_process, start_controller
 from veri_ufku.modeling.lifecycle_worker import publish_file
 from veri_ufku.operations.recipe_worker import process_entry
 from veri_ufku.operations.recipes import export, publish, read
@@ -363,11 +363,7 @@ class RecipeController(PreparationController):
             valid = self.binding == self.current_binding()
             if kind == "result" and valid and not self.cancel_event.is_set():
                 # Preserve completed temporary artifacts until apply or the next dry-run.
-                self.process.join(0.2)
-                if self.process.is_alive():
-                    self.process.terminate()
-                    self.process.join(0.2)
-                self.process.close()
+                close_process(self.process)
                 self.process = None
                 self.connection.close()
                 self.connection = None

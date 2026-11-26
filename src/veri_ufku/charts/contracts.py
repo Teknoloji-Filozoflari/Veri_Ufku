@@ -6,7 +6,14 @@ from dataclasses import asdict, dataclass, field
 from veri_ufku.analytics.contracts import ViewSpec
 from veri_ufku.storage.project_model import ProjectError, entity_id
 
-GEO_KINDS = ("map-point", "map-choropleth", "map-density", "map-raster")
+GEO_KINDS = (
+    "map-point",
+    "map-choropleth",
+    "map-density",
+    "map-raster",
+    "map-connection",
+    "map-flow",
+)
 
 ARRAY_KINDS = ("array-heatmap", "array-profile")
 DISTRIBUTION_KINDS = (
@@ -21,6 +28,8 @@ DISTRIBUTION_KINDS = (
     "error-bar",
     "ci-band",
     "missing-pattern",
+    "stem-leaf",
+    "dot-matrix",
 )
 MULTIVARIATE_KINDS = (
     "pair",
@@ -32,6 +41,18 @@ MULTIVARIATE_KINDS = (
     "parallel",
     "facets",
     "conditional",
+    "joint",
+    "candlestick",
+    "ohlc",
+    "kama",
+    "gantt",
+    "spiral",
+    "stream",
+    "dot-shape",
+    "parallel-sets",
+    "venn",
+    "arc",
+    "chord",
 )
 
 COMPOSITION_KINDS = (
@@ -52,6 +73,13 @@ COMPOSITION_KINDS = (
     "pie",
     "donut",
     "radar",
+    "marimekko",
+    "target",
+    "circle-packing",
+    "pyramid",
+    "radial-column",
+    "radial-bar",
+    "rose",
 )
 
 COMPOSITION_SCHEMAS = {
@@ -72,11 +100,47 @@ COMPOSITION_SCHEMAS = {
     "pie": "X at most6 categories + Y nonnegative additive amount; included mutually exclusive parts; positive total",
     "donut": "X at most6 categories + Y nonnegative additive amount; included mutually exclusive parts; positive total",
     "radar": "advanced opt-in;3–6 numeric columns; per-column minmax normalization; optional group mean",
+    "marimekko": "X category + group series + Y nonnegative additive value; column width proportional to per-X total; segment share of the column width",
+    "target": "X category + Y actual nonnegative value + target column nonnegative; bullet bar length is the actual value, marker is the target",
+    "circle-packing": "X unique node ID string + parent nullable node ID + Y leaf amount; internal amount must be zero; child circle area proportional to the leaf amount inside its parent circle",
+    "pyramid": "X age band category + group series + Y nonnegative additive value; mirrored horizontal bars; one series per side",
+    "radial-column": "X category + Y nonnegative value; equal angular width; radius proportional to the value",
+    "radial-bar": "X category + group series + Y nonnegative value; one concentric ring per series; radius proportional to the value",
+    "rose": "X category + Y nonnegative value; equal angular width; sector area proportional to the value (radius proportional to its square root)",
 }
 
 WEIGHT_KINDS = ("histogram", "box", "violin", "kde", "ecdf")
 
-KINDS = ("histogram", "box", "bar", "line", "scatter", "correlation", "missing")
+KINDS = ("histogram", "box", "bar", "line", "scatter", "correlation", "missing", "step")
+
+# Faz H'te eklenen türler; kendi test dosyasında (tests/test_charts_phase_h.py)
+# kapsamlı sözleşme/render/üyelik sınamalarıyla yaşar.
+PHASE_H_KINDS = (
+    "step",
+    "stem-leaf",
+    "dot-matrix",
+    "marimekko",
+    "target",
+    "circle-packing",
+    "pyramid",
+    "radial-column",
+    "radial-bar",
+    "rose",
+    "joint",
+    "candlestick",
+    "ohlc",
+    "kama",
+    "gantt",
+    "spiral",
+    "stream",
+    "dot-shape",
+    "parallel-sets",
+    "venn",
+    "arc",
+    "chord",
+    "map-connection",
+    "map-flow",
+)
 
 
 @dataclass(frozen=True)
@@ -199,6 +263,20 @@ class ChartSpec:
                 raise ProjectError("Harita CRS/ölçüm/classification seçimi geçersiz.")
             if not self.geometry and (not self.x or not self.y):
                 raise ProjectError("Harita geometri veya x/y koordinatları ister.")
+            if self.kind in ("map-connection", "map-flow"):
+                if self.geometry:
+                    raise ProjectError(
+                        "Bağlantı/akış haritası polygon geometri istemez; x/y kaynak koordinatı ve hedef koordinat sütunları ister."
+                    )
+                expected = 2 if self.kind == "map-connection" else 3
+                if len(self.columns) != expected:
+                    raise ProjectError(
+                        "Bağlantı haritası 2 hedef koordinat sütunu (hedef x/y), akış haritası 3 sütun (+büyüklük) ister."
+                    )
+                if self.geo_measure:
+                    raise ProjectError(
+                        "Bağlantı/akış haritası ayrı ölçüm alanı istemez; büyüklük sütununu seçin."
+                    )
             if self.kind in ("map-choropleth", "map-raster") and not self.geo_measure:
                 raise ProjectError("Harita ölçüm alanı seçin.")
             if self.kind == "map-choropleth" and (
@@ -252,9 +330,12 @@ class ChartSpec:
                 raise ProjectError("Grafik bilinmeyen ColumnId içeriyor.")
         if len(self.columns) > 20 or len(set(self.columns)) != len(self.columns):
             raise ProjectError("En fazla20 farklı sütun seçin.")
-        if self.kind in ("histogram", "box", "bar", "line", "scatter") and not self.x:
+        if (
+            self.kind in ("histogram", "box", "bar", "line", "scatter", "step")
+            and not self.x
+        ):
             raise ProjectError("Grafik için X sütunu seçin.")
-        if self.kind in ("line", "scatter") and not self.y:
+        if self.kind in ("line", "scatter", "step") and not self.y:
             raise ProjectError("Grafik için Y ölçüm sütunu seçin.")
         if self.kind in ("correlation", "missing") and not self.columns:
             raise ProjectError("Grafik sütunlarını açıkça seçin.")
@@ -276,6 +357,12 @@ class ChartSpec:
             )
         if self.kind == "missing-pattern" and not self.columns:
             raise ProjectError("Eksiklik deseni sütunlarını seçin.")
+        if self.kind == "stem-leaf" and self.group:
+            raise ProjectError(
+                "Dalga-yaprak grup/seri desteklemiyor; açık filtre seçin."
+            )
+        if self.kind == "dot-matrix" and not self.group:
+            raise ProjectError("Nokta matrisi kategori (grup) sütunu ister.")
         if self.facet and self.kind not in DISTRIBUTION_KINDS + MULTIVARIATE_KINDS + (
             "histogram",
             "box",
@@ -292,10 +379,39 @@ class ChartSpec:
                     raise ProjectError(
                         "Panel önkontrolü: 2–6 sütun seçin; pair en fazla36 panel."
                     )
+            elif self.kind in ("candlestick", "ohlc", "kama"):
+                if len(self.columns) != 4:
+                    raise ProjectError(
+                        "Mum/OHLC/kama dört sayısal sütun ister: açılış, yüksek, düşük, kapanış."
+                    )
+            elif self.kind == "gantt":
+                if len(self.columns) != 2:
+                    raise ProjectError(
+                        "Gantt başlangıç ve bitiş sütunu ister (2 sütun)."
+                    )
+                if not self.x:
+                    raise ProjectError("Gantt görev etiketi için X sütunu seçin.")
+            elif self.kind == "parallel-sets":
+                if not 2 <= len(self.columns) <= 6:
+                    raise ProjectError("Paralel setler 2–6 kategorik sütun ister.")
+            elif self.kind == "venn":
+                if not 2 <= len(self.columns) <= 3:
+                    raise ProjectError("Venn 2–3 küme üyelik sütunu ister.")
+            elif self.kind in ("arc", "chord"):
+                if not self.x or not self.target:
+                    raise ProjectError(
+                        "Ark/akor kaynak ve hedef düğüm sütunu ister (X ve target)."
+                    )
             elif not self.x or not self.y:
                 raise ProjectError("İlişki grafiği X ve Y ölçümü ister.")
             if self.kind == "bubble" and not self.size:
                 raise ProjectError("Bubble boyut ölçümü seçin.")
+            if self.kind == "dot-shape" and self.size and not self.group:
+                raise ProjectError(
+                    "Nokta ve şekil boyut ölçümü için şekil kodlayan grup sütunu seçin."
+                )
+            if self.kind == "stream" and not self.group:
+                raise ProjectError("Akım grafiği seri/grup sütunu ister.")
             if (
                 self.kind in ("grouped-heatmap", "clustered-heatmap", "conditional")
                 and not self.group
@@ -345,6 +461,9 @@ class ChartSpec:
                 "stacked-area",
                 "percent-area",
                 "radar",
+                "marimekko",
+                "radial-bar",
+                "pyramid",
             ):
                 raise ProjectError(
                     "Bu input şeması grup/seri desteklemiyor; açık filtre seçin."
@@ -356,7 +475,14 @@ class ChartSpec:
                 if self.kind == "funnel"
                 else "sum"
                 if self.kind
-                in ("treemap", "sunburst", "sankey", "alluvial", "waterfall")
+                in (
+                    "treemap",
+                    "sunburst",
+                    "sankey",
+                    "alluvial",
+                    "waterfall",
+                    "circle-packing",
+                )
                 else None
             )
             if required_aggregation and self.aggregation != required_aggregation:
@@ -379,13 +505,22 @@ class ChartSpec:
                 )
             if (
                 self.kind
-                in ("stacked-bar", "percent-bar", "stacked-area", "percent-area")
+                in (
+                    "stacked-bar",
+                    "percent-bar",
+                    "stacked-area",
+                    "percent-area",
+                    "marimekko",
+                    "radial-bar",
+                    "pyramid",
+                )
                 and not self.group
             ):
                 raise ProjectError("Stacked grafik seri/grup sütunu ister.")
             for kinds, name in (
-                (("treemap", "sunburst"), "parent"),
+                (("treemap", "sunburst", "circle-packing"), "parent"),
                 (("sankey", "alluvial"), "target"),
+                (("target",), "target"),
                 (("waterfall",), "waterfall_role"),
             ):
                 if self.kind in kinds and not getattr(self, name):

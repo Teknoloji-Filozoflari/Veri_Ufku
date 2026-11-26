@@ -121,7 +121,9 @@ def test_actual_qt_drop_routes_one_local_tsv_and_rejects_multiple(
     try:
         window.setProperty("selectedSection", 1)
         spin(app, lambda: window.property("veriEmpty"))
-        assert visible_item(window.contentItem(), "dataEmptyBrowseSource") is not None
+        # UX-V2 mockup sadeliği: «Gözat» düğmesi gizlidir; nesne adı korunur.
+        assert window.findChild(QObject, "dataEmptyBrowseSource") is not None
+        assert visible_item(window.contentItem(), "dataEmptyBrowseSource") is None
         assert visible_item(window.contentItem(), "csvDropArea") is None
         imports.choose(QUrl.fromLocalFile(str(source)).toString())
         spin(app, lambda: imports.snapshot is not None and not imports.busy)
@@ -352,10 +354,14 @@ def test_basic_import_project_route_advanced_settings_and_success(
             ),
         )
         assert visible_item(window.contentItem(), "chooseCsvButton") is not None
-        assert visible_item(window.contentItem(), "dataEmptyBrowseSource") is not None
+        # UX-V2 mockup sadeliği: «Gözat» düğmesi gizlidir; nesne adı korunur.
+        assert window.findChild(QObject, "dataEmptyBrowseSource") is not None
+        assert visible_item(window.contentItem(), "dataEmptyBrowseSource") is None
         assert visible_item(window.contentItem(), "csvDropArea") is None
-        import_btn = visible_item(window.contentItem(), "importCsvButton")
-        assert import_btn is not None and not import_btn.isEnabled()
+        # «İçe aktar» düğmesi kaynak önizlenene kadar gizlidir (UX-V2 boş durum).
+        import_btn = window.findChild(QObject, "importCsvButton")
+        assert import_btn is not None
+        assert visible_item(window.contentItem(), "importCsvButton") is None
         imports.choose(str(source))
         spin(app, lambda: not imports.busy)
         assert imports.valid and not imports.ready

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from veri_ufku.jobs.admission import start_controller
+from veri_ufku.jobs.admission import close_process, start_controller
 from veri_ufku.modeling.plans import create_plan, pending_plans, plan_key, plan_steps
 from veri_ufku.operations.contracts import activate, active_datasets, build, move
 from veri_ufku.operations.worker import process_entry
@@ -82,6 +82,12 @@ class OperationsController(QObject):
         self.timer.start()
         projects.changed.connect(self.project_changed)
         data.changed.connect(self.changed)
+
+    def module_data_home(self) -> Path:
+        """Where installed modules live (application data home)."""
+        from veri_ufku.config import AppPaths
+
+        return AppPaths.discover().data
 
     busy = Property(
         bool,
@@ -825,6 +831,7 @@ class OperationsController(QObject):
                 format_metadata=copy.deepcopy(
                     d["import_metadata"]["settings"].get("format_metadata", {})
                 ),
+                module_data_home=str(self.module_data_home()),
             )
             if (
                 kind in ("join", "append", "geo_join")
@@ -945,14 +952,7 @@ class OperationsController(QObject):
 
     def release(self):
         if self.process:
-            self.process.join(timeout=0.1)
-            if self.process.is_alive():
-                self.process.terminate()
-                self.process.join(timeout=0.2)
-            if self.process.is_alive():
-                self.process.kill()
-                self.process.join()
-            self.process.close()
+            close_process(self.process)
             self.process = None
         if self.connection:
             self.connection.close()

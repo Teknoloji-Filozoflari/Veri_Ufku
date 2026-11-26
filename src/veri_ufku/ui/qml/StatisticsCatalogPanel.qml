@@ -111,7 +111,15 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.secondary
-        text: qsTr("Dağılım özeti önkontrol özetlerinden okunur. Shapiro-Wilk / resmi normalite testi bu sürümde desteklenmiyor. QQ/histogram için Görselleştir veya İncele kullanın; p uydurulmaz.")
+        text: qsTr("Dağılım özeti önkontrolde hesaplanır: çarpıklık/basıklık ve Shapiro–Wilk normallik testi. Shapiro–Wilk yalnız destekleyici kanıttır; tek başına yöntem kararı verdirmez ve p değeri uydurulmaz. 'Ortalama mı, medyan mı?' önerisi çarpıklık hesabından üretilir. QQ/histogram için Görselleştir veya İncele kullanın.")
+    }
+    UiLabel {
+        objectName: "statisticsBlock4Note"
+        visible: root.selectedBlock === 4
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        color: Theme.secondary
+        text: qsTr("Etki büyüklüğü çekirdek analizle birlikte üretilir: ortalama farkı + güven aralığı, Cohen d/Hedges g, eta-kare/omega-kare, Cramér V ve risk farkı, korelasyon katsayısı + CI. Önyükleme (bootstrap) alt yolu aynı paneldedir: 'Önyükleme güven aralığı' seçilirse etki için percentile aralık hesaplanır; analitik aralık da kayıtlı kalır.")
     }
     UiLabel {
         objectName: "statisticsBlock6Note"
@@ -119,7 +127,7 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.secondary
-        text: qsTr("Regresyon çıkarımı İstatistik → Modeller aracındadır (examineTool=7). Tahmin amaçlı modelleme Model bölümündedir.")
+        text: qsTr("Regresyon (çıkarım) İstatistik → Modeller aracındadır (examineTool=7): katsayı, güven aralığı ve tanı çıkarımı orada yapılır. Tahmin amaçlı modelleme (performans, CV) Model bölümündedir.")
     }
     UiButton {
         objectName: "statisticsOpenModels"
@@ -135,7 +143,19 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.secondary
-        text: qsTr("Bootstrap / permutation bu core analizde yok. Sağlamlık ve yeniden örnekleme İstatistik → Yeniden örnekleme aracındadır.")
+        text: qsTr("Sağlamlık: yeniden örnekleme aracında bootstrap/BCa, permutation, robust özet, duyarlılık senaryoları ve Holm/Bonferroni/BH düzeltmeleri gerçek çalışır. Deneme kaydı: kaydedilen her analiz proje kaydında deneme sayısı ve çoklu test uyarısı olarak saklanır; proje yeniden açıldığında okunur.")
+    }
+    UiLabel {
+        objectName: "statisticsTrialLog"
+        visible: root.selectedBlock === 7 && (statistics.trialLog.trial_count || 0) > 0
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        color: Theme.warning
+        text: qsTr("Kayıtlı deneme sayısı: ") + (statistics.trialLog.trial_count || 0)
+              + qsTr(" · hipotez testi: ") + (statistics.trialLog.hypothesis_test_count || 0)
+              + ((statistics.trialLog.multiple_test_warning || "").length > 0
+                  ? "\n" + statistics.trialLog.multiple_test_warning
+                  : "")
     }
     UiButton {
         objectName: "statisticsOpenResampling"
@@ -150,8 +170,31 @@ ColumnLayout {
         visible: root.selectedBlock === 8
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        color: Theme.warning
-        text: qsTr("İleri istatistik (Bayes çıkarımı, nedensel analiz, sağkalım) bu sürümde desteklenmiyor (Faz40+). Sonuç uydurulmaz.")
+        color: Theme.secondary
+        text: qsTr("İleri istatistik Modül altındadır: Bayes, nedensel ve sağkalım yolları kuruludur ve gerçek çalışır; sonuç uydurulmaz. Bu bloktaki araçlar aşağıdan açılır.")
+    }
+    Flow {
+        visible: root.selectedBlock === 8
+        Layout.fillWidth: true
+        spacing: Theme.sm
+        UiButton {
+            objectName: "statisticsOpenBayes"
+            text: qsTr("Bayes aracını aç")
+            tone: "violet"
+            onClicked: window.examineTool = 4
+        }
+        UiButton {
+            objectName: "statisticsOpenCausal"
+            text: qsTr("Nedensel aracını aç")
+            tone: "violet"
+            onClicked: window.examineTool = 3
+        }
+        UiButton {
+            objectName: "statisticsOpenSurvival"
+            text: qsTr("Sağkalım aracını aç")
+            tone: "violet"
+            onClicked: window.examineTool = 2
+        }
     }
 
     StatisticsPanel {

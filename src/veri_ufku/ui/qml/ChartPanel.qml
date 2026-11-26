@@ -14,7 +14,7 @@ ColumnLayout {
     property bool liveArmed: false
     property int purposeIndex: purpose.currentIndex
     readonly property string kindName: panel.kindValues[kind.currentIndex] || ""
-    property var kindValues: ["histogram","box","bar","line","scatter","correlation","missing","array-heatmap","array-profile","violin","kde","ecdf","rug","strip","swarm","qq","pp","error-bar","ci-band","missing-pattern","pair","hexbin","density-2d","bubble","grouped-heatmap","clustered-heatmap","parallel","facets","conditional","stacked-bar","percent-bar","stacked-area","percent-area","dot","lollipop","waterfall","pareto","treemap","sunburst","sankey","alluvial","funnel","calendar","pie","donut","radar","map-point","map-choropleth","map-density","map-raster"]
+    property var kindValues: ["histogram","box","bar","line","scatter","correlation","missing","array-heatmap","array-profile","step","violin","kde","ecdf","rug","strip","swarm","qq","pp","error-bar","ci-band","missing-pattern","stem-leaf","dot-matrix","pair","hexbin","density-2d","bubble","grouped-heatmap","clustered-heatmap","parallel","facets","conditional","joint","candlestick","ohlc","kama","gantt","spiral","stream","dot-shape","parallel-sets","venn","arc","chord","stacked-bar","percent-bar","stacked-area","percent-area","dot","lollipop","waterfall","pareto","treemap","sunburst","sankey","alluvial","funnel","calendar","pie","donut","radar","marimekko","target","circle-packing","pyramid","radial-column","radial-bar","rose","map-point","map-choropleth","map-density","map-raster","map-connection","map-flow"]
     signal helpRequested(var origin, string context)
     spacing: Theme.md
     onLiveEnabledChanged: if (!liveEnabled) liveTimer.stop()
@@ -28,21 +28,32 @@ ColumnLayout {
             panel.liveArmed = true
     }
 
-    readonly property bool needsX: {
-        let name = kindName
-        let multiple = ["correlation","missing","array-heatmap","missing-pattern","pair","grouped-heatmap","clustered-heatmap","parallel","radar"].indexOf(name) >= 0
-        return !multiple && kind.currentIndex !== 19
+    readonly property var distributionKinds: ["violin","kde","ecdf","rug","strip","swarm","qq","pp","error-bar","ci-band","missing-pattern","stem-leaf","dot-matrix"]
+    readonly property var multivariateKinds: ["pair","hexbin","density-2d","bubble","grouped-heatmap","clustered-heatmap","parallel","facets","conditional","joint","candlestick","ohlc","kama","gantt","spiral","stream","dot-shape","parallel-sets","venn","arc","chord"]
+    readonly property var compositionKinds: ["stacked-bar","percent-bar","stacked-area","percent-area","dot","lollipop","waterfall","pareto","treemap","sunburst","sankey","alluvial","funnel","calendar","pie","donut","radar","marimekko","target","circle-packing","pyramid","radial-column","radial-bar","rose"]
+    readonly property var geoKinds: ["map-point","map-choropleth","map-density","map-raster","map-connection","map-flow"]
+    readonly property var noXKinds: ["correlation","missing","array-heatmap","missing-pattern","pair","grouped-heatmap","clustered-heatmap","parallel","radar","candlestick","ohlc","kama","parallel-sets","venn"]
+    readonly property var columnKinds: ["correlation","missing","array-heatmap","missing-pattern","pair","grouped-heatmap","clustered-heatmap","parallel","radar","candlestick","ohlc","kama","gantt","parallel-sets","venn"]
+    readonly property var groupKinds: ["histogram","box","bar","line","scatter","step","violin","kde","ecdf","rug","strip","swarm","qq","pp","error-bar","ci-band","dot-matrix","pair","bubble","grouped-heatmap","clustered-heatmap","parallel","facets","conditional","joint","stream","dot-shape","stacked-bar","percent-bar","stacked-area","percent-area","radar","marimekko","radial-bar","pyramid"]
+    readonly property string family: {
+        let name = panel.kindName
+        if (panel.distributionKinds.indexOf(name) >= 0) return "distribution"
+        if (panel.multivariateKinds.indexOf(name) >= 0) return "multivariate"
+        if (panel.compositionKinds.indexOf(name) >= 0) return "composition"
+        if (panel.geoKinds.indexOf(name) >= 0) return "geo"
+        return "core"
     }
+    readonly property bool needsX: panel.noXKinds.indexOf(panel.kindName) < 0
     readonly property bool needsY: {
-        let name = kindName
-        return ["line","scatter","array-profile","error-bar","ci-band","hexbin","density-2d","bubble","facets","conditional"].indexOf(name) >= 0
-            || (kind.currentIndex >= 29 && name !== "funnel" && name !== "radar" && name !== "pie" && name !== "donut" && name !== "percent-bar" && name !== "stacked-bar")
-            || (name === "bar" && aggregate.currentIndex !== 0)
+        let name = panel.kindName
+        if (["line","scatter","array-profile","step","error-bar","ci-band","hexbin","density-2d","bubble","facets","conditional","joint","spiral","stream","dot-shape"].indexOf(name) >= 0)
+            return true
+        if (panel.family === "composition")
+            return name !== "funnel" && name !== "radar" && name !== "pie" && name !== "donut" && name !== "percent-bar" && name !== "stacked-bar"
+        return name === "bar" && aggregate.currentIndex !== 0
     }
-    readonly property bool wantsGroup: {
-        let name = kindName
-        return kind.currentIndex <= 4 || (kind.currentIndex >= 9 && kind.currentIndex !== 19 && name.indexOf("array-") !== 0 && name.indexOf("map-") !== 0)
-    }
+    readonly property bool wantsGroup: panel.groupKinds.indexOf(panel.kindName) >= 0
+    readonly property bool usesColumns: panel.columnKinds.indexOf(panel.kindName) >= 0
     readonly property bool wantsFacet: kindName === "facets" || kindName === "conditional"
     readonly property string slotWarning: {
         if (!needsX)
@@ -103,15 +114,18 @@ ColumnLayout {
     function create() {
         liveTimer.stop()
         let name = kindValues[kind.currentIndex]
-        let multiple = ["correlation","missing","array-heatmap","missing-pattern","pair","grouped-heatmap","clustered-heatmap","parallel","radar"].indexOf(name) >= 0
-        let needsYLocal = ["line","scatter","array-profile","error-bar","ci-band","hexbin","density-2d","bubble","facets","conditional"].indexOf(name) >= 0 || kind.currentIndex >= 29 && name !== "funnel" && name !== "radar" || name === "bar" && aggregate.currentIndex !== 0
+        // Kompozisyon ve harita türlerinde Y ölçümü gizli yuvadan da gönderilir;
+        // gizli slot yalnız görsel bir kolaylık, sözleşme değişmez.
+        let needsYLocal = panel.needsY
+            || (panel.family === "composition" && name !== "funnel" && name !== "radar")
+            || panel.family === "geo"
         let spec = {
             kind: name,
-            x: multiple ? "" : key(x),
+            x: panel.needsX ? key(x) : "",
             y: needsYLocal ? key(y) : "",
-            group: (!multiple || kind.currentIndex >= 20) && name.indexOf("array-") !== 0 && group.currentIndex > 0 ? group.currentValue : "",
+            group: panel.wantsGroup && group.currentIndex > 0 ? group.currentValue : "",
             facet: "",
-            columns: multiple ? selected : [],
+            columns: panel.usesColumns ? selected : [],
             title: title.text, xlabel: xlabel.text, ylabel: ylabel.text, xunit: xunit.text, yunit: yunit.text,
             legend: legend.checked, bins: bins.value, top_n: topn.value,
             aggregation: ["count","sum","mean","median","min","max","reject"][aggregate.currentIndex],
@@ -125,13 +139,13 @@ ColumnLayout {
         }
         if (name === "error-bar" || name === "ci-band") spec.aggregation = "mean"
         Object.assign(spec, distribution.values())
-        if (kind.currentIndex >= 20 && kind.currentIndex < 29) Object.assign(spec, multivariate.values())
-        if (kind.currentIndex >= 29 && kind.currentIndex < 46) {
+        if (panel.family === "multivariate") Object.assign(spec, multivariate.values())
+        if (panel.family === "composition") {
             Object.assign(spec, composition.values())
             spec.weight = ""; spec.weight_type = "none"; spec.size = ""; spec.xscale = "linear"; spec.yscale = "linear"
             spec.category_order = composition.order()
         }
-        if (kind.currentIndex >= 46) {
+        if (panel.family === "geo") {
             Object.assign(spec, geo.values())
             spec.group = ""; spec.facet = ""; spec.weight = ""; spec.weight_type = "none"; spec.size = ""
             spec.xscale = "linear"; spec.yscale = "linear"
@@ -139,7 +153,7 @@ ColumnLayout {
         }
         if (panel.wantsFacet && facet.currentIndex > 0)
             spec.facet = facet.currentValue
-        else if (!panel.wantsFacet && kind.currentIndex >= 29)
+        else if (!panel.wantsFacet)
             spec.facet = ""
         charts.create(JSON.stringify(spec))
     }
@@ -345,19 +359,24 @@ ColumnLayout {
             accessibleLabel: qsTr("Grafik türü")
             id: kind
             objectName: "chartKind"
-            model: ["Histogram — dağılım","Kutu — medyan ve yayılım","Sütun — kategori karşılaştırması","Çizgi — sıralı zaman/ölçüm","Dağılım — iki ölçüm","Korelasyon ısı haritası","Eksik oranı","Array 2D ısı haritası · iki eksen + ölçüm","Array profil çizgisi","Violin — yoğunluk","KDE — yoğunluk","ECDF — birikimli olasılık","Rug — tekil değerler","Strip — kategoride gözlemler","Swarm — limitli çakışma yerleşimi","QQ — normal referans","PP — normal referans","Hata çubuğu — SD / SE / CI","Noktasal CI bandı","Eksiklik desenleri","Pair / scatter matrix","Hexbin — CPU sayım","2D yoğunluk — hücre histogramı","Bubble — boyut kodlama","Gruplu heatmap","Kümelenmiş heatmap","Parallel coordinates — sayısal","Facet / small multiples","Koşullu ilişki / pooled","Stacked bar","100% stacked bar","Stacked area","100% stacked area","Dot — kategori karşılaştırması","Lollipop","Waterfall — başlangıç/değişim/bitiş","Pareto","Treemap — yaprak toplamı","Sunburst — hiyerarşi","Sankey — dengeli akış","Alluvial — aşamalı akış","Funnel — kişi/olay","Takvim heatmap","Pie — en fazla6 kategori","Donut — en fazla6 kategori","Radar — gelişmiş/normalize","Nokta haritası · offline","Choropleth · sayım/oran","Yoğunluk haritası · grid","GeoTIFF raster kesit"]
+            model: ["Histogram — dağılım","Kutu — medyan ve yayılım","Sütun — kategori karşılaştırması","Çizgi — sıralı zaman/ölçüm","Dağılım — iki ölçüm","Korelasyon ısı haritası","Eksik oranı","Array 2D ısı haritası · iki eksen + ölçüm","Array profil çizgisi","Çizelge (basamaklı) — adım değişimi","Violin — yoğunluk","KDE — yoğunluk","ECDF — birikimli olasılık","Rug — tekil değerler","Strip — kategoride gözlemler","Swarm — limitli çakışma yerleşimi","QQ — normal referans","PP — normal referans","Hata çubuğu — SD / SE / CI","Noktasal CI bandı","Eksiklik desenleri","Dalga-yaprak — gövde ve yaprak","Nokta matrisi — kategori satırları","Pair / scatter matrix","Hexbin — CPU sayım","2D yoğunluk — hücre histogramı","Bubble — boyut kodlama","Gruplu heatmap","Kümelenmiş heatmap","Parallel coordinates — sayısal","Facet / small multiples","Koşullu ilişki / pooled","Joint plot — saçılım ve kenar dağılımları","Mum — açılış/yüksek/düşük/kapalış","OHLC — çubuk gövdesiz okuma","Kama (mum) — boş gövde + fitil","Gantt — görev başlangıç/bitiş","Sarmal çizim — sıralı seri","Akım — merkezlenmiş yığılmış alan","Nokta ve şekil — çoklu kodlama","Paralel setler — kategorik akış","Venn — küme örtüşmesi","Ark diyagramı — düğüm ve yay","Akor diyagramı — çember ve şerit","Stacked bar","100% stacked bar","Stacked area","100% stacked area","Dot — kategori karşılaştırması","Lollipop","Waterfall — başlangıç/değişim/bitiş","Pareto","Treemap — yaprak toplamı","Sunburst — hiyerarşi","Sankey — dengeli akış","Alluvial — aşamalı akış","Funnel — kişi/olay","Takvim heatmap","Pie — en fazla6 kategori","Donut — en fazla6 kategori","Radar — gelişmiş/normalize","Marimekko — değişken genişlikli sütun","Hedef (bullet) — gerçekleşme ve hedef","Daire paketleme — iç içe alan","Nüfus piramidi — aynalı yaş bandı","Radyal sütun — eşit açılı dilim","Radyal çubuk — halka halka seri","Gül (rose) — alan oranlı dilim","Nokta haritası · offline","Choropleth · sayım/oran","Yoğunluk haritası · grid","GeoTIFF raster kesit","Bağlantı haritası · offline","Akış haritası · offline"]
             Layout.fillWidth: true
             onCurrentIndexChanged: panel.helpContext = "chart." + panel.kindValues[currentIndex].replace("_", "-")
             onActivated: { panel.armLive(); charts.invalidate(); panel.scheduleCreate() }
         }
         UiLabel {
-            text: kind.currentIndex === 7 ? qsTr("Sırayla iki boyut koordinatı/indeksi, sonra value ölçümünü seçin.") : qsTr("Korelasyon/eksik oranı sütunları (en fazla20)")
-            visible: kind.currentIndex >= 5 && kind.currentIndex <= 7 || kind.currentIndex === 19 || [20, 24, 25, 26, 45].indexOf(kind.currentIndex) >= 0
+            text: panel.kindName === "array-heatmap" ? qsTr("Sırayla iki boyut koordinatı/indeksi, sonra value ölçümünü seçin.")
+                : ["candlestick","ohlc","kama"].indexOf(panel.kindName) >= 0 ? qsTr("Sırayla açılış, yüksek, düşük, kapanış sütunlarını seçin.")
+                : panel.kindName === "gantt" ? qsTr("Sırayla başlangıç ve bitiş sütununu seçin; görev etiketi X'te.")
+                : panel.kindName === "parallel-sets" ? qsTr("Sırayla eksen sütunlarını seçin (2–6).")
+                : panel.kindName === "venn" ? qsTr("Sırayla küme üyelik sütunlarını seçin (2–3).")
+                : qsTr("Korelasyon/eksik oranı sütunları (en fazla20)")
+            visible: panel.usesColumns
             Layout.fillWidth: true
             wrapMode: Text.Wrap
         }
         Repeater {
-            model: kind.currentIndex >= 5 && kind.currentIndex <= 7 || kind.currentIndex === 19 || [20, 24, 25, 26, 45].indexOf(kind.currentIndex) >= 0 ? charts.columns : []
+            model: panel.usesColumns ? charts.columns : []
             UiCheckBox {
                 required property var modelData
                 text: modelData.name + " · " + modelData.type
@@ -379,7 +398,7 @@ ColumnLayout {
                 objectName: "chartAggregation"
                 model: [qsTr("Kayıt sayısı (count)"), qsTr("Toplam (sum)"), qsTr("Ortalama (mean)"), qsTr("Medyan (median)"), qsTr("En küçük"), qsTr("En büyük"), qsTr("Tekrarda dur (reject)")]
                 currentIndex: 6
-                visible: kind.currentIndex === 2 || kind.currentIndex === 3 || kind.currentIndex === 7 || kind.currentIndex === 8 || kind.currentIndex === 24 || kind.currentIndex === 25 || kind.currentIndex >= 29
+                visible: ["bar","line","array-heatmap","array-profile","grouped-heatmap","clustered-heatmap"].indexOf(panel.kindName) >= 0 || panel.family === "composition" || panel.family === "geo"
                 Layout.fillWidth: true
                 onActivated: { charts.invalidate(); panel.scheduleCreate() }
             }
@@ -469,7 +488,7 @@ ColumnLayout {
         }
         GeoChartOptions {
             id: geo
-            visible: kind.currentIndex >= 46
+            visible: panel.family === "geo"
             columns: charts.columns
             chartKind: panel.kindValues[kind.currentIndex]
             Layout.fillWidth: true
@@ -477,14 +496,14 @@ ColumnLayout {
         }
         CompositionOptions {
             id: composition
-            visible: kind.currentIndex >= 29 && kind.currentIndex < 46
+            visible: panel.family === "composition"
             columns: charts.columns
             chartKind: panel.kindValues[kind.currentIndex]
             onEdited: { charts.invalidate(); panel.scheduleCreate() }
         }
         MultivariateOptions {
             id: multivariate
-            visible: kind.currentIndex >= 20 && kind.currentIndex < 29
+            visible: panel.family === "multivariate"
             columns: charts.columns
             selectedCount: panel.selected.length
             chartKind: panel.kindValues[kind.currentIndex]
@@ -492,7 +511,7 @@ ColumnLayout {
         }
         DistributionOptions {
             id: distribution
-            visible: kind.currentIndex < 29
+            visible: panel.family === "core" || panel.family === "distribution" || panel.family === "multivariate"
             columns: charts.columns
             chartKind: panel.kindValues[kind.currentIndex]
             onEdited: { charts.invalidate(); panel.scheduleCreate() }

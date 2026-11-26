@@ -1,6 +1,108 @@
 # Veri_Ufku — aktif görev hafızası
 
-## Şema hizalama Faz A → B → C → D → E (aktif · 2026-11-13)
+## Şema hizalama Faz F → G → H → I → J (tamamlandı · 2026-11-26)
+
+2026-11-26: Açık kullanıcı talimatı ile şema hizalama **Faz F → J** uygulandı; F/G/I elle,
+H ve J paralel çalışmayla yürütüldü. Bekleyen belirsizlikler karara bağlandı: **B-01** "İleri
+seçenek" rozet olarak kalır, ayrı renk tanımlanmaz (ADR082); **B-05** "Dizi ve coğrafya" ayrı
+**Mekânsal** modülüdür (ADR083); **B-07** "çizelge" = basamaklı grafik, "kagi" = kama grafiği
+(ADR084); **B-08** zamanlanmış rapor "bir sonraki açılışta yenile" (ADR085); **B-09** korelasyon
+İncele'de özet, Görselleştir'de keşif (ADR086); **B-10** Word çıktısı DOCX (ADR087); teslim
+biçimi kutu bazında "çekirdekle gelir / indirilebilir" (ADR088); süreç bütçesi eşzamanlı iş
+sayar (ADR089).
+
+**Faz F (modül sistemi):** `src/veri_ufku/modules/` — `ModuleManifest/v1` manifesti (ad · sürüm ·
+çekirdek uyumu · bağımlılıklar · kutular · işlemler · dışa aktarma biçimleri · dosya özetleri),
+`catalog.py` (tek kaynak: şema kutusu ↔ modül ↔ teslim biçimi), `store.py` (kurulu modül indeksi,
+ikinci depo yok), `download.py` (onaylı depo + sürüm etiketi; **ağ yalnız açık tıklamayla**),
+`installer.py` (paket özeti + dosya özeti doğrulama, atomik kurulum, uyumsuz sürüm engeli),
+`runtime.py` (çevrimdışı etkinleştirme). Yüzey: `ui/module_manager.py` +
+`ModuleManagerPanel.qml`. İlk gerçek indirilebilir modül: `modules-src/type_modules/`
+(H-07 · metin dönüşümleri) — kurulu modül **gerçekten yeni veri sürümü üretir**.
+Operasyon yürütmesine `module.*` yolu eklendi (`operations/contracts.py`, `operations/engine.py`).
+
+**Faz G (Hazırla/İncele hizalaması):** Hazırla kataloğu **dokuz şema kutusuna** birebir döndü
+(Ç-08 kapandı; "Diğer" → H-01, "Uygunluk" → H-04 gerekçesiyle). H-07 kutusu kurulu değilse
+soluk görünür ve "Modül: indir" der. Veri kataloğu V-01…V-10 şema kimlikleriyle ve
+çekirdek/modül rozetiyle etiketlendi. **Kişisel veri uyarısı** (`analytics/pii.py`: isim ·
+e-posta · kimlik no) içe aktarma kontrolünde üretilir. İncele'deki "silersem etki" önizlemesi
+**kalıcı bulguya** dönüşür (`ui/findings.py::addMissingImpact`).
+
+**Faz I (İstatistik derinleştirme):** `statistics/normality.py` (Shapiro-Wilk yalnız destekleyici
+kanıt; çarpıklığa göre ortalama/medyan önerisi), `statistics/recommendation.py` (öneri kartı
+tek kaynağı: gerekçe · ihlaller · bağımlılık sorusu "otomatik test edilemez" · seçim kaydı),
+`statistics/bootstrap_ci.py` (İ-04 alt yolu), seyrek büyük tabloda gerçek Monte Carlo p-değeri,
+kalıcı deneme kaydı + çoklu test uyarısı (`storage/experiment_store.py`).
+
+**Faz H (Görselleştir derinleştirme):** **24 yeni grafik türü** çizim motoruna eklendi —
+step (çizelge/basamaklı) · stem-leaf · dot-matrix · marimekko · target · circle-packing ·
+pyramid · radial-column · radial-bar · rose · joint · candlestick · ohlc · kama · gantt ·
+spiral · stream · dot-shape · parallel-sets · venn · arc · chord · map-connection · map-flow.
+Dosyalar: `charts/contracts.py` · `charts/engine.py` · `charts/plot.py` · `charts/composition.py` ·
+`charts/composition_plot.py` · `charts/distribution_plot.py` · `charts/multivariate.py` ·
+`charts/multivariate_plot.py` · `ui/chart_explain.py` ·
+`geo/charts.py` · `domain/capabilities.py` · `learning/taxonomy.py` · QML `ChartPanel.qml` ·
+`CompositionOptions.qml` · `MultivariateOptions.qml` · `VisualizeWorkspace.qml`.
+
+**Faz J (Rapor derin akışı):** `exports/report_preflight.py` (R-03'ün dört maddesi: güncel
+olmayan kayıt/bulgu, eksik açıklama, test verisi kullanım özeti, nedensellik iddiası +
+belirsizlik) · `exports/report_html.py` (tek dosya çevrimdışı etkileşimli HTML: base64 görsel,
+`<nav>`, `<details>`, tablo sıralama/filtre, CSP `default-src 'none'`) · `exports/report_slides.py`
+(HTML slayt: geri/ileri, sayaç, klavye) · `storage/report_schedule_store.py` (ADR085 uyumlu
+yenileme tanığı + `refresh()`). `storage/report_builder_store.py` bulgu %100 kapsam
+zorunluluğu, `request["preflight"]`, `refresh_report()` ve `EXPORT_NAMES` ile
+`report-interactive.html` / `report-slides.html` eklendi. **Tasarım:** zamanlama tanığı ikinci
+depo değil, `state["results"]` içine `capability_id="report.schedule"` kaydıdır (tek kayıt
+sistemi kuralı).
+
+**Bulunan ve düzeltilen ürün kusurları (bu oturum):**
+1. `process.close()` çökmesi (`ValueError: Cannot close a process while it is still running`) —
+   `jobs/admission.py::close_process` yardımcısı eklendi, 12 dosya buna geçirildi.
+2. **Süreç bütçesi iptal hatası** — gözetleyici alt süreç ağacının tamamını `max_processes`
+   (=1) ile karşılaştırıyordu; matplotlib'in `fc-list` alt süreci grafik işini iptal ediyordu.
+   `jobs/supervision.py::poll` artık `roots` / `live_roots` / `pids` ayrımıyla çalışır ve bütçe
+   karşılaştırması canlı kök süreç sayısı üzerinden yapılır (ADR089).
+3. `tests/conftest.py` oturum RAM tavanını yükseltirken ürünün 2 GiB sözleşmesini gizliyordu —
+   `domain/contracts.py::DEFAULT_RAM_BYTES` sabiti eklendi, sözleşme testi sabite bağlandı.
+
+**Doğrulama (Faz F→J):** `tests/test_modules.py` 10 · `tests/test_module_manager_gui.py` 3 ·
+`tests/test_findings_gui.py` 4 · `tests/test_charts_phase_h.py` **65** (3 ardışık koşuda
+kararlı) · `tests/test_statistics_phase_i.py` + `test_statistics_advice.py` **23** ·
+`tests/test_report_phase_j.py` + `test_report_builder.py` + `test_report_builder_gui.py` **16** ·
+`tests/test_compute_budget.py` 9 · `tests/test_compute_budget_gui.py` 2 ·
+`tests/test_preparation_gui.py` + `test_validation_gui.py` + `test_import_gui.py` +
+`test_dataset_gui.py` 23 — hepsi PASS; ruff check/format temiz; `check_docs` · `check_artifacts` ·
+`check_learning` (440 modül · 438 makale) · `check_usability` (1058 adlandırılmış alan) PASS;
+offscreen `veri-ufku --smoke-test` → **GUI_SMOKE PASS**.
+
+**Bu turda düzeltilen ek kusurlar (arayüz yönlendirmesi ve rapor dışa aktarımı):**
+4. `guide` context property'sine bağlı `Connections` yoktu; yol haritası adımları arayüzde bölüm
+   değiştirmiyordu → `Main.qml`'de `guide.navigate(section, tab)` bağlandı (bölümün aracı önce
+   seçilir). **ADR yok; davranış sözleşmesi.**
+5. Rapor dışa aktarımı `share_mode` alanı yüzünden **her zaman** `TypeError` ile başarısızdı
+   (`ReportPanel.qml` alanı gönderiyor, `ReportSpec` kabul etmiyordu) → `ReportSpec.share_mode`
+   eklendi, `ozet` modunda rapora hücre metni yazılmaz (ADR090).
+6. Repro paneli bölüm 6'da hiç yapılandırılmıyordu (`reproExpanded` bulunamıyordu) →
+   `WorkspacePanel`'e açık `construct` özelliği eklendi; görünürlük değişmedi.
+
+**Bu turda düzeltilen erişilebilirlik kusurları (ADR091):**
+7. `FocusScroll.retainPickerFocus` arama kökünü yok edilen delegeden türetiyordu; tür
+   değişiminde klavye odağı kayboluyordu → kök, yaşayan pencerenin içeriğinden alınır.
+8. **Sütun türü ataması erişilemezdi**: per-column tür seçicileri yalnız görünmez eski
+   `ImportPanel` örneğinde kalmıştı (UX V2'de içe aktarma yüzeyi taşındıktan sonra).
+   Şema V-04'ün "tür elle atanır" yarısı hiçbir yüzeyden yapılamıyordu → görünür içe
+   aktarma kartının "Okuma ayarları → Sütun türleri" bölümüne seçici listesi ve
+   "Sütun türlerini sıfırla" düğmesi eklendi; çift liste (ölü panel) kaldırıldı.
+9. `tests/test_usability.py` içindeki 3 hata: bayat makale sayısı sabiti (`>= 414`),
+   görünür-ama-boş tablo senaryosu ve görünür içe aktarma yüzeyindeki seçici senaryosu
+   olarak düzeltildi → **8 passed**.
+
+**Kalan önceden mevcut kırılma:** yok — `tests/test_usability.py` dahil kayıtlı tüm kırılmalar
+kapatıldı.
+Tam suite/wheel/fiziksel/AT/minHW/offline/uzak CI/longheap koşuları çalıştırılmadı; resmî
+kabul ayrıdır. [Kanıt F/G](evidence/SCHEMA_FG.md) · [Kanıt H/I/J](evidence/SCHEMA_HJ.md).
+
+## Şema hizalama Faz A → B → C → D → E (2026-11-13)
 
 2026-11-13: Açık kullanıcı talimatı ile `veri_ufku_sema_gelistirme_promtu.md` v1.0 uygulandı.
 Kapsam **Faz A → B → C → D → E**; F–J başlatılmadı. Kullanıcı kararları: bulgu defteri **alta
@@ -66,6 +168,31 @@ zehirliyor ve sonraki GUI testlerini kırıyordu; (3) üç test beklentisi gerç
 uyuşmuyordu. Üçü de düzeltildi; odaklı Faz D→E koşusu 15/15 PASS.
 Resmî kabul ayrıdır: fiziksel masaüstü, AT, insan kabulü, minimum donanım, offline kurulum,
 uzak CI ve longheap koşuları çalıştırılmadı.
+
+## Test izolasyonu ve bütçe kaskadı (aktif · 2026-11-18)
+
+Faz D → E doğrulamasında, tam test paketini (2424 test) tek oturumda koşmanın mümkün
+olmadığı görüldü: süreç 2 GiB'lık bellek tavanını geçtiği anda **sonraki bütün
+işlemler** reddediliyor ve hata kaskadı oluşuyordu. Ölçüm: alt kümede HEAD 81 failed /
+229 passed; düzeltme sonrası **14 failed / 296 passed**, **sıfır yeni kırılma**, HEAD'de
+düşen 67 test geçti.
+
+Kök neden iki bileşenden oluşuyor ve ikisi de **yalnız test ortamında** yanlış
+tetikleniyor: (1) bellek nöbetçileri işlemin kendi RSS'ini 2 GiB'lık ürün tavanıyla
+karşılaştırıyor, oysa test koşucusu binlerce testin yerel kütüphane tamponunu
+biriktiriyor (tam paketi yüklerken süreç zaten ~3,0 GB'da başlıyor); (2)
+`jobs/admission.py` rezervasyonu süreç içi global tutuluyor ve `max_processes=1`
+olduğu için bitmemiş bir işçi sonraki testlerin işçi başlatmasını engelliyor.
+
+Düzeltme `tests/conftest.py` içindedir ve **ürünün bütçe/kabul sözleşmesine dokunmaz**:
+test oturumunda varsayılan `ram_bytes` yükseltilir (`VU_TEST_RAM_BYTES`, açık bütçe
+veren testler değişmez) ve her testten sonra kalan işçi süreçleri kapatılır.
+[Kanıt](evidence/TEST_ISOLATION.md).
+
+Kalan 14 hata **önceden mevcut** ve Faz D/E ile ilgisi yoktur. Bunlar arasında bir gerçek
+ürün kusuru var: `ui/validation.py:561` → `ui/preparation.py:287` `self.process.close()`
+çağrısını süreç hâlâ çalışırken yapıyor ve `ValueError: Cannot close a process while it
+is still running` üretiyor; bu oturumda düzeltilmedi.
 
 ## UX V2 (aktif — yerel `ux-v2`)
 

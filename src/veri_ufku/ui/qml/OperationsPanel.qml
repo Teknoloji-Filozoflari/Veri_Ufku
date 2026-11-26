@@ -36,33 +36,33 @@ ColumnLayout {
 
     function applyPrepareBlock(block) {
         operations.discardPreview()
+        // Şema sırası: H-01 Eksik veri · H-02 Aykırı değerler · H-03 Sütun temizliği ·
+        // H-04 Kalite düzeltmeleri · H-05 Yeni sütun üret · H-06 Tablo birleştirme ve şekil ·
+        // H-07 Özel veri türleri · H-08 Öğrenilen dönüşümler · H-09 Uygula ve kayıt.
         if (block === 1) {
             kind.currentIndex = 3
-            cleaning.setMethodKind("trim")
+            cleaning.setMethodKind("fill")
         } else if (block === 2) {
             kind.currentIndex = 3
             cleaning.setMethodKind("outlier")
         } else if (block === 3) {
             kind.currentIndex = 3
-            cleaning.setMethodKind("dedup")
+            cleaning.setMethodKind("trim")
         } else if (block === 4) {
-            kind.currentIndex = 4
-            transforms.setMethodKind("computed")
+            kind.currentIndex = 3
+            cleaning.setMethodKind("dedup")
         } else if (block === 5) {
             kind.currentIndex = 4
-            transforms.setMethodKind("join")
+            transforms.setMethodKind("computed")
         } else if (block === 6) {
-            kind.currentIndex = 3
+            kind.currentIndex = 4
+            transforms.setMethodKind("join")
         } else if (block === 7) {
             kind.currentIndex = 3
-            cleaning.setMethodKind("ordered_fill")
         } else if (block === 8) {
             kind.currentIndex = 3
-            cleaning.setMethodKind("fill")
-            cleaning.setFillConstant()
+            cleaning.setMethodKind("ordered_fill")
         } else if (block === 9) {
-            kind.currentIndex = 3
-        } else if (block === 10) {
             kind.currentIndex = 3
             showHistory.checked = true
         }
@@ -108,7 +108,7 @@ ColumnLayout {
     }
     UiLabel {
         objectName: "operationPreviewContract"
-        visible: !root.prepareShell || root.selectedPrepareBlock === 9
+        visible: !root.prepareShell || root.selectedPrepareBlock === 4
         text: expertWorkspace.modelModule.installed === true
             ? "Önizleme sürüm yazmaz. Ayrı Uygula düğmesi yeni veri sürümü ve işlem geçmişi yazar. Geri al önceki sürüme döner; sürüm zinciri silinmez; kaynak dosya korunur. Önizleme önce ve sonraki satır ile sütun sayılarını, etkilenen kayıtları ve yeni eksikleri gösterir. Tüm veriye uygula bu ekrandadır. Model için planla, Model bölümündedir; plan üretilemezse nedeni yazılır."
             : "Önizleme sürüm yazmaz. Ayrı Uygula düğmesi yeni veri sürümü ve işlem geçmişi yazar. Geri al önceki sürüme döner; sürüm zinciri silinmez; kaynak dosya korunur. Önizleme önce ve sonraki satır ile sütun sayılarını, etkilenen kayıtları ve yeni eksikleri gösterir. Tüm veriye uygula bu ekrandadır. Model modülü kurulu değil; model için planla gizlidir. İstatistik bulguları Raporla’dadır."
@@ -162,7 +162,7 @@ ColumnLayout {
             }
         }
     }
-    UiCombo { accessibleLabel: qsTr("Veri kümesi"); id: dataset; Layout.fillWidth: true; model: dataView.datasets; textRole: "label"; valueRole: "id"; currentIndex: dataView.datasets.findIndex(d => d.id === dataView.selectedDataset); enabled: !projects.busy; onActivated: dataView.selectDataset(currentValue); visible: !root.prepareShell || root.selectedPrepareBlock !== 6 }
+    UiCombo { accessibleLabel: qsTr("Veri kümesi"); id: dataset; Layout.fillWidth: true; model: dataView.datasets; textRole: "label"; valueRole: "id"; currentIndex: dataView.datasets.findIndex(d => d.id === dataView.selectedDataset); enabled: !projects.busy; onActivated: dataView.selectDataset(currentValue); visible: !root.prepareShell || root.selectedPrepareBlock !== 7 }
     UiCombo {
         accessibleLabel: "İşlem türü"
         id: kind
@@ -171,7 +171,7 @@ ColumnLayout {
         model: ["Sütunu yeniden adlandır", "Sütunu çıkar", "Görünüm filtrelerini veriye uygula", "Temizlik araçları", "Yeni kolon / tablo dönüşümleri","Mekânsal işlemler"]
         enabled: !operations.busy
         onActivated: operations.discardPreview()
-        visible: !root.prepareShell || root.selectedPrepareBlock === 1 || root.selectedPrepareBlock === 8
+        visible: !root.prepareShell || root.selectedPrepareBlock === 3 || root.selectedPrepareBlock === 1
         Component.onCompleted: {
             if (!root.prepareShell)
                 Qt.callLater(root.applyInspectDraft)
@@ -182,22 +182,22 @@ ColumnLayout {
         enabled: !root.prepareShell
         function onChanged() { root.applyInspectDraft() }
     }
-    UiCombo { accessibleLabel: "İşlem sütunu"; id: column; objectName: "operationColumn"; Layout.fillWidth: true; model: dataView.datasetColumns; textRole: "name"; valueRole: "id"; visible: kind.currentIndex < 2 && (!root.prepareShell || root.selectedPrepareBlock === 1 || root.selectedPrepareBlock === 8); enabled: !operations.busy; onActivated: operations.discardPreview() }
-    UiLabel { text: "Yeni sütun adı"; visible: kind.currentIndex === 0 && (!root.prepareShell || root.selectedPrepareBlock === 1) }
-    UiTextField { id: name; objectName: "operationName"; Layout.fillWidth: true; visible: kind.currentIndex === 0 && (!root.prepareShell || root.selectedPrepareBlock === 1); enabled: !operations.busy; Accessible.name: "Yeni sütun adı"; maximumLength: 200; onTextEdited: operations.discardPreview() }
-    UiLabel { text: "Filtre koşullarını Veri → Veri tablosu ekranında hazırlayın. " + dataView.viewSummary; visible: kind.currentIndex === 2 && (!root.prepareShell || root.selectedPrepareBlock === 8); Layout.fillWidth: true; wrapMode: Text.WordWrap }
-    GeoOperationOptions {id:geo;visible:kind.currentIndex===5 && (!root.prepareShell || root.selectedPrepareBlock === 5);Layout.fillWidth:true;onHelpRequested:function(origin,context){root.helpRequested(origin,context)}}
+    UiCombo { accessibleLabel: "İşlem sütunu"; id: column; objectName: "operationColumn"; Layout.fillWidth: true; model: dataView.datasetColumns; textRole: "name"; valueRole: "id"; visible: kind.currentIndex < 2 && (!root.prepareShell || root.selectedPrepareBlock === 3 || root.selectedPrepareBlock === 1); enabled: !operations.busy; onActivated: operations.discardPreview() }
+    UiLabel { text: "Yeni sütun adı"; visible: kind.currentIndex === 0 && (!root.prepareShell || root.selectedPrepareBlock === 3) }
+    UiTextField { id: name; objectName: "operationName"; Layout.fillWidth: true; visible: kind.currentIndex === 0 && (!root.prepareShell || root.selectedPrepareBlock === 3); enabled: !operations.busy; Accessible.name: "Yeni sütun adı"; maximumLength: 200; onTextEdited: operations.discardPreview() }
+    UiLabel { text: "Filtre koşullarını Veri → Veri tablosu ekranında hazırlayın. " + dataView.viewSummary; visible: kind.currentIndex === 2 && (!root.prepareShell || root.selectedPrepareBlock === 1); Layout.fillWidth: true; wrapMode: Text.WordWrap }
+    GeoOperationOptions {id:geo;visible:kind.currentIndex===5 && (!root.prepareShell || root.selectedPrepareBlock === 6);Layout.fillWidth:true;onHelpRequested:function(origin,context){root.helpRequested(origin,context)}}
     CleaningOptions {
         id: cleaning
         Layout.fillWidth: true
-        visible: kind.currentIndex === 3 && (!root.prepareShell || [1, 2, 3, 7, 8].indexOf(root.selectedPrepareBlock) >= 0)
+        visible: kind.currentIndex === 3 && (!root.prepareShell || [1, 2, 3, 4, 8].indexOf(root.selectedPrepareBlock) >= 0)
         enabled: !operations.busy
         onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
     }
     TransformationOptions {
         id: transforms
         Layout.fillWidth: true
-        visible: kind.currentIndex === 4 && (!root.prepareShell || root.selectedPrepareBlock === 4 || root.selectedPrepareBlock === 5)
+        visible: kind.currentIndex === 4 && (!root.prepareShell || root.selectedPrepareBlock === 5 || root.selectedPrepareBlock === 6)
         enabled: !operations.busy
         onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
     }
@@ -240,11 +240,11 @@ ColumnLayout {
     Flow {
         Layout.fillWidth: true
         spacing: Theme.sm
-        visible: !root.prepareShell || root.selectedPrepareBlock === 10
+        visible: !root.prepareShell || root.selectedPrepareBlock === 9
         UiButton { tone: "violet"; objectName: "operationUndo"; text: "Geri al"; enabled: !projects.busy && !projects.readOnly && dataView.datasets.length > 0; onClicked: operations.historyAction("undo") }
         UiButton { tone: "violet"; objectName: "operationRedo"; text: "Yinele"; enabled: !projects.busy && !projects.readOnly && dataView.datasets.length > 0; onClicked: operations.historyAction("redo") }
         UiButton {
-            visible: root.prepareShell && root.selectedPrepareBlock === 10
+            visible: root.prepareShell && root.selectedPrepareBlock === 9
             tone: "violet"
             objectName: "prepareSaveProject"
             text: qsTr("Projeyi kaydet")
@@ -257,10 +257,10 @@ ColumnLayout {
         id: showHistory
         objectName: "operationShowHistory"
         text: "İşlem geçmişi ve sonuç ayrıntılarını göster"
-        visible: !root.prepareShell || root.selectedPrepareBlock === 10
+        visible: !root.prepareShell || root.selectedPrepareBlock === 9
     }
     ColumnLayout {
-    visible: showHistory.checked && (!root.prepareShell || root.selectedPrepareBlock === 10); Layout.fillWidth: true
+    visible: showHistory.checked && (!root.prepareShell || root.selectedPrepareBlock === 9); Layout.fillWidth: true
     UiLabel { text: "İşlem geçmişi"; font.pixelSize: Theme.heading; font.bold: true }
     UiLabel { text: "Eski adımı değiştirmek için o adımın öncesine dönün, yeni parametrelerle önizleyin. Yeni dal eski sürümleri korur; yineleme zinciri temizlenir. Alt adımlar ve sonuçlar yeniden hesaplanmaz. Kayda dönüş ve geri al/yinele proje taslağını da kaydeder."; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.secondary }
     Repeater {

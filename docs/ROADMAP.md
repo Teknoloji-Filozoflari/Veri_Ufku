@@ -1,6 +1,7 @@
 # Veri_Ufku — kısa yol haritası
 
 2026-10-13 Europe/Istanbul; ana kayıt REQUIREMENTS_MATRIX.md; hafıza PROJECT_STATE.md.
+2026-11-26: şema hizalama Faz F→J açık kullanıcı talimatıyla **teknik olarak tamamlandı**.
 Bu belge yeni faz yetkisi vermez.
 
 ## Şema hizalama (2026-11-13 · şema PDF'i tek doğruluk kaynağı)
@@ -9,14 +10,42 @@ Açık kullanıcı talimatı: `veri_ufku_sema_gelistirme_promtu.md` v1.0. Kapsam
 
 | Faz | Teknik teslim | Resmî / kapsam |
 |---|---|---|
-| A Sözleşme | **Teknik tamamlandı:** `docs/SCHEMA_CONTRACT.md` (61 alt başlık · 53 var/6 eksik/1 yok + çelişkiler), `docs/SCHEMA_MAP.md`, ADR076/077/078; kod değişmedi | sürüyor; resmî kabul ayrı |
+| A Sözleşme | **Teknik tamamlandı:** `docs/SCHEMA_CONTRACT.md` (61 alt başlık · **58 var/3 eksik/0 yok** + çelişkiler), `docs/SCHEMA_MAP.md`, ADR076/077/078; kod değişmedi | sürüyor; resmî kabul ayrı |
 | B Bulgu defteri | **Teknik tamamlandı:** `storage/finding_store.py`, `ui/findings.py`, `FindingDrawer.qml` (alta çekmece), 7 aşama eylemi, "güncel değil" işareti, rapora %100 akış; 12 yeni test | sürüyor; resmî kabul ayrı |
 | C Raporla hizalama | **Teknik tamamlandı:** yedi işlev birincil + kaynak-aşama ikincil; DOCX dışa aktarımı (`exports/docx.py`); 2 yeni GUI test | sürüyor; resmî kabul ayrı |
 | D Model = tahmin | **Teknik tamamlandı:** `ModelCatalogPanel.qml` şemanın on alt başlığı birebir; `ModelWorkspace.qml` yeniden yazıldı; `ValidationProtocol.qml` ayrıştı; `ModelPathsPanel.qml` + `ui/model_paths.py` (M-02); boyut azaltma Model altına taşındı; ADR080/081 | sürüyor; resmî kabul ayrı |
 | E Mod 2 = gerçek plan | **Teknik tamamlandı:** `modeling/plans.py` (`Mod2Plan/v1`), `storage/plan_store.py` (ikinci depo yok), `learned_scope=training_fold` ile eğitim-katı fit; Mod 1/Mod 2 dışlaması; Mod 2 yeni veri sürümü üretmez; ADR079 | sürüyor; resmî kabul ayrı |
-| F–J | **Başlatılmadı** — yalnız açık kullanıcı talimatıyla | B-01, B-05, B-07, B-08, B-09 karar bekliyor |
+| F Modül sistemi | **Teknik tamamlandı:** `modules/` (manifest · katalog · indirme · özet doğrulama · çekirdek uyumu · çevrimdışı etkinleştirme); `ModuleManagerPanel.qml`; ilk gerçek indirilebilir modül `type_modules` (H-07 metin dönüşümleri, gerçek veri sürümü üretir); ADR088 | sürüyor; resmî kabul ayrı |
+| G Hazırla/İncele hizalaması | **Teknik tamamlandı:** katalog dokuz şema kutusuna birebir (Ç-08 kapandı); H-07 soluk + "Modül: indir"; kişisel veri uyarısı (isim · e-posta · kimlik no); "silersem etki" önizlemesi kalıcı bulguya dönüşür | sürüyor; resmî kabul ayrı |
+| H Görselleştir derinleştirme | **Teknik tamamlandı:** **24 yeni grafik türü** (step · stem-leaf · dot-matrix · marimekko · target · circle-packing · pyramid · radial-column · radial-bar · rose · joint · candlestick · ohlc · kama · gantt · spiral · stream · dot-shape · parallel-sets · venn · arc · chord · map-connection · map-flow); `charts/multivariate.py` · `charts/multivariate_plot.py` · `charts/composition.py` · `charts/distribution_plot.py` · `charts/plot.py`; QML `ChartPanel` · `CompositionOptions` · `MultivariateOptions` · `VisualizeWorkspace`; `tests/test_charts_phase_h.py` **65 PASS** | sürüyor; resmî kabul ayrı |
+| I İstatistik derinleştirme | **Teknik tamamlandı:** Shapiro-Wilk (destekleyici) · çarpıklığa göre ortalama/medyan · bootstrap alt yolu · Welch varsayılan öneri kartı + ihlal listesi + bağımlılık sorusu · Monte Carlo/Fisher koşulları · kalıcı deneme kaydı ve çoklu test uyarısı | sürüyor; resmî kabul ayrı |
+| J Bulgu defteri → Rapor | **Teknik tamamlandı:** dört maddelik rapor ön kontrolü (`exports/report_preflight.py`); tek dosya etkileşimli HTML (`exports/report_html.py`); HTML slayt (`exports/report_slides.py`); yenileme tanığı (`storage/report_schedule_store.py`, ADR085); `tests/test_report_phase_j.py` **8 PASS** | sürüyor; resmî kabul ayrı |
 
-[Kanıt A→C](evidence/SCHEMA_ABC.md) · [Kanıt D→E](evidence/SCHEMA_DE.md) · [Sözleşme](SCHEMA_CONTRACT.md) · [Harita](SCHEMA_MAP.md)
+**Karar kapanışları (2026-11-26):** B-01 rozet/renk (ADR082) · B-05 Mekânsal modülü (ADR083) ·
+B-07 çizelge/kama (ADR084) · B-08 "bir sonraki açılışta yenile" (ADR085) · B-09 korelasyon yeri
+(ADR086) · B-10 DOCX (ADR087) · modül teslim biçimi (ADR088) · süreç bütçesi eşzamanlı iş sayar
+(ADR089) · rapor paylaşım biçimi HTML/PDF'de de uygulanır (ADR090) · sütun türü ataması görünür
+yüzeye taşındı (ADR091).
+
+**Bu turda bulunup düzeltilen ürün kusurları:** `process.close()` çökmesi
+(`jobs/admission.py::close_process`) · süreç bütçesinin alt süreç ağacını sayıp grafik işini
+iptal etmesi (`jobs/supervision.py::poll` — kök/live/pids ayrımı) · test oturumunun ürünün 2 GiB
+RAM sözleşmesini gizlemesi (`domain/contracts.py::DEFAULT_RAM_BYTES`) · yol haritası adımlarının
+arayüzü değiştirmemesi (`Main.qml` → `guide.navigate` bağlantısı eksikti) · rapor dışa aktarımının
+`share_mode` nedeniyle her zaman `TypeError` vermesi (ADR090) · repro panelinin bölüm 6'da hiç
+yapılandırılmaması (`WorkspacePanel.construct`) · seçici odak kaybı ve erişilemeyen sütun türü
+ataması (`FocusScroll.retainPickerFocus` + görünür içe aktarma yüzeyi, ADR091) · test ortamının
+bayat makale sayısı sabiti (`tests/test_usability.py`).
+
+## Test izolasyonu (2026-11-18 · tam paketi tek oturumda koşabilirlik)
+
+| Konu | Teknik teslim | Resmî / kapsam |
+|---|---|---|
+| Bellek/süreç bütçesi kaskadı | **Teknik tamamlandı:** `tests/conftest.py` — test oturumunda varsayılan RAM bütçesi yükseltilir ve her testten sonra kalan işçi süreçleri kapatılır; **ürün bütçe sözleşmesi değişmedi**. Alt küme 81 failed/229 passed (HEAD) → **14 failed/296 passed**, sıfır yeni kırılma | sürüyor; resmî kabul ayrı |
+
+[Kanıt](evidence/TEST_ISOLATION.md)
+
+[Kanıt A→C](evidence/SCHEMA_ABC.md) · [Kanıt D→E](evidence/SCHEMA_DE.md) · [Kanıt F→G](evidence/SCHEMA_FG.md) · [Kanıt H→J](evidence/SCHEMA_HJ.md) · [Sözleşme](SCHEMA_CONTRACT.md) · [Harita](SCHEMA_MAP.md)
 
 ## UX V2 (arayüz/akış — teknik Faz’dan bağımsız)
 

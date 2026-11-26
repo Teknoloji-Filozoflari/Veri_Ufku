@@ -1,10 +1,10 @@
 # SCHEMA_CONTRACT — Veri_Ufku şema sözleşmesi
 
-**Sürüm:** 1.1 · 2026-11-13 · Faz A + B + C
+**Sürüm:** 1.3 · 2026-11-26 · Faz A + B + C + D + E + F + G + H + I + J · karar kapanışları (B-01, B-05, B-07, B-08, B-09, B-10)
 **Kaynak şema:** `veri_ufku_sema.pdf` (7 aşama · 61 alt başlık · çekirdek/modül ayrımı)
 **Yürütme çerçevesi:** `veri_ufku_sema_gelistirme_promtu.md` v1.0
 **Kod eşlemesi:** [SCHEMA_MAP.md](SCHEMA_MAP.md)
-**Kararlar:** [ADR076](adr/076-schema-single-source.md) · [ADR077](adr/077-finding-notebook-spine.md) · [ADR078](adr/078-mod1-mod2-contract.md)
+**Kararlar:** [ADR076](adr/076-schema-single-source.md) · [ADR077](adr/077-finding-notebook-spine.md) · [ADR078](adr/078-mod1-mod2-contract.md) · [ADR079](adr/079-mod2-recipe-form-hybrid.md) · [ADR080](adr/080-model-subpackages-core-optional.md) · [ADR081](adr/081-model-stage-is-prediction.md) · [ADR082](adr/082-advanced-option-badge-no-separate-color.md) · [ADR083](adr/083-spatial-module-is-separate.md) · [ADR084](adr/084-step-and-kama-chart-types.md) · [ADR085](adr/085-scheduled-report-refresh-on-open.md) · [ADR086](adr/086-correlation-scan-summary-vs-deep-exploration.md) · [ADR087](adr/087-word-export-is-docx.md) · [ADR088](adr/088-schema-module-delivery-split.md) · [ADR089](adr/089-process-budget-counts-concurrent-jobs.md) · [ADR090](adr/090-report-share-mode-applies-to-html-pdf.md) · [ADR091](adr/091-column-type-assignment-visible-surface.md)
 
 Bu belge **kod değiştirmez**. Şemadaki her alt başlığın kod tabanındaki karşılığını tek satırda
 tanımlar. Kod yolu şemaya uydurulur; şema değişmeden kod taşınmaz. Şemada olup kodda
@@ -25,9 +25,9 @@ bulunmayan alt başlık uydurulmaz — "yok" veya "eksik" olarak işaretlenir.
 
 | Durum | Adet |
 |---|---|
-| `var` | 53 |
-| `eksik` | 6 |
-| `yok` | 1 |
+| `var` | 58 |
+| `eksik` | 3 |
+| `yok` | 0 |
 | **Toplam** | **61** |
 
 Aşama dağılımı:
@@ -36,12 +36,12 @@ Aşama dağılımı:
 |---|---|---|---|---|
 | Veri | 10 | 8 | 2 | 0 |
 | İncele | 5 | 5 | 0 | 0 |
-| Görselleştir | 12 | 11 | 1 | 0 |
-| Hazırla | 9 | 6 | 2 | 1 |
-| İstatistik | 8 | 7 | 1 | 0 |
-| Model | 10 | 9 | 1 | 0 |
-| Raporla | 7 | 6 | 0 | 1 |
-| **Toplam** | **61** | **53** | **6** | **1** |
+| Görselleştir | 12 | 12 | 0 | 0 |
+| Hazırla | 9 | 8 | 1 | 0 |
+| İstatistik | 8 | 8 | 0 | 0 |
+| Model | 10 | 10 | 0 | 0 |
+| Raporla | 7 | 7 | 0 | 0 |
+| **Toplam** | **61** | **58** | **3** | **0** |
 
 ---
 
@@ -52,9 +52,9 @@ Aşama dağılımı:
 | V-01 | Proje | Çekirdek | `var` | Proje oluştur/aç/kaydet gerçek komutlarla çalışır; proje klasörü veri, işlem ve raporu birlikte tutar (`ui/projects.py`, `storage/project_store.py`). |
 | V-02 | Kaynak seçimi | Çekirdek | `var` | Yerel dosya seçme/bırakma, biçim algılama ve bağlantı kaynağı gerçek `capture` çağrısına gider (`ui/imports.py`, `importers/registry.py`). |
 | V-03 | Okuma ayarları ve önizleme | Çekirdek | `var` | Ayraç, başlık satırı, kodlama, ondalık ve null işareti ayarları gerçek önizlemeye uygulanır (`importers/delimited.py`). |
-| V-04 | Tür ve rol atama | Çekirdek | `var` | Sütun türü elle atanır, hedef/kimlik rolü sürümlü metadata olarak yazılır (`ui/dataset.py`, `operations/contracts.py`). |
+| V-04 | Tür ve rol atama | Çekirdek | `var` | Sütun türü **elle atanır**: içe aktarma kartındaki "Okuma ayarları → Sütun türleri" listesinde her sütun için tür seçicisi vardır (`importType_<sütun>`), seçim `imports.setType` ile içe aktarma ayarına yazılır, "Sütun türlerini sıfırla" geri alır (ADR091). Hedef/kimlik rolü ve açıklama V-04 bloğunda (`ColumnDetails`, `ColumnHeaderMenu`) sürümlü metadata olarak yazılır (`ui/dataset.py`, `operations/contracts.py`). |
 | V-05 | Eksik değer eşleştirme | Çekirdek | `eksik` | Okuma zamanı null işareti ayarı var; ancak şemanın istediği **sütun bazında eşleştirme yüzeyi** Veri aşamasında kalıcı değil — kalıcı karşılaştırma Hazırla'da. "0 geçerli değerdir" kuralı doğru uygulanıyor, `999`/`-1` otomatik eksik sayılmıyor. |
-| V-06 | İçe aktarma kontrolü | Çekirdek | `eksik` | Satır/sütun doğrulaması ve bozuk satır karantinasi var; ancak ayrı bir **tespit/kontrol yüzeyi** yok, kontrol `imports.ready` kapısına indirgenmiş. **Kişisel veri uyarısı (isim/e-posta/kimlik no) hiçbir yerde üretilmiyor.** |
+| V-06 | İçe aktarma kontrolü | Çekirdek | `eksik` | Satır/sütun doğrulaması ve bozuk satır karantinasi var; **Faz G'de kişisel veri uyarısı gerçek**: `analytics/pii.py` örnek üzerinde isim/e-posta/kimlik no tarar, sonuç `ui/imports.py` üzerinden `ImportPanel.qml`'de "tahmin" diliyle gösterilir ve içe aktarmayı engellemez. Kalan eksik: ayrı bir **tespit/kontrol yüzeyi** yok, kontrol `imports.ready` kapısına indirgenmiş. |
 | V-07 | Veri sürümü | Çekirdek | `var` | Kaynak → v1 → hazırlanmış sürüm zinciri, hash izleme ve geri alma kökeni projede saklanır (`storage/project_store.py`, `storage/lineage.py`). |
 | V-08 | İlk bakış | Çekirdek | `var` | Onay kapısı sonrası satır/sütun sayısı, tür dağılımı ve ilk satırlar gerçek hesapla doldurulur (`analytics/inspection.py`). |
 | V-09 | Kaynak adaptörleri | Modül | `var` | PostgreSQL/MySQL/MariaDB/DuckDB/HTTP/S3 bağlantıları ve tablo listeleme gerçek çalışır (`importers/connectors.py`); yüzey "Gelişmiş → Connector" altındadır (bkz. Ç-01). |
@@ -78,7 +78,7 @@ Aşama dağılımı:
 | G-02 | Grafik açıklama paneli | Çekirdek | `var` | "Ne görüyorum / nasıl yorumlarım / neye dikkat / sonraki adım" cümleleri hesaplanan sayılardan üretilir (`ui/chart_explain.py`). |
 | G-03 | Dağılım ve eksikler | Çekirdek | `var` | Histogram, kutu, KDE, ECDF, QQ ve eksiklik deseni gerçek üretilir (`charts/distributions.py`). |
 | G-04 | Karşılaştırma ve oran | Çekirdek | `var` | Sütun/çubuk karşılaştırma, yüzde/stacked bar ve payda politikası gerçek (`charts/composition.py`). |
-| G-05 | Zaman ve olay sırası | Çekirdek | `eksik` | Zaman ekseni (line, alan, stacked area, takvim, zaman tablosu) gerçek; **olay sırası için ayrı görselleştirme yüzeyi yok** — olay sayımı `funnel` altında, desenler Model aşamasında. |
+| G-05 | Zaman ve olay sırası | Çekirdek | `var` | Zaman ekseni (line, alan, stacked area, takvim, zaman tablosu) ve **olay sırası** yüzeyi gerçek: `gantt` (görev başlangıç/bitiş), `step` (basamaklı değişim), `candlestick` · `ohlc` · `kama` (mum türü zaman serisi), `spiral` · `stream` (sıralı seri) `charts/multivariate.py` ve `charts/plot.py` içinde üretilir; `ChartPanel.qml` bunları gerçek seçenek olarak sunar. |
 | G-06 | İlişki ve çok değişen | Çekirdek | `var` | Scatter, regresyon çizgisi, korelasyon ısı haritası, pair/hexbin/yoğunluk gerçek (`charts/multivariate.py`). |
 | G-07 | Dağılım ve oran (ileri) | Modül | `var` | Violin, rug, strip, swarm, P–P, dalga-yaprak, nokta matrisi, Marimekko, Pareto, waterfall, funnel, hedef gerçek. |
 | G-08 | İlişki ve zaman (ileri) | Modül | `var` | Joint plot, hexbin, 2B yoğunluk, bubble, paralel koordinatlar, Venn, akım, Gantt, mum/OHLC gerçek. |
@@ -97,7 +97,7 @@ Aşama dağılımı:
 | H-04 | Kalite düzeltmeleri | Çekirdek | `var` | Tekrar eden satır kaldırma, geçersiz değer düzeltme, İncele bulgularını "Hazırla'ya taşı" taslak akışı gerçek. |
 | H-05 | Yeni sütun üret | Çekirdek | `var` | Güvenli formülle hesaplanan sütun, metin bölme, tarih parçası, oran/fark, aralıklara bölme gerçek (`operations/formula.py`, `operations/relational.py`). |
 | H-06 | Tablo birleştirme ve şekil | Çekirdek | `var` | Append/join/pivot/unpivot gerçek; anahtar benzersizliği, eşleşmeyen satır raporu ve çoktan çoğa uyarısı uygulanır. |
-| H-07 | Özel veri türleri | Modül | `yok` | Hazırla'da özel tür dönüşüm paneli **bilinçli olarak boş bırakılmış**; yalnız "bu sürümde yok" notu var. Görüntü/ses/metin/zaman/mekânsal dönüşümleri ayrı modül yollarında değil, tür panellerinde dağınık durumda. |
+| H-07 | Özel veri türleri | Modül | `eksik` | **Faz F:** ayrı bir modül ("Tür modülleri", `type_modules`) bu kutuyu açar; kurulu değilse kutu soluk görünür ve "Modül: indir" der. Modülün 0.1.0 sürümü **metin dönüşümlerini** gerçekten uygular (küçük/buyük harf, tokenlara ayırma, stop-word, kısa token, sözlük) ve yeni veri sürümü üretir. **Görüntü, ses, zaman serisi ve mekânsal dönüşümler modülde yoktur**; o yollar kapalıdır. |
 | H-08 | Öğrenilen dönüşümler | Çekirdek | `var` | **Mod 1 gerçek**: öğrenilen doldurma/tür dönüşümleri tüm veriye uygulanır ve yeni sürüm üretir. **Mod 2 gerçek (Faz E)**: Mod 2 seçiliyken "Uygula" yeni veri sürümü üretmez; dönüşüm plan olarak saklanır ve Model aşamasında eğitim katında öğrenilir. Mod 1 ve Mod 2 birbirini dışlar; Model modülü kurulu değilse Mod 2 gizlenir. |
 | H-09 | Uygula ve kayıt | Çekirdek | `var` | Önizleme → "Uygula ve kaydet" yeni veri sürümü ve işlem geçmişi üretir; geri alma önceki sürüme dönüş, sürüm zinciri silinmez (`ui/operations.py`). |
 
@@ -105,14 +105,14 @@ Aşama dağılımı:
 
 | # | Alt başlık | Çekirdek/Modül | Durum | Gerekçe |
 |---|---|---|---|---|
-| İ-01 | Dağılım ve normallik | Çekirdek | `eksik` | Dağılım özeti, çarpıklık/basıklık ve QQ/PP grafikleri var; **hiçbir normallik testi yok** (Shapiro-Wilk/Anderson bulunmuyor). QML bunu dürüstçe "desteklenmiyor" diye ilan ediyor. |
+| İ-01 | Dağılım ve normallik | Çekirdek | `var` | Dağılım özeti, çarpıklık/basıklık ve QQ/PP grafikleri var; **normallik testi gerçek**: Shapiro–Wilk (W + p) `statistics/normality.py::shapiro` içinde hesaplanır, `statistics/engine.py` normallik ön kontrolüne bağlar ve `StatisticsPanel.qml` sonucu "yalnız destekleyici kanıt" diliyle gösterir. "Ortalama mı, medyan mı?" önerisi çarpıklık hesabından üretilir (`statistics/normality.py::center_choice`); p değeri uydurulmaz. |
 | İ-02 | İlişki ölçüleri | Çekirdek | `var` | Pearson/Spearman + ki-kare/Fisher ilişki ölçüleri p ve güven aralığıyla uçtan uca çalışır. |
 | İ-03 | Hipotez testi | Çekirdek | `var` | Welch t, eşleştirilmiş t, Mann-Whitney, Wilcoxon, ANOVA, Welch ANOVA, Kruskal-Wallis, ki-kare, Fisher + post-hoc düzeltme açık hipotezle çalışır. |
 | İ-04 | Etki büyüklüğü ve belirsizlik | Çekirdek | `var` | Cohen d ve eşdeğerleri, eta-kare, Cramér V ve güven aralıkları üretilir; CI üretilemediğinde `ci_limitation` ile gerekçelenir. |
 | İ-05 | Test öneri kartı | Çekirdek | `var` | Önkontrol sonrası gerekçeli öneri kartı; yöntem p değerine göre seçilmez (`ui/statistics_advice.py`). |
 | İ-06 | Regresyon (çıkarım) | Çekirdek | `var` | OLS/WLS/GLM/quantile/mixed/repeated + kovaryans; katsayı, SE, p, CI ve tanılama üretir (`statistics/models.py`). |
 | İ-07 | Sağlamlık ve deneme kaydı | Çekirdek | `var` | Bootstrap/BCa, permutation, robust özet, duyarlılık + kalıcı deneme kaydı mevcut (`statistics/resampling.py`, `statistics/experiments.py`). Erişim yolu katalog notundan farklı olsa da yol gerçektir (bkz. Ç-06). |
-| İ-08 | İleri istatistik | Modül | `var` | Bayes, nedensel, sağkalım, eksik/örnekleme ve çok değişkenli yollar gerçek çalışır ve testlidir; **katalog metni bayat** (bkz. Ç-02). |
+| İ-08 | İleri istatistik | Modül | `var` | Bayes, nedensel, sağkalım, eksik/örnekleme ve çok değişkenli yollar gerçek çalışır ve testlidir; katalog metni gerçek yolu gösterir (Ç-02 kapandı). |
 
 ## Model (10 alt başlık)
 
@@ -135,11 +135,11 @@ Aşama dağılımı:
 |---|---|---|---|---|
 | R-01 | Bulgu defteri | Çekirdek | `var` | Faz B'de kuruldu: beş alanlı bulgu varlığı (`storage/finding_store.py`), her aşamada erişilebilir **alta çekmece** (`FindingDrawer.qml`), "Bulgu defterine ekle" eylemi, veri sürümü değişince **"güncel değil"** işareti ve rapora %100 taşınma. Bulgu tek kayıt sisteminde, mevcut `ProjectStore` durumunda saklanır. |
 | R-02 | Rapor yapısı | Çekirdek | `var` | Bölüm blokları (section/note/assumption/table/dictionary/chart/bibliography) kaynak + grafik + tablo bağlarıyla kurulur (`exports/report_builder.py`). |
-| R-03 | Rapor öncesi kontrol | Çekirdek | `var` | Hash/freshness/redaction ön-kontrolü ve insan "inceledim" onayı olmadan dışa aktarma kilitli (`storage/report_builder_store.py`). |
-| R-04 | Dışa aktar | Çekirdek | `var` | PDF/HTML/Markdown + PNG/SVG/PDF grafik + CSV/Excel/Parquet veri var; Faz C'de **Word (DOCX)** eklendi: bağımlılıksız, yerel OOXML üreticisi (`exports/docx.py`), paket bütünlüğü ve `word/document.xml` varlığı testli. |
+| R-03 | Rapor öncesi kontrol | Çekirdek | `var` | Hash/freshness/redaction ön-kontrolü ve insan "inceledim" onayı olmadan dışa aktarma kilitli (`storage/report_builder_store.py`). **Faz J'de dört maddeli ön kontrol ayrı yüzeye taşındı** (`exports/report_preflight.py`): güncel olmayan kayıt/bulgu, eksik açıklama, test verisi kullanım özeti, nedensellik iddiası + belirsizlik; sonuç `request["preflight"]` ile talebe yazılır ve bulgu kapsamı %100 değilse dışa aktarma kilitlidir. |
+| R-04 | Dışa aktar | Çekirdek | `var` | PDF/HTML/Markdown + PNG/SVG/PDF grafik + CSV/Excel/Parquet veri var; Faz C'de **Word (DOCX)** eklendi: bağımlılıksız, yerel OOXML üreticisi (`exports/docx.py`), paket bütünlüğü ve `word/document.xml` varlığı testli. Faz J'de **tek dosya etkileşimli HTML** (`report-interactive.html`) ve **HTML slayt paketi** (`report-slides.html`) `EXPORT_NAMES` içine eklendi. **Paylaşım biçimi HTML/PDF'de de uygulanır** (ADR090): `ozet` modunda rapora hücre metni yazılmaz, `orneklem` modunda rapor tablosu yazılır. |
 | R-05 | Yeniden üretim | Çekirdek | `var` | Profil/işlem/workflow reçetesi + ortam + hash korumalı paket; yeniden açma ve bozulma doğrulaması testli (`exports/repro.py`). |
 | R-06 | Gizlilik ve paylaşım | Çekirdek | `var` | PII taraması → insan kararı → redaksiyon → keyring'li paket + retention temizliği ve paylaşım paketi çalışır (`exports/privacy.py`, `exports/share_bundle.py`). |
-| R-07 | İleri çıktılar | Modül | `eksik` | Salt okunur inceleme paketi var; **etkileşimli HTML, sunum/slayt ve zamanlanmış rapor için hiçbir kod/kayıt yok**. |
+| R-07 | İleri çıktılar | Modül | `var` | Faz J'de kuruldu: **etkileşimli HTML** (`exports/report_html.py` — gömülü base64 görsel, bölüm gezinmesi, aç/kapa, tablo sıralama/filtre, `default-src 'none'` CSP), **sunum/slayt** (`exports/report_slides.py` — geri/ileri, sayaç, klavye), **zamanlanmış yenileme** (`storage/report_schedule_store.py` — ADR085 uyumlu, gerçek zamanlayıcı yok, açık "Şimdi yenile" eylemi) ve **salt okunur yerel inceleme paketi** (`exports/repro.py`, `exports/share_bundle.py`) çalışır. Zamanlama tanığı `state["results"]` içinde tek kayıt sisteminde tutulur (ikinci depo yok). |
 
 ---
 
@@ -149,14 +149,14 @@ Bunlar **kod yolundan şemaya doğru düzeltilecek** sapmalardır. Sıra, güven
 
 | # | Çelişki | Şema | Kod | Karar |
 |---|---|---|---|---|
-| Ç-01 | Kaynak adaptörleri ve özel kaynaklar yüzeyi | Veri aşaması kutularında görünür, kurulu değilse "Modül: indir" | Gerçek bağlayıcı yüzey "Gelişmiş → Connector" altında; Veri bloğu yalnız "bu ekranda indirme/kurulum yok" notu basıyor | Faz F'te "Modül: indir" kutusu + manifest sözleşmesi ile hizalanacak |
-| Ç-02 | İleri istatistik bayat metni | İleri istatistik Modül altında gerçek bir yol | Bayes/nedensel/sağkalım gerçek çalışır, katalog "bu sürümde desteklenmiyor (Faz40+)" diyor | Faz A sonrası metin düzeltmesi; Faz I'de kapsam genişletmesi |
+| Ç-01 | Kaynak adaptörleri ve özel kaynaklar yüzeyi | Veri aşaması kutularında görünür, kurulu değilse "Modül: indir" | Gerçek bağlayıcı yüzey "Gelişmiş → Connector" altında; Veri bloğu yalnız "bu ekranda indirme/kurulum yok" notu basıyor | **Faz F'te kapandı:** modül kutusu + `ModuleManifest/v1` sözleşmesi; kurulu değilse kutu soluk ve "Modül: indir" der (ADR088) |
+| Ç-02 | İleri istatistik bayat metni | İleri istatistik Modül altında gerçek bir yol | Bayes/nedensel/sağkalım gerçek çalışır, katalog "bu sürümde desteklenmiyor (Faz40+)" diyor | **Faz I'de kapandı:** katalog metni gerçek yolu gösteriyor — Bayes/nedensel/sağkalım kuruludur ve çalışır, sonuç uydurulmaz |
 | Ç-03 | Boyut azartma konumu | Model modülü altında | Kod `statistics/dimensions.py`; Faz D'de yüzey Model aşamasının M-06 bloğuna taşındı (`DimensionsPanel.qml` ModelWorkspace içinde) | **Faz D'de kapandı:** yüzey Model altında; kod İstatistik modülünde kalıyor |
 | Ç-04 | Regresyon adı çakışması | İstatistik "Regresyon (çıkarım)" · Model "Regresyon (tahmin)" | Katalog notu çıkarımı "Model aracı"na yönlendiriyor, oysa çıkarım kodu `statistics/models.py`'de | Faz D açıklamayı "açıklayıcı/tahmin" ayrımıyla netleştirecek |
 | Ç-05 | Mod 2 karşılığı | Mod 2 "model için planla" gerçek bir plan | Faz E'de gerçek: tarif saklanır, eğitim katında fit edilir | **Faz E'de kapandı:** Mod 2 artık uyarı metni değil; tarif kaydı + eğitim-katı fit |
-| Ç-06 | Sağlamlık erişim yolu | İstatistik alt başlığı içinde | Yeniden örnekleme ayrı araç altında (`examineTool=6`) | Faz I'de katalog metni erişim yoluna göre düzeltilecek |
-| Ç-07 | Hazırla'da özel türler | Modül altında ayrı kutu | Kutu bilinçli olarak boş; davranış dağınık | Faz G/F kapsamında modül sözleşmesiyle açılacak |
-| Ç-08 | Hazırla katalog bloğu sayısı | 9 alt başlık | `PrepareCatalogPanel` 10 blok ("Diğer" ve "Uygunluk" şemada yok) | Faz G'de 9 şema kutusuna birebir döndürülecek; ek bloklar gerekçeyle kaydedilecek |
+| Ç-06 | Sağlamlık erişim yolu | İstatistik alt başlığı içinde | Yeniden örnekleme ayrı araç altında (`examineTool=6`) | **Faz I'de kapandı:** katalog metni erişim yolunu açıkça yazar (yeniden örnekleme aracı: bootstrap/BCa, permutation, robust özet, düzeltmeler; deneme kaydı proje kaydında) |
+| Ç-07 | Hazırla'da özel türler | Modül altında ayrı kutu | Kutu bilinçli olarak boş; davranış dağınık | **Faz F/G'de kapandı:** indirilebilir `type_modules` modülü H-07 kutusunu açar (0.1.0 yalnız metin dönüşümleri; kalan türler kapalı ve arayüzde yazılı) |
+| Ç-08 | Hazırla katalog bloğu sayısı | 9 alt başlık | `PrepareCatalogPanel` 10 blok ("Diğer" ve "Uygunluk" şemada yok) | **Faz G'de kapandı:** katalog dokuz şema kutusuna birebir döndü; "Diğer" → H-01, "Uygunluk" → H-04 birleştirildi |
 | Ç-09 | Raporla düzeni | 7 işlev birincil | Kaynak-aşamaya göre 8 bölüm birincil | **Faz C'de kapandı:** yedi işlev birincil listedir; kaynak-aşama bölümleri "Rapor yapısı" işlevinin içinde ikincil kaldı |
 | Ç-10 | Bulgu defteri yüzeyi | Her aşamada görünür kalıcı yüzey | Yok | **Faz B'de kapandı:** alta çekmece (`FindingDrawer.qml`), çalışma alanı satırı olarak yerleşir ve hiçbir denetimi örtmez |
 | Ç-11 | Model aşamasının yönü | Model = tahmin (regresyon/sınıflandırma/kümeleme) | Model kataloğu çıkarım (OLS/WLS/GLM) formunu gösteriyordu; tahmin panelleri veri varken erişilemezdi | **Faz D'de kapandı:** Model aşaması tahmin yoludur, çıkarım İstatistik aşamasındadır (ADR081) |
@@ -168,16 +168,16 @@ olanlar "bekliyor" durumunda, kod yazılmadan önce karara bağlanır.
 
 | # | Konu | Karar |
 |---|---|---|
-| B-01 | "İleri seçenek" rengi | **Bekliyor.** Göstergede var, hiçbir kutuda kullanılmıyor. Önerilen varsayılan: şema rozetleriyle uyumlu kalsın diye kullanılmaya devam eder, ayrı renk tanımlanmaz. |
+| B-01 | "İleri seçenek" rengi | **Karar verildi (2026-11-26): rozet olarak kalır, ayrı renk tanımlanmaz.** Mevcut şema rozet paleti ve "renk + metin + sembol" kuralı paylaşılır (ADR082). |
 | B-02 | Bulgu defteri yüzeyi | **Karar verildi (2026-11-13): alta çekmece.** Her aşamada erişilebilir kalıcı yüzey; panel/çekmece ayrımı ADR077'de bağlandı. |
 | B-03 | Raporla düzeni | **Karar verildi (2026-11-13): yedi iş birincil sekme.** Kaynak-aşamaya göre bölüm ikincil sekmede kalır. |
 | B-04 | Mod 2 çıktısı | **Karar verildi (2026-11-13): hibrit.** Saklanan tarif + Model aşamasında açılıp düzenlenebilen form (ADR079). |
-| B-05 | "Dizi ve coğrafya" | **Bekliyor.** Önerilen varsayılan: "Tür modülleri: mekânsal" içinde kalır, ayrı modül değil. G-11 kodu zaten bu ayrımı uyguluyor. |
+| B-05 | "Dizi ve coğrafya" | **Karar verildi (2026-11-26): ayrı modül, adı "Mekânsal" (`spatial`).** Şema rozeti "Modül · Mekânsal"; "Tür modülleri" bundan ayrıdır (ADR083). |
 | B-06 | Model alt paketleri | **Karar verildi (2026-11-13): temel + keşif çekirdek.** Yorum ve ileri yollar isteğe bağlı modül; ortamda yoksa yol kapalı ve gerekçesi görünür (ADR080). |
-| B-07 | "çizelge" / "kagi" | **Bekliyor.** Önerilen varsayılan: "çizelge" = basamaklı grafik, "kagi" = "kama" (Kagi çizimi). İkisi de çizim motorunda yok; Faz H kapsamında eklenmeli. |
-| B-08 | Zamanlanmış rapor | **Bekliyor.** Önerilen varsayılan: gerçek zamanlayıcı yok, "bir sonraki açılışta yenile" yaklaşımı. R-07 kapsamında. |
-| B-09 | Korelasyonun yeri | **Bekliyor.** Önerilen varsayılan: İncele'de tarama özeti kalır, ayrıntılı keşif Görselleştir'de (kod zaten böyle). |
-| B-10 | Word dışa aktarma | **Bekliyor.** Önerilen varsayılan: DOCX (RTF değil). Faz C kapsamında; bağımlılık eklemeden üretim kararı ADR076 kapsamında kayda geçirilmeli. |
+| B-07 | "çizelge" / "kagi" | **Karar verildi (2026-11-26): "çizelge" = basamaklı (step) grafik, "kagi" = kama (mum) grafiği.** İkisi de Faz H kapsamında çizim motoruna eklenir (ADR084). |
+| B-08 | Zamanlanmış rapor | **Karar verildi (2026-11-26): gerçek zamanlayıcı yok, "bir sonraki açılışta yenile".** R-07 kapsamında; açık kullanıcı eylemiyle tetiklenir (ADR085). |
+| B-09 | Korelasyonun yeri | **Karar verildi (2026-11-26): İncele'de tarama özeti, ayrıntılı keşif Görselleştir'de.** Kod zaten böyle; ayrım korunur (ADR086). |
+| B-10 | Word dışa aktarma | **Karar verildi (2026-11-26): DOCX (RTF değil).** Faz C'de bağımlılıksız yerel OOXML üreticisi olarak uygulandı (ADR087). |
 
 ## Aktif faz kapsamı
 
@@ -186,14 +186,28 @@ olanlar "bekliyor" durumunda, kod yazılmadan önce karara bağlanır.
 | A — Yol haritası ve çekirdek sözleşme | Bu belge, [SCHEMA_MAP.md](SCHEMA_MAP.md), ADR076/077/078 | **Teknik tamamlandı** (kod değiştirmez) |
 | B — Bulgu defteri omurgası | `storage/finding_store.py`, alta çekmece, "Bulgu defterine ekle" eylemi, "güncel değil" işareti, Raporla'ya akış | **Teknik tamamlandı** |
 | C — Raporla hizalama | `ReportCatalogPanel.qml` yedi işlev, kaynak-aşama ikincil bölüm, DOCX dışa aktarma | **Teknik tamamlandı** |
+| D — Model aşaması hizalaması | `ModelCatalogPanel.qml` on alt başlık, tahmin yolu, çekirdek/opsiyonel modül ayrımı | **Teknik tamamlandı** |
+| E — Mod 2 gerçek plan | Kaydedilen tarif + eğitim katında fit (ADR079) | **Teknik tamamlandı** |
+| F — Modül sistemi | `ModuleManifest/v1`, katalog, indirme/kurulum, çevrimdışı etkinleştirme (ADR088) | **Teknik tamamlandı** |
+| G — Hazırla/İncele hizalaması | Dokuz şema kutusu, kişisel veri uyarısı, kalıcı "silersem etki" bulgusu | **Teknik tamamlandı** |
+| H — Görselleştir derinleştirme | 24 yeni grafik türü, çizim motoru ve açıklama metinleri | **Teknik tamamlandı** |
+| I — İstatistik derinleştirme | Shapiro–Wilk normallik ön kontrolü, bootstrap güven aralığı, deneme kaydı | **Teknik tamamlandı** |
+| J — Rapor derin akışı | Dört maddelik ön kontrol, etkileşimli HTML, HTML slayt, yenileme tanığı (ADR085) | **Teknik tamamlandı** |
 
-D–J fazları **başlatılmaz**. Bu belgenin tamamını okumak onları başlatma yetkisi değildir.
-Teknik teslim kanıtı: [evidence/SCHEMA_ABC.md](evidence/SCHEMA_ABC.md).
+Faz A–J teknik olarak tamamlandı; **resmî kabul ayrıdır ve kapanmış sayılmaz** (fiziksel masaüstü,
+gerçek ekran okuyucu, insan kabulü, minimum donanım, temiz-OS offline kurulum, uzak CI, longheap).
+Teknik teslim kanıtı: [evidence/SCHEMA_ABC.md](evidence/SCHEMA_ABC.md) ·
+[evidence/SCHEMA_FG.md](evidence/SCHEMA_FG.md) · [evidence/SCHEMA_HJ.md](evidence/SCHEMA_HJ.md).
 
 ## Kanıt ve sınırlar
 
 - Durum tespiti kaynak kod ve mevcut test dosyalarının birebir okunmasıyla yapıldı; katalog
   satırı tek başına kanıt sayılmadı.
 - Bu belge kod değiştirmez; `scripts/check_docs.py` kapısı gereksinimleriyle çelişmez.
+- Durum sözlüğü yalnız **uçtan uca çalışan ve testle kanıtlanan** davranış için `var` verir.
+  Katalog satırı, boş buton veya uydurulmuş sonuç kanıt sayılmaz.
+- Üç alt başlık bilinçli olarak `eksik` kalır: **V-05** (kalıcı sütun bazında null eşleştirme
+  yüzeyi yok), **V-06** (ayrı tespit/kontrol yüzeyi yok; kişisel veri uyarısı var), **H-07**
+  (modülün 0.1.0 sürümü yalnız metin dönüşümlerini kapsar).
 - Fiziksel masaüstü, gerçek ekran okuyucu, insan kullanıcı kabulü, minimum donanım, temiz-OS
-  offline kurulum ve uzak CI koşuları bu fazda **kapanmış sayılmaz**.
+  offline kurulum, uzak CI ve longheap koşuları **kapanmış sayılmaz**.

@@ -92,6 +92,142 @@ def _events(state):
     return [r["experiment_event"] for r in state["results"] if "experiment_event" in r]
 
 
+TRIAL_SCHEMA = "StatisticsTrialLog/v1"
+TRIAL_KEYS = {
+    "schema",
+    "id",
+    "created_at",
+    "analysis_id",
+    "result_version",
+    "dataset_version",
+    "question",
+    "method",
+    "path",
+    "p_value",
+    "family_size",
+    "correction",
+    "trial_index",
+    "project_analysis_count",
+    "hypothesis_test_count",
+    "multiple_test_warning",
+    "recommendation",
+}
+
+
+def trial_records(state):
+    """Durable trial entries; readable again after the project is reopened."""
+    return [
+        r["statistics_trial"]
+        for r in (state or {}).get("results", [])
+        if isinstance(r, dict) and "statistics_trial" in r
+    ]
+
+
+def trial_summary(state):
+    """Trial count and multiple-testing warning read from the project record."""
+    records = trial_records(state)
+    analyses = [
+        r
+        for r in (state or {}).get("results", [])
+        if isinstance(r, dict) and "analysis" in r
+    ]
+    tests = [
+        r
+        for r in analyses
+        if isinstance(r.get("analysis", {}).get("primary"), dict)
+        and r["analysis"]["primary"].get("p_value") is not None
+    ]
+    count = len(records)
+    warning = ""
+    if count > 1:
+        warning = (
+            f"Bu projede {count} istatistiksel deneme kaydedildi; "
+            f"{len(tests)} hipotez testi içerir. Deneme sayısı arttıkça yanlış "
+            "pozitif oranı artar; çoklu test uyarısı raporda birlikte "
+            "değerlendirilmelidir."
+        )
+    return dict(
+        schema=TRIAL_SCHEMA,
+        trial_count=count,
+        project_analysis_count=len(analyses),
+        hypothesis_test_count=len(tests),
+        multiple_test_warning=warning,
+        last_trial=records[-1] if records else None,
+    )
+
+
+def _trial_entry(draft, analysis, analysis_id):
+    spec = analysis.get("spec") or {}
+    primary = analysis.get("primary") or {}
+    recommendation = analysis.get("recommendation") or {}
+    violations = recommendation.get("violations") or []
+    analyses = [r for r in draft["results"] if "analysis" in r]
+    tests = [
+        r
+        for r in analyses
+        if isinstance(r.get("analysis", {}).get("primary"), dict)
+        and r["analysis"]["primary"].get("p_value") is not None
+    ]
+    index = len(trial_records(draft)) + 1
+    warning = ""
+    if len(analyses) > 1:
+        warning = (
+            f"Bu projede {len(analyses)} istatistiksel analiz kaydedildi; "
+            f"{len(tests)} hipotez testi içerir. Deneme sayısı arttıkça yanlış "
+            "pozitif oranı artar; çoklu test uyarısı raporda birlikte "
+            "değerlendirilmelidir."
+        )
+    return dict(
+        schema=TRIAL_SCHEMA,
+        id="trial:" + uid(),
+        created_at=datetime.now(UTC).isoformat(),
+        analysis_id=analysis_id,
+        result_version=str(analysis.get("result_version") or ""),
+        dataset_version=str(analysis.get("dataset_version") or ""),
+        question=str(spec.get("question") or "")[:500],
+        method=str(spec.get("method") or ""),
+        path=str(spec.get("path") or ""),
+        p_value=primary.get("p_value"),
+        family_size=int((analysis.get("correction") or {}).get("family_size") or 1),
+        correction=str((analysis.get("correction") or {}).get("method") or "none"),
+        trial_index=index,
+        project_analysis_count=len(analyses),
+        hypothesis_test_count=len(tests),
+        multiple_test_warning=warning,
+        recommendation=dict(
+            schema=str(recommendation.get("schema") or ""),
+            rationale=str(recommendation.get("rationale") or "")[:1000],
+            suggestion=str(recommendation.get("suggestion") or "")[:1000],
+            violation_codes=[str(v.get("code") or "") for v in violations],
+            selected_method=str(spec.get("method") or ""),
+            repeated_measures=str(spec.get("repeated_measures") or "unsure"),
+            independent=bool(spec.get("independent")),
+        ),
+    )
+
+
+def record_trial(store, state, analysis, analysis_id="", control=None):
+    """Persist the trial count for a published analysis in the project record."""
+    from veri_ufku.storage.validation_store import transaction
+
+    def add(draft):
+        entry = _trial_entry(draft, analysis, analysis_id)
+        draft["results"].append(
+            dict(
+                id="result:" + uid(),
+                dataset_version_ids=[entry["dataset_version"]]
+                if entry["dataset_version"]
+                else [],
+                seed=None,
+                capability_id="statistics.trial-log",
+                statistics_trial=entry,
+            )
+        )
+        validate(draft)
+
+    return transaction(store, state, add)
+
+
 def rows(store, state=None, query="", status="", tag=""):
     state = store.state if state is None else state
     choices = {
@@ -509,6 +645,30 @@ def validate(state):
         if not valid:
             raise ProjectError("Experiment durum/tag/metric/quota tarifi geçersiz.")
         previous.append(e)
+    for record in state["results"]:
+        trial = record.get("statistics_trial")
+        if not trial:
+            continue
+        if (
+            not isinstance(trial, dict)
+            or set(trial) != TRIAL_KEYS
+            or trial["schema"] != TRIAL_SCHEMA
+            or not isinstance(trial["id"], str)
+            or not trial["id"].startswith("trial:")
+            or type(trial["trial_index"]) is not int
+            or trial["trial_index"] < 1
+            or type(trial["project_analysis_count"]) is not int
+            or trial["project_analysis_count"] < 1
+            or type(trial["hypothesis_test_count"]) is not int
+            or trial["hypothesis_test_count"] < 0
+            or type(trial["family_size"]) is not int
+            or trial["family_size"] < 1
+            or not isinstance(trial["multiple_test_warning"], str)
+            or not isinstance(trial.get("recommendation"), dict)
+            or trial["p_value"] is not None
+            and not isinstance(trial["p_value"], (int, float))
+        ):
+            raise ProjectError("İstatistik deneme kaydı geçersiz.")
 
 
 def quota(state):

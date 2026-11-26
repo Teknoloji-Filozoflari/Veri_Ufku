@@ -19,7 +19,7 @@ from veri_ufku.charts.dashboard import (
     save_dashboard,
 )
 from veri_ufku.charts.dashboard_worker import process_entry
-from veri_ufku.jobs.admission import start_controller
+from veri_ufku.jobs.admission import close_process, start_controller
 from veri_ufku.operations.contracts import active_datasets
 from veri_ufku.storage.project_model import ProjectError
 from veri_ufku.ui.projects import project_error_text
@@ -565,14 +565,7 @@ class DashboardController(QObject):
 
     def release(self, keep=False):
         if self.process:
-            self.process.join(0.1)
-            if self.process.is_alive():
-                self.process.terminate()
-                self.process.join(0.2)
-            if self.process.is_alive():
-                self.process.kill()
-                self.process.join()
-            self.process.close()
+            close_process(self.process)
         if self.connection:
             self.connection.close()
         if self.workspace and not keep:

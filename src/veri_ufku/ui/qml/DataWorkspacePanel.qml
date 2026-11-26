@@ -11,18 +11,37 @@ ColumnLayout {
     spacing: Theme.md
     Layout.fillWidth: true
 
+    // Şema sırası ve şema adıyla birebir (V-01 … V-10).
     readonly property var chipDefs: [
-        { index: 1, title: qsTr("Proje") },
-        { index: 2, title: qsTr("Kaynak seçimi") },
-        { index: 3, title: qsTr("Okuma ayarları") },
-        { index: 4, title: qsTr("Tür ve rol atama") },
-        { index: 5, title: qsTr("Eksik değerler") },
-        { index: 6, title: qsTr("İçe aktarma kontrolü") },
-        { index: 7, title: qsTr("Veri sürümü") },
-        { index: 8, title: qsTr("İlk bakış") },
-        { index: 9, title: qsTr("Kaynak adaptörleri") },
-        { index: 10, title: qsTr("Özel kaynaklar") }
+        { index: 1, box: "V-01", title: qsTr("Proje") },
+        { index: 2, box: "V-02", title: qsTr("Kaynak seçimi") },
+        { index: 3, box: "V-03", title: qsTr("Okuma ayarları ve önizleme") },
+        { index: 4, box: "V-04", title: qsTr("Tür ve rol atama") },
+        { index: 5, box: "V-05", title: qsTr("Eksik değer eşleştirme") },
+        { index: 6, box: "V-06", title: qsTr("İçe aktarma kontrolü") },
+        { index: 7, box: "V-07", title: qsTr("Veri sürümü") },
+        { index: 8, box: "V-08", title: qsTr("İlk bakış") },
+        { index: 9, box: "V-09", title: qsTr("Kaynak adaptörleri"), module: "source_adapters" },
+        { index: 10, box: "V-10", title: qsTr("Özel kaynaklar"), module: "type_modules" }
     ]
+    // Çekirdek/modül rozeti: kurulu olmayan modül "Modül: indir" der.
+    readonly property var moduleState: {
+        let map = {}
+        if (modules && modules.modules)
+            for (let entry of modules.modules)
+                map[entry.id] = entry.status
+        return map
+    }
+    function moduleBadge(index) {
+        let def = panel.chipDefs.find(d => d.index === index)
+        if (!def || !def.module)
+            return ""
+        return panel.moduleState[def.module] === "installed"
+            ? qsTr("Modül kurulu")
+            : panel.moduleState[def.module] === "bundled"
+              ? qsTr("Modül · çekirdekle gelir")
+              : qsTr("Modül: indir")
+    }
 
     function chipStatus(index) {
         let hasData = dataView.datasets.length > 0
@@ -179,7 +198,8 @@ ColumnLayout {
                     }
                     UiLabel {
                         Layout.fillWidth: true
-                        text: modelData.index + " · " + modelData.title
+                        text: modelData.box + " · " + modelData.title
+                              + (panel.moduleBadge(modelData.index) ? " · " + panel.moduleBadge(modelData.index) : "")
                         elide: Text.ElideRight
                         wrapMode: Text.NoWrap
                         maximumLineCount: 1
@@ -192,7 +212,7 @@ ColumnLayout {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: chip.clicked()
                 }
-                Accessible.name: modelData.index + " " + modelData.title + " · " + panel.statusLabel(panel.chipStatus(modelData.index))
+                Accessible.name: modelData.box + " " + modelData.title + " · " + panel.statusLabel(panel.chipStatus(modelData.index))
                 Accessible.role: Accessible.Button
                 Accessible.onPressAction: chip.clicked()
             }
@@ -436,6 +456,14 @@ ColumnLayout {
                 UiLabel {
                     visible: imports.previewWarnings.length > 0
                     text: imports.previewWarnings
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    color: Theme.warning
+                }
+                UiLabel {
+                    objectName: "importControlPersonalData"
+                    visible: imports.personalDataWarning.length > 0
+                    text: imports.personalDataWarning
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     color: Theme.warning

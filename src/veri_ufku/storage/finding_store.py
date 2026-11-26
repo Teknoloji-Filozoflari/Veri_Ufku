@@ -93,6 +93,25 @@ def _record_summary(state, stage, version=None):
             value = record.get("quality") or record.get("profile")
             if not value:
                 continue
+            impact = value.get("missing_impact")
+            if impact:
+                lost = float(impact.get("lost_ratio", 0.0))
+                text = (
+                    "silersem etkisi · "
+                    + str(impact.get("missing_n", 0))
+                    + " / "
+                    + str(impact.get("total_n", 0))
+                    + " satır (%"
+                    + f"{lost * 100:.2f}"
+                    + ") kaybolur · kalan "
+                    + str(impact.get("remaining_n", 0))
+                )
+                return dict(
+                    text=text,
+                    record_id=record["id"],
+                    capability_id=record.get("capability_id", ""),
+                    status="recorded",
+                )
             columns = value.get("columns") or []
             rows = value.get("row_count") or value.get("rows") or 0
             missing = value.get("missing_total")

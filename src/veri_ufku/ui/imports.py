@@ -20,6 +20,7 @@ from PySide6.QtCore import (
     Slot,
 )
 
+from veri_ufku.analytics import pii
 from veri_ufku.domain.contracts import ComputeBudget
 from veri_ufku.importers.advanced import ADVANCED_FORMATS
 from veri_ufku.importers.arrays import ARRAY_FORMATS
@@ -27,7 +28,7 @@ from veri_ufku.importers.connector_contracts import CONNECTORS, ConnectorSpec
 from veri_ufku.importers.delimited import TYPES, ImportSettings
 from veri_ufku.importers.registry import FORMATS, default_settings, settings_from_dict
 from veri_ufku.importers.worker import process_entry
-from veri_ufku.jobs.admission import start_controller
+from veri_ufku.jobs.admission import close_process, start_controller
 from veri_ufku.jobs.workers import Canceled
 from veri_ufku.storage.project_model import ProjectError
 from veri_ufku.ui.projects import project_error_text
@@ -149,6 +150,18 @@ class ImportController(QObject):
             return "Ayarları düzenledikten sonra önizlemeyi güncelle."
         return ""
 
+    @Property("QVariantList", notify=changed)
+    def personalData(self):
+        """Suspected personal data columns found in the import sample."""
+        if not self.result or self.busy:
+            return []
+        return list(self.result.get("personal_data", []))
+
+    @Property(str, notify=changed)
+    def personalDataWarning(self):
+        """Warning text for the import check (name, e-mail, id number)."""
+        return pii.warning_text(self.personalData)
+
     @Property(str, notify=changed)
     def previewWarnings(self):
         if not self.result or self.busy:
@@ -164,6 +177,9 @@ class ImportController(QObject):
                 f"Önizlemede {len(self.result['bad'])} bozuk kayıt var. "
                 "Bu kayıtlar veriden ayrı tutulacak; ayrıntılar Gelişmiş bölümünde."
             )
+        personal = self.personalDataWarning
+        if personal:
+            warnings.append(personal)
         return "\n".join(warnings)
 
     errorText = Property(str, lambda self: self._error, notify=changed)
@@ -203,6 +219,27 @@ class ImportController(QObject):
     formatId = Property(
         str,
         lambda self: self.snapshot.get("adapter_id", "csv") if self.snapshot else "csv",
+        notify=changed,
+    )
+    # Sütun türü ataması yalnız türü elle belirlenebilen kaynaklarda açıktır.
+    columnTypes = Property(
+        "QVariantList",
+        lambda self: (
+            list(TYPES) if self.formatId in ("csv", "tsv") else ["auto"] + list(TYPES)
+        ),
+        notify=changed,
+    )
+    typeEditable = Property(
+        bool,
+        lambda self: (
+            self.formatId
+            not in (
+                ("parquet", "ipc", "ipc_stream")
+                + CONNECTORS
+                + ARRAY_FORMATS
+                + tuple(n for n in ADVANCED_FORMATS if n not in ("xml", "fixed_width"))
+            )
+        ),
         notify=changed,
     )
 
@@ -510,14 +547,7 @@ class ImportController(QObject):
 
     def release_process(self):
         if self.process:
-            self.process.join(timeout=0.1)
-            if self.process.is_alive():
-                self.process.terminate()
-                self.process.join(timeout=0.2)
-                if self.process.is_alive():
-                    self.process.kill()
-                    self.process.join()
-            self.process.close()
+            close_process(self.process)
             self.process = None
         if self.connection:
             self.connection.close()

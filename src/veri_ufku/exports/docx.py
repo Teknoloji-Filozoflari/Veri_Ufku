@@ -77,6 +77,16 @@ def _text_blocks(value):
             ),
         )
     )
+    preflight = value.get("preflight") or {}
+    if preflight:
+        from veri_ufku.exports.report_preflight import refresh_line
+
+        out.append(("Heading1", "Rapor öncesi kontrol"))
+        for check in preflight.get("checks") or []:
+            out.append(("Heading2", check["title"] + ": " + str(check["count"])))
+            for item in check["items"] or [check["empty"]]:
+                out.append((None, item))
+        out.append((None, refresh_line(preflight.get("refresh"))))
     for block in value["blocks"]:
         out.append(("Heading1", block["title"]))
         if block["kind"] == "table" and block.get("data"):

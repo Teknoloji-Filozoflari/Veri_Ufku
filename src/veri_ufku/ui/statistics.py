@@ -12,7 +12,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from veri_ufku.domain.capabilities import CAPABILITIES, availability, get_capability
-from veri_ufku.jobs.admission import start_controller
+from veri_ufku.jobs.admission import close_process, start_controller
 from veri_ufku.statistics.bayes_contracts import BAYES_LABELS, BAYES_METHODS
 from veri_ufku.statistics.causal_contracts import CAUSAL_LABELS, CAUSAL_METHODS
 from veri_ufku.statistics.contracts import (
@@ -33,7 +33,6 @@ from veri_ufku.statistics.resampling_contracts import (
 )
 from veri_ufku.statistics.survival_contracts import SURVIVAL_LABELS, SURVIVAL_METHODS
 from veri_ufku.statistics.worker import process_entry
-from veri_ufku.storage.analysis_store import publish
 from veri_ufku.storage.project_model import ProjectError
 from veri_ufku.storage.project_store import file_hash
 from veri_ufku.ui.projects import project_error_text
@@ -143,6 +142,26 @@ class StatisticsController(QObject):
         ],
         notify=changed,
     )
+    trialLog = Property(
+        "QVariantMap",
+        lambda self: self.trial_log(),
+        notify=changed,
+    )
+
+    def trial_log(self):
+        """Durable trial count and multiple-testing warning from the project."""
+        from veri_ufku.storage.experiment_store import trial_summary
+
+        try:
+            return trial_summary(self.projects.draft)
+        except (KeyError, TypeError, AttributeError):
+            return dict(
+                trial_count=0,
+                project_analysis_count=0,
+                hypothesis_test_count=0,
+                multiple_test_warning="",
+                last_trial=None,
+            )
 
     @Slot(str, result="QVariantList")
     def methods(self, path):
@@ -311,15 +330,7 @@ class StatisticsController(QObject):
 
     def release(self, keep=False):
         if self.process:
-            if self.process.pid is not None:
-                self.process.join(0.1)
-                if self.process.is_alive():
-                    self.process.terminate()
-                    self.process.join(0.2)
-                if self.process.is_alive():
-                    self.process.kill()
-                    self.process.join()
-                self.process.close()
+            close_process(self.process)
             self.process = None
         if self.connection:
             self.connection.close()
@@ -337,7 +348,7 @@ class StatisticsController(QObject):
             try:
                 self.projects.draft = future.result()
                 self.projects.saved = copy.deepcopy(self.projects.draft)
-                self._message = "Analiz tarifi, sonuç ve RowId kökeni atomik proje kaydında saklandı."
+                self._message = "Analiz tarifi, sonuç, RowId kökeni ve deneme kaydı proje kaydında saklandı."
             except (ValueError, OSError) as error:
                 self.fail(error)
             self.projects.dataset_active = False
@@ -429,7 +440,7 @@ class StatisticsController(QObject):
             )
         value = {k: v for k, v in self.result.items() if k != "project_root"}
         self.future = self.projects.executor.submit(
-            publish,
+            self.publish_with_trial,
             self.projects.store,
             copy.deepcopy(self.projects.draft),
             copy.deepcopy(value),
@@ -437,6 +448,24 @@ class StatisticsController(QObject):
         self.projects.dataset_active = True
         self.projects.changed.emit()
         self.changed.emit()
+
+    def publish_with_trial(self, store, draft, value):
+        """Publish the analysis and keep a durable trial entry in the project."""
+        from veri_ufku.storage.analysis_store import publish
+        from veri_ufku.storage.experiment_store import record_trial
+
+        state = publish(store, draft, value)
+        record = next(
+            (
+                r
+                for r in state["results"]
+                if r.get("result_version") == value.get("result_version")
+            ),
+            None,
+        )
+        if record is not None and "analysis" in record:
+            state = record_trial(store, state, record["analysis"], record["id"])
+        return state
 
     @Slot(str)
     def exportAdvanced(self, destination):

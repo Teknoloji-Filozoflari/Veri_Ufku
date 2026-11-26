@@ -92,6 +92,16 @@ ColumnLayout {
         wrapMode: Text.Wrap
         color: Theme.warning
     }
+    UiButton {
+        objectName: "missingImpactFinding"
+        text: qsTr("Etki önizlemesini bulgu defterine ekle")
+        tone: "violet"
+        visible: !!dataView.missingImpact.dataset_version
+        enabled: !projects.busy && !projects.readOnly
+        Layout.fillWidth: true
+        multiline: true
+        onClicked: findings.addMissingImpact()
+    }
     UiTextField {
         id: missingDecisionNote
         objectName: "missingDecisionNote"

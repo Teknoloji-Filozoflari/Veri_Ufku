@@ -11,9 +11,13 @@ from PySide6.QtCore import QObject, Qt
 from PySide6.QtTest import QTest
 from test_import_gui import setup, spin, teardown
 
-from veri_ufku.charts.contracts import DISTRIBUTION_KINDS
+from veri_ufku.charts.contracts import DISTRIBUTION_KINDS, PHASE_H_KINDS
 
-CASES = DISTRIBUTION_KINDS + ("histogram", "box")
+CASES = tuple(
+    kind
+    for kind in DISTRIBUTION_KINDS + ("histogram", "box")
+    if kind not in PHASE_H_KINDS
+)
 
 
 @pytest.mark.parametrize("kind", CASES)

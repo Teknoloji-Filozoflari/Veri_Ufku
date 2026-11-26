@@ -422,9 +422,16 @@ def test_snapshot_tampering_invalid_row_and_row_budget_are_rejected(tmp_path):
 
 @pytest.mark.parametrize(
     "kind",
-    __import__(
-        "veri_ufku.charts.contracts", fromlist=["COMPOSITION_KINDS"]
-    ).COMPOSITION_KINDS,
+    [
+        kind
+        for kind in __import__(
+            "veri_ufku.charts.contracts", fromlist=["COMPOSITION_KINDS"]
+        ).COMPOSITION_KINDS
+        if kind
+        not in __import__(
+            "veri_ufku.charts.contracts", fromlist=["PHASE_H_KINDS"]
+        ).PHASE_H_KINDS
+    ],
 )
 def test_composer_preserves_composition_geometry_and_explicit_dual_axis(tmp_path, kind):
     from phase37_fixtures import frame, options
@@ -450,9 +457,16 @@ def test_composer_preserves_composition_geometry_and_explicit_dual_axis(tmp_path
 
 @pytest.mark.parametrize(
     "kind",
-    __import__(
-        "veri_ufku.charts.contracts", fromlist=["MULTIVARIATE_KINDS"]
-    ).MULTIVARIATE_KINDS,
+    [
+        kind
+        for kind in __import__(
+            "veri_ufku.charts.contracts", fromlist=["MULTIVARIATE_KINDS"]
+        ).MULTIVARIATE_KINDS
+        if kind
+        not in __import__(
+            "veri_ufku.charts.contracts", fromlist=["PHASE_H_KINDS"]
+        ).PHASE_H_KINDS
+    ],
 )
 def test_composer_preserves_multivariate_and_facet_context(tmp_path, kind):
     from test_multivariate import fixture, specification

@@ -25,11 +25,11 @@ ColumnLayout {
     ]
 
     readonly property var advancedBlocks: [
-        { title: qsTr("Dağılım ve oran"), kinds: "violin, kde, swarm", status: "ready" },
-        { title: qsTr("İlişki ve zaman"), kinds: "bubble, facets, density-2d", status: "ready" },
-        { title: qsTr("Hiyerarşi ve akış"), kinds: "treemap, sunburst, sankey, alluvial, funnel", status: "ready" },
+        { title: qsTr("Dağılım ve oran"), kinds: "violin, kde, swarm, stem-leaf, dot-matrix, marimekko, target", status: "ready" },
+        { title: qsTr("İlişki ve zaman"), kinds: "bubble, facets, density-2d, joint, step, gantt, stream, spiral, candlestick, ohlc, kama, dot-shape", status: "ready" },
+        { title: qsTr("Hiyerarşi ve akış"), kinds: "treemap, sunburst, sankey, alluvial, funnel, circle-packing, parallel-sets, venn, arc, chord, pyramid, radial-column, radial-bar, rose", status: "ready" },
         { title: qsTr("Ağ ve bağlantılar"), kinds: "GraphPanel", status: "panel", panel: "graph" },
-        { title: qsTr("Dizi ve coğrafya"), kinds: "array-heatmap, map-*", status: "ready" },
+        { title: qsTr("Dizi ve coğrafya"), kinds: "array-heatmap, map-*, map-connection, map-flow", status: "ready" },
         { title: qsTr("Metin ve ileri seçenekler"), kinds: "TextPanel", status: "panel", panel: "text" }
     ]
 

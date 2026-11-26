@@ -17,11 +17,17 @@ from scipy.stats.contingency import odds_ratio
 from veri_ufku.analytics.contracts import ViewSpec
 from veri_ufku.analytics.dataset import checked, filtered
 from veri_ufku.importers.delimited import Control, hash_artifact
+from veri_ufku.statistics import bootstrap_ci
 from veri_ufku.statistics.contracts import LABELS, AnalysisSpec
+from veri_ufku.statistics.normality import SUPPORT as NORMALITY_SUPPORT
+from veri_ufku.statistics.normality import assess as normality_assess
+from veri_ufku.statistics.normality import center_choice as normality_center
+from veri_ufku.statistics.recommendation import build as build_recommendation
 from veri_ufku.storage.project_model import ProjectError, uid
 
 MAX_ROWS = 100000
 MAX_GROUPS = 20
+MONTE_CARLO_RESAMPLES = 9999
 CAUTION = "p-değeri hipotezin doğru olma olasılığı değildir; küçük p kesinlik veya pratik önem göstermez. Gözlemsel ilişki nedensellik değildir."
 ASSUMPTIONS = {
     "welch_t": "H0: iki popülasyon ortalaması eşittir. Bağımsız gözlemler; ortalamalar hedeflenir. Küçük örneklemde grup dağılımı ve uç değerler incelenmeli; eşit varyans gerekmez.",
@@ -273,6 +279,7 @@ def prepare(request, spec, control):
         "Normalite testi yöntemi otomatik seçmez. Dağılım grafikleri, örneklem büyüklüğü, uç değerler ve tasarım birlikte incelenmelidir.",
         CAUTION,
     ]
+
     if spec.path != "categorical":
         minimum = 5 if spec.method == "kruskal" else 3 if spec.path == "numeric" else 2
         if any(len(g) < minimum for g in groups):
@@ -321,6 +328,12 @@ def prepare(request, spec, control):
             notes.append(
                 "Bağlı sıralar ortalama sıra ile işlenir; sıralama yöntemleri genel olarak yalnız medyan farkını sınamaz."
             )
+        entries = [normality_assess(g, label) for label, g in zip(labels, groups)]
+        center = normality_center(entries)
+        notes.append(NORMALITY_SUPPORT)
+        notes.append(
+            "Ortalama mı medyan mı sorusu çarpıklıktan üretildi: " + center["reason"]
+        )
     else:
         table = arrays[0]
         expected = stats.contingency.expected_freq(table)
@@ -329,8 +342,15 @@ def prepare(request, spec, control):
                 "Fisher exact bu sürümde yalnız2×2 tabloda kullanılabilir."
             )
         if spec.method == "chi2" and np.any(expected < 5):
-            raise ProjectError(
-                "Beklenen hücre frekansı5'ten küçük; ki-kare önkoşulu sağlanmıyor.2×2 ise Fisher seçin; diğer tablolar için daha fazla veri gerekir."
+            if table.shape == (2, 2):
+                raise ProjectError(
+                    "Beklenen hücre frekansı5'ten küçük; ki-kare önkoşulu "
+                    "sağlanmıyor. 2×2 tabloda Fisher exact seçin; büyük "
+                    "tablolarda Monte Carlo yolu kullanılır."
+                )
+            notes.append(
+                "Beklenen hücre frekansları5'ten küçük: asimptotik ki-kare yerine "
+                "Monte Carlo p-değeri hesaplanır (asimptotik önkoşul sağlanmıyor)."
             )
         notes.append(
             "Kategori sırası kayıtlıdır; Fisher odds oranı satır/sütun sırasına bağlıdır."
@@ -357,6 +377,14 @@ def prepare(request, spec, control):
         exclusions=excluded,
         precision_loss_values=losses,
         warnings=notes,
+        normality=dict(
+            schema="NormalitySummary/v1",
+            support=NORMALITY_SUPPORT,
+            groups=entries,
+            center=center,
+        )
+        if spec.path != "categorical"
+        else None,
         summaries=[
             dict(
                 label=label,
@@ -409,7 +437,93 @@ def effect(
     )
 
 
-def test(method, groups, arrays, alternative, confidence):
+def _standardized_sizes(a, b, paired):
+    """Cohen d / Hedges g from the analysed rows; pooled SD for two groups."""
+    if paired:
+        diff = np.asarray(a, dtype=float) - np.asarray(b, dtype=float)
+        n = len(diff)
+        if n < 2:
+            return []
+        deviation = float(np.std(diff, ddof=1))
+        if deviation <= 0:
+            return []
+        d = float(np.mean(diff)) / deviation
+        correction = 1 - 3 / (4 * (n - 1) - 1)
+        return [
+            dict(
+                name="Cohen d (eşleştirilmiş d_z)",
+                value=d,
+                definition="farkların ortalaması / farkların standart sapması",
+                limitation="Kişi içi; gruplar arası varyans karşılaştırması değildir.",
+            ),
+            dict(
+                name="Hedges g (eşleştirilmiş)",
+                value=d * correction,
+                definition="küçük örneklik düzeltmeli standartlaştırılmış fark",
+                limitation="Düzeltme katsayısı 1−3/(4(n−1)−1); varsayımsızdır.",
+            ),
+        ]
+    n1, n2 = len(a), len(b)
+    if n1 < 2 or n2 < 2:
+        return []
+    pooled = math.sqrt(
+        ((n1 - 1) * float(np.var(a, ddof=1)) + (n2 - 1) * float(np.var(b, ddof=1)))
+        / (n1 + n2 - 2)
+    )
+    if pooled <= 0:
+        return []
+    d = (float(np.mean(a)) - float(np.mean(b))) / pooled
+    correction = 1 - 3 / (4 * (n1 + n2) - 9)
+    return [
+        dict(
+            name="Cohen d",
+            value=d,
+            definition="ortalama farkı / havuzlanmış standart sapma",
+            limitation=(
+                "Havuzlanmış standart sapma eşit varyans varsayar; Welch "
+                "çıkarımı bunu gerektirmez."
+            ),
+        ),
+        dict(
+            name="Hedges g",
+            value=d * correction,
+            definition="küçük örneklik düzeltmeli Cohen d",
+            limitation="Düzeltme katsayısı 1−3/(4(n₁+n₂)−9); varsayımsızdır.",
+        ),
+    ]
+
+
+def _omega_squared(groups):
+    """Omega-squared from the group sums of squares."""
+    if len(groups) < 2 or any(len(g) < 2 for g in groups):
+        return None
+    stacked = np.concatenate(groups)
+    grand = float(np.mean(stacked))
+    between = sum(len(g) * (float(np.mean(g)) - grand) ** 2 for g in groups)
+    within = sum(float(np.sum((g - float(np.mean(g))) ** 2)) for g in groups)
+    degrees = sum(len(g) - 1 for g in groups)
+    if degrees <= 0:
+        return None
+    mean_within = within / degrees
+    total = between + within
+    if total + mean_within <= 0:
+        return None
+    value = (between - (len(groups) - 1) * mean_within) / (total + mean_within)
+    return max(0.0, value)
+
+
+def _risk_difference(table):
+    """Row proportion difference of a 2×2 table; column order is recorded."""
+    if table.shape != (2, 2):
+        return None
+    first, second = table[0].sum(), table[1].sum()
+    if first <= 0 or second <= 0:
+        return None
+    return float(table[0, 0] / first - table[1, 0] / second)
+
+
+def test(method, groups, arrays, alternative, confidence, seed=42):
+    sizes = []
     if method in ("welch_t", "paired_t"):
         a, b = arrays if method == "paired_t" else groups
         result = (
@@ -432,6 +546,7 @@ def test(method, groups, arrays, alternative, confidence):
             ),
         )
         extras = dict(df=scalar(result.df))
+        sizes = _standardized_sizes(a, b, method == "paired_t")
     elif method == "mann_whitney":
         a, b = groups
         ties = len(np.unique(np.concatenate(groups))) < len(a) + len(b)
@@ -487,6 +602,18 @@ def test(method, groups, arrays, alternative, confidence):
             equal_var=method == "anova",
             effect_limitation="Eta-kare örneklem betimidir; Welch ANOVA için eşit varyanslı çıkarım değildir.",
         )
+        omega = _omega_squared(groups)
+        if omega is not None:
+            sizes = [
+                dict(
+                    name="Omega-kare",
+                    value=omega,
+                    definition="(SS_between − (k−1)·MS_within) / (SS_total + MS_within)",
+                    limitation=(
+                        "Eta-kareden daha az yanlı; küçük örneklemde yine de paydadır."
+                    ),
+                )
+            ]
     elif method == "kruskal":
         result = stats.kruskal(*groups)
         n, k = sum(map(len, groups)), len(groups)
@@ -497,7 +624,14 @@ def test(method, groups, arrays, alternative, confidence):
         extras = dict(df=k - 1, ties_correction=True)
     elif method == "chi2":
         table = arrays[0]
-        result = stats.chi2_contingency(table, correction=False)
+        expected = stats.contingency.expected_freq(table)
+        sparse = bool(np.any(expected < 5))
+        if sparse:
+            result = _monte_carlo_chi2(table, seed)
+            algorithm = "monte carlo"
+        else:
+            result = stats.chi2_contingency(table, correction=False)
+            algorithm = "asymptotic"
         out = effect(
             "Cramér V",
             math.sqrt(
@@ -505,7 +639,22 @@ def test(method, groups, arrays, alternative, confidence):
                 / (table.sum() * min(table.shape[0] - 1, table.shape[1] - 1))
             ),
         )
-        extras = dict(df=int(result.dof), yates_correction=False)
+        extras = dict(
+            df=int(table.shape[0] - 1) * int(table.shape[1] - 1),
+            yates_correction=False,
+            p_algorithm=algorithm,
+            monte_carlo_resamples=MONTE_CARLO_RESAMPLES if sparse else None,
+        )
+        risk = _risk_difference(table)
+        if risk is not None:
+            sizes = [
+                dict(
+                    name="Risk farkı (1. satır − 2. satır, 1. sütun)",
+                    value=risk,
+                    definition="satır oranı farkı",
+                    limitation=("Sütun/satır sırasına bağlıdır; göreli risk değildir."),
+                )
+            ]
     elif method == "fisher":
         table = arrays[0]
         result = stats.fisher_exact(table, alternative=alternative)
@@ -528,6 +677,16 @@ def test(method, groups, arrays, alternative, confidence):
             statistic_name="Örneklem odds oranı; etki koşullu odds oranıdır",
             p_algorithm="exact fixed margins",
         )
+        risk = _risk_difference(table)
+        if risk is not None:
+            sizes = [
+                dict(
+                    name="Risk farkı (1. satır − 2. satır, 1. sütun)",
+                    value=risk,
+                    definition="satır oranı farkı",
+                    limitation=("Sütun/satır sırasına bağlıdır; göreli risk değildir."),
+                )
+            ]
     else:
         a, b = arrays
         result = (
@@ -563,7 +722,25 @@ def test(method, groups, arrays, alternative, confidence):
         statistic=scalar(result.statistic),
         p_value=p,
         effect=out,
+        effect_sizes=sizes,
         details=extras,
+    )
+
+
+def _monte_carlo_chi2(table, seed):
+    """Monte Carlo p-value for a sparse table; the asymptotic assumption fails."""
+    method = getattr(stats, "MonteCarloMethod", None)
+    if method is None:
+        raise ProjectError(
+            "Bu scipy sürümü Monte Carlo ki-kareyi desteklemiyor; seyrek tabloda "
+            "sonuç uydurulmaz."
+        )
+    return stats.chi2_contingency(
+        table,
+        correction=False,
+        method=method(
+            n_resamples=MONTE_CARLO_RESAMPLES, rng=np.random.default_rng(int(seed))
+        ),
     )
 
 
@@ -607,14 +784,18 @@ def calculate(request, spec, workspace, control=None, preflight=False):
         warnings.simplefilter("always")
         info, groups, arrays, members = prepare(request, spec, control)
         if preflight:
-            return dict(
+            preview = dict(
                 info,
                 spec=spec.data(),
                 dataset_version=request["version_id"],
                 config_revision=request.get("config_revision", 0),
             )
+            preview["recommendation"] = build_recommendation(preview)
+            return preview
         control.progress("İstatistik hesaplanıyor", 0, None)
-        primary = test(spec.method, groups, arrays, spec.alternative, spec.confidence)
+        primary = test(
+            spec.method, groups, arrays, spec.alternative, spec.confidence, spec.seed
+        )
         primary["n"] = info["n"]
         primary["excluded_rows"] = info["excluded_rows"]
         comparisons = []
@@ -642,6 +823,28 @@ def calculate(request, spec, workspace, control=None, preflight=False):
             info["warnings"].append(
                 "Çoklu test düzeltmesi seçilmedi. Başka ayrı analizlerdeki p-değerleri bu aileye otomatik dahil edilmez."
             )
+        if spec.bootstrap:
+            interval = bootstrap_ci.bootstrap_effect(
+                spec.path,
+                spec.method,
+                groups,
+                arrays,
+                spec.confidence,
+                spec.resamples,
+                spec.seed,
+            )
+            primary["effect"]["bootstrap"] = interval
+            if interval["status"] == "available":
+                info["warnings"].append(
+                    "Önyükleme güven aralığı (percentile) hesaplandı: "
+                    f"{interval['valid_resamples']}/{interval['resamples']} geçerli "
+                    "yeniden örnekleme. Analitik güven aralığı da kayıtlıdır; "
+                    "ikisi birbirinin yerine geçmez."
+                )
+            else:
+                info["warnings"].append(
+                    "Önyükleme güven aralığı üretilemedi: " + interval["reason"]
+                )
         if caught:
             info["warnings"].append(
                 "Sayısal kütüphane uyarısı oluştu; varsayımlar ve güven aralığı sınırları incelenmelidir."
@@ -677,13 +880,21 @@ def calculate(request, spec, workspace, control=None, preflight=False):
             numpy_version=np.__version__,
             schema="AnalysisResult/v1",
             help_content_version=15,
-            bootstrap=None,
-            seed=None,
+            bootstrap=dict(
+                method="percentile bootstrap",
+                resamples=spec.resamples,
+                seed=spec.seed,
+                unit="observation",
+            )
+            if spec.bootstrap
+            else None,
+            seed=spec.seed if spec.bootstrap else None,
             independence="between observation units; within-person pairs kept together"
             if spec.path == "paired"
             else "independent observation units",
         ),
     )
+    result["recommendation"] = build_recommendation(result)
     directory = Path(workspace)
     membership = directory / "analysis-members.parquet"
     pl.DataFrame({"row_id": members}, schema={"row_id": pl.String}).write_parquet(

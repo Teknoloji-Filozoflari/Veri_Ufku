@@ -27,7 +27,7 @@ def test_prepare_workspace_shell_preview_apply_mod2_inspect(tmp_path, monkeypatc
         assert item("prepareWorkspace") is not None
         assert item("prepareWorkspace").property("visible")
         assert item("prepareCatalogPanel") is not None
-        for index in range(1, 11):
+        for index in range(1, 10):
             assert item(f"prepareCatalogChip_{index}") is not None
         assert item("prepareImpactBadges") is not None
         assert item("prepareVersionChain") is not None
@@ -39,7 +39,7 @@ def test_prepare_workspace_shell_preview_apply_mod2_inspect(tmp_path, monkeypatc
         assert item("prepareScopeModeCombo") is not None
 
         # Önizleme sürüm yazmaz
-        item("prepareCatalogChip_1").clicked.emit()
+        item("prepareCatalogChip_3").clicked.emit()
         app.processEvents()
         spin(
             app,
@@ -63,7 +63,7 @@ def test_prepare_workspace_shell_preview_apply_mod2_inspect(tmp_path, monkeypatc
         assert version_after != version_before
 
         # Undo geri alır
-        item("prepareCatalogChip_10").clicked.emit()
+        item("prepareCatalogChip_9").clicked.emit()
         app.processEvents()
         spin(app, lambda: item("operationUndo") is not None)
         item("operationUndo").clicked.emit()
@@ -87,8 +87,9 @@ def test_prepare_workspace_shell_preview_apply_mod2_inspect(tmp_path, monkeypatc
         spin(app, lambda: ops.hasInspectDraft)
         catalog = item("prepareCatalogPanel")
         assert catalog is not None
-        spin(app, lambda: catalog.property("selectedBlock") == 3)
-        assert catalog.property("selectedBlock") == 3
+        # Eksik doldurma taslağı şema kutusu H-01 (Eksik veri) ile eşleşir.
+        spin(app, lambda: catalog.property("selectedBlock") == 1)
+        assert catalog.property("selectedBlock") == 1
         cleaning = item("cleaningMethod")
         # Taslağı açmadan form blok varsayılanına (dedup) zorlanmamalı
         if cleaning is not None:
@@ -124,7 +125,7 @@ def test_prepare_workspace_shell_preview_apply_mod2_inspect(tmp_path, monkeypatc
             assert cleaning.property("currentIndex") == 8  # outlier
 
         # Mod 2 uyarı (LEARNED) — train-only motor yok
-        item("prepareCatalogChip_7").clicked.emit()
+        item("prepareCatalogChip_8").clicked.emit()
         app.processEvents()
         combo = item("prepareScopeModeCombo")
         combo.setProperty("currentIndex", 1)
@@ -155,7 +156,7 @@ def test_prepare_non_learned_mod_unaffected(tmp_path, monkeypatch):
         window.setProperty("selectedSection", 2)
         window.setProperty("prepareTool", 0)
         spin(app, lambda: window.property("hazirlaOpen"))
-        item("prepareCatalogChip_1").clicked.emit()
+        item("prepareCatalogChip_3").clicked.emit()
         app.processEvents()
         catalog = item("prepareCatalogPanel")
         catalog.setProperty("prepareScopeMode", 1)

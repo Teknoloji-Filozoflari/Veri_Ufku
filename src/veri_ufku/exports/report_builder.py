@@ -151,6 +151,36 @@ def calculate(request, spec, workspace, control=None):
                 if finding["decision"]:
                     lines.append("Seçim gerekçesi: " + finding["decision"])
                 lines.append("Aşama: " + STAGE_LABELS[finding["stage"]])
+                versions = finding.get("dataset_version_ids") or []
+                lines.append(
+                    "Veri sürümü: "
+                    + (", ".join(versions) if versions else "not_recorded")
+                )
+                context = finding.get("context") or {}
+                scope = context.get("scope") or "not_recorded"
+                counts = [
+                    str(context[key])
+                    for key in ("used_n", "population_n")
+                    if context.get(key) is not None
+                ]
+                lines.append(
+                    "Kapsam: "
+                    + scope
+                    + (" · n=" + "/".join(counts) if counts else " · n=not_recorded")
+                )
+                parameters = finding.get("parameters") or {}
+                lines.append(
+                    "Parametreler: "
+                    + (
+                        json.dumps(parameters, ensure_ascii=False, default=str)
+                        if parameters
+                        else "not_recorded"
+                    )
+                )
+                lines.append(
+                    "Bağlı sonuç kaydı: "
+                    + str(finding.get("result_source") or "not_recorded")
+                )
                 lines.append(
                     "Güncellik: "
                     + (
@@ -362,6 +392,7 @@ def calculate(request, spec, workspace, control=None):
         blocks=blocks,
         redactions=changes,
         stale=request["stale"],
+        preflight=request.get("preflight") or {},
         limitations=LIMITATIONS,
         source_refs=request["source_refs"],
         record_refs=request["record_refs"],
@@ -386,6 +417,12 @@ def calculate(request, spec, workspace, control=None):
             )
         ),
     )
+    # The pre-report check quotes the notebook text; it gets the same
+    # redaction as the report blocks before anything is rendered.
+    value["preflight"], reasons = redact(value["preflight"], request["masked_names"])
+    changes.extend(
+        dict(field="preflight." + r["field"], reason=r["reason"]) for r in reasons
+    )
     # The report contains a safe environment lock, not runtime paths or environment variables.
     files["environment.lock.json"] = encode(
         request["experiment_capture"]["environment"]
@@ -408,6 +445,14 @@ def calculate(request, spec, workspace, control=None):
             'src="data:image/png;base64,' + base64.b64encode(raw).decode() + '"',
         )
     files["report.html"] = doc.encode()
+    # Advanced outputs: one interactive report file and one slide deck, both
+    # self-contained and offline; the images travel as base64 data URIs.
+    from veri_ufku.exports.report_html import document as interactive_document
+
+    files["report-interactive.html"] = interactive_document(value, files).encode()
+    from veri_ufku.exports.report_slides import document as slides_document
+
+    files["report-slides.html"] = slides_document(value, files).encode()
     hashes = {
         n: dict(size=len(raw), sha256=__import__("hashlib").sha256(raw).hexdigest())
         for n, raw in files.items()
@@ -452,8 +497,41 @@ def md_literal(value):
     return value
 
 
+def preflight_lines(preflight):
+    """Visible Markdown lines of the four pre-report checks."""
+    lines = ["", "## Rapor öncesi kontrol"]
+    for check in (preflight or {}).get("checks") or []:
+        lines.append("")
+        lines.append("### " + check["title"] + ": " + str(check["count"]))
+        lines.extend("- " + item for item in (check["items"] or [check["empty"]]))
+    from veri_ufku.exports.report_preflight import refresh_line
+
+    lines.append("")
+    lines.append(refresh_line((preflight or {}).get("refresh")))
+    return lines
+
+
+def preflight_parts(preflight):
+    """Visible HTML parts of the four pre-report checks."""
+    from veri_ufku.exports.report_preflight import refresh_line
+
+    parts = ["<h2>Rapor öncesi kontrol</h2>"]
+    for check in (preflight or {}).get("checks") or []:
+        parts.append("<h3>" + html.escape(check["title"]) + ": " + str(check["count"]))
+        parts.append("</h3>")
+        items = check["items"] or [check["empty"]]
+        parts.append(
+            "<ul>" + "".join("<li>" + html.escape(i) + "</li>" for i in items) + "</ul>"
+        )
+    parts.append(
+        "<p>" + html.escape(refresh_line((preflight or {}).get("refresh"))) + "</p>"
+    )
+    return parts
+
+
 def render(value, files):
     spec = value["spec"]
+    preflight = value.get("preflight") or {}
     lines = [
         "# " + md_literal(spec["title"]),
         "",
@@ -470,9 +548,12 @@ def render(value, files):
         "Test kullanım defteri: " + json.dumps(value["test_uses"], ensure_ascii=False),
         "Model seçim protokolü: kayıtlı method/model-card alanlarına bakın; alan yoksa not_recorded.",
     ]
+    header = list(lines)
+    lines.extend(preflight_lines(preflight))
     parts = ["<h1>" + html.escape(spec["title"]) + "</h1>"]
-    for line in lines[2:]:
+    for line in header[2:]:
         parts.append("<p>" + html.escape(line) + "</p>")
+    parts.extend(preflight_parts(preflight))
     for b in value["blocks"]:
         lines.extend(["", "## " + md_literal(b["title"]), ""])
         parts.append("<h2>" + html.escape(b["title"]) + "</h2>")

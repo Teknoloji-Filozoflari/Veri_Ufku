@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import polars as pl
 
+from veri_ufku.analytics import pii
 from veri_ufku.domain.contracts import ComputeBudget
 from veri_ufku.jobs.workers import Canceled
 from veri_ufku.storage.project_model import ProjectError, uid
@@ -546,6 +547,7 @@ def preview(snapshot, settings, control=None):
         examined=examined,
         limited=examined >= PREVIEW_ROWS,
         suggestions=suggestions,
+        personal_data=pii.scan(schema["names"], rows),
         settings={
             k: list(v) if isinstance(v, tuple) else v
             for k, v in asdict(settings).items()

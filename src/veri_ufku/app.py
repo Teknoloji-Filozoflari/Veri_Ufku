@@ -430,6 +430,11 @@ def create_application():
     )
     engine._plugin_resources = plugins
     engine.rootContext().setContextProperty("plugins", plugins)
+    from veri_ufku.ui.module_manager import ModuleManagerController
+
+    modules = ModuleManagerController(paths)
+    engine._module_resources = modules
+    engine.rootContext().setContextProperty("modules", modules)
     from veri_ufku.ui.privacy import PrivacyController
 
     privacy = PrivacyController(

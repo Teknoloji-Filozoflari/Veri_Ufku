@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from veri_ufku.jobs.admission import start_controller
+from veri_ufku.jobs.admission import close_process, start_controller
 from veri_ufku.modeling.contracts import PreparationSpec, identifier
 from veri_ufku.modeling.history import ancestors, clean_sources
 from veri_ufku.modeling.worker import process_entry
@@ -276,15 +276,7 @@ class PreparationController(QObject):
 
     def release(self):
         if self.process:
-            if self.process.pid is not None:
-                self.process.join(0.1)
-                if self.process.is_alive():
-                    self.process.terminate()
-                    self.process.join(0.2)
-                if self.process.is_alive():
-                    self.process.kill()
-                    self.process.join()
-                self.process.close()
+            close_process(self.process)
             self.process = None
         if self.connection:
             self.connection.close()

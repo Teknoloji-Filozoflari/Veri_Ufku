@@ -25,9 +25,14 @@ class JobState(StrEnum):
         return self in {self.SUCCEEDED, self.FAILED, self.CANCELED}
 
 
+#: Ürünün teslim edilen bellek bütçesi (2 GiB). Test oturumu bu tavanı
+#: geçici olarak yükseltebilir; sözleşme bu sabite bağlıdır.
+DEFAULT_RAM_BYTES = 2 * 1024**3
+
+
 @dataclass(frozen=True)
 class ComputeBudget:
-    ram_bytes: int = 2 * 1024**3
+    ram_bytes: int = DEFAULT_RAM_BYTES
     temp_disk_bytes: int = 4 * 1024**3
     cpu_threads: int = 2
     max_wall_seconds: float = 600

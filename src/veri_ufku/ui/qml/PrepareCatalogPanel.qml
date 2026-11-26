@@ -12,18 +12,38 @@ ColumnLayout {
     spacing: Theme.md
     Layout.fillWidth: true
 
+    // Şema sırası ve şema adıyla birebir (Ç-08): dokuz alt başlık.
     readonly property var chipDefs: [
-        { index: 1, title: qsTr("Sütun temizliği") },
-        { index: 2, title: qsTr("Aykırı") },
-        { index: 3, title: qsTr("Kalite") },
-        { index: 4, title: qsTr("Yeni sütun") },
-        { index: 5, title: qsTr("Birleştirme/şekil") },
-        { index: 6, title: qsTr("Özel tür") },
-        { index: 7, title: qsTr("Öğrenilen") },
-        { index: 8, title: qsTr("Diğer") },
-        { index: 9, title: qsTr("Uygunluk") },
-        { index: 10, title: qsTr("Uygulama") }
+        { index: 1, box: "H-01", title: qsTr("Eksik veri") },
+        { index: 2, box: "H-02", title: qsTr("Aykırı değerler") },
+        { index: 3, box: "H-03", title: qsTr("Sütun temizliği") },
+        { index: 4, box: "H-04", title: qsTr("Kalite düzeltmeleri") },
+        { index: 5, box: "H-05", title: qsTr("Yeni sütun üret") },
+        { index: 6, box: "H-06", title: qsTr("Tablo birleştirme ve şekil") },
+        { index: 7, box: "H-07", title: qsTr("Özel veri türleri"), module: "type_modules" },
+        { index: 8, box: "H-08", title: qsTr("Öğrenilen dönüşümler") },
+        { index: 9, box: "H-09", title: qsTr("Uygula ve kayıt") }
     ]
+    // Kurulu olmayan modülün kutusu soluk görünür ve "Modül: indir" der.
+    readonly property var moduleState: {
+        let map = {}
+        if (modules && modules.modules)
+            for (let entry of modules.modules)
+                map[entry.id] = entry.status
+        return map
+    }
+    function needsModule(index) {
+        let def = root.chipDefs.find(d => d.index === index)
+        if (!def || !def.module)
+            return false
+        return root.moduleState[def.module] !== "installed"
+    }
+    function moduleLabel(index) {
+        let def = root.chipDefs.find(d => d.index === index)
+        if (!def || !def.module)
+            return ""
+        return root.needsModule(index) ? qsTr("Modül: indir") : qsTr("Modül kurulu")
+    }
 
     readonly property var learnedKinds: ["missing_rows", "missing_columns", "dedup", "ordered_fill", "outlier"]
     // Model modülü kurulu değilse Mod 2 gizlenir; Mod 1 her zaman kullanılabilir.
@@ -48,9 +68,9 @@ ColumnLayout {
             return "done"
         if (operations.hasInspectDraft && draftBlockFor(operations.inspectDraft) === index)
             return "pending"
-        if (index === 9 && operations.leakageHistory.length > 0)
+        if (index === 4 && operations.leakageHistory.length > 0)
             return "pending"
-        if (index === 10 && operations.history.length > 1)
+        if (index === 9 && operations.history.length > 1)
             return "pending"
         return "untouched"
     }
@@ -65,17 +85,15 @@ ColumnLayout {
         let k = draft.kind
         if (k === "outlier")
             return 2
-        if (k === "dedup" || k === "missing_rows" || k === "missing_columns")
-            return 3
-        if (k === "fill") {
-            let m = (draft.method || draft.parameters && draft.parameters.method) || "median"
-            return m === "constant" ? 8 : 3
-        }
-        if (k === "trim" || k === "convert" || k === "map_categories")
+        if (k === "dedup")
+            return 4
+        if (k === "missing_rows" || k === "missing_columns" || k === "fill")
             return 1
+        if (k === "trim" || k === "convert" || k === "map_categories")
+            return 3
         if (k === "ordered_fill")
-            return 7
-        return 1
+            return 8
+        return 3
     }
     function selectBlock(index) {
         root.selectedBlock = index
@@ -207,7 +225,12 @@ ColumnLayout {
                 Layout.fillWidth: true
                 multiline: true
                 primary: root.selectedBlock === modelData.index
-                text: modelData.index + ". " + modelData.title + " · " + root.statusLabel(root.chipStatus(modelData.index))
+                enabled: !root.needsModule(modelData.index)
+                opacity: root.needsModule(modelData.index) ? 0.6 : 1
+                text: modelData.box + " · " + modelData.title + " · "
+                      + (root.needsModule(modelData.index)
+                         ? root.moduleLabel(modelData.index)
+                         : root.statusLabel(root.chipStatus(modelData.index)))
                 onClicked: root.selectBlock(modelData.index)
                 Rectangle {
                     width: 8; height: 8; radius: 4
@@ -240,11 +263,11 @@ ColumnLayout {
             }
             UiLabel {
                 objectName: "prepareMod2Warning"
-                visible: root.prepareScopeMode === 1
+                visible: root.showMod2Warning
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 color: Theme.warning
-                text: qsTr("Mod 2: dönüşüm tüm veriye uygulanmaz ve yeni veri sürümü oluşmaz. Plan kaydedilir; Model aşamasında yalnız eğitim katında öğrenilir, test verisine bilgi sıkmaz. Mod 1 ve Mod 2 birbirini dışlar.")
+                text: qsTr("Mod 2: dönüşüm tüm veriye uygulanmaz ve yeni veri sürümü oluşmaz. Plan kaydedilir; Model aşamasında yalnız eğitim katında öğrenilir (train-only), test verisine bilgi sıkmaz. Mod 1 ve Mod 2 birbirini dışlar.")
             }
             UiLabel {
                 objectName: "prepareMod2Unavailable"
@@ -262,7 +285,7 @@ ColumnLayout {
                 text: qsTr("Bekleyen Mod 2 planları: ") + (ops.mod2Plans || []).map(p => p.label).join(" · ")
             }
             UiLabel {
-                visible: root.selectedBlock === 9 || operations.leakageHistory.length > 0
+                visible: root.selectedBlock === 4 || operations.leakageHistory.length > 0
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: qsTr("Sızıntı incelemesi gereken işlem: ") + operations.leakageHistory.length
@@ -272,7 +295,7 @@ ColumnLayout {
 
     UiLabel {
         objectName: "prepareLearnedNote"
-        visible: root.learnedNote.length > 0 && (root.selectedBlock === 7 || root.isLearnedCleaning())
+        visible: root.learnedNote.length > 0 && (root.selectedBlock === 8 || root.isLearnedCleaning())
         text: root.learnedNote
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
@@ -281,11 +304,20 @@ ColumnLayout {
 
     UiLabel {
         objectName: "prepareSpecialTypeNote"
-        visible: root.selectedBlock === 6
+        visible: root.selectedBlock === 7
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.secondary
-        text: qsTr("Özel tür / sütun rolü bu sürümde Veri ve İncele metadata ile yönetilir; Hazırla’da yok.")
+        text: root.needsModule(7)
+              ? qsTr("H-07 Özel veri türleri bir modüldür. Kurulu değil: Veri → Gelişmiş → Modüller ekranından “Modül: indir” ile kurun. Modül metin dönüşümlerini (küçük harf, token, stop-word, sözlük) sağlar; görüntü, ses, zaman serisi ve mekânsal dönüşümler modülde yok.")
+              : qsTr("H-07 Özel veri türleri modülü kurulu: metin dönüşümleri kullanılabilir. Görüntü, ses, zaman serisi ve mekânsal dönüşümler bu modül sürümünde yok.")
+    }
+    UiButton {
+        objectName: "prepareModuleDownload"
+        visible: root.selectedBlock === 7 && root.needsModule(7)
+        text: qsTr("Modül: indir")
+        enabled: !modules.busy
+        onClicked: modules.downloadModule("type_modules")
     }
 
     OperationsPanel {

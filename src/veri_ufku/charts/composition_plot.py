@@ -2,12 +2,27 @@
 
 import math
 
-from matplotlib.patches import PathPatch, Rectangle, Wedge
+from matplotlib.patches import Circle, Patch, PathPatch, Rectangle, Wedge
 from matplotlib.path import Path
+
+TITLES = {
+    "marimekko": "Marimekko · değişken genişlikli sütun",
+    "target": "Hedef (bullet) grafiği",
+    "circle-packing": "Daire paketleme",
+    "pyramid": "Nüfus piramidi",
+    "radial-column": "Radyal sütun",
+    "radial-bar": "Radyal çubuk",
+    "rose": "Gül (rose) grafiği",
+}
 
 
 def draw(result, spec, fig, palette):
-    ax = fig.add_subplot(111, projection="polar" if spec.kind == "radar" else None)
+    ax = fig.add_subplot(
+        111,
+        projection="polar"
+        if spec.kind in ("radar", "radial-column", "radial-bar", "rose")
+        else None,
+    )
     points = result["points"]
     d = result["details"]
     k = spec.kind
@@ -286,6 +301,159 @@ def draw(result, spec, fig, palette):
             ScalarMappable(norm=norm, cmap=cmap), ax=ax, label=spec.aggregation
         )
         ax.set_title(str(d["calendar"]["year"]) + " · boş gün bilinmiyor")
+    elif k == "marimekko":
+        grand = d["grand_total"] or 1
+        cursor = 0.0
+        centers = []
+        for c in d["category_order"]:
+            width = d["denominators"][c] / grand
+            for p in [q for q in points if q["label"] == c]:
+                color = palette[d["series_order"].index(p["group"]) % len(palette)]
+                ax.add_patch(
+                    Rectangle(
+                        (cursor, p["bottom"]),
+                        width,
+                        p["top"] - p["bottom"],
+                        facecolor=color,
+                        edgecolor="white",
+                    )
+                )
+            centers.append((cursor + width / 2, c))
+            cursor += width
+        ax.set_xlim(0, 1)
+        ax.set_xticks(
+            [x for x, _ in centers], [label for _, label in centers], rotation=30
+        )
+        ax.legend(
+            handles=[
+                Patch(facecolor=palette[i % len(palette)], label=g)
+                for i, g in enumerate(d["series_order"])
+            ],
+            fontsize=8,
+        )
+    elif k == "target":
+        for p in points:
+            ax.barh(p["x"], p["y"], height=0.5, color=palette[0])
+            ax.plot(
+                [p["target"]],
+                [p["x"]],
+                marker="|",
+                markersize=20,
+                color=palette[1],
+                linewidth=2,
+            )
+            ax.text(
+                p["y"],
+                p["x"],
+                f" {p['y']:g} · hedef {p['target']:g}",
+                va="center",
+                fontsize=8,
+            )
+        ax.set_yticks([p["x"] for p in points], [p["label"] for p in points])
+    elif k == "circle-packing":
+        for p in [q for q in points if q.get("group") == "parent"]:
+            ax.add_patch(
+                Circle(
+                    (p["x"], p["y"]),
+                    p["radius"],
+                    facecolor="none",
+                    edgecolor="#404040",
+                    linewidth=0.8,
+                )
+            )
+        for j, p in enumerate([q for q in points if q.get("group") != "parent"]):
+            ax.add_patch(
+                Circle(
+                    (p["x"], p["y"]),
+                    p["radius"],
+                    facecolor=palette[j % len(palette)],
+                    alpha=0.85,
+                    edgecolor="white",
+                )
+            )
+            ax.text(
+                p["x"],
+                p["y"],
+                f"{p['label']}\n{p['value']:g}",
+                ha="center",
+                va="center",
+                fontsize=7,
+                clip_on=True,
+            )
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.set_aspect("equal")
+        ax.axis("off")
+    elif k == "pyramid":
+        band_labels = []
+        for p in points:
+            if p["label"] not in band_labels:
+                band_labels.append(p["label"])
+        for p in points:
+            ax.barh(
+                p["x"],
+                -p["y"] if p["side"] == 0 else p["y"],
+                height=0.8,
+                color=palette[p["side"] % len(palette)],
+            )
+        ax.set_yticks(range(len(band_labels)), band_labels)
+        ax.axvline(0, color="black", linewidth=0.8)
+        ax.legend(
+            handles=[
+                Patch(facecolor=palette[i % len(palette)], label=g)
+                for i, g in enumerate(d["pyramid"]["series_order"])
+            ],
+            fontsize=8,
+        )
+    elif k in ("radial-column", "radial-bar", "rose"):
+        if k == "radial-bar":
+            series = d["series_order"]
+            order = d["category_order"]
+            peak = max((p["value"] for p in points), default=0) or 1
+            ring = 1.0 / max(len(series), 1)
+            for p in points:
+                j = series.index(p["group"])
+                theta = 2 * math.pi * (order.index(p["label"]) + 0.5) / len(order)
+                ax.bar(
+                    theta,
+                    p["value"] / peak * ring * 0.9,
+                    width=2 * math.pi / len(order) * 0.85,
+                    bottom=j * ring,
+                    color=palette[j % len(palette)],
+                    align="center",
+                )
+            ax.legend(
+                handles=[
+                    Patch(facecolor=palette[i % len(palette)], label=g)
+                    for i, g in enumerate(series)
+                ],
+                fontsize=8,
+                loc="upper right",
+            )
+        else:
+            count = len(points)
+            peak = max((p["y"] for p in points), default=0) or 1
+            for p in points:
+                theta = 2 * math.pi * (p["x"] + 0.5) / count
+                radius = (
+                    p["y"] / peak
+                    if k == "radial-column"
+                    else math.sqrt(max(p["y"], 0) / peak)
+                )
+                ax.bar(
+                    theta,
+                    radius,
+                    width=2 * math.pi / count * 0.85,
+                    color=palette[int(p["x"]) % len(palette)],
+                    align="center",
+                )
+            ax.set_xticks(
+                [2 * math.pi * (i + 0.5) / count for i in range(count)],
+                [p["label"] for p in points],
+                fontsize=8,
+            )
+        ax.set_yticks([])
+        ax.set_ylim(0, 1)
     elif k == "radar":
         angles = [2 * math.pi * i / len(spec.columns) for i in range(len(spec.columns))]
         for j, g in enumerate(d["radar"]["group_order"]):
@@ -326,6 +494,13 @@ def finish(result, spec, axes, fig):
         "sankey",
         "alluvial",
         "funnel",
+        "marimekko",
+        "target",
+        "circle-packing",
+        "pyramid",
+        "radial-column",
+        "radial-bar",
+        "rose",
     ):
         ax.set_xlabel(spec.xlabel or result["column_labels"].get(spec.x, "Kategori"))
         ax.set_ylabel(
@@ -338,9 +513,20 @@ def finish(result, spec, axes, fig):
                 else spec.aggregation
             )
         )
+    if spec.kind == "marimekko":
+        ax.set_xlabel(spec.xlabel or "Kategori genişliği · toplam payı")
+        ax.set_ylabel(spec.ylabel or spec.aggregation)
+    if spec.kind == "target":
+        ax.set_xlabel(spec.xlabel or result["column_labels"].get(spec.y, "Ölçüm"))
+        ax.set_ylabel(spec.ylabel or result["column_labels"].get(spec.x, "Kategori"))
+    if spec.kind == "pyramid":
+        ax.set_xlabel(spec.xlabel or "Sayı")
+        ax.set_ylabel(spec.ylabel or result["column_labels"].get(spec.x, "Yaş bandı"))
     if spec.kind == "radar":
         ax.set_xlabel("")
         ax.set_ylabel("Per-column minmax [0,1]")
     fig.suptitle(
-        spec.title or spec.kind, fontfamily=spec.font, fontsize=spec.font_size + 2
+        spec.title or TITLES.get(spec.kind, spec.kind),
+        fontfamily=spec.font,
+        fontsize=spec.font_size + 2,
     )

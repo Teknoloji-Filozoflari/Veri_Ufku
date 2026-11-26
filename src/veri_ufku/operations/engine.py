@@ -67,6 +67,12 @@ def calculate(request, specification, workspace, control=None):
         spec, prepared_output, diagnostics, relation = execute(
             request, spec, workspace, control
         )
+    elif spec.kind.startswith("module."):
+        from veri_ufku.modules.runtime import execute_module_operation
+
+        spec, prepared_output, diagnostics, relation = execute_module_operation(
+            request, spec, workspace, control
+        )
     query = pl.scan_parquet(request["path"])
     if spec.kind == "rename":
         old = next(

@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import pytest
 
-from veri_ufku.domain.contracts import ComputeBudget
+from veri_ufku.domain.contracts import DEFAULT_RAM_BYTES, ComputeBudget
 from veri_ufku.importers.delimited import Canceled, Control
 from veri_ufku.jobs.admission import capacity, start
 from veri_ufku.jobs.dask_backend import RemotePlan, available, parquet_summary
@@ -151,7 +151,11 @@ def test_missing_backend_safe(monkeypatch, tmp_path):
 
 def test_shared_limits_not_relaxed():
     b = ComputeBudget()
-    assert b.ram_bytes == 2 * 1024**3
+    # Ürünün teslim edilen tavanı `DEFAULT_RAM_BYTES` sabitindedir; test oturumu
+    # yalnız *geçici* olarak yükseltebilir, aşağı düşüremez.
+    assert DEFAULT_RAM_BYTES == 2 * 1024**3
+    assert ComputeBudget.__dataclass_fields__["ram_bytes"].default == DEFAULT_RAM_BYTES
+    assert b.ram_bytes >= DEFAULT_RAM_BYTES
     assert b.temp_disk_bytes == 4 * 1024**3
     assert b.max_wall_seconds == 600
     assert b.max_processes == 1

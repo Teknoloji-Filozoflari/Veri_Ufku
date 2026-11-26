@@ -6,7 +6,38 @@ from decimal import Decimal
 CORE_KINDS = frozenset(
     {"histogram", "box", "bar", "line", "scatter", "missing", "correlation"}
 )
-RELATION_KINDS = frozenset({"scatter", "correlation", "line"})
+RELATION_KINDS = frozenset(
+    {"scatter", "correlation", "line", "step", "joint", "dot-shape"}
+)
+
+PHASE_H_KINDS = frozenset(
+    {
+        "step",
+        "stem-leaf",
+        "dot-matrix",
+        "marimekko",
+        "target",
+        "circle-packing",
+        "pyramid",
+        "radial-column",
+        "radial-bar",
+        "rose",
+        "candlestick",
+        "ohlc",
+        "kama",
+        "gantt",
+        "spiral",
+        "stream",
+        "joint",
+        "dot-shape",
+        "parallel-sets",
+        "venn",
+        "arc",
+        "chord",
+        "map-connection",
+        "map-flow",
+    }
+)
 
 
 def chart_explanation(result):
@@ -15,14 +46,21 @@ def chart_explanation(result):
     kind = str((result.get("spec") or {}).get("kind") or "")
     used = result.get("used_n")
     points = result.get("points") or []
-    if kind not in CORE_KINDS or not isinstance(used, int) or not points:
+    if (
+        kind not in CORE_KINDS
+        and kind not in PHASE_H_KINDS
+        or not isinstance(used, int)
+        or not points
+    ):
         return _empty(
             "Bu tür için açıklama şablonu yok. Sayı uydurulmaz."
             if kind
             else "Grafik yok. Açıklama üretilmez."
         )
     details = result.get("details") or {}
-    if kind == "histogram":
+    if kind in PHASE_H_KINDS:
+        text = _phase_h(kind, result, points, used, details)
+    elif kind == "histogram":
         text = _histogram(result, points, used, details)
     elif kind == "box":
         text = _box(points, used)
@@ -243,3 +281,508 @@ def _correlation(points, used):
         "caution": f"Neye dikkat etmeliyim? Nedensellik kanıtlamaz. Kullanılan kayıt {used}.",
         "next": f"Sonraki adım: katsayıyı nota yazın. Hücre {len(points)}.",
     }
+
+
+def _values(points, key="y"):
+    return [
+        point[key]
+        for point in points
+        if isinstance(point.get(key), (int, float))
+        and not isinstance(point.get(key), bool)
+    ]
+
+
+def _peak_of(points, key="y"):
+    usable = [point for point in points if _fmt(point.get(key)) is not None]
+    if not usable:
+        return None
+    return max(usable, key=lambda point: point.get(key))
+
+
+def _sum_of(values):
+    return math.fsum(values) if values else 0.0
+
+
+def _phase_h(kind, result, points, used, details):
+    """Faz H türleri: dört cümle, her biri sonuçtan hesaplanmış sayı içerir."""
+    handler = _PHASE_H_HANDLERS.get(kind)
+    if handler is None:
+        return None
+    return handler(result, points, used, details)
+
+
+def _step(result, points, used, details):
+    ys = _values(points)
+    first, last = ys[0], ys[-1]
+    delta = last - first
+    return {
+        "see": f"Ne görüyorum? {len(points)} basamak noktası, {used} kayıt. Son y={_fmt(last)}.",
+        "read": f"Nasıl yorumlamalıyım? İlk basamak {_fmt(first)}, son basamak {_fmt(last)}; fark {_fmt(delta)}.",
+        "caution": (
+            f"Neye dikkat etmeliyim? {len(points) - 1} aralıkta değer sabittir; ara gözlem yok. "
+            f"Kullanılan kayıt {used}."
+        ),
+        "next": f"Sonraki adım: {len(points)} basamağı notunu yazın.",
+    }
+
+
+def _stem_leaf(result, points, used, details):
+    info = details.get("stem_leaf") or {}
+    stems = info.get("stems") or len(points)
+    observations = info.get("observations") or len(points)
+    peak = _peak_of(points, "stem")
+    rounded = info.get("rounded_values") or 0
+    return {
+        "see": f"Ne görüyorum? {stems} gövde, {observations} yaprak gözlem.",
+        "read": (
+            f"Nasıl yorumlamalıyım? En yoğun gövde {_fmt(peak.get('stem')) if peak else 'yok'}, "
+            f"{_fmt(peak.get('leaf_count')) if peak else '0'} yaprak."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? {rounded} gözlemde yaprak rakamı tek ondalığa yuvarlandı; "
+            f"gözlem sayısı {observations} korunur."
+        ),
+        "next": f"Sonraki adım: {stems} gövde için kutu grafiğine bakın.",
+    }
+
+
+def _dot_matrix(result, points, used, details):
+    info = details.get("dot_matrix") or {}
+    rows = info.get("rows") or 0
+    observations = info.get("observations") or len(points)
+    stack = max((point.get("stack") or 0 for point in points), default=0)
+    return {
+        "see": f"Ne görüyorum? {rows} kategori satırı, {observations} nokta.",
+        "read": f"Nasıl yorumlamalıyım? En kalabalık hücrede {stack} nokta üst üste.",
+        "caution": (
+            f"Neye dikkat etmeliyim? Hücre genişliği {_fmt(info.get('cell_width'))}; "
+            f"nokta yığını birikim değildir. Kayıt {used}."
+        ),
+        "next": f"Sonraki adım: {rows} satırın dağılımını karşılaştırın.",
+    }
+
+
+def _marimekko(result, points, used, details):
+    denominators = details.get("denominators") or {}
+    grand = details.get("grand_total") or 0
+    order = details.get("category_order") or []
+    top = order[0] if order else "yok"
+    share = 100 * denominators.get(top, 0) / grand if grand else 0
+    return {
+        "see": f"Ne görüyorum? {len(order)} kategori, {len(points)} segment, toplam {_fmt(grand)}.",
+        "read": f"Nasıl yorumlamalıyım? En geniş sütun {_label(top)}: toplamın %{_fmt(share)}'i.",
+        "caution": (
+            f"Neye dikkat etmeliyim? Genişlik toplam payıdır, yükseklik mutlak değer; "
+            f"ikisi aynı ölçekte değildir. Kayıt {used}."
+        ),
+        "next": (
+            f"Sonraki adım: {_label(top)} sütununun toplam payını %{_fmt(share)} "
+            "olarak notlayın."
+        ),
+    }
+
+
+def _target(result, points, used, details):
+    info = details.get("target") or {}
+    rows = info.get("rows") or []
+    attainment = info.get("attainment")
+    reached = sum(1 for row in rows if row[1] >= row[2])
+    return {
+        "see": (
+            f"Ne görüyorum? {len(rows)} kategori, gerçekleşen toplam "
+            f"{_fmt(info.get('actual_total'))}, hedef toplam {_fmt(info.get('goal_total'))}."
+        ),
+        "read": (
+            f"Nasıl yorumlamalıyım? Toplam erişim oranı {_fmt(attainment * 100 if attainment is not None else None)}%; "
+            f"{reached}/{len(rows)} kategori hedefi geçti."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? Hedef sütunu kategori başına tek değerdir; "
+            f"hedefi geçmek başarı anlamına gelmez. Kayıt {used}."
+        ),
+        "next": f"Sonraki adım: {len(rows)} kategorinin erişim oranını notlayın.",
+    }
+
+
+def _circle_packing(result, points, used, details):
+    info = details.get("hierarchy") or {}
+    leaves = [point for point in points if point.get("group") != "parent"]
+    peak = max((point.get("value") or 0 for point in leaves), default=0)
+    return {
+        "see": (
+            f"Ne görüyorum? {len(leaves)} yaprak dairesi, toplam {_fmt(info.get('leaf_total'))}."
+        ),
+        "read": (
+            f"Nasıl yorumlamalıyım? En büyük daire {_fmt(peak)} değer taşır; "
+            f"alan ebeveyn değeriyle orantılıdır."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? {info.get('structural_rows', 0)} iç düğüm sadece yaprak toplamıdır; "
+            f"ikinci kez toplanmaz. Kayıt {used}."
+        ),
+        "next": f"Sonraki adım: {len(leaves)} daireyi treemap ile karşılaştırın.",
+    }
+
+
+def _pyramid(result, points, used, details):
+    info = details.get("pyramid") or {}
+    totals = info.get("side_totals") or {}
+    left, right = info.get("left_series"), info.get("right_series")
+    return {
+        "see": (
+            f"Ne görüyorum? {info.get('bands', 0)} yaş bandı, 2 seri "
+            f"({_label(left)} ve {_label(right)})."
+        ),
+        "read": (
+            f"Nasıl yorumlamalıyım? {_label(left)} toplamı {_fmt(totals.get(left))}, "
+            f"{_label(right)} toplamı {_fmt(totals.get(right))}."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? İki taraf kendi toplamını kullanır, ortak payda yoktur; "
+            f"kayıt {used}."
+        ),
+        "next": (
+            f"Sonraki adım: {_label(left)} {_fmt(totals.get(left))} ile "
+            f"{_label(right)} {_fmt(totals.get(right))} farkını notlayın."
+        ),
+    }
+
+
+def _radial_column(result, points, used, details):
+    details.get("radial") or {}
+    ys = _values(points)
+    peak = max(ys) if ys else 0
+    return {
+        "see": f"Ne görüyorum? {len(points)} kategori, en büyük değer {_fmt(peak)}.",
+        "read": (
+            f"Nasıl yorumlamalıyım? Yarıçap değerle orantılıdır; "
+            f"{len(points)} dilim eşit açılıdır."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? Dilim alanı uzunluğun karesidir; alanı değer sanmayın. "
+            f"Kayıt {used}."
+        ),
+        "next": f"Sonraki adım: en büyük {_fmt(peak)} kategoriyi notlayın.",
+    }
+
+
+def _radial_bar(result, points, used, details):
+    series = details.get("series_order") or []
+    ys = [point.get("value") or 0 for point in points]
+    peak = max(ys) if ys else 0
+    return {
+        "see": f"Ne görüyorum? {len(series)} halka, {len(points)} dilim, en büyük {_fmt(peak)}.",
+        "read": (
+            f"Nasıl yorumlamalıyım? Her halka bir seriyi gösterir; "
+            f"{len(series)} seri aynı ölçekte karşılaştırılır."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? Halkalar toplanmaz; yarıçap halka içinde ölçeklenir. "
+            f"Kayıt {used}."
+        ),
+        "next": (
+            f"Sonraki adım: {_label(series[0] if series else '')} halkasının "
+            f"{len(points)} dilimini notlayın."
+        ),
+    }
+
+
+def _rose(result, points, used, details):
+    ys = _values(points)
+    peak = max(ys) if ys else 0
+    total = _sum_of(ys)
+    return {
+        "see": f"Ne görüyorum? {len(points)} dilim, toplam {_fmt(total)}, en büyük {_fmt(peak)}.",
+        "read": (
+            f"Nasıl yorumlamalıyım? Dilim alanı değerle orantılıdır; "
+            f"en büyük dilim toplamın %{_fmt(100 * peak / total if total else None)}'i."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? Yarıçap değerin kareköküdür; uzunluğu doğrudan okumayın. "
+            f"Kayıt {used}."
+        ),
+        "next": f"Sonraki adım: {_len_text(len(points))} dilimden en büyüğünü notlayın.",
+    }
+
+
+def _len_text(value):
+    return str(value)
+
+
+def _price(result, points, used, details):
+    info = details.get("price") or {}
+    closes = _values(points)
+    highs = [point.get("high") for point in points if point.get("high") is not None]
+    lows = [point.get("low") for point in points if point.get("low") is not None]
+    spread = (max(highs) - min(lows)) if highs and lows else 0
+    last = closes[-1] if closes else None
+    return {
+        "see": (
+            f"Ne görüyorum? {info.get('count', len(points))} dönem, son kapanış {_fmt(last)}."
+        ),
+        "read": (
+            f"Nasıl yorumlamalıyım? Gözlenen en yüksek {_fmt(max(highs) if highs else None)}, "
+            f"en düşük {_fmt(min(lows) if lows else None)}; aralık {_fmt(spread)}."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? Gövde açılış-kapanış farkıdır, fitil aralıktır; "
+            f"hacim yoktur. Kayıt {used}."
+        ),
+        "next": f"Sonraki adım: {info.get('count', len(points))} dönemin kapanışlarını notlayın.",
+    }
+
+
+def _gantt(result, points, used, details):
+    info = details.get("gantt") or {}
+    spans = [(point.get("right") or 0) - (point.get("left") or 0) for point in points]
+    longest = max(spans) if spans else 0
+    return {
+        "see": f"Ne görüyorum? {info.get('tasks', len(points))} görev, {used} kayıt.",
+        "read": (
+            f"Nasıl yorumlamalıyım? En uzun görev {_fmt(longest)} birim; "
+            f"{len(points)} çubuk başlangıç-bitiş aralığı gösterir."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? Çubuk ilerleme yüzdesi değildir; "
+            f"birim {info.get('unit', 'koordinat')} cinsindendir. Kayıt {used}."
+        ),
+        "next": f"Sonraki adım: {info.get('tasks', len(points))} görevin bitiş tarihini notlayın.",
+    }
+
+
+def _spiral(result, points, used, details):
+    info = details.get("spiral") or {}
+    values = [point.get("original_value") for point in points]
+    values = [v for v in values if isinstance(v, (int, float))]
+    return {
+        "see": f"Ne görüyorum? {info.get('points', len(points))} gözlem, {info.get('turns', 0)} tur.",
+        "read": (
+            f"Nasıl yorumlamalıyım? Yarıçap değere göre {_fmt(min(values) if values else None)}–"
+            f"{_fmt(max(values) if values else None)} aralığında değişir."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? Sarmal koordinatı bir ölçüm birimi değildir; "
+            f"sıralama X'e göre artandır. Kayıt {used}."
+        ),
+        "next": f"Sonraki adım: {info.get('points', len(points))} gözlemin sırasını notlayın.",
+    }
+
+
+def _stream(result, points, used, details):
+    info = details.get("stream") or {}
+    series = info.get("series_order") or []
+    widths = [point.get("value") or 0 for point in points]
+    peak = max(widths) if widths else 0
+    return {
+        "see": (
+            f"Ne görüyorum? {len(series)} seri, {info.get('points', 0)} zaman noktası, "
+            f"{used} kayıt."
+        ),
+        "read": (
+            f"Nasıl yorumlamalıyım? En kalın katman {_fmt(peak)}; "
+            f"{len(series)} katman merkezlenmiş tabanda akar."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? Alt taban negatif veri anlamına gelmez, "
+            f"yalnız görsel kaydırmadır. Kayıt {used}."
+        ),
+        "next": (
+            f"Sonraki adım: {_label(series[0] if series else '')} katmanının "
+            f"en kalın ölçümü {_fmt(peak)} değerini notlayın."
+        ),
+    }
+
+
+def _dot_shape(result, points, used, details):
+    info = details.get("dot_shape") or {}
+    shapes = info.get("shapes") or []
+    areas = [point.get("marker_area") for point in points if point.get("marker_area")]
+    return {
+        "see": (
+            f"Ne görüyorum? {len(points)} nokta, {len(shapes)} işaret şekli, {used} kayıt."
+        ),
+        "read": (
+            f"Nasıl yorumlamalıyım? En büyük işaret alanı {_fmt(max(areas) if areas else None)}; "
+            f"şekil {len(shapes)} kategoriyi kodlar."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? İşaret alanı değerle orantılıdır, yarıçapla değil; "
+            f"boyut ölçümü yoksa sabit alan kullanılır. Kayıt {used}."
+        ),
+        "next": f"Sonraki adım: {len(shapes)} şekli ayrı ayrı notlayın.",
+    }
+
+
+def _joint(result, points, used, details):
+    info = details.get("joint") or {}
+    valid = info.get("valid_pairs") or len(points)
+    return {
+        "see": (
+            f"Ne görüyorum? {valid} ortak sonlu gözlem, 3 panel: saçılım ve iki kenar dağılımı."
+        ),
+        "read": (
+            f"Nasıl yorumlamalıyım? Panel eksenleri bağımsızdır; "
+            f"{len(points)} çizim noktası hesaplandı."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? {info.get('excluded_rows', 0)} kayıt ortak sonlu gözlem "
+            f"değildir ve çizilmez. Kullanılan kayıt {used}."
+        ),
+        "next": f"Sonraki adım: {valid} gözlemin saçılım dağılımını notlayın.",
+    }
+
+
+def _parallel_sets(result, points, used, details):
+    info = details.get("parallel_sets") or {}
+    axes = info.get("axes") or []
+    values = [point.get("value") or 0 for point in points]
+    peak = max(values) if values else 0
+    return {
+        "see": (
+            f"Ne görüyorum? {len(axes)} eksen, {len(points)} akış bandı, {used} kayıt."
+        ),
+        "read": (
+            f"Nasıl yorumlamalıyım? En geniş bant {_fmt(peak)} kayıt; "
+            f"{len(axes)} eksen soldan sağa akar."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? Bant genişliği kayıt sayısıdır, akış hızı değil; "
+            f"eksik kategori sessizce atılmaz. Kayıt {used}."
+        ),
+        "next": f"Sonraki adım: {len(axes)} eksenin başlıklarını notlayın.",
+    }
+
+
+def _venn(result, points, used, details):
+    info = details.get("venn") or {}
+    regions = info.get("regions") or []
+    total = sum(region.get("count") or 0 for region in regions)
+    sets = info.get("sets") or []
+    biggest = max(regions, key=lambda r: r.get("count") or 0, default=None)
+    return {
+        "see": (
+            f"Ne görüyorum? {len(sets)} küme, {len(regions)} bölge, {total} kayıt."
+        ),
+        "read": (
+            f"Nasıl yorumlamalıyım? En büyük bölge {_label(biggest.get('label')) if biggest else 'yok'}: "
+            f"{_fmt(biggest.get('count')) if biggest else '0'} kayıt."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? {_fmt(info.get('excluded_rows', 0))} kayıt hiçbir kümeye girmiyor; "
+            f"bölge toplamları küme toplamlarından büyük olabilir. Kayıt {used}."
+        ),
+        "next": f"Sonraki adım: {len(regions)} bölge sayısını notlayın.",
+    }
+
+
+def _arc(result, points, used, details):
+    info = details.get("arc") or {}
+    values = [point.get("value") or 0 for point in points]
+    peak = max(values) if values else 0
+    return {
+        "see": (
+            f"Ne görüyorum? {info.get('node_count', 0)} düğüm, {info.get('edges', 0)} kenar, "
+            f"{used} kayıt."
+        ),
+        "read": (
+            f"Nasıl yorumlamalıyım? En ağır bağ {_fmt(peak)}; "
+            f"{info.get('node_count', 0)} düğüm ilk görülme sırasıyla dizilir."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? Yay yüksekliği mesafe değildir, kenar ağırlığıdır; "
+            f"yön bilgisi yoktur. Kayıt {used}."
+        ),
+        "next": f"Sonraki adım: {info.get('edges', 0)} kenarı notlayın.",
+    }
+
+
+def _chord(result, points, used, details):
+    info = details.get("chord") or {}
+    incident = info.get("incident") or {}
+    total = info.get("total") or 0
+    busiest = max(incident, key=lambda key: incident[key], default="")
+    return {
+        "see": (
+            f"Ne görüyorum? {len(info.get('nodes', []))} düğüm, {info.get('edges', 0)} kenar, "
+            f"toplam ağırlık {_fmt(total)}."
+        ),
+        "read": (
+            f"Nasıl yorumlamalıyım? En çok bağlı düğüm {_label(busiest)}: "
+            f"toplam ağırlığın %{_fmt(100 * incident.get(busiest, 0) / total if total else None)}'i."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? Yay uzunluğu toplam bağ ağırlığıdır, düğüm değeri değil; "
+            f"yön yoktur. Kayıt {used}."
+        ),
+        "next": (
+            f"Sonraki adım: {_label(busiest)} düğümünü {_fmt(incident.get(busiest, 0))} "
+            "ağırlıkla notlayın."
+        ),
+    }
+
+
+def _map_connection(result, points, used, details):
+    geo = details.get("geospatial") or {}
+    extent = geo.get("extent") or []
+    return {
+        "see": (
+            f"Ne görüyorum? {len(points)} kenar, {used} kayıt, CRS {geo.get('authority', 'yok')}."
+        ),
+        "read": (
+            f"Nasıl yorumlamalıyım? Kapsam {len(extent)} koordinat sınırıyla verilir; "
+            f"{len(points)} çizgi birer kayıttır."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? Çizgi bir yol veya güzergâh değildir; "
+            f"CRS ataması koordinatı dönüştürmez. Kayıt {used}."
+        ),
+        "next": f"Sonraki adım: {len(points)} kenarı notlayın.",
+    }
+
+
+def _map_flow(result, points, used, details):
+    geo = details.get("geospatial") or {}
+    magnitudes = [point.get("magnitude") or 0 for point in points]
+    peak = max(magnitudes) if magnitudes else 0
+    return {
+        "see": (
+            f"Ne görüyorum? {len(points)} akış, en büyük büyüklük {_fmt(peak)}, {used} kayıt."
+        ),
+        "read": (
+            f"Nasıl yorumlamalıyım? Çizgi kalınlığı büyüklükle orantılıdır; "
+            f"{len(points)} akış aynı ölçekte çizilir."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? Büyüklük negatif olamaz ve mesafe değildir; "
+            f"CRS {geo.get('authority', 'yok')} dönüştürmez. Kayıt {used}."
+        ),
+        "next": f"Sonraki adım: en büyük {_fmt(peak)} akışı notlayın.",
+    }
+
+
+_PHASE_H_HANDLERS = {
+    "step": _step,
+    "stem-leaf": _stem_leaf,
+    "dot-matrix": _dot_matrix,
+    "marimekko": _marimekko,
+    "target": _target,
+    "circle-packing": _circle_packing,
+    "pyramid": _pyramid,
+    "radial-column": _radial_column,
+    "radial-bar": _radial_bar,
+    "rose": _rose,
+    "candlestick": _price,
+    "ohlc": _price,
+    "kama": _price,
+    "gantt": _gantt,
+    "spiral": _spiral,
+    "stream": _stream,
+    "joint": _joint,
+    "dot-shape": _dot_shape,
+    "parallel-sets": _parallel_sets,
+    "venn": _venn,
+    "arc": _arc,
+    "chord": _chord,
+    "map-connection": _map_connection,
+    "map-flow": _map_flow,
+}

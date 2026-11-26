@@ -119,7 +119,9 @@ class OperationSpec:
                 or spec.method_version != 1
                 or spec.learned_scope not in ("none", "dataset")
                 or spec.destination not in ("chain", "copy")
-                or spec.kind not in IMPLEMENTED
+                or (
+                    spec.kind not in IMPLEMENTED and not spec.kind.startswith("module.")
+                )
                 or not isinstance(spec.column_ids, (list, tuple))
                 or len(set(spec.column_ids)) != len(spec.column_ids)
                 or not isinstance(spec.parameters, dict)
@@ -241,6 +243,12 @@ def build(request, kind, column_ids=(), parameters=None, destination="chain"):
         ):
             raise ProjectError("Rol işlemi alanları geçersiz.")
         validate_semantics(dict(import_metadata={"columns": columns}, **parameters))
+    elif kind.startswith("module."):
+        from veri_ufku.modules.runtime import module_parameters
+
+        columns, parameters = module_parameters(
+            request, kind, column_ids, parameters, columns
+        )
     else:
         raise ProjectError(
             "Bu işlem henüz mevcut değil; yalnız köken sözleşmesi tanımlı."

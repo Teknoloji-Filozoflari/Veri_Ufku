@@ -11,9 +11,9 @@ from PySide6.QtCore import QObject, Qt
 from PySide6.QtTest import QTest
 from test_import_gui import setup, spin, teardown
 
-from veri_ufku.charts.contracts import MULTIVARIATE_KINDS
+from veri_ufku.charts.contracts import MULTIVARIATE_KINDS, PHASE_H_KINDS
 
-CASES = MULTIVARIATE_KINDS
+CASES = tuple(kind for kind in MULTIVARIATE_KINDS if kind not in PHASE_H_KINDS)
 
 
 @pytest.mark.parametrize("kind", CASES)

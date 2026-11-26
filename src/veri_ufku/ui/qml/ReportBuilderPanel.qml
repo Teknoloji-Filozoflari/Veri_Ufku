@@ -74,15 +74,16 @@ ColumnLayout {
             UiButton { text: "Kaydedilen tarifi preset olarak yükle"; enabled: !!saved.currentValue; onClicked: recipe.text=reportBuilder.reuse(saved.currentValue) }
         }
         UiLabel { objectName: "reportBuilderFreshness"; text: reportBuilder.freshnessText; wrapMode: Text.WrapAnywhere; color: Theme.warning; Layout.fillWidth: true }
+        UiLabel { objectName: "reportBuilderPreflight"; text: reportBuilder.preflightText; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
         ScrollView {
             id: previewScroll
             Layout.fillWidth: true; Layout.preferredHeight: 420; contentWidth: availableWidth
             Accessible.name: "Rapor bulgu referans ve redaction önizlemesi"
             UiLabel { objectName: "reportBuilderPreview"; width: previewScroll.availableWidth; text: reportBuilder.preview; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere }
         }
-        UiLabel { text: "İnceleyin: sayısal alan→run bağı, manuel yorum, maskelenen alanlar, grafiklerin hassas içeriği, test geçmişi ve kaynakça. Dosyalar çevrimdışıdır. Bağlı grafik SVG/PDF ve tablo CSV/Parquet için ZIP paketini aynı dizine açın. DOCX ve yerel LLM desteklenmiyor. Eski kayıt için güncelleme yeni açık rapor eylemidir; analiz/model recompute kendi aracından ayrıca başlatılır."; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        UiLabel { text: "İnceleyin: sayısal alan→run bağı, manuel yorum, maskelenen alanlar, grafiklerin hassas içeriği, test geçmişi ve kaynakça. Dosyalar çevrimdışıdır. Bağlı grafik SVG/PDF ve tablo CSV/Parquet için ZIP paketini aynı dizine açın. Word çıktısı DOCX'tir; etkileşimli HTML ve HTML slayt paketi de üretilir. Yerel LLM desteklenmiyor. Eski kayıt için güncelleme yeni açık rapor eylemidir; analiz/model recompute kendi aracından ayrıca başlatılır."; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         UiCheckBox { id: reviewed; objectName: "reportBuilderReviewed"; text: "Redaction, grafikler, kaynaklar ve bulgu referanslarını inceledim"; Layout.fillWidth: true }
-        UiCombo { id: format; objectName: "reportBuilderFormat"; accessibleLabel: "Doğrulanan rapor formatı"; model: ["zip","md","html","pdf"]; Layout.fillWidth: true }
+        UiCombo { id: format; objectName: "reportBuilderFormat"; accessibleLabel: "Doğrulanan rapor formatı"; model: ["zip","md","html","pdf","docx","interactive","slides"]; Layout.fillWidth: true }
         UiTextField { id: destination; objectName: "reportBuilderDestination"; Accessible.name: "Yeni rapor çıktı dosyası tam yolu"; placeholderText: "Proje dışında yeni /tam/yol/rapor.zip"; Layout.fillWidth: true }
         UiButton { objectName: "reportBuilderExport"; text: "İncelenen raporu dışa aktar"; enabled: !reportBuilder.busy && reviewed.checked && !!saved.currentValue; onClicked: reportBuilder.exportReport(saved.currentValue, format.currentText, destination.text, reviewed.checked) }
         UiLabel { objectName: "reportBuilderError"; text: reportBuilder.errorText; color: Theme.warning; wrapMode: Text.WordWrap; Layout.fillWidth: true }

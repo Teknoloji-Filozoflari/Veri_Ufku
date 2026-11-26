@@ -21,6 +21,8 @@ TITLES = {
     "error-bar": "Ortalama ve hata çubuğu",
     "ci-band": "Ortalama ve noktasal belirsizlik bandı",
     "missing-pattern": "Eksiklik desenleri",
+    "stem-leaf": "Dalga-yaprak · gövde ve yaprak",
+    "dot-matrix": "Nokta matrisi · kategori satırları",
 }
 
 
@@ -87,6 +89,20 @@ def draw(result, spec, fig, palette):
                 ax.step(xs, ys, where="post", color=color, label=group)
             elif spec.kind == "rug":
                 ax.scatter(xs, ys, marker="|", s=100, color=color, label=group)
+            elif spec.kind == "stem-leaf":
+                ax.scatter(xs, ys, s=42, color=color, marker="o", label=group)
+                ax.set_yticks(
+                    range(len(result["details"]["stem_leaf"]["stem_labels"])),
+                    result["details"]["stem_leaf"]["stem_labels"],
+                )
+                ax.set_xticks(range(10))
+                ax.set_xlim(-0.6, 9.6)
+            elif spec.kind == "dot-matrix":
+                ax.scatter(xs, ys, s=22, color=color, alpha=0.85, label=group)
+                ax.set_yticks(
+                    range(len(result["details"]["dot_matrix"]["row_labels"])),
+                    result["details"]["dot_matrix"]["row_labels"],
+                )
             elif spec.kind in ("strip", "swarm", "qq", "pp"):
                 ax.scatter(xs, ys, s=18, color=color, label=group, alpha=0.75)
                 if spec.kind == "qq":

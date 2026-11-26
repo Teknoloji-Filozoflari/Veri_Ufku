@@ -24,8 +24,10 @@ function findNamed(item, name) {
 function retainPickerFocus(control) {
     if (!control.activeFocus || !control.objectName) return
     const name = control.objectName
-    let root = control
-    while (root.parent) root = root.parent
+    // Arama kökü, delege yok edilse de yaşayan pencere içeriğidir; kontrolün
+    // kendi kökü (Repeater delege konteyneri) model değişiminde yok edilir.
+    const host = control.Window
+    const root = host ? host.contentItem : control
     Qt.callLater(function() {
         const replacement = findNamed(root, name)
         if (replacement) replacement.forceActiveFocus()

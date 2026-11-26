@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from veri_ufku.jobs.admission import start_controller
+from veri_ufku.jobs.admission import close_process, start_controller
 from veri_ufku.packaging.environment import lock_profile
 from veri_ufku.packaging.environment_worker import worker
 
@@ -151,11 +151,7 @@ class EnvironmentController(QObject):
 
     def release(self):
         if self.process:
-            self.process.join(0.1)
-            if self.process.is_alive():
-                self.process.kill()
-                self.process.join(2)
-            self.process.close()
+            close_process(self.process)
         if self.connection:
             self.connection.close()
         if self.workspace:

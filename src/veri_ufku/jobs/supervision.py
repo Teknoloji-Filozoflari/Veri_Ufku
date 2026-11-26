@@ -28,6 +28,18 @@ def scratch_bytes(roots):
     return total
 
 
+def _running(process):
+    """True while an app-owned process is still alive; closed processes are not."""
+    if process is None:
+        return False
+    try:
+        if hasattr(process, "is_alive"):
+            return bool(process.is_alive())
+        return process.poll() is None
+    except (ValueError, OSError):
+        return False
+
+
 class ResourceSupervisor(QObject):
     changed = Signal()
     report = Property("QVariantMap", lambda self: self._report, notify=changed)
@@ -78,13 +90,22 @@ class ResourceSupervisor(QObject):
 
     def poll(self):
         active = [c for c in self.controllers if getattr(c, "process", None)]
+        running = [c for c in active if _running(c.process)]
+        roots = set()
+        live_roots = set()
         pids = set()
         for process, _ in reservations():
             if process.pid:
+                roots.add(process.pid)
+                live_roots.add(process.pid)
                 pids.update(process_tree(process.pid))
         for c in active:
             if c.process.pid:
+                roots.add(c.process.pid)
                 pids.update(process_tree(c.process.pid))
+        for c in running:
+            if c.process.pid:
+                live_roots.add(c.process.pid)
         total = rss_bytes(os.getpid()) + sum(rss_bytes(pid) for pid in pids)
         now = time.monotonic()
         current = set()
@@ -130,11 +151,11 @@ class ResourceSupervisor(QObject):
                 self._history[:] = self._history[-64:]
         # A task spawning children cannot silently multiply its process allowance.
         if (
-            len(pids)
+            len(live_roots)
             > min(self.budget.max_processes, self.budget.max_concurrent_cpu_jobs)
-            or sum(c.budget.worker_threads for c in active) > self.budget.cpu_threads
+            or sum(c.budget.worker_threads for c in running) > self.budget.cpu_threads
         ):
-            for c in active:
+            for c in running:
                 for pid in process_tree(c.process.pid):
                     self._kill.setdefault((pid, process_identity(pid)), now)
                 c.cancel()
@@ -153,14 +174,16 @@ class ResourceSupervisor(QObject):
                 del self._kill[(pid, identity)]
         self._report = dict(
             rss_bytes=total,
-            processes=len(pids),
+            processes=len(roots),
+            live_processes=len(live_roots),
+            process_tree=len(pids),
             cpu_threads=self.budget.cpu_threads,
             process_limit=self.budget.max_processes,
             temp_bytes=self.peak_temp_bytes,
             ram_limit=self.budget.ram_bytes,
             disk_limit=self.budget.temp_disk_bytes,
             rows=list(self._observed.values()) + list(reversed(self._history)),
-            note="100 ms örnekleme; RSS paylaşılan sayfaları iki kez sayabilir. Kısa zirveler kaçabilir. GPU/remote ölçümü yok.",
+            note="100 ms örnekleme; RSS paylaşılan sayfaları iki kez sayabilir. Kısa zirveler kaçabilir. Süreç sayısı app'e bağlı kök işçi sayısıdır; alt süreçler ağaç sayısında görünür. GPU/remote ölçümü yok.",
         )
         if now - self._ui_notified >= 1:
             self._ui_notified = now

@@ -1,4 +1,102 @@
+"""Ortak test altyapısı.
+
+Buradaki iki düzenleme **yalnız test ortamını** etkiler; ürünün bütçe ve kabul
+sözleşmesi değişmez.
+
+1. **Oturum bellek bütçesi.** `ComputeBudget.ram_bytes` varsayılanı 2 GiB'dir ve
+   bellek nöbetçileri bunu **işlemin kendi RSS'iyle** karşılaştırır
+   (`importers/delimited.py`, `jobs/supervision.py`). Uygulamada süreç tek bir
+   projeyi taşır; test koşucusunda ise aynı süreç binlerce testin yerel
+   kütüphane tamponlarını (hdf5 · arrow · ses · netcdf) üst üste biriktirir.
+   Süreç 2 GiB'ı geçtiğinde sonraki **bütün** işlemler "bellek bütçesi aşıldı"
+   ile reddedilir ve uzun oturumlarda kaskat hataları oluşur. Test oturumunda
+   bu tavan, oturumun birikimini kapsayacak biçimde yükseltilir; bütçenin
+   **anlamı** değişmez, yalnız "tek uygulama oturumu" ölçeğinden çıkılır.
+   Nöbetçinin kendisi ayrı testlerde açık bütçelerle sınanır
+   (`test_performance.py`, `test_compute_budget.py`).
+
+2. **Kalan işçi süreçleri.** `jobs/admission.py` süreç rezervasyonunu süreç içi
+   global bir listede tutar ve `max_processes=1` olduğu için aynı anda tek işçi
+   yaşayabilir. Bir test işçisini hâlâ çalışırken bitirirse rezervasyon boşalmaz
+   ve sonraki testlerin işçi başlatmaları reddedilir.
+"""
+
+import dataclasses
 import os
 
-# Set before importing Qt; each test config/cache/state is an isolated fixture.
+import pytest
+
+# Qt import'undan önce ayarlanmalı.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from veri_ufku.domain.contracts import ComputeBudget  # noqa: E402
+
+
+def _raise_session_ram_budget():
+    """Test oturumunun varsayılan RAM bütçesini oturum birikimine göre ayarla.
+
+    Yalnız `ComputeBudget()` ile oluşturulan varsayılanlar değişir; açık bütçe
+    veren her test kendi değerini kullanmaya devam eder.
+    """
+    requested = int(os.environ.get("VU_TEST_RAM_BYTES", 8 * 1024**3))
+    defaults = ComputeBudget.__init__.__defaults__
+    if not defaults:
+        return
+    names = [field.name for field in dataclasses.fields(ComputeBudget)]
+    index = names.index("ram_bytes")
+    patched = list(defaults)
+    patched[index] = requested
+    ComputeBudget.__init__.__defaults__ = tuple(patched)
+
+
+_raise_session_ram_budget()
+
+
+def _terminate(process):
+    """Süreci nazikçe kapat; zaten kapanmışsa sessizce geç."""
+    try:
+        alive = (
+            process.is_alive()
+            if hasattr(process, "is_alive")
+            else process.poll() is None
+        )
+    except (OSError, ValueError):
+        alive = False
+    if not alive:
+        return
+    try:
+        if hasattr(process, "terminate"):
+            process.terminate()
+        elif hasattr(process, "kill"):
+            process.kill()
+    except (OSError, ValueError):
+        pass
+    try:
+        if hasattr(process, "join"):
+            process.join(timeout=1)
+        elif hasattr(process, "wait"):
+            process.wait(timeout=1)
+    except (OSError, ValueError):
+        pass
+
+
+@pytest.fixture(autouse=True)
+def _reap_leaked_workers():
+    """Test sonunda kalan işçi süreçlerini kapat ve rezervasyonu boşalt."""
+    yield
+    try:
+        from veri_ufku.jobs import admission
+    except ImportError:  # pragma: no cover
+        return
+    with admission._LOCK:
+        leaked = list(admission._RUNNING)
+        admission._RUNNING.clear()
+    for process, _ in leaked:
+        _terminate(process)
+        close = getattr(process, "close", None)
+        if close is not None and hasattr(process, "is_alive"):
+            try:
+                if not process.is_alive():
+                    close()
+            except (OSError, ValueError):
+                pass

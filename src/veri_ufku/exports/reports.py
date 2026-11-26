@@ -35,10 +35,13 @@ class ReportSpec:
     table_rows: int = 100
     include_personal: bool = False
     license_note: str = ""
+    share_mode: str = "orneklem"
 
     def validate(self, columns):
         if self.format not in ("html", "pdf") or self.scope not in ("full", "view"):
             raise ProjectError("Rapor formatı/kapsamı geçersiz.")
+        if self.share_mode not in ("ozet", "orneklem"):
+            raise ProjectError("Paylaşım biçimi özet veya örneklem olmalı.")
         if (
             not isinstance(self.title, str)
             or not 1 <= len(self.title) <= 200
@@ -203,16 +206,24 @@ def build(request, spec, control):
         if profiles
         else "<p>Kaydedilmiş profil özeti yok. Rapor sayısal özet uydurmaz.</p>",
     )
-    caption = (
-        "<p>"
-        + text(privacy)
-        + "</p><p>"
-        + text(
-            f"İlk {frame.height}/{count} kayıt, ilk {len(columns)}/{len(request['columns'])} sütun (gizli sütunlar dahil); hücre metni ilk 500 karakter. Bu tablo açık görüntü örneğidir."
+    caption = "<p>" + text(privacy) + "</p>"
+    show_cells = spec.share_mode != "ozet"
+    if show_cells:
+        caption += (
+            "<p>"
+            + text(
+                f"İlk {frame.height}/{count} kayıt, ilk {len(columns)}/{len(request['columns'])} sütun (gizli sütunlar dahil); hücre metni ilk 500 karakter. Bu tablo açık görüntü örneğidir."
+            )
+            + "</p>"
         )
-        + "</p>"
-    )
-    if columns:
+    if not show_cells:
+        # Paylaşım biçimi "Özet (hücre yok)": hiçbir hücre metni rapora yazılmaz.
+        table = (
+            caption
+            + "<p>Paylaşım biçimi özet: hücre metni yazılmadı. Satır ve sütun sayıları, "
+            "profil ve kalite özetleri yukarıdadır.</p>"
+        )
+    elif columns:
         table = caption + "<table><thead><tr>"
         table += "".join("<th>" + text(n) + "</th>" for n in columns)
         table += "</tr></thead><tbody>"
@@ -329,8 +340,9 @@ def build(request, spec, control):
             filters=list(view.filters),
             view=view.data(),
             rows=count,
-            shown_rows=frame.height,
-            shown_columns=len(columns),
+            shown_rows=frame.height if show_cells else 0,
+            shown_columns=len(columns) if show_cells else 0,
+            share_mode=spec.share_mode,
             charts_shown=min(10, len(charts)),
             title=spec.title,
             purpose=spec.purpose,

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from veri_ufku.domain.contracts import ComputeBudget
 from veri_ufku.importers.delimited import Control
-from veri_ufku.jobs.admission import start
+from veri_ufku.jobs.admission import close_process, start
 from veri_ufku.jobs.limits import apply_process_limits, resource_error_text
 from veri_ufku.jobs.resources import rss_bytes
 from veri_ufku.jobs.workers import Canceled
@@ -91,11 +91,6 @@ def run_headless(store, spec, cache, budget=None, cancel=None):
                 raise ProjectError(value)
             return publish(store, store.state, value, Control(cancel, budget=budget))
         finally:
-            if process.pid:
-                process.join(0.1)
-                if process.is_alive():
-                    process.kill()
-                    process.join(2)
-            process.close()
+            close_process(process)
             receiver.close()
             sender.close()

@@ -14,9 +14,11 @@ from veri_ufku.exports.report_contracts import (
     redact,
     template,
 )
+from veri_ufku.exports.report_preflight import lines as preflight_lines
 from veri_ufku.exports.report_worker import worker
 from veri_ufku.importers.delimited import Control
 from veri_ufku.storage import report_builder_store as storage
+from veri_ufku.storage import report_schedule_store as schedule
 from veri_ufku.storage.project_model import ProjectError
 from veri_ufku.ui.monitoring import MonitoringController
 
@@ -35,6 +37,7 @@ class ReportBuilderController(MonitoringController):
     def __init__(self, *args):
         self.exporting = False
         self._review = ""
+        self._refresh_witness = ""
         super().__init__(*args)
         self.changed.connect(self.builderChanged.emit)
 
@@ -47,6 +50,20 @@ class ReportBuilderController(MonitoringController):
         ],
         notify=builderChanged,
     )
+    schedules = Property(
+        "QVariantList",
+        lambda s: schedule.rows(s.projects.draft),
+        notify=builderChanged,
+    )
+    scheduleText = Property(
+        str, lambda s: schedule.summary(s.projects.draft), notify=builderChanged
+    )
+    scheduleDue = Property(
+        bool,
+        lambda s: any(row["due"] for row in schedule.rows(s.projects.draft)),
+        notify=builderChanged,
+    )
+    preflightText = Property(str, lambda s: s.preflight_text(), notify=builderChanged)
     records = Property(
         "QVariantList",
         lambda s: [
@@ -80,6 +97,13 @@ class ReportBuilderController(MonitoringController):
             )
         except (KeyError, ValueError):
             return "STALE · kaynak/run artık bulunamıyor."
+
+    def preflight_text(self):
+        """Visible summary of the four pre-report checks."""
+        preflight = (self.result or {}).get("preflight") or {}
+        if not preflight:
+            return "Rapor öncesi kontrolü için raporu oluşturun."
+        return " · ".join(preflight_lines(preflight))
 
     @Slot(str, result=str)
     def template(self, name):
@@ -218,6 +242,16 @@ class ReportBuilderController(MonitoringController):
                 rid = self._record_for("analysis")
                 if rid:
                     blocks.append(dict(kind="result", title="İstatistik", record=rid))
+                    if 7 not in indexes:
+                        # The model stage was skipped: the robustness notes of
+                        # the recorded analysis go into the report directly.
+                        blocks.append(
+                            dict(
+                                kind="diagnostic",
+                                title="İstatistik sağlamlık notları",
+                                record=rid,
+                            )
+                        )
                 else:
                     blocks.append(
                         dict(
@@ -426,6 +460,8 @@ class ReportBuilderController(MonitoringController):
                 "pdf": "report.pdf",
                 "docx": "report.docx",
                 "zip": "report-package.zip",
+                "interactive": "report-interactive.html",
+                "slides": "report-slides.html",
             }[fmt]
             import threading
 
@@ -455,9 +491,85 @@ class ReportBuilderController(MonitoringController):
         else:
             super().cancel()
 
+    @Slot(str, str)
+    def scheduleReport(self, ident, frequency):
+        """Record a refresh witness for a report; nothing starts on its own."""
+        try:
+            self.ready()
+            schedule.attach(self.projects.draft, ident, frequency)
+            self._error = ""
+            self.projects.save()
+            self.changed.emit()
+            self.projects.changed.emit()
+        except (ValueError, TypeError, KeyError, OSError) as e:
+            self.fail(e)
+
+    @Slot(str)
+    def refreshNow(self, ident):
+        """Regenerate the scheduled report now and stamp the witness."""
+        try:
+            self.ready()
+            record = next(
+                r
+                for r in self.projects.draft["results"]
+                if r["id"] == ident and "scientific_report" in r
+            )
+            witness = next(
+                (
+                    row
+                    for row in schedule.rows(self.projects.draft)
+                    if row["report_id"] == ident
+                ),
+                None,
+            )
+            if witness is None:
+                raise ProjectError("Bu rapor için yenileme planı kayıtlı değil.")
+            self._refresh_witness = witness["id"]
+            # The stamp is written first so the regenerated report itself
+            # carries the refresh time in its pre-report check.
+            schedule.mark_refreshing(self.projects.draft, witness["id"])
+            self.projects.save()
+            self.result = {}
+            self._error = ""
+            self.run(dump(record["scientific_report"]["spec"]))
+        except (ValueError, TypeError, KeyError, OSError, StopIteration) as e:
+            self.fail(e)
+
+    def _finish_refresh(self):
+        """Stamp the witness after the refreshed report was published."""
+        if not self._refresh_witness or self.busy:
+            return
+        review = (self.result or {}).get("review_hash")
+        if not review:
+            self._refresh_witness = ""
+            return
+        record = next(
+            (
+                r
+                for r in self.projects.draft["results"]
+                if "scientific_report" in r
+                and r["scientific_report"].get("review_hash") == review
+            ),
+            None,
+        )
+        if record is None:
+            return
+        witness = self._refresh_witness
+        self._refresh_witness = ""
+        try:
+            schedule.record_refresh(self.projects.draft, witness, record["id"])
+            self.projects.save()
+            self._error = ""
+        except (ValueError, TypeError, KeyError, OSError) as error:
+            self.fail(error)
+        self.changed.emit()
+        self.projects.changed.emit()
+
     def poll(self):
         if not self.exporting:
-            return super().poll()
+            super().poll()
+            self._finish_refresh()
+            return
         if self.future is None or not self.future.done():
             return
         future, self.future = self.future, None

@@ -20,6 +20,19 @@ PALETTE = ("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9")
 HATCHES = ("/", "\\", "x", ".", "-", "+")
 
 
+def _kind_title(kind):
+    """Tür başlığı; dağılım, çok değişkenli ve kompozisyon başlıkları birleşir."""
+    from veri_ufku.charts.composition_plot import TITLES as COMPOSITION_TITLES
+    from veri_ufku.charts.multivariate_plot import TITLES as MULTIVARIATE_TITLES
+
+    return (
+        TITLES.get(kind)
+        or MULTIVARIATE_TITLES.get(kind)
+        or COMPOSITION_TITLES.get(kind)
+        or kind
+    )
+
+
 def render(
     result,
     workspace,
@@ -139,6 +152,20 @@ def render(
             medianprops=dict(color="black"),
             showfliers=True,
         )
+    elif spec.kind == "step":
+        for gidx, g in enumerate(groups):
+            subset = [p for p in points if p.get("group", "") == g]
+            ax.plot(
+                [p["x"] for p in subset],
+                [math.nan if p["y"] is None else p["y"] for p in subset],
+                drawstyle="steps-post",
+                marker="o",
+                markersize=4,
+                label=g or "Ölçüm",
+                color=palette[gidx % len(palette)],
+            )
+        if spec.legend:
+            ax.legend(loc="best", fontsize=9)
     elif spec.kind in ("bar", "line", "scatter", "array-profile"):
         for gidx, g in enumerate(groups):
             subset = [p for p in points if p.get("group", "") == g]
@@ -240,12 +267,13 @@ def render(
             "box": "Kutu grafiği",
             "bar": "Sütun grafiği",
             "line": "Çizgi grafiği",
+            "step": "Çizelge (basamaklı)",
             "scatter": "Dağılım grafiği",
             "correlation": "Korelasyon ısı haritası",
             "missing": "Eksik oranı",
             "array-heatmap": "Seçili array kesiti · 2D ısı haritası",
             "array-profile": "Seçili array kesiti · profil",
-        }.get(spec.kind, TITLES.get(spec.kind, spec.kind)),
+        }.get(spec.kind, _kind_title(spec.kind)),
         fontsize=14,
     )
     ax.set_xlabel(

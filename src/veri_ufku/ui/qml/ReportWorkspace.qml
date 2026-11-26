@@ -77,6 +77,15 @@ ColumnLayout {
         }
     }
 
+    UiLabel {
+        objectName: "reportWorkspacePreflight"
+        text: reportBuilder.preflightText || ""
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        font.pixelSize: Theme.small
+        color: Theme.secondary
+    }
+
     Frame {
         objectName: "reportCanvasFrame"
         Layout.fillWidth: true

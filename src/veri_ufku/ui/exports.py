@@ -14,7 +14,7 @@ from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
 from veri_ufku.exports.data import ExportSpec, plan
 from veri_ufku.exports.reports import ReportSpec
 from veri_ufku.exports.worker import process_entry
-from veri_ufku.jobs.admission import start_controller
+from veri_ufku.jobs.admission import close_process, start_controller
 from veri_ufku.storage.project_model import ProjectError, decode, encode, uid
 from veri_ufku.ui.projects import project_error_text
 
@@ -431,15 +431,7 @@ class ExportController(QObject):
 
     def release(self):
         if self.process:
-            if self.process.pid is not None:
-                self.process.join(0.1)
-                if self.process.is_alive():
-                    self.process.terminate()
-                    self.process.join(0.2)
-                if self.process.is_alive():
-                    self.process.kill()
-                    self.process.join()
-                self.process.close()
+            close_process(self.process)
             self.process = None
         if self.connection:
             self.connection.close()
