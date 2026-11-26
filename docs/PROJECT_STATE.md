@@ -1,5 +1,47 @@
 # Veri_Ufku — aktif görev hafızası
 
+## ⏸ DEVAM NOTU — tam test paketi koşusu yarım kaldı (2026-11-27)
+
+Bilgisayar kapatılacağı için **bir sonraki oturumda buradan devam edilecek**.
+
+### Durum
+
+| Öğe | Durum |
+|---|---|
+| Faz F→J teslimi | **Tamamlandı ve push edildi** (`a544fff4`, `origin/main`) |
+| Tam test paketi (2532 test / 207 dosya) | **5/6 grup bitti, grup 2 yarıda kaldı** (~%39) |
+| Grup log'ları ve hata listesi | `/home/s-oktay/veri_ufku_test_runs_20261126/` (kalıcı; `group*.log`, `FAILURE_REPORT.txt`, `vu_group*.txt` dosya listeleri) |
+| Yeni düzeltme | `tests/test_learning_lab.py` — bayat kapsam sayısı `== 416` → `>= 416` (Faz H öğrenme makaleleriyle kapsam 440'a çıktı); tek başına 15 passed ✓ |
+
+### Yapılacaklar (sırayla)
+
+1. **Grup 2'yi yeniden koş** (dosya listesi `/home/s-oktay/veri_ufku_test_runs_20261126/vu_group2.txt`):
+   ```bash
+   cd /home/s-oktay/Belgeler/Veri_Ufku
+   QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest $(tr '\n' ' ' < /home/s-oktay/veri_ufku_test_runs_20261126/vu_group2.txt) \
+     -q -p no:cacheprovider --tb=line
+   ```
+2. **Başarısızları HEAD öncesiyle karşılaştır.** Şimdiye kadar ölçülen başarısızlar (64 adet):
+   - `test_temporal_gui.py` (19) + `test_recipes_gui.py` (1) → **HEAD'de (70df6b4b) de aynı şekilde 20 hata** → önceden mevcut, F–J'den değil ✓
+   - `test_geo_network.py` (2) → çevrimiçi tile/geocoding; ağ ortamına bağlı.
+   - `test_code_bridge_gui.py` (7) · `test_experiments_gui.py` (9) · `test_missing_sampling_gui.py` (11) ·
+     `test_unsupervised_gui.py` (4) · `test_connector_gui.py` (1) · `test_monitoring_gui.py` (1) ·
+     `test_release_audit.py` (1) · `test_science_roadmap_gui.py` (1) · `test_search_gui.py` (1) ·
+     `test_learning_lab.py` (1, bu oturumda düzeltildi)
+     → hepsi "QML nesnesi bulunamadı" (`NoneType ... 'property'`) deseni; **Model/uzman panelleri
+     yalnız `modelInstalled`/deferred-panel koşulunda yüklendiği için** çoğu muhtemelen ortam
+     kaynaklı önceden mevcut kırılma. **HEAD karşılaştırması yapılmadı** → sıradaki adım.
+3. Karşılaştırma sonucuna göre: yeni kırılma varsa düzelt; önceden mevcutsa kayda geçir.
+4. `docs/evidence/` içine tam paket kanıt dosyası yaz ve `SCHEMA_CONTRACT.md` sayaçlarını güncelle.
+
+### Notlar
+
+- Tek oturumda tam paket **~6 saat** sürüyor ve komut sınırı 1 saat olduğu için 6 dengeli gruba
+  bölünüp paralel koşuldu (dosya listeleri `vu_group*.txt`, maliyet LPT ile dengelendi).
+- Paralel koşu **yeni kırılma üretmedi**: `test_temporal_gui` + `test_recipes_gui` dosyaları tek
+  başına koşulduğunda da aynı 20 hata düşüyor → sonuçlar çapraz etkiden bağımsız.
+- `docs/assets/` (readme görselleri) hâlâ untracked; F–J teslimine dahil değil.
+
 ## Şema hizalama Faz F → G → H → I → J (tamamlandı · 2026-11-26)
 
 2026-11-26: Açık kullanıcı talimatı ile şema hizalama **Faz F → J** uygulandı; F/G/I elle,
