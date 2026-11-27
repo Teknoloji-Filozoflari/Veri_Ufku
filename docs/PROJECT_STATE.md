@@ -1,6 +1,65 @@
 # Veri_Ufku — aktif görev hafızası
 
-## ⏸ DEVAM NOTU — tam test paketi koşusu yarım kaldı (2026-11-27)
+## ✅ DEVAM NOTU — tam paket koşusu ve HEAD karşılaştırması tamamlandı (2026-11-27)
+
+Kanıt dosyası: **`docs/evidence/TEST_PACKAGE_20261127.md`** (kimlik TEST-PACKAGE-20261127).
+
+### Durum
+
+| Öğe | Durum |
+|---|---|
+| Faz F→J teslimi | **Tamamlandı ve push edildi** (`a544fff4`, `origin/main`) |
+| Tam test paketi (2532 test / 207 dosya) | **Tamamlandı — 6/6 grup** · 96 hata · 2414 geçen · 22 atlanan · ~2 h 14 dk |
+| HEAD vs `70df6b4b` karşılaştırması | **Tamamlandı** — 25 kırılan dosya karşılaştırıldı |
+| Yeni kırılma (F–J kaynaklı) | **3 bulundu, 3'ü de düzeltildi** ✓ |
+| Önceden mevcut kırılma | **92 test · 25 dosya** → kayda geçirildi |
+| Karşılaştırılamayan | **0** — `test_search_gui.py` uzun zaman aşımıyla iki ağaçta da koşuldu → birebir aynı (5 failed / 3 passed) |
+
+### Bu oturumda düzeltilen 3 yeni kırılma (hepsi bayat test beklentisi)
+
+| Dosya | Değişiklik |
+|---|---|
+| `tests/test_release_audit.py` | `== 424` → `>= 424` (Faz H öğrenme korpusu 424 → 448; `test_learning_lab.py` ile aynı desen) |
+| `tests/test_statistics_workspace_gui.py` | blok 8 notu beklentisi: "desteklenmiyor" → yeni sözleşme (Modül altında, gerçek çalışır, sonuç uydurulmaz) |
+| `tests/test_statistics_workspace_gui.py` | blok 1 notu beklentisi: "desteklenmiyor" → "Shapiro–Wilk yalnız destekleyici kanıt", "p değeri uydurulmaz" (testin özgün amacı korundu) |
+
+Doğrulama: `tests/test_statistics_workspace_gui.py tests/test_release_audit.py` → **11 passed**.
+
+### Kayda geçirilen çalışma/ortam bulguları (ürün regresyonu değil)
+
+1. **`test_search_gui.py` yavaş dosyası** — 8 test, tek başına **10:35** sürüyor; 600 sn tavanı
+   altında "kapanmıyor" sanıldı. Uzun zaman aşımıyla koşuldu: HEAD (635 s) ve pre-HEAD (637 s)
+   birebir aynı → `5 failed, 3 passed`, F–J'den bağımsız. Tam paket koşusunda bu dosyaya ≥ 12 dk
+   zaman aşımı bırakılmalı.
+2. **pytest oturumu kapanmıyor** — özet yazıldıktan sonra `multiprocessing resource_tracker`
+   takılı kalıyor (CPU düşmüyor). Önceki oturumdaki "grup 2 iptal" görünümünün kaynağı; CI'da
+   asılı job riski. Çözüm: dosya başına ayrı süreç + çıktıdaki özet satırını izleme
+   (`veri_ufku_test_runs_20261126/compare_runner3.py`).
+3. **Oturum içi bellek bütçesi birikimi** — pre-HEAD'de `tests/conftest.py` oturum RAM tavanını
+   yükseltmiyor; 14 dosya tek oturumda koşunca 116 hata (78'i "bellek bütçesi aşıldı") çıkıyor.
+   HEAD'de aynı koşu 64 hata verir. Tam paket koşuları gruplara bölünmeye devam etmelidir.
+4. **Grup 2'deki "Import GUI condition timed out" hataları eko değil** — 32 hatanın tamamı izole
+   dosya koşusunda birebir aynı küme olarak tekrar üretildi.
+
+### Sıradaki adımlar
+
+1. `git status` → değişen dosyalar: `tests/test_release_audit.py`,
+   `tests/test_statistics_workspace_gui.py`, `docs/PROJECT_STATE.md`,
+   `docs/evidence/TEST_PACKAGE_20261127.md` (yeni). **Commit/push açık yetki bekliyor**
+   (AGENTS.md: açık yetki olmadan stage/commit/push yapılmaz).
+2. `docs/SCHEMA_CONTRACT.md` sayaç güncellemesi — bu oturumda **yapılmadı** (kapsam dışı bırakıldı;
+   koşu kanıtı sayaçları etkilemiyor, yalnız düzeltilen test beklentileri ilgili).
+3. Önceden mevcut 92 kırılmanın kök nedeni ayrı bir görev olarak ele alınabilir: Model/uzman
+   panelleri `modelInstalled` koşulunda yükleniyor → panel bulunamıyor (`NoneType ... 'property'`).
+4. `docs/assets/` (readme görselleri) hâlâ untracked; F–J teslimine dahil değil.
+
+### Notlar
+
+- Tam paket **6 dengeli gruba** bölünüp paralel koşuldu (dosya listeleri `vu_group*.txt`, LPT).
+- Grup 0/1/3/4/5 log'ları önceki oturumdan; **grup 2 bu oturumda** yeniden koşuldu (2500 s).
+- Karşılaştırma için ayrı çalışma ağacı: `git worktree` → `/home/s-oktay/vu_pre_70df6b4b` (`70df6b4b`).
+
+## ⏸ Önceki devam notu — tam test paketi koşusu yarım kaldı (2026-11-27, tamamlandı)
 
 Bilgisayar kapatılacağı için **bir sonraki oturumda buradan devam edilecek**.
 

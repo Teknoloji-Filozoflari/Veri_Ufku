@@ -100,7 +100,12 @@ def test_statistics_workspace_shell_preflight_save_unsupported(tmp_path, monkeyp
         app.processEvents()
         note = item("statisticsUnsupportedNote")
         assert note is not None and note.property("visible")
-        assert "desteklenmiyor" in (note.property("text") or "")
+        text = note.property("text") or ""
+        # Faz F→I: ileri istatistik artık "desteklenmiyor" değil; Modül altında
+        # kuruludur, gerçek çalışır ve sonuç uydurulmaz.
+        assert "Modül altındadır" in text
+        assert "gerçek çalışır" in text
+        assert "sonuç uydurulmaz" in text
 
         assert source.read_bytes() == original
     finally:
@@ -131,7 +136,12 @@ def test_statistics_block1_no_fake_shapiro(tmp_path, monkeypatch):
         app.processEvents()
         note = item("statisticsBlock1Note")
         assert note is not None and note.property("visible")
-        assert "desteklenmiyor" in (note.property("text") or "")
+        text = note.property("text") or ""
+        # Faz I: dağılım özeti önkontrolde hesaplanır; Shapiro–Wilk yalnız
+        # destekleyici kanıttır ve p değeri uydurulmaz (uydurma yok).
+        assert "Shapiro–Wilk" in text
+        assert "yalnız destekleyici kanıt" in text
+        assert "p değeri uydurulmaz" in text
         assert source.is_file()
     finally:
         teardown(app, window)
