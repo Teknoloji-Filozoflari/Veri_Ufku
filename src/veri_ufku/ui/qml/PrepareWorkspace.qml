@@ -90,7 +90,7 @@ ColumnLayout {
         tone: "violet"
         title: qsTr("Bir sorun seç, önce önizle, sonra uygula")
         steps: [
-            qsTr("Sağdaki listeden ne düzelteceğini seç: eksik veri, aykırı değer, sütun temizliği…"),
+            qsTr("Araçlar düğmesinden ne düzelteceğini seç: eksik veri, aykırı değer, sütun temizliği…"),
             qsTr("Ayarları yap ve Önizle'ye bas. Önce ve sonra tabloları burada yan yana görünür."),
             qsTr("Beğendiysen Uygula ve kaydet. Yeni bir veri sürümü oluşur; kaynak dosyan değişmez.")
         ]

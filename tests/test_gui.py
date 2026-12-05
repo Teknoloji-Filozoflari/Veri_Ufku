@@ -271,6 +271,9 @@ def test_phase02_keyboard_preferences_and_view_preserve_session(tmp_path, monkey
         app.processEvents()
         assert not window.findChild(QQuickItem, "technicalSettings").isVisible()
         assert bridge.resultText == result
+        # Başlangıç görünümünde araç paneli "Araçlar" ile açılır; sonuç orada kalır.
+        window.setProperty("toolsOpen", True)
+        app.processEvents()
         assert window.findChild(QQuickItem, "resultLabel").isVisible()
         assert window.findChild(QQuickItem, "openFileButton") is None
         assert window.findChild(QQuickItem, "sampleButton") is None
@@ -362,6 +365,8 @@ def test_phase02_resize_help_navigation_and_fixed_dark_theme(tmp_path, monkeypat
         notice = window.findChild(QQuickItem, "availabilityNotice")
         assert not notice.isVisible()
         assert window.property("dataPane") == ""
+        window.setProperty("toolsOpen", True)
+        app.processEvents()
         assert window.findChild(QQuickItem, "dataSectionHeadings").isVisible()
         assert window.findChild(QQuickItem, "dataContentPanel") is None
         window.setProperty("selectedSection", 2)

@@ -53,7 +53,12 @@ ApplicationWindow {
             return true
         return false
     }
-    readonly property bool dockOpen: dockRequested && !dockDismissed
+    // Başlangıç görünümü ferah: adım ekranlarında araç paneli kapalı başlar,
+    // adım başlığındaki "Araçlar" düğmesiyle açılır ve adımlar arasında açık
+    // kalır. Uzman görünümünde hep açık.
+    property bool toolsOpen: false
+    readonly property bool hubOpen: !advanced && selectedSection === 0
+    readonly property bool dockOpen: dockRequested && !dockDismissed && (advanced || !centerOpen || toolsOpen)
     readonly property bool inceleOpen: {
         if (selectedSection !== 1 || dataPane !== "quality")
             return false
@@ -283,7 +288,7 @@ ApplicationWindow {
     property var helpOrigin: null
     property string helpOriginName: ""
     readonly property var sections: !advanced ? [
-        qsTr("Başlangıç"), qsTr("Veriyi tanı"), qsTr("Veriyi hazırla"),
+        qsTr("Projelerim"), qsTr("Veriyi tanı"), qsTr("Veriyi hazırla"),
         qsTr("Desenleri keşfet"), qsTr("Farkları karşılaştır"), qsTr("Model kur"),
         qsTr("Bulguları paylaş"), qsTr("Öğren")
     ] : [
@@ -862,6 +867,9 @@ ApplicationWindow {
                     section: window.selectedSection
                     stepKey: window.moduleKey === "ogren" ? "" : window.moduleKey
                     modelAvailable: window.modelInstalled
+                    toolsOpen: window.dockOpen
+                    toolsAvailable: window.dockRequested
+                    onToolsToggled: { window.dockDismissed = false; window.toolsOpen = !window.dockOpen }
                     Layout.fillWidth: true
                     onLearnRequested: function(articleId, origin) { window.selectedSection=7; window.openReading(origin, articleId) }
                     onNavigateStep: function(key) { window.openStep(key, null) }
@@ -989,7 +997,7 @@ ApplicationWindow {
                 spacing: Theme.xl
                 Item { Layout.preferredHeight: Theme.xs }
                 GridLayout {
-                    visible: !window.slimToolDock
+                    visible: !window.slimToolDock && !window.hubOpen
                     columns: workspace.availableWidth < 650 * Theme.scale ? 1 : 2
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
@@ -1004,7 +1012,7 @@ ApplicationWindow {
                     }
                 }
                 UiLabel {
-                    visible: !window.slimToolDock
+                    visible: !window.slimToolDock && !window.hubOpen
                     text: window.descriptions[window.selectedSection]
                     color: Theme.secondary
                     Layout.fillWidth: true
@@ -1023,13 +1031,13 @@ ApplicationWindow {
                 }
                 UiButton {
                     objectName: "dockClose"
-                    visible: !window.slimToolDock
+                    visible: !window.slimToolDock && !window.hubOpen
                     text: qsTr("Kapat")
                     quiet: true
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
-                    onClicked: window.dockDismissed = true
+                    onClicked: { window.dockDismissed = true; window.toolsOpen = false }
                 }
                 UiCombo {
                     objectName: "chartToolPicker"
@@ -1521,11 +1529,21 @@ ApplicationWindow {
                     }
                 }
                 StateNotice { objectName: "availabilityNotice"; visible: false; heading: "Henüz mevcut değil" }
+                ProjectHub {
+                    visible: window.hubOpen
+                    Layout.fillWidth: true
+                    onNewProjectRequested: projectPanelMain.startNewProject()
+                    onOpenProjectRequested: projectPanelMain.startOpenProject()
+                    onSaveRequested: projects.request("save")
+                    onLearnRequested: window.navigate(7, null)
+                    onContinueRequested: window.openVeri(null)
+                }
                 ScienceRoadmap {
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
-                    visible: window.selectedSection === 0 && !window.advanced
+                    // Proje merkezi açılış ekranının yerini aldı; harita Öğren'de yaşar.
+                    visible: false
                     onNavigate: function(section, tab, origin) {
                         if (origin && origin.expertRoute) preferences.setView("advanced")
                         window.navigate(section, window.navigationButtonFor(section))
@@ -1562,7 +1580,7 @@ ApplicationWindow {
                 }
                 UiLabel {
                     objectName: "journeyProjectHeading"
-                    visible: window.selectedSection === 0 && !window.advanced
+                    visible: false
                     text: qsTr("Kendi yolculuğunu başlat")
                     font.pixelSize: Theme.heading
                     font.bold: true
@@ -1572,7 +1590,7 @@ ApplicationWindow {
                     wrapMode: Text.Wrap
                 }
                 UiLabel {
-                    visible: window.selectedSection === 0 && !window.advanced
+                    visible: false
                     text: qsTr("Yeni bir proje oluştur veya kayıtlı çalışmanı aç. Veriyi ekledikten sonra haritadaki adımlara istediğin sırada dönebilirsin; kaydetmek çalışmanı korur.")
                     color: Theme.secondary
                     wrapMode: Text.Wrap
@@ -1581,10 +1599,11 @@ ApplicationWindow {
                     Layout.rightMargin: Theme.xl
                 }
                 ProjectPanel {
+                    id: projectPanelMain
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
-                    visible: window.selectedSection === 0 || (window.selectedSection === 1 && !projects.opened)
+                    visible: window.advanced && (window.selectedSection === 0 || (window.selectedSection === 1 && !projects.opened))
                     onHelpRequested: function(origin) { window.openInformation(origin, "", "project") }
                 }
                 LearningCenter {
@@ -1652,6 +1671,7 @@ ApplicationWindow {
                     }
                     UiButton {
                         objectName: "computeBudgetButton"
+                        visible: !window.hubOpen
                         text: qsTr("Hesaplama bütçesi ve ölçümler")
                         helpContext: "compute.resources"
                         Layout.fillWidth: true
@@ -1726,6 +1746,11 @@ ApplicationWindow {
             UiButton { text: qsTr("Değişiklikleri bırak ve kapat"); Layout.fillWidth: true; onClicked: { window.discardOnExit = true; unsavedDialog.close(); window.close() } }
             UiButton { text: qsTr("Çalışmaya dön"); Layout.fillWidth: true; onClicked: unsavedDialog.close() }
         }
+    }
+    // İlk bakıştan gelen temizlik taslağı Araçlar panelinde görünür; paneli aç.
+    Connections {
+        target: operations
+        function onChanged() { if (operations.hasInspectDraft) window.toolsOpen = true }
     }
     Connections { target: projects; function onSaveFinished(success) { if (window.closeAfterSave) { window.closeAfterSave = false; if (success) { unsavedDialog.close(); window.close() } } } }
     Connections {

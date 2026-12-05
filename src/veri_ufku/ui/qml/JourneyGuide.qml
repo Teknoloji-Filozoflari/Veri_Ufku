@@ -12,6 +12,10 @@ Rectangle {
     property string stepKey: ""
     property bool modelAvailable: true
     property bool tipsOpen: false
+    // Araç paneli (ayarlar, katalog) varsayılan kapalı; buradan açılır.
+    property bool toolsOpen: false
+    property bool toolsAvailable: true
+    signal toolsToggled()
     signal navigate(int section)
     signal navigateStep(string key)
     signal learnRequested(string articleId, var origin)
@@ -31,7 +35,7 @@ Rectangle {
     readonly property string nextKey: step.next === "model" && !modelAvailable ? "raporla" : (step.next || "")
     readonly property string nextLabel: nextKey.length > 0 ? stepsByKey[nextKey].name : step.nextLabel || ""
     readonly property color toneColor: Theme.toneColor(step.tone || "cyan")
-    readonly property bool wide: width >= 620
+    readonly property bool wide: width >= 860
 
     implicitHeight: content.implicitHeight + 2 * Theme.lg
     radius: 12
@@ -95,18 +99,29 @@ Rectangle {
                     color: Theme.secondary
                     wrapMode: Text.Wrap
                 }
-            }
-
-            Flow {
-                Layout.columnSpan: guide.wide ? 1 : 2
-                Layout.alignment: guide.wide ? Qt.AlignRight | Qt.AlignVCenter : Qt.AlignLeft
-                Layout.preferredWidth: guide.wide ? Math.min(implicitWidth, 300) : -1
-                spacing: Theme.sm
                 UiButton {
                     objectName: "journeyTips"
-                    text: guide.tipsOpen ? qsTr("İpucunu gizle") : qsTr("İpucu")
+                    text: guide.tipsOpen ? qsTr("İpucunu gizle") : qsTr("İpucu göster")
                     quiet: true
+                    tone: "mint"
+                    leftPadding: 0
+                    implicitHeight: 32
                     onClicked: guide.tipsOpen = !guide.tipsOpen
+                }
+            }
+
+            RowLayout {
+                Layout.columnSpan: guide.wide ? 1 : 2
+                Layout.alignment: guide.wide ? Qt.AlignRight | Qt.AlignVCenter : Qt.AlignLeft
+                spacing: Theme.sm
+                UiButton {
+                    objectName: "journeyTools"
+                    visible: guide.toolsAvailable
+                    text: guide.toolsOpen ? qsTr("Araçları gizle") : qsTr("⚙  Araçlar")
+                    checked: guide.toolsOpen
+                    tone: guide.step.tone || "cyan"
+                    Accessible.description: qsTr("Bu adımın ayarlarını ve araç listesini aç")
+                    onClicked: guide.toolsToggled()
                 }
                 UiButton {
                     objectName: "journeyLearn"

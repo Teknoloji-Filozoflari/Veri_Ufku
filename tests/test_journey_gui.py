@@ -23,12 +23,13 @@ def test_beginner_journey_project_last_shared_learning_and_modes(tmp_path, monke
     try:
         assert preferences.view == "beginner"
         assert not window.property("advanced")
-        road, project = item("scienceRoadmap"), item("projectPanel")
+        road, hub = item("scienceRoadmap"), item("projectHub")
+        window.setProperty("selectedSection", 0)
         app.processEvents()
-        assert project.property("y") >= road.property("y") + road.property("height")
+        # Açılış ekranı proje merkezidir; yol haritası Öğren'de yaşar.
+        assert hub.property("visible") and not road.property("visible")
+        assert not item("projectPanel").property("visible")
         screenshot(window, "beginner-home")
-        item("newProjectButton").forceActiveFocus()
-        screenshot(window, "project-at-journey-end")
         item("roadmapOpen_0").clicked.emit()
         assert window.property("selectedSection") == 1
         assert item("journeyGuide").property("visible")
@@ -69,15 +70,16 @@ def test_beginner_journey_project_last_shared_learning_and_modes(tmp_path, monke
         window.setProperty("selectedSection", 0)
         app.processEvents()
         assert not road.property("visible")
-        assert project.property("visible")
+        assert item("projectPanel").property("visible")
         screenshot(window, "advanced-home")
         item("beginnerButton").clicked.emit()
-        assert road.property("visible")
+        assert hub.property("visible")
         for width, scale in ((720, 1.0), (720, 2.0), (1366, 1.0)):
             preferences.setTextScale(scale)
             window.setWidth(width)
             app.processEvents()
-            assert item("roadmapCard_0").property("width") > 200
+            assert item("projectHubNew").property("visible")
+            assert hub.property("width") > 300
             screenshot(window, f"home-{width}-{scale}")
         assert projects.draft == before
     finally:

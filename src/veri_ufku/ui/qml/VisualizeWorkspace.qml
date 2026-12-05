@@ -303,7 +303,7 @@ ColumnLayout {
                     title: qsTr("Grafiğin burada çizilecek")
                     steps: [
                         qsTr("Yukarıdan ne görmek istediğini seç: dağılım, grup farkı, ilişki…"),
-                        qsTr("Sağdan sütunları ata; grafik kendiliğinden çizilir."),
+                        qsTr("Araçlar düğmesinden sütunları ata; grafik kendiliğinden çizilir."),
                         qsTr("Bir desen gördüysen Deftere ekle; Analiz adımında sınarsın.")
                     ]
                 }

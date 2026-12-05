@@ -19,6 +19,7 @@ def test_inspect_workspace_strip_chips_and_readonly_scan(tmp_path, monkeypatch):
         )
 
     try:
+        window.setProperty("toolsOpen", True)
         item("moduleIncele").clicked.emit()
         spin(app, lambda: window.property("inceleOpen"))
         assert window.property("centerOpen")

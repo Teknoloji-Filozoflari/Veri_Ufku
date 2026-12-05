@@ -135,7 +135,7 @@ ColumnLayout {
         tone: "violet"
         title: qsTr("Sorunu seç, uygun test önerilsin")
         steps: [
-            qsTr("Sağdan sorunu seç: iki grup farklı mı, iki ölçüm ilişkili mi, oranlar değişiyor mu?"),
+            qsTr("Araçlar düğmesinden sorunu seç: iki grup farklı mı, iki ölçüm ilişkili mi, oranlar değişiyor mu?"),
             qsTr("Değişkenleri ata. Uygulama veriye bakıp hangi testin uygun olduğunu ve nedenini söyler."),
             qsTr("Varsayımları kontrol et, Önizle'ye bas. Sonucu ve farkın büyüklüğünü burada oku.")
         ]

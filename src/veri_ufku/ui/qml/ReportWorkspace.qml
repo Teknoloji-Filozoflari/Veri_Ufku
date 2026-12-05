@@ -35,7 +35,7 @@ ColumnLayout {
         title: qsTr("Defterin rapora dönüşsün")
         steps: [
             qsTr("Defterim'deki notlar ve bulgular raporun ham maddesidir. Eksik bir not varsa şimdi ekle."),
-            qsTr("Sağdan rapora girecek bölümleri seç: bulgular, yöntem, sınırlar…"),
+            qsTr("Araçlar düğmesinden rapora girecek bölümleri seç: bulgular, yöntem, sınırlar…"),
             qsTr("Raporu oluştur, burada önizle ve HTML ya da PDF olarak dışa aktar.")
         ]
     }

@@ -30,6 +30,7 @@ def test_report_workspace_shell_sections_and_build(tmp_path, monkeypatch):
         version_before = data.dataset()["version_id"]
         before = copy.deepcopy(projects.draft)
 
+        window.setProperty("toolsOpen", True)
         window.setProperty("selectedSection", 6)
         window.setProperty("reportTool", 0)
         spin(app, lambda: window.property("raporlaOpen"))
@@ -92,6 +93,7 @@ def test_report_block8_limitations_visible(tmp_path, monkeypatch):
         spin(app, lambda: not imports.busy)
         imports.importData()
         spin(app, lambda: not imports.busy)
+        window.setProperty("toolsOpen", True)
         window.setProperty("selectedSection", 6)
         window.setProperty("reportTool", 0)
         spin(app, lambda: window.property("raporlaOpen"))

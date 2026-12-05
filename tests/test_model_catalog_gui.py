@@ -44,6 +44,7 @@ def imported(tmp_path, monkeypatch, name="model-catalog"):
 def test_model_catalog_lists_ten_schema_entries(tmp_path, monkeypatch):
     app, window, projects, imports = imported(tmp_path, monkeypatch)
     try:
+        window.setProperty("toolsOpen", True)
         window.setProperty("selectedSection", 5)
         spin(app, lambda: window.property("modelStageOpen"))
         panel = item(window, "modelCatalogPanel")
@@ -72,6 +73,7 @@ def test_model_catalog_lists_ten_schema_entries(tmp_path, monkeypatch):
 def test_model_catalog_routes_to_prediction_paths(tmp_path, monkeypatch):
     app, window, projects, imports = imported(tmp_path, monkeypatch)
     try:
+        window.setProperty("toolsOpen", True)
         window.setProperty("selectedSection", 5)
         spin(app, lambda: window.property("modelStageOpen"))
         routes = {
@@ -104,6 +106,7 @@ def test_model_catalog_routes_to_prediction_paths(tmp_path, monkeypatch):
 def test_explanatory_regression_belongs_to_statistics_stage(tmp_path, monkeypatch):
     app, window, projects, imports = imported(tmp_path, monkeypatch)
     try:
+        window.setProperty("toolsOpen", True)
         window.setProperty("selectedSection", 5)
         spin(app, lambda: window.property("modelStageOpen"))
         # Model aşamasında çıkarım (OLS/WLS/GLM) formu kalmaz.
@@ -124,6 +127,7 @@ def test_explanatory_regression_belongs_to_statistics_stage(tmp_path, monkeypatc
 def test_model_stage_exposes_protocol_and_recipe_surfaces(tmp_path, monkeypatch):
     app, window, projects, imports = imported(tmp_path, monkeypatch)
     try:
+        window.setProperty("toolsOpen", True)
         window.setProperty("selectedSection", 5)
         spin(app, lambda: window.property("modelStageOpen"))
         # Değerlendirme protokolü Model aşamasındadır (hedef/split/fold).
