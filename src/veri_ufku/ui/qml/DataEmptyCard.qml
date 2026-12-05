@@ -10,6 +10,8 @@ Item {
     property string draftName: "Yeni proje"
     property string draftFolder: ""
     property bool libraryOpen: false
+    // Adresten indir + veritabanı / API / bulut bağlantıları
+    property bool remoteOpen: false
     property bool detailsOpen: false
     property bool importAfterCreate: false
     property bool createRequested: false
@@ -144,6 +146,64 @@ Item {
                         text: qsTr("Örnek")
                         enabled: !imports.busy
                         onClicked: root.libraryOpen = true
+                    }
+                    UiButton {
+                        objectName: "dataEmptyRemote"
+                        text: qsTr("Adresten / bağlantıdan")
+                        checkable: true
+                        checked: root.remoteOpen
+                        enabled: !imports.busy
+                        onClicked: root.remoteOpen = !root.remoteOpen
+                    }
+                }
+                ColumnLayout {
+                    objectName: "dataEmptyRemotePanel"
+                    visible: root.remoteOpen
+                    Layout.fillWidth: true
+                    spacing: Theme.sm
+                    UiLabel {
+                        text: qsTr("Adresten indir")
+                        font.bold: true
+                        Layout.fillWidth: true
+                    }
+                    UiLabel {
+                        text: qsTr("Açık veri portalı, GitHub ya da Kaggle'dan indirdiğin gibi: CSV, JSON, Parquet, XLSX dosyasının doğrudan adresini yapıştır. Web sayfalarından tablo kazınmaz. Dosya %1 klasörüne kaydedilir, sonra her zamanki gibi önizlenir.").arg(imports.downloadFolder)
+                        color: Theme.secondary
+                        font.pixelSize: Theme.small
+                        wrapMode: Text.Wrap
+                        Layout.fillWidth: true
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.sm
+                        UiTextField {
+                            id: remoteUrl
+                            objectName: "dataEmptyRemoteUrl"
+                            Accessible.name: qsTr("Veri dosyasının adresi")
+                            placeholderText: "https://…/veri.csv"
+                            Layout.fillWidth: true
+                            onAccepted: if (downloadButton.enabled) downloadButton.clicked()
+                        }
+                        UiButton {
+                            id: downloadButton
+                            objectName: "dataEmptyRemoteDownload"
+                            text: qsTr("İndir ve önizle")
+                            tone: "cyan"
+                            primary: true
+                            enabled: !imports.busy && !projects.busy && remoteUrl.text.trim().length > 8
+                            onClicked: imports.downloadUrl(remoteUrl.text, false)
+                        }
+                    }
+                    UiLabel {
+                        text: qsTr("Veritabanı, REST API ya da bulut depolama")
+                        font.bold: true
+                        Layout.topMargin: Theme.sm
+                        Layout.fillWidth: true
+                    }
+                    Loader {
+                        active: root.remoteOpen
+                        Layout.fillWidth: true
+                        sourceComponent: Component { ConnectorPanel { Layout.fillWidth: true } }
                     }
                 }
                 Loader {

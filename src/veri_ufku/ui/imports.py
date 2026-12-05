@@ -3,6 +3,7 @@
 import copy
 import json
 import multiprocessing as mp
+import os
 import shutil
 import tempfile
 import time
@@ -109,6 +110,13 @@ class ImportController(QObject):
         self.cancel_time = None
         self.started = 0
         self.portable = False
+        # Adresten indirilen dosyalar kullanıcının kalıcı klasörüne yazılır.
+        self.downloads = (
+            Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+            / "veri_ufku"
+            / "indirilenler"
+        )
+        self.download_ca = ""
         self.timer = QTimer(self)
         self.timer.setInterval(25)
         self.timer.timeout.connect(self.poll)
@@ -279,6 +287,45 @@ class ImportController(QObject):
     @Slot(str)
     def connectSource(self, data):
         self._connect(data, "connector")
+
+    @Slot(str, bool)
+    def downloadUrl(self, url, allow_loopback=False):
+        """Adresteki veri dosyasını İndirilenler'e al, sonra olağan Aktar yolundan seç."""
+        if (
+            self.busy
+            or self.projects.busy
+            or (self.projects.opened and self.projects.readOnly)
+        ):
+            return self.fail(
+                ProjectError("Devam eden işi bekleyin; yazılabilir proje gerekli.")
+            )
+        try:
+            from veri_ufku.importers.connector_contracts import safe_url
+
+            url = safe_url(str(url or "").strip(), allow_loopback)
+            self.cache.mkdir(parents=True, exist_ok=True)
+            self.clear_workspace()
+            self.workspace = tempfile.mkdtemp(prefix="download-", dir=self.cache)
+            self.snapshot = self.result = None
+            self.valid = False
+            self.model.replace()
+            self._path = url
+            self.revision += 1
+            self.start(
+                "download",
+                dict(
+                    url=url,
+                    directory=str(self.downloads),
+                    allow_loopback=bool(allow_loopback),
+                    ca_file=self.download_ca,
+                ),
+            )
+            self._message = "İndiriliyor… Dosya İndirilenler klasörüne alınacak."
+            self.changed.emit()
+        except (OSError, ValueError) as error:
+            self.fail(error)
+
+    downloadFolder = Property(str, lambda self: str(self.downloads), constant=True)
 
     @Slot(str)
     def listTables(self, data):
@@ -622,6 +669,12 @@ class ImportController(QObject):
                 )
                 self.changed.emit()
                 continue
+            if kind == "downloaded":
+                self.release_process()
+                self.finish()
+                self._message = f"İndirildi: {value}"
+                self.choose(value)
+                return
             if kind == "tables":
                 self.release_process()
                 self._connector_tables = value["tables"]

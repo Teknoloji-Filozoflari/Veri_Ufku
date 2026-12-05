@@ -50,6 +50,18 @@ def process_entry(
             ),
             budget,
         )
+        if action == "download":
+            from veri_ufku.importers.url_download import download
+
+            path = download(
+                source["url"],
+                source["directory"],
+                control,
+                allow_loopback=bool(source.get("allow_loopback")),
+                ca_file=source.get("ca_file", ""),
+            )
+            connection.send(("downloaded", str(path)))
+            return
         if action in ("connector", "connector_tables"):
             from veri_ufku.importers import connectors, credentials
 
