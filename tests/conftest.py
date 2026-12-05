@@ -100,3 +100,25 @@ def _reap_leaked_workers():
                     close()
             except (OSError, ValueError):
                 pass
+
+
+# 3. **Takılan kapanış.** Bazı yerel kütüphaneler (loky semaforları, Qt) testler
+#    bittikten sonra yorumlayıcı kapanışında asılı kalabiliyor; CI koşusu bu yüzden
+#    saatlerce "çalışıyor" görünür. `VU_TEST_HARD_EXIT=1` verildiğinde, pytest
+#    raporunu ve junit dosyasını yazdıktan sonra süreç pytest'in çıkış koduyla
+#    doğrudan kapanır. Sonuç değişmez; yalnız asılı kapanış atlanır.
+_EXIT_STATUS = {}
+
+
+def pytest_sessionfinish(session, exitstatus):
+    _EXIT_STATUS["status"] = int(exitstatus)
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_unconfigure(config):
+    if os.environ.get("VU_TEST_HARD_EXIT") == "1" and "status" in _EXIT_STATUS:
+        import sys
+
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(_EXIT_STATUS["status"])

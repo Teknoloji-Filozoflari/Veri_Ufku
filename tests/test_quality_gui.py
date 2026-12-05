@@ -13,6 +13,8 @@ def test_quality_qml_scan_save_reopen(tmp_path, monkeypatch):
     before = copy.deepcopy(projects.draft)
     try:
         window.setProperty("selectedSection", 1)
+        # Kalite paneli Araçlar dock'unda (yolculuk tasarımı); paneli sınamak için açılır.
+        window.setProperty("toolsOpen", True)
         window.findChild(QObject, "datasetTabs").setProperty("currentIndex", 2)
         spin(app, lambda: window.property("inceleOpen"))
         panel = window.findChild(QObject, "inspectWorkspacePanel")

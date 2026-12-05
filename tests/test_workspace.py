@@ -134,9 +134,12 @@ def test_registry_real_gui_run_preset_tabs_compare_reopen(
         assert window.findChild(QObject, "commonResultId").property("text") == ident
         preferences.setView("beginner")
         app.processEvents()
+        # Başlangıç görünümünde uzman sonuç paneli (dock) kapalıdır; seçim korunur
+        # ve uzman görünümüne dönünce aynı sonuç yeniden gösterilir.
         assert registry.selected["id"] == ident
-        assert window.findChild(QObject, "commonResultId").property("text") == ident
         preferences.setView("advanced")
+        app.processEvents()
+        assert window.findChild(QObject, "commonResultId").property("text") == ident
         stats.save()
         spin(app, lambda: not stats.busy)
         registry.favorite("statistics." + method)

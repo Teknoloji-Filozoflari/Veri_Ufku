@@ -1,12 +1,19 @@
 name: Veri_Ufku core and Qt smoke
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+# Aynı dal/PR için yeni itme eski koşuyu iptal eder; koşular birikmez.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   linux:
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     env:
       QT_QPA_PLATFORM: offscreen
       QT_QUICK_BACKEND: software
@@ -36,9 +43,18 @@ jobs:
         run: |
           uv run --frozen ruff check src tests scripts
           uv run --frozen ruff format --check src tests scripts
-      - name: Core correctness and headless QML test
+      - name: Core correctness and journey QML tests
+        # Hızlı küme: GUI dışı testler + yolculuk ve güvenilirlik denetiminin istediği GUI dosyaları.
+        # Tam GUI paketi full-suite.yml'de gece ve elle koşar.
+        timeout-minutes: 60
+        env:
+          VU_TEST_HARD_EXIT: "1"
         run: |
-          uv run --frozen pytest -q --junitxml="$RUNNER_TEMP/reliability-tests.xml"
+          uv run --frozen pytest -q -p no:cacheprovider --durations=15 \
+            --ignore-glob='tests/*_gui.py' tests \
+            tests/test_journey_gui.py tests/test_journey_fixes_gui.py tests/test_column_cards_gui.py \
+            tests/test_findings_gui.py tests/test_security_gui.py tests/test_operations_gui.py tests/test_quality_gui.py \
+            --junitxml="$RUNNER_TEMP/reliability-tests.xml"
           uv run --frozen python scripts/audit_reliability.py --junit "$RUNNER_TEMP/reliability-tests.xml" --output "$RUNNER_TEMP/reliability-review.json"
       - name: Installed entry point Qt and process smoke
         run: uv run --frozen veri-ufku --smoke-test
