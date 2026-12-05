@@ -471,7 +471,9 @@ ColumnLayout {
         UiCheckBox {
             id: approx
             objectName: "chartApproximate"
-            text: qsTr("Integer/Decimal Float64 çizim kaybına açık izin ver")
+            // Ondalık sütunlar (yaş, ücret) varsayılan olarak çizilir; kesin değerler veride kalır.
+            checked: true
+            text: qsTr("Ondalık sayıları çizim için yuvarla (veri değişmez)")
             Layout.fillWidth: true
             onClicked: { charts.invalidate(); panel.scheduleCreate() }
         }

@@ -295,6 +295,14 @@ ColumnLayout {
                     }
                 }
 
+                StateNotice {
+                    objectName: "chartCenterError"
+                    visible: charts.errorText.length > 0
+                    Layout.fillWidth: true
+                    kind: "error"
+                    heading: qsTr("Grafik çizilemedi")
+                    detail: charts.errorText
+                }
                 StepEmptyState {
                     objectName: "chartEmptyState"
                     visible: charts.imageUrl.length === 0
