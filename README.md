@@ -4,7 +4,7 @@
   <p><strong>Linux’ta yerel veri bilimi.</strong><br>
   Veriyi tanı → incele → görselleştir → hazırla → ölç → modelle → raporla.</p>
   <p>
-    <a href="#yedi-aşama-bir-çalışma-alanı">Aşamalar</a> ·
+    <a href="#yedi-adımlık-veri-yolculuğu">Adımlar</a> ·
     <a href="#neden-veri_ufku">Neden</a> ·
     <a href="#kurulum">Kurulum</a> ·
     <a href="#ilk-oturum">İlk oturum</a> ·
@@ -34,20 +34,22 @@ bırakır. Veri_Ufku bunların yerine şunu ister:
 Kaynak dosyan sessizce ezilmez. Temizlik ve dönüşüm önce **önizlenir**, sonra
 **Uygula** ile yeni sürüm üretir. Geri al, geçmişi korur.
 
-## Yedi aşama, bir çalışma alanı
+## Yedi adımlık veri yolculuğu
 
-Sol rayda yedi araç. Sihirbaz değildir: istediğin adıma dönersin; seçim ve
-çalışma kaybolmaz. Merkezde tablo / tuval / sonuç; sağda ayar ve “Bu adımı öğren”.
+Uygulama **Projelerim** ekranıyla açılır: her proje bir soru, bir veri ve bir defterdir.
+Sol şeritte Kaggle defterindeki sırayla yedi adım var. Sihirbaz değildir: istediğin
+adıma dönersin; seçim ve çalışma kaybolmaz. Her adımın işi ortadadır; ileri ayarlar
+gerektiğinde **⚙ Araçlar** ile açılır. Alttaki **Defterim** çubuğuna her adımda not alırsın.
 
-| Aşama | Ne yaparsın |
-|---|---|
-| **Veri** | Dosya, **Verilerim** veya çevrimdışı **Örnek** ile içeri al; salt okunur tablo, tür ve rol |
-| **İncele** | Profil, eksik, kalite taraması; bulguyu **Hazırla’ya taşı** (taslak — sürüm yazmaz) |
-| **Görselleştir** | Amaç kartlarıyla grafik; yorum ve RowId işaretleme; sürüm değişmez |
-| **Hazırla** | Temizlik / dönüşüm kataloğu; önce–sonra; **Önizle → Uygula**; İncele taslağını aç |
-| **İstatistik** | Soru odaklı karşılaştırma ve ilişki; varsayım uyarısı sonuçla birlikte |
-| **Model** | Gerekçeli adaylar; sen seçmeden fit yok; sızıntı / eğitim-katı kapıları |
-| **Raporla** | Bulgu + yöntem + kapsam + sınır; HTML/PDF ayrı hedefe |
+| Adım | Soru | Ne yaparsın |
+|---|---|---|
+| **1 · Aktar** | Veri nereden geliyor? | Dosya, **Verilerim** veya **Örnek**; önizle, türleri onayla, içe aktar |
+| **2 · İlk bakış** | Elimde ne var? | Sütun kartları: tür, doluluk, aralık, en sık değerler; karttan not |
+| **3 · Temizle** | Neyi düzeltmeliyim? | İlk bakıştan gelen öneriler (eksik doldur / çıkar, tekrarlar); önce–sonra; **Önizle → Uygula** |
+| **4 · Keşfet** | Desen var mı? | Amaç kartı + sütun seçimi; grafik kendiliğinden çizilir; **📌 Deftere iğnele** |
+| **5 · Analiz** | Gördüğüm gerçek mi? | Soru kurucu (iki grup, çok grup, iki ölçüm, iki kategori); önkontrol; sade “Ne buldum?” özeti |
+| **6 · Model** | Tahmin edebilir miyim? | İsteğe bağlı: hedef seç, basit modelle başla, ayrı test verisinde dene |
+| **7 · Sonuç** | Ne buldum? | Defterim yolculuk sırasıyla rapor taslağına döner; grafikler dahil Markdown |
 
 ![İncele — tarama özeti, tablo ve bulgu çipleri](docs/evidence/ux-v2/screens/03-incele.png)
 
@@ -96,7 +98,7 @@ tasarım maketi değildir. Fiziksel masaüstü ve insan kullanılabilirlik testi
 
 | Sen | Veri_Ufku’da |
 |---|---|
-| Yeni başlayan | Yol haritası + Örnek veri + “Bu ne işe yarar?” |
+| Yeni başlayan | Yedi adımlık yolculuk + Örnek veri + Defterim + Öğren |
 | Öğrenci / eğitmen | Çevrimdışı ders ve laboratuvar; proje dosyan ezilmez |
 | Analist / araştırmacı | Yerel CSV…Parquet, hazırlama, grafik, istatistik, rapor |
 | Deneyimli kullanıcı | Gelişmiş paneller, işlem geçmişi, capability registry, eklenti yüzeyi |
@@ -149,12 +151,13 @@ release iddiası yoktur.
 
 ## İlk oturum
 
-1. Uygulamayı aç; atlanabilir turu geç veya izle.
-2. **Veri** → Dosya / **Verilerim** / **Örnek** → önizle → **İçe aktar**.
-3. **İncele** → tarama çalıştır; bir bulguyu Hazırla’ya taşı.
-4. **Hazırla** → **Taslağı aç** → **Önizle** → gerekirse **Uygula**.
-5. **Görselleştir** veya **İstatistik** ile sorunu aç; kapsamı oku.
-6. İstersen **Model**; sonra **Raporla** ve projeyi kaydet.
+1. Uygulamayı aç; **Projelerim**'de **Yeni proje**.
+2. **Aktar** → Dosya / **Verilerim** / **Örnek** → önizle → **İçe aktar**. Sorunu Defterim'e yaz.
+3. **İlk bakış** → sütun kartlarına bak; dikkatini çekeni not al.
+4. **Temizle** → öneri kartından birini seç → **Önizle** → **Uygula ve kaydet**.
+5. **Keşfet** → amaç kartı ve sütun seç; beğendiğin grafiği **deftere iğnele**.
+6. **Analiz** → soruyu seç, sütunları ata, önkontrol → sonucu oku ve iğnele.
+7. İstersen **Model**; sonra **Sonuç**'ta rapor taslağını Markdown olarak kaydet.
 
 | Kısayol | Eylem |
 |---|---|

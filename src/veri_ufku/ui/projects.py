@@ -480,7 +480,12 @@ class ProjectController(QObject):
     def create(self, path):
         def action():
             self._clean_transition()
-            self._adopt(ProjectStore.create(self.local(path), self.name))
+            target = self.local(path)
+            # Ad verilmemişse proje klasörün adını alır ("Titanik" → "Titanik").
+            label = self.name
+            if label in {"", "Adsız proje", "Yeni proje"}:
+                label = target.name or label
+            self._adopt(ProjectStore.create(target, label))
 
         return self._run(action)
 

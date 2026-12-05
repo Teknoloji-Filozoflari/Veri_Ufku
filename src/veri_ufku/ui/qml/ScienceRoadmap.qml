@@ -18,7 +18,7 @@ ColumnLayout {
     signal articleRequested(string articleId, var origin)
     spacing: Theme.lg
     UiLabel { objectName:roadmap.learningMode?"learningRoadmapHeading":"roadmapHeading";text:"Veri Bilimi Yol Haritası";font.pixelSize:Theme.heading;font.bold:true;Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiLabel { text:roadmap.learningMode?"Aynı yolculuk, daha derin açıklamalar. Aşamayı aç; kavramı, örneği ve yanlış yorumları birlikte öğren.":"Bir aşamaya tıklayarak çalışma alanını aç. Ayrıntı okunda alt işlemler var; kavramlar ve örnekler Öğren sekmesindeki aynı haritada.";color:Theme.secondary;Layout.fillWidth:true;wrapMode:Text.Wrap }
+    UiLabel { text:roadmap.learningMode?"Veri yolculuğunun yedi adımı için konular. Her başlık hangi adımda işine yarayacağını söyler; aç, kavramı, örneği ve yanlış yorumları birlikte öğren.":"Bir aşamaya tıklayarak çalışma alanını aç. Ayrıntı okunda alt işlemler var; kavramlar ve örnekler Öğren sekmesindeki aynı haritada.";color:Theme.secondary;Layout.fillWidth:true;wrapMode:Text.Wrap }
     Item {
         id: trail
         objectName:roadmap.learningMode?"learningRoadmapTrail":"roadmapTrail"
@@ -98,7 +98,7 @@ ColumnLayout {
                                 RowLayout {
                                     spacing:10
                                     UiSymbol { symbol:stage.modelData.icon;ink:Theme.toneColor(stage.modelData.tone);Layout.preferredWidth:22;Layout.preferredHeight:22 }
-                                    UiLabel { text:"AŞAMA "+stage.number.toString().padStart(2,"0");font.pixelSize:11;font.letterSpacing:1.3;color:Theme.toneColor(stage.modelData.tone);Layout.fillWidth:true }
+                                    UiLabel { objectName:"roadmapJourney_"+stage.index; text:(stage.modelData.journey||("AŞAMA "+stage.number.toString().padStart(2,"0"))).toUpperCase();font.pixelSize:11;font.letterSpacing:1.3;color:Theme.toneColor(stage.modelData.tone);Layout.fillWidth:true }
                                     UiLabel { visible:roadmap.learningMode; text:"⌄";font.pixelSize:20;color:Theme.secondary;rotation:stage.opened?180:0;Behavior on rotation {NumberAnimation {duration:180}} }
                                     UiIconButton { visible:!roadmap.learningMode; objectName:"roadmapToggle_"+stage.index; symbol:stage.opened?"chevron-up":"chevron-down"; tone:stage.modelData.tone; accessibleLabel:stage.modelData.title+" alt işlemlerini aç/kapat"; onClicked:stage.expanded=!stage.expanded }
                                 }
