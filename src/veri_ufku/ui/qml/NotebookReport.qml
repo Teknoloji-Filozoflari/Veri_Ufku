@@ -68,13 +68,6 @@ ColumnLayout {
                 spacing: Theme.sm
                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                 UiButton {
-                    objectName: "notebookReportNote"
-                    text: qsTr("✎  Not ekle")
-                    tone: "mint"
-                    enabled: findings.available
-                    onClicked: root.noteRequested()
-                }
-                UiButton {
                     objectName: "notebookReportTools"
                     text: qsTr("Tam rapor")
                     tone: "warm"

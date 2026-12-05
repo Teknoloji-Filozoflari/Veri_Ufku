@@ -16,6 +16,7 @@ Flow {
         let missing = 0
         let missingDen = 0
         let dups = 0
+        let outlierCells = 0
         for (let i = 0; i < findings.length; i++) {
             let f = findings[i]
             if (f.code === "missing") {
@@ -24,7 +25,10 @@ Flow {
             }
             if (f.code === "duplicates_full")
                 dups += f.count || 0
+            if (f.code === "outlier")
+                outlierCells += f.count || 0
         }
+        let fromQuality = missingDen > 0
         let content = dataView.dataContent || ({})
         // Kalite taraması yoksa sütun kartlarının özetinden eksik oranını göster.
         let described = dataView.describeResult || ({})
@@ -36,8 +40,13 @@ Flow {
         }
         let rows = dataView.totalRows || content.rows || 0
         let cols = content.columns || (dataView.datasetColumns || []).length
+        // Kalite bulgusunun paydası sütun başına satır sayısıdır; oran bütün hücrelere göre verilir.
+        if (fromQuality && cols > 0)
+            missingDen = missingDen * cols
         let missingPct = missingDen > 0 ? ((missing / missingDen) * 100).toFixed(2).replace(".", ",") : "—"
-        let outliers = (dataView.outlierCandidates.union_row_ids || []).length
+        // Elle seçilen sütun taraması varsa o; yoksa kendiliğinden yapılan kalite taramasının adayları.
+        let outliers = (dataView.outlierCandidates.union_row_ids || []).length || outlierCells
+        let scanned = !!q.dataset_version
         let special = (expertWorkspace.dataSpecialAdapters || []).filter(function(a) {
             return a.installed
         }).length
@@ -45,8 +54,8 @@ Flow {
         return [
             { block: 1, label: qsTr("Satır × sütun"), value: rows + " × " + cols, warn: false },
             { block: 3, label: qsTr("Eksik değer"), value: missingDen ? ("%" + missingPct) : qsTr("Tarama yok"), warn: missing > 0 },
-            { block: 4, label: qsTr("Tam satır tekrarı"), value: q.dataset_version ? String(dups) : qsTr("Tarama yok"), warn: dups > 0 },
-            { block: 4, label: qsTr("Aykırı aday"), value: outliers ? String(outliers) : qsTr("Hesaplanmadı"), warn: outliers > 0 },
+            { block: 4, label: qsTr("Tam satır tekrarı"), value: scanned ? String(dups) : (dataView.busy ? qsTr("Taranıyor…") : "—"), warn: dups > 0 },
+            { block: 4, label: qsTr("Aykırı aday"), value: (outliers || scanned) ? String(outliers) : (dataView.busy ? qsTr("Taranıyor…") : "—"), warn: outliers > 0 },
             { block: 5, label: qsTr("Özel tür"), value: specialLabel, warn: false }
         ]
     }

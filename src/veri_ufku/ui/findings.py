@@ -162,6 +162,12 @@ class FindingsController(QObject):
     notebookSections = Property(
         "QVariantList", lambda s: notebook_sections(s._rows()), notify=changed
     )
+    # Yolculuk şeridindeki ✓ işaretleri: deftere not ya da bulgu düşülen adımlar.
+    stagesWithEntries = Property(
+        "QVariantList",
+        lambda s: sorted({row["stage"] for row in s._rows()}),
+        notify=changed,
+    )
 
     def _title(self):
         try:

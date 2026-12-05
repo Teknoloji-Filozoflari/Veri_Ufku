@@ -8,6 +8,8 @@ ColumnLayout {
     property string currentKey: "veri"
     property bool modelInstalled: true
     property bool compact: false
+    // Tamamlanan adımlar: { veri: true, incele: true, … }
+    property var doneSteps: ({})
     signal moduleChosen(int section, string key, var origin)
 
     spacing: Theme.xs
@@ -49,8 +51,10 @@ ColumnLayout {
             step: modelData.step
             hint: rail.compact ? "" : modelData.hint
             text: modelData.text
-            checked: rail.currentKey === modelData.key
-            Accessible.name: qsTr("Adım %1: %2").arg(modelData.step).arg(modelData.text)
+            // Projelerim ya da Öğren açıkken hiçbir adım seçili görünmez (çift seçim yok).
+            checked: rail.currentSection > 0 && rail.currentSection < 7 && rail.currentKey === modelData.key
+            done: !!rail.doneSteps[modelData.key]
+            Accessible.name: qsTr("Adım %1: %2").arg(modelData.step).arg(modelData.text) + (done ? qsTr(" (tamamlandı)") : "")
             Accessible.description: modelData.hint
             onClicked: rail.moduleChosen(modelData.section, modelData.key, this)
             Keys.onDownPressed: nextItemInFocusChain().forceActiveFocus()

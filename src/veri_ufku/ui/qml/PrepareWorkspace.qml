@@ -21,6 +21,14 @@ ColumnLayout {
         return ({ full: qsTr("tam veri"), view: qsTr("görünüm"), sample: qsTr("örneklem") })[s] || s
     }
 
+    // Sürüm kimliği yerine okunur ad: "Ham veri", "Temizlik 1", "Temizlik 2"…
+    function versionName(id) {
+        let history = operations.history || []
+        for (let i = 0; i < history.length; ++i)
+            if (history[i].id === id)
+                return i === 0 ? qsTr("Ham veri") : qsTr("Temizlik %1").arg(i)
+        return qsTr("Şu anki veri")
+    }
     function shortId(id) {
         if (!id)
             return "—"
@@ -124,7 +132,7 @@ ColumnLayout {
         readonly property var items: root.hasPreview ? [
             { key: "rows", text: qsTr("etkilenen satır ") + (impact.changed_rows || 0) },
             { key: "nulls", text: qsTr("yeni null ") + (impact.new_nulls || 0) },
-            { key: "ver", text: qsTr("sürüm ") + root.shortId(dataView.dataContent.version) + " → " + qsTr("önizleme") },
+            { key: "ver", text: root.versionName(dataView.dataContent.version) + " → " + qsTr("önizleme") },
             { key: "scope", text: qsTr("kapsam ") + root.scopeLabel }
         ] : []
         Repeater {
@@ -287,7 +295,7 @@ ColumnLayout {
                     }
                     UiButton {
                         objectName: "prepareVersionChip_" + index
-                        text: (modelData.current ? "● " : "") + "v…" + root.shortId(modelData.id)
+                        text: (modelData.current ? "● " : "") + root.versionName(modelData.id)
                               + (modelData.current ? qsTr(" (aktif)") : "")
                         quiet: !modelData.current
                         enabled: true
@@ -312,7 +320,7 @@ ColumnLayout {
             wrapMode: Text.WordWrap
             color: Theme.secondary
             font.pixelSize: Theme.small
-            text: qsTr("Salt okunur bakış: v…") + root.shortId(root.viewingVersionId)
+            text: qsTr("Salt okunur bakış: ") + root.versionName(root.viewingVersionId)
                   + qsTr(" — aktif sürüm değişmedi. Dönmek için Uygulama → Geri al.")
         }
     }
@@ -398,6 +406,8 @@ ColumnLayout {
         }
         UiButton {
             objectName: "findingAddHazirla"
+            // Not almak alttaki Defterim çubuğunda; bu kısayol yalnız uzman görünümde.
+            visible: preferences && preferences.view === "advanced"
             text: qsTr("Deftere ekle")
             quiet: true
             enabled: findings.available

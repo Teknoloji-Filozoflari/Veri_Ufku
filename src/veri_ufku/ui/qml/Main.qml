@@ -164,13 +164,41 @@ ApplicationWindow {
     // çalışma alanı henüz açılamıyorsa (veri yok) "önce veri getir" kartı çıkar.
     readonly property bool journeyWaiting: !advanced && selectedSection > 0 && selectedSection < 7 && !stepWorkspaceOpen
     readonly property bool centerOpen: stepWorkspaceOpen || journeyWaiting
+    // Tamamlanan adımlar (şeritte ve Projelerim'de ✓): veri geldi, temizlik
+    // uygulandı, ilk bakış taraması yapıldı ya da o adımda deftere bir şey yazıldı.
+    readonly property var doneSteps: {
+        let out = ({})
+        if (!projects.opened)
+            return out
+        let stages = findings.stagesWithEntries || []
+        for (let i = 0; i < stages.length; ++i)
+            out[stages[i]] = true
+        let content = dataView ? (dataView.dataContent || ({})) : ({})
+        if (content.version)
+            out.veri = true
+        if (dataView && (dataView.qualityResult || ({})).dataset_version)
+            out.incele = true
+        if ((operations.history || []).length > 1)
+            out.hazirla = true
+        return out
+    }
+    readonly property string nextStepKey: {
+        let order = ["veri", "incele", "hazirla", "gorsellestir", "istatistik", "model", "raporla"]
+        for (let i = 0; i < order.length; ++i)
+            if (!doneSteps[order[i]] && (order[i] !== "model" || modelInstalled))
+                return order[i]
+        return "raporla"
+    }
+    // Başlangıç görünümünde "Kayıt d4acd7d2" gibi teknik kimlikler gösterilmez.
+    readonly property string projectLine: advanced ? projects.context
+        : String(projects.context || "").split(" · ").filter(part => part.indexOf("Kayıt ") !== 0).join(" · ")
     readonly property string veriContextLine: {
         if (selectedSection !== 1 && !gorsellestirOpen && !hazirlaOpen && !istatistikOpen && !modelOpen && !raporlaOpen)
-            return projects.context
+            return projectLine
         if (!projects.opened)
             return qsTr("Proje açık değil")
         let content = dataView && dataView.dataContent ? dataView.dataContent : ({})
-        let ver = content.version ? (qsTr("sürüm ") + String(content.version).slice(-8)) : ""
+        let ver = (content.version && window.advanced) ? (qsTr("sürüm ") + String(content.version).slice(-8)) : ""
         let src = content.source ? (qsTr("kaynak ") + content.source) : ""
         let parts = [projects.name]
         if (ver)
@@ -187,12 +215,13 @@ ApplicationWindow {
         let cols = content.columns || 0
         let start = total === 0 ? 0 : dataView.pageOffset + 1
         let end = Math.min(total, dataView.pageOffset + dataView.pageRowCount)
-        let ver = content.version ? (qsTr("sürüm ") + String(content.version).slice(-8)) : ""
+        let ver = (content.version && window.advanced) ? (qsTr("sürüm ") + String(content.version).slice(-8)) : ""
         let line = total + qsTr(" satır · ") + cols + qsTr(" sütun")
               + (ver ? (" · " + ver) : "")
         // Veri tablosu: mockup sakin satır (sayfa aralığı yok). Diğer modüller sayfa penceresini korur.
         let veriTableOnly = window.showTable && !window.inceleOpen && !window.gorsellestirOpen && !window.hazirlaOpen && !window.istatistikOpen
-        if (!veriTableOnly && total > 0)
+        // Sayfa henüz yüklenmediyse (end < start) "satır 1–0" gibi bir aralık gösterme.
+        if (!veriTableOnly && total > 0 && end >= start)
             line += " · " + qsTr("satır ") + start + "–" + end + " / " + total
         if (window.inceleOpen) {
             let q = dataView.qualityResult || ({})
@@ -200,7 +229,7 @@ ApplicationWindow {
                 let scope = ({ full: qsTr("tam veri"), filtered: qsTr("filtreli"), sample: qsTr("örneklem") })[q.scope] || q.scope
                 line += " · " + qsTr("tarama ") + scope + " " + q.used_n + "/" + q.population_n
             } else {
-                line += " · " + qsTr("tarama yok")
+                if (window.advanced) line += " · " + qsTr("tarama yok")
             }
         }
         if (window.gorsellestirOpen) {
@@ -212,7 +241,7 @@ ApplicationWindow {
                 else
                     line += " · " + qsTr("grafik ") + scope + " " + c.used_n + "/" + c.population_n
             } else {
-                line += " · " + qsTr("grafik yok")
+                if (window.advanced) line += " · " + qsTr("grafik yok")
             }
         }
         if (window.hazirlaOpen) {
@@ -221,7 +250,7 @@ ApplicationWindow {
                 let scope = ({ full: qsTr("tam veri"), view: qsTr("görünüm"), sample: qsTr("örneklem") })[impact.scope] || impact.scope || qsTr("tam veri")
                 line += " · " + qsTr("önizleme ") + scope + " · " + qsTr("etkilenen ") + (impact.changed_rows || 0)
             } else {
-                line += " · " + qsTr("önizleme yok")
+                if (window.advanced) line += " · " + qsTr("önizleme yok")
             }
         }
         if (window.istatistikOpen) {
@@ -232,7 +261,7 @@ ApplicationWindow {
                 let p = statistics.preflightResult || ({})
                 line += " · " + qsTr("önkontrol ") + (p.used_rows || 0) + "/" + (p.population_n || 0)
             } else {
-                line += " · " + qsTr("analiz yok")
+                if (window.advanced) line += " · " + qsTr("analiz yok")
             }
         }
         return line
@@ -568,7 +597,7 @@ ApplicationWindow {
                 spacing: Theme.xl
                 UiIconButton {
                     objectName: "navigationToggle"
-                    visible: !window.quietHeader
+                    visible: true
                     symbol: "sidebar"
                     accessibleLabel: window.compactNavigation ? qsTr("Gezinme menüsünü genişlet") : qsTr("Gezinme menüsünü daralt")
                     onClicked: window.navigationMode = window.compactNavigation ? 0 : 1
@@ -585,7 +614,7 @@ ApplicationWindow {
                     visible: window.width >= 1000 * Theme.scale
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    text: (window.selectedSection === 1 || window.gorsellestirOpen || window.hazirlaOpen || window.istatistikOpen || window.modelOpen || window.raporlaOpen) ? window.veriContextLine : projects.context
+                    text: (window.selectedSection === 1 || window.gorsellestirOpen || window.hazirlaOpen || window.istatistikOpen || window.modelOpen || window.raporlaOpen) ? window.veriContextLine : window.projectLine
                     color: Theme.secondary
                     wrapMode: Text.WordWrap
                     elide: Text.ElideMiddle
@@ -594,7 +623,7 @@ ApplicationWindow {
                     spacing: Theme.sm
                     UiIconButton {
                         objectName: "commandSearchButton"
-                        visible: !window.quietHeader
+                        visible: true
                         symbol: "search"
                         accessibleLabel: qsTr("Yöntem ve amaç ara (Ctrl+K)")
                         onClicked: { expertWorkspace.search(""); commandPalette.open() }
@@ -631,8 +660,10 @@ ApplicationWindow {
                         }
                     }
                     UiButton {
+                        // Üst çubuk her ekranda aynı; proje açmak Projelerim'deki
+                        // "Klasörden aç" ile yapılır, burada yalnız uzman görünümde.
                         objectName: "headerOpenProject"
-                        visible: !window.quietHeader
+                        visible: window.advanced
                         text: qsTr("Aç")
                         quiet: true
                         onClicked: {
@@ -664,7 +695,7 @@ ApplicationWindow {
                     UiIconButton {
                         id: displayButton
                         objectName: "displayButton"
-                        visible: !window.quietHeader
+                        visible: true
                         symbol: "settings"
                         accessibleLabel: qsTr("Görünüm ve dil")
                         onClicked: displayDialog.open()
@@ -680,7 +711,7 @@ ApplicationWindow {
             }
             UiLabel {
                 visible: window.width < 1000 * Theme.scale
-                text: (window.selectedSection === 1 || window.gorsellestirOpen || window.hazirlaOpen || window.istatistikOpen || window.modelOpen || window.raporlaOpen) ? window.veriContextLine : projects.context
+                text: (window.selectedSection === 1 || window.gorsellestirOpen || window.hazirlaOpen || window.istatistikOpen || window.modelOpen || window.raporlaOpen) ? window.veriContextLine : window.projectLine
                 color: Theme.secondary
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
@@ -788,6 +819,7 @@ ApplicationWindow {
                         currentSection: window.selectedSection
                         currentKey: window.moduleKey
                         modelInstalled: window.modelInstalled
+                        doneSteps: window.doneSteps
                         Layout.fillWidth: true
                         onModuleChosen: function(section, key, origin) { window.openStep(key, origin) }
                     }
@@ -1573,6 +1605,9 @@ ApplicationWindow {
                     onSaveRequested: projects.request("save")
                     onLearnRequested: window.navigate(7, null)
                     onContinueRequested: window.openVeri(null)
+                    doneSteps: window.doneSteps
+                    nextStepKey: window.nextStepKey
+                    onStepRequested: function(key) { window.openStep(key, null) }
                 }
                 ScienceRoadmap {
                     Layout.fillWidth: true

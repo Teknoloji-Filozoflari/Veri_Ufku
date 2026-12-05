@@ -28,8 +28,25 @@ ScrollView {
         autoRequested = version
         dataView.inspectColumns(true, true)
     }
+    // Özetten sonra tekrar ve aykırı aday taraması da kendiliğinden yapılır;
+    // İlk bakış kartları "Tarama yok" yerine sayıyı gösterir. Yalnız hesaplar, kaydetmez.
+    property string scanRequested: ""
+    function ensureScan() {
+        if (!visible || !ready || dataView.busy || projects.busy || !version.length)
+            return
+        if ((dataView.qualityResult || {}).dataset_version === version || scanRequested === version)
+            return
+        scanRequested = version
+        let large = (dataView.totalRows || 0) > 100000
+        dataView.computeQuality(large, "dataset", "inspect", "[]", "[]")
+    }
+    onReadyChanged: Qt.callLater(ensureScan)
+    Connections {
+        target: dataView
+        function onChanged() { if (!dataView.busy) Qt.callLater(root.ensureScan) }
+    }
     // Bağlama değerlendirmesi sırasında hesap başlatmamak için ertele.
-    onVisibleChanged: Qt.callLater(ensureSummary)
+    onVisibleChanged: { Qt.callLater(ensureSummary); Qt.callLater(ensureScan) }
     onVersionChanged: Qt.callLater(ensureSummary)
     Component.onCompleted: Qt.callLater(ensureSummary)
 
@@ -88,12 +105,6 @@ ScrollView {
                 tone: "cyan"
                 enabled: !dataView.busy && !projects.busy && root.version.length > 0
                 onClicked: dataView.inspectColumns(true, true)
-            }
-            UiButton {
-                objectName: "columnCardsShowRows"
-                text: qsTr("Satırlara bak →")
-                quiet: true
-                onClicked: root.showRows()
             }
         }
 
@@ -228,6 +239,23 @@ ScrollView {
                                         .arg(root.fmt(card.num.mean)).arg(root.fmt(card.q["0.5"]))
                                         .arg(root.fmt(card.num.minimum)).arg(root.fmt(card.num.maximum))
                                   : ""
+                        }
+
+                        // Sayı gibi görünen ama başka rol taşıyan sütunlar için sade ipucu.
+                        UiLabel {
+                            objectName: "columnCardHint_" + card.index
+                            readonly property int distinct: Number(card.modelData.distinct || 0)
+                            readonly property int used: Number(root.result.used_n || 0)
+                            readonly property string hint: !card.num || distinct <= 0 ? ""
+                                : (used > 20 && distinct === used) ? qsTr("Her satırda farklı: kimlik gibi duruyor, analizde ölçüm olarak kullanma.")
+                                : distinct <= 10 ? qsTr("Yalnız %1 farklı değer: sayı değil kategori ya da tahmin hedefi olabilir.").arg(distinct)
+                                : ""
+                            visible: root.ready && hint.length > 0
+                            Layout.fillWidth: true
+                            text: hint
+                            color: Theme.dataTone
+                            wrapMode: Text.Wrap
+                            font.pixelSize: Theme.small
                         }
 
                         // Metin / kategori: farklı değer sayısı ve en sıklar

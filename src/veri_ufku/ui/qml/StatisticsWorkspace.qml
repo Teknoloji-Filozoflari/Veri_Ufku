@@ -156,6 +156,9 @@ ColumnLayout {
     property bool builderActive: false
     property bool forceBuilder: false
     property bool showDetails: false
+    // Sonuç hazırken başlangıçta yalnız "Ne buldum?" kartı görünür; onay kutusu,
+    // durum kartı, kaydet düğmeleri ve boş grafik alanı "Ayrıntılar"a çekilir.
+    readonly property bool resultCalm: root.hasResult && !root.showDetails && !statistics.errorText
     onHasResultChanged: if (hasResult) forceBuilder = false
     property int questionIndex: -1
     readonly property var questions: [
@@ -311,7 +314,9 @@ ColumnLayout {
     }
     UiLabel {
         objectName: "statisticsTrialLog"
+        // Çoklu test uyarısı her zaman; yalın deneme sayısı yalnız ayrıntılarda.
         visible: (statistics.trialLog.trial_count || 0) > 0
+                 && (!root.resultCalm || (statistics.trialLog.multiple_test_warning || "").length > 0)
         text: qsTr("Kayıtlı deneme sayısı: ") + (statistics.trialLog.trial_count || 0)
               + qsTr(" · hipotez testi: ") + (statistics.trialLog.hypothesis_test_count || 0)
               + ((statistics.trialLog.multiple_test_warning || "").length > 0
@@ -446,8 +451,10 @@ ColumnLayout {
     }
 
     // --- Sonuç özeti ---
+    // Sade "Ne buldum?" özeti üstte; sürüm kimliği ve test istatistikleri "Ayrıntılar"da.
     Frame {
-        visible: !root.idle
+        objectName: "statisticsResultFrame"
+        visible: !root.idle && (!root.hasResult || root.showDetails)
         Layout.fillWidth: true
         padding: Theme.md
         background: Rectangle { color: Theme.surface; border.color: Theme.border; radius: Theme.radius }
@@ -510,7 +517,7 @@ ColumnLayout {
     // --- Grafik alanı (mevcut charts; yeni motor yok) ---
     Frame {
         objectName: "statisticsChartFrame"
-        visible: !root.idle
+        visible: !root.idle && !root.resultCalm
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.minimumHeight: 160
@@ -541,7 +548,7 @@ ColumnLayout {
     UiCheckBox {
         id: assumptionsBox
         objectName: "statisticsAssumptions"
-        visible: !root.idle
+        visible: !root.idle && !root.resultCalm
         text: qsTr("Önkontrolü, dağılım/uç değerleri, bağımsızlığı ve seçili yöntemin hipotezini inceledim")
         Layout.fillWidth: true
         onCheckedChanged: root.syncAssumptions(checked)
@@ -566,6 +573,7 @@ ColumnLayout {
     }
 
     StateNotice {
+        visible: !root.resultCalm
         Layout.fillWidth: true
         kind: statistics.errorText ? "error" : statistics.busy ? "loading" : "info"
         heading: qsTr("Analiz durumu")
@@ -573,6 +581,7 @@ ColumnLayout {
     }
 
     Flow {
+        visible: !root.resultCalm
         Layout.fillWidth: true
         spacing: Theme.sm
         UiButton {
@@ -620,5 +629,5 @@ ColumnLayout {
     }
 
     // Boşken içerik yukarıda toplansın, ekrana dağılmasın.
-    Item { visible: root.idle; Layout.fillHeight: true; Layout.fillWidth: true }
+    Item { visible: root.idle || root.resultCalm; Layout.fillHeight: true; Layout.fillWidth: true }
 }

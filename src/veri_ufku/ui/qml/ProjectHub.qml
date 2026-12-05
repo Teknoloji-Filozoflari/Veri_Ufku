@@ -12,6 +12,12 @@ Item {
     signal continueRequested()
     signal saveRequested()
     signal learnRequested()
+    signal stepRequested(string key)
+    // Açık projenin ilerleyişi: tamamlanan adımlar ve sıradaki adım.
+    property var doneSteps: ({})
+    property string nextStepKey: "veri"
+    readonly property var stepNames: ({ veri: qsTr("Aktar"), incele: qsTr("İlk bakış"), hazirla: qsTr("Temizle"), gorsellestir: qsTr("Keşfet"), istatistik: qsTr("Analiz"), model: qsTr("Model"), raporla: qsTr("Sonuç") })
+    readonly property int doneCount: Object.keys(doneSteps).filter(k => doneSteps[k]).length
     property bool pendingOpen: false
     readonly property int datasetCount: dataView && dataView.datasets ? dataView.datasets.length : 0
     readonly property int recordCount: findings ? findings.count : 0
@@ -143,7 +149,9 @@ Item {
                     }
                     UiLabel {
                         Layout.fillWidth: true
-                        text: (hub.datasetCount > 0 ? qsTr("%1 veri").arg(hub.datasetCount) : qsTr("Henüz veri yok"))
+                        objectName: "projectHubProgress"
+                        // Temizlik yeni bir veri sürümüdür, ikinci bir veri değil: adet yerine ilerleyiş.
+                        text: (hub.datasetCount > 0 ? qsTr("%1 / 7 adım tamam").arg(hub.doneCount) : qsTr("Henüz veri yok"))
                               + " · " + findings.summaryText
                               + (projects.dirty ? " · " + qsTr("kaydedilmemiş değişiklik var") : "")
                         color: Theme.secondary
@@ -162,9 +170,9 @@ Item {
                     }
                     UiButton {
                         objectName: "projectHubContinue"
-                        text: hub.datasetCount > 0 ? qsTr("Devam et →") : qsTr("Veri getir →")
+                        text: hub.datasetCount > 0 ? qsTr("Devam et: %1 →").arg(hub.stepNames[hub.nextStepKey] || "") : qsTr("Veri getir →")
                         primary: true
-                        onClicked: hub.continueRequested()
+                        onClicked: hub.datasetCount > 0 ? hub.stepRequested(hub.nextStepKey) : hub.continueRequested()
                     }
                 }
             }
@@ -279,13 +287,13 @@ Item {
                 rowSpacing: Theme.sm
                 Repeater {
                     model: [
-                        { n: 1, name: qsTr("Aktar"), q: qsTr("Veri nereden geliyor?"), tone: "cyan" },
-                        { n: 2, name: qsTr("İlk bakış"), q: qsTr("Elimde ne var?"), tone: "cyan" },
-                        { n: 3, name: qsTr("Temizle"), q: qsTr("Neyi düzeltmeliyim?"), tone: "violet" },
-                        { n: 4, name: qsTr("Keşfet"), q: qsTr("Desen var mı?"), tone: "warm" },
-                        { n: 5, name: qsTr("Analiz"), q: qsTr("Gördüğüm gerçek mi?"), tone: "violet" },
-                        { n: 6, name: qsTr("Model"), q: qsTr("Tahmin edebilir miyim?"), tone: "mint" },
-                        { n: 7, name: qsTr("Sonuç"), q: qsTr("Ne buldum?"), tone: "warm" }
+                        { n: 1, key: "veri", name: qsTr("Aktar"), q: qsTr("Veri nereden geliyor?"), tone: "cyan" },
+                        { n: 2, key: "incele", name: qsTr("İlk bakış"), q: qsTr("Elimde ne var?"), tone: "cyan" },
+                        { n: 3, key: "hazirla", name: qsTr("Temizle"), q: qsTr("Neyi düzeltmeliyim?"), tone: "violet" },
+                        { n: 4, key: "gorsellestir", name: qsTr("Keşfet"), q: qsTr("Desen var mı?"), tone: "warm" },
+                        { n: 5, key: "istatistik", name: qsTr("Analiz"), q: qsTr("Gördüğüm gerçek mi?"), tone: "violet" },
+                        { n: 6, key: "model", name: qsTr("Model"), q: qsTr("Tahmin edebilir miyim?"), tone: "mint" },
+                        { n: 7, key: "raporla", name: qsTr("Sonuç"), q: qsTr("Ne buldum?"), tone: "warm" }
                     ]
                     Rectangle {
                         required property var modelData
@@ -308,7 +316,7 @@ Item {
                                 implicitHeight: 26
                                 radius: 13
                                 color: Theme.toneColor(modelData.tone)
-                                UiLabel { anchors.centerIn: parent; text: String(modelData.n); color: Theme.surface; font.pixelSize: Theme.small; font.bold: true }
+                                UiLabel { objectName: "projectHubStepMark_" + modelData.key; anchors.centerIn: parent; text: hub.doneSteps[modelData.key] ? "✓" : String(modelData.n); color: Theme.surface; font.pixelSize: Theme.small; font.bold: true }
                             }
                             UiLabel { Layout.fillWidth: true; text: modelData.name; font.bold: true; wrapMode: Text.Wrap }
                             UiLabel { Layout.fillWidth: true; text: modelData.q; color: Theme.secondary; font.pixelSize: Theme.small; wrapMode: Text.Wrap }

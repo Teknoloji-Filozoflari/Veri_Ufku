@@ -4,6 +4,7 @@ import copy
 import json
 import multiprocessing as mp
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -65,11 +66,26 @@ class DatasetTableModel(QAbstractTableModel):
         if role == self.MissingRole:
             return (index.row(), index.column()) in self._null_cells
         if role == Qt.DisplayRole:
-            return self.result["rows"][index.row()][index.column()]
+            value = self.result["rows"][index.row()][index.column()]
+            return self._readable(value, self.result["columns"][index.column()])
         if role == self.RowIdRole:
             return self.result["row_ids"][index.row()]
         if role == self.SourceIdRole:
             return self.result["source_record_ids"][index.row()]
+
+    _DECIMAL_TEXT = re.compile(r"^-?\d+\.\d+$")
+
+    @classmethod
+    def _readable(cls, value, column):
+        """Ondalığı Türkçe göster: 10.700000 → 10,7. Veri değişmez."""
+        if not isinstance(value, str) or not cls._DECIMAL_TEXT.match(value):
+            return value
+        kind = str(column.get("type") or column.get("physical_type") or "").lower()
+        if not any(word in kind for word in ("decimal", "float", "double")):
+            return value
+        whole, fraction = value.split(".")
+        fraction = fraction.rstrip("0")
+        return f"{whole},{fraction}" if fraction else whole
 
     @staticmethod
     def _type_badge(value):

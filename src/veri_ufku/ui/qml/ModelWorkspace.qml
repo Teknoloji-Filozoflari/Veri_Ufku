@@ -250,6 +250,7 @@ ColumnLayout {
     }
     UiButton {
         objectName: "findingAddModel"
+        visible: preferences && preferences.view === "advanced"
         text: qsTr("Deftere ekle")
         quiet: true
         Layout.fillWidth: true
