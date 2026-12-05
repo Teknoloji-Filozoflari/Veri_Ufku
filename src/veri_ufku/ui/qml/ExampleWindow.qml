@@ -20,7 +20,8 @@ ApplicationWindow {
     palette.base: Theme.field
     palette.highlight: Theme.learningTone
     palette.highlightedText: Theme.accentText
-    Shortcut { sequence: "Escape"; onActivated: example.close() }
+    // Gizli pencerenin kısayolu ana pencerenin Escape tuşunu yutmasın (Windows).
+    Shortcut { sequence: "Escape"; enabled: example.visible && example.active; onActivated: example.close() }
     ScrollView {
         anchors.fill: parent
         anchors.margins: Theme.xl
