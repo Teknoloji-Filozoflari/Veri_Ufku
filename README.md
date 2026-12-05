@@ -19,7 +19,7 @@
 > [sürüm kapsamı](docs/RELEASE_SCOPE_0_1.md) ·
 > [proje durumu](docs/PROJECT_STATE.md).
 
-![Veri_Ufku — Veri aşaması, yüklü tablo ve araç rayı](docs/evidence/ux-v2/screens/02-veri-yuklu.png)
+![Veri_Ufku — Projelerim: açık proje, tamamlanan adımlar ve sıradaki adım](docs/evidence/journey/screens/01-projelerim.png)
 
 ## Neden Veri_Ufku?
 
@@ -51,45 +51,45 @@ gerektiğinde **⚙ Araçlar** ile açılır. Alttaki **Defterim** çubuğuna he
 | **6 · Model** | Tahmin edebilir miyim? | İsteğe bağlı: hedef seç, basit modelle başla, ayrı test verisinde dene |
 | **7 · Sonuç** | Ne buldum? | Defterim yolculuk sırasıyla rapor taslağına döner; grafikler dahil Markdown |
 
-![İncele — tarama özeti, tablo ve bulgu çipleri](docs/evidence/ux-v2/screens/03-incele.png)
+![İlk bakış — sütun kartları, eksik/tekrar/aykırı özeti ve sade ipuçları](docs/evidence/journey/screens/03-ilk-bakis.png)
 
 ### Bu sürümde öne çıkanlar
 
-- **Tablo merkezde** — tür, rol, açıklama; sayfa ≠ tüm veri uyarısı; filtre sürüm üretmez.
-- **Eksik etki önizlemesi** — “şu kadar satır kaybolur” hesabı; otomatik silme yok.
-- **Üç yöntemli aykırı aday** — IQR / dayanıklı z / klasik z; karar yalnız Hazırla’da.
-- **İncele → Hazırla köprüsü** — bulgu taslağı; **Taslağı aç** ile form; Önizle/Uygula şart.
-- **Örnek + Verilerim** — paketlenmiş katalog ve XDG kütüphanesi; proje bozulmadan silinebilir.
+- **İlerleyişi gör** — şeritte ve Projelerim'de biten adımlar ✓ ile işaretlenir; "Devam et" sıradaki adımı açar.
+- **İlk bakış kendiliğinden** — eksik, tam satır tekrarı ve aykırı aday sayıları hesaplanır; "kimlik gibi" ya da "kategori olabilir" ipuçları.
+- **Önce önizle, sonra uygula** — Temizle önerileri ilk bakıştan gelir; önce–sonra tablosu değişen sütuna odaklanır.
+- **Deftere iğnele** — grafik ve analiz sonucu tek tıkla Defterim'e, oradan Sonuç raporuna (grafikler dahil Markdown).
+- **Sade dil** — sayılar Türkçe biçimde (10,7); sürüm kimlikleri ve teknik ayrıntılar uzman görünümünde ya da "Ayrıntılar"da.
 - **Çevrimdışı öğrenme** — yüzlerce konu, sözlük, atlanabilir ilk tur; ağ otomatik açılmaz.
 
 <details>
 <summary>Diğer ekranlar</summary>
 
-**Boş Veri — Dosya / Verilerim / Örnek**
+**1 · Aktar — dosya seç, önizle, içe aktar**
 
-![Boş Veri kahramanı](docs/evidence/ux-v2/screens/01-veri-bos.png)
+![Aktar adımı](docs/evidence/journey/screens/02-aktar.png)
 
-**Görselleştir**
+**3 · Temizle — öneri, önce–sonra önizleme**
 
-![Görselleştir çalışma alanı](docs/evidence/ux-v2/screens/04-gorsellestir.png)
+![Temizle adımı](docs/evidence/journey/screens/04-temizle.png)
 
-**Hazırla — önce/sonra ve katalog**
+**4 · Keşfet — amaç kartı, sütunlar, deftere iğnele**
 
-![Hazırla önizleme çalışma alanı](docs/evidence/ux-v2/screens/05-hazirla.png)
+![Keşfet adımı](docs/evidence/journey/screens/05-kesfet.png)
 
-**İstatistik**
+**5 · Analiz — soru kurucu ve sade sonuç**
 
-![İstatistik çalışma alanı](docs/evidence/ux-v2/screens/06-istatistik.png)
+![Analiz adımı](docs/evidence/journey/screens/06-analiz.png)
 
-**Model**
+**6 · Model — hedefi seç, planı kur**
 
-![Model çalışma alanı](docs/evidence/ux-v2/screens/07-model.png)
+![Model adımı](docs/evidence/journey/screens/07-model.png)
 
-**Raporla**
+**7 · Sonuç — defterden rapor taslağı**
 
-![Raporla çalışma alanı](docs/evidence/ux-v2/screens/08-raporla.png)
+![Sonuç adımı](docs/evidence/journey/screens/08-sonuc.png)
 
-Bu görüntüler gerçek QML arayüzünün başsız Qt render’larıdır (`scripts/capture_ux_v2_readme.py`);
+Bu görüntüler gerçek QML arayüzünün başsız Qt render'larıdır (`scripts/capture_journey_readme.py`);
 tasarım maketi değildir. Fiziksel masaüstü ve insan kullanılabilirlik testinin yerine geçmez.
 
 </details>

@@ -5,6 +5,8 @@ import QtQuick.Dialogs
 
 ColumnLayout {
     id: root
+    // Uzman görünümü: sürüm kimliği, Python kodu ve sürükleme modu yalnız orada.
+    readonly property bool expert: !!preferences && preferences.view === "advanced"
     objectName: "visualizeWorkspace"
     property var chartControls: null
     property int currentTab: 0
@@ -260,10 +262,11 @@ ColumnLayout {
                         text: charts.chartResult.dataset_version ? ("v" + String(charts.chartResult.dataset_version).slice(-4)) : ""
                         color: Theme.secondary
                         font.pixelSize: Theme.small
-                        visible: text.length > 0
+                        visible: root.expert && text.length > 0
                     }
                     UiButton {
                         objectName: "chartPythonToggle"
+                        visible: root.expert
                         text: qsTr("Python")
                         quiet: true
                         onClicked: root.pythonOpen = !root.pythonOpen
@@ -271,7 +274,8 @@ ColumnLayout {
                 }
                 UiLabel {
                     objectName: "chartScope"
-                    visible: !!charts.chartResult.dataset_version
+                    // Sürüm kimliği ve kapsam ayrıntısı uzman bilgisi; başlangıçta yalnız eski sonuç uyarısı görünür.
+                    visible: !!charts.chartResult.dataset_version && (root.expert || !charts.current)
                     text: (charts.current ? qsTr("Seçili veri/filtre ile uyumlu") : qsTr("Eski veri sürümü/filtre — yeniden oluşturun"))
                           + "\n" + qsTr("Sürüm: ") + (charts.chartResult.dataset_version || "")
                           + " · " + (charts.chartResult.scope || "")
@@ -407,7 +411,7 @@ ColumnLayout {
                         wrapMode: Text.WordWrap
                     }
                 }
-                UiCombo { accessibleLabel: qsTr("Grafikle etkileşim modu"); id: mode; objectName: "chartMode"; visible: charts.imageUrl.length > 0; model: [qsTr("Sürükle: noktaları seç"), qsTr("Sürükle: yakınlaştır")]; Layout.fillWidth: true }
+                UiCombo { accessibleLabel: qsTr("Grafikle etkileşim modu"); id: mode; objectName: "chartMode"; visible: root.expert && charts.imageUrl.length > 0; model: [qsTr("Sürükle: noktaları seç"), qsTr("Sürükle: yakınlaştır")]; Layout.fillWidth: true }
                 Item {
                     id: canvas
                     objectName: "chartCanvas"
@@ -538,6 +542,7 @@ ColumnLayout {
                 }
                 UiButton {
                     objectName: "chartPythonToggleOutput"
+                    visible: root.expert
                     text: qsTr("Python")
                     quiet: true
                     Layout.fillWidth: true

@@ -312,3 +312,66 @@ def test_model_quick_start_explains_and_resolves_cleaning_leakage(
         assert evaluate(item("modelWorkspace"), "selectedBlock") == 4
     finally:
         teardown(app, window)
+
+
+def value(obj, name):
+    """QML `var` özelliğini Python değerine çevir."""
+    raw = obj.property(name)
+    return raw.toVariant() if hasattr(raw, "toVariant") else raw
+
+
+def test_consistent_screens_marks_progress_and_hides_technical_ids(
+    tmp_path, monkeypatch
+):
+    from PySide6.QtCore import Qt
+
+    app, window, engine = passengers(tmp_path, monkeypatch)
+    data = engine._dataset_resources
+    findings = engine._findings_resources
+    item = finder(window)
+    try:
+        # Ondalıklar Türkçe biçimde: 18.300000 → 18,3 (veri değişmez).
+        model = data.model
+        item("moduleVeri").clicked.emit()
+        spin(app, lambda: model.result is not None, 30000)
+        names = [c["name"] for c in model.result["columns"]]
+        cell = model.data(model.index(1, names.index("yas")), Qt.DisplayRole)
+        assert cell == "25,3", cell
+        assert model.result["rows"][1][names.index("yas")].startswith("25.3")
+        # Aktar tamam: şeritte ✓, sürüm kimliği başlıkta yok.
+        item("moduleIncele").clicked.emit()
+        spin(app, lambda: window.property("inceleOpen"))
+        assert value(window, "doneSteps")["veri"]
+        assert "sürüm" not in window.property("veriContextLine")
+        # İlk bakış: özet ve tekrar/aykırı taraması kendiliğinden; tekrar eden düğme yok.
+        spin(app, lambda: (data.qualityResult or {}).get("dataset_version"), 60000)
+        spin(app, lambda: not data.busy, 60000)
+        cards = value(item("inspectScanStrip"), "cards")
+        assert cards[2]["value"] == "0" and cards[3]["value"].isdigit()
+        assert item("columnCardsShowRows") is None
+        spin(app, lambda: item("columnCardHint_1").property("visible"), 20000)
+        assert "kategori" in item("columnCardHint_1").property("text")
+        assert "kimlik" in item("columnCardHint_0").property("text")
+        assert value(window, "doneSteps")["incele"]
+        # Deftere yazılan adım işaretlenir; Projelerim ilerleyişi ve sıradaki adımı gösterir.
+        assert findings.addNote("gorsellestir", "Ücret sınıfa göre artıyor")
+        spin(app, lambda: value(window, "doneSteps").get("gorsellestir"))
+        assert window.property("nextStepKey") == "hazirla"
+        window.setProperty("selectedSection", 0)
+        spin(app, lambda: window.property("hubOpen"))
+        assert "Temizle" in item("projectHubContinue").property("text")
+        assert "3 / 7" in item("projectHubProgress").property("text")
+        assert item("projectHubStepMark_veri").property("text") == "✓"
+        # Projelerim açıkken şeritte hiçbir adım seçili görünmez.
+        assert not any(
+            item(name).property("checked")
+            for name in ("moduleVeri", "moduleIncele", "moduleRapor")
+        )
+        assert "Kayıt " not in window.property("projectLine")
+        item("projectHubContinue").clicked.emit()
+        spin(app, lambda: window.property("hazirlaOpen"))
+        assert "1–0" not in window.property("veriScopeLine")
+        # Sonuç: not alma alttaki Defterim çubuğunda; raporda ikinci düğme yok.
+        assert item("notebookReportNote") is None
+    finally:
+        teardown(app, window)

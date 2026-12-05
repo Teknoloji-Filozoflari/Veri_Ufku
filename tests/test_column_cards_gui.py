@@ -31,8 +31,9 @@ def test_first_look_opens_with_column_cards_from_the_summary(tmp_path, monkeypat
         drawer = item("findingDrawerHost")
         assert drawer.property("expanded")
         assert item("notebookNoteInput").property("text") == "amount: "
-        # Satırlar görünümü tabloyu gösterir.
-        item("columnCardsShowRows").clicked.emit()
+        # Satırlar görünümü tabloyu gösterir (tek seçici; tekrar eden düğme yok).
+        assert item("columnCardsShowRows") is None
+        item("inspectViewRows").clicked.emit()
         assert window.property("inspectView") == "rows"
         assert not item("columnCards").property("visible")
     finally:

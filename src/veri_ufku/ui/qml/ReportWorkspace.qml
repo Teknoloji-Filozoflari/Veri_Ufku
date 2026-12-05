@@ -182,7 +182,7 @@ ColumnLayout {
 
     UiButton {
         objectName: "findingAddRaporla"
-        visible: !root.idle
+        visible: !root.idle && preferences && preferences.view === "advanced"
         text: qsTr("Deftere ekle")
         quiet: true
         Layout.fillWidth: true

@@ -10,9 +10,14 @@ UiButton {
     // Yolculuk şeridi: numaralı adım ve kısa soru (boşsa klasik ikonlu düğme).
     property string step: ""
     property string hint: ""
-    implicitHeight: Math.max(44, contentItem.implicitHeight + 24)
+    // Adım tamamlandıysa numaranın yerinde ✓ görünür.
+    property bool done: false
+    // Numaralı adımlar daha sık dizilir; küçük ekranlarda menü kesilmesin.
+    implicitHeight: Math.max(step.length > 0 ? 40 : 44, contentItem.implicitHeight + (step.length > 0 ? 14 : 24))
     implicitWidth: 160
     padding: 12
+    topPadding: step.length > 0 ? 7 : 12
+    bottomPadding: step.length > 0 ? 7 : 12
     quiet: true
     Layout.maximumWidth: -1
     ToolTip.visible: compact && (hovered || activeFocus)
@@ -35,12 +40,13 @@ UiButton {
             Layout.preferredWidth: 26
             Layout.preferredHeight: 26
             radius: 13
-            color: control.checked ? control.toneColor : "transparent"
+            color: control.checked ? control.toneColor : (control.done ? control.toneSurface : "transparent")
             border.color: control.toneColor
             border.width: 2
             UiLabel {
+                objectName: "navigationStepMark"
                 anchors.centerIn: parent
-                text: control.step
+                text: control.done && !control.checked ? "✓" : control.step
                 color: control.checked ? Theme.surface : control.toneColor
                 font.pixelSize: Theme.small
                 font.bold: true
@@ -79,8 +85,9 @@ UiButton {
     background: Rectangle {
         radius: Theme.radius
         color: control.checked ? control.toneSurface : (control.hovered ? Theme.hover : "transparent")
-        border.color: control.activeFocus ? control.toneColor : (control.checked ? control.toneSurface : Theme.border)
-        border.width: control.activeFocus ? 2 : (control.checked ? 1 : 0)
+        // Odak halkası yalnız klavye odağında: fareyle tıklanan eski adım seçili görünmesin.
+        border.color: control.visualFocus ? control.toneColor : (control.checked ? control.toneSurface : Theme.border)
+        border.width: control.visualFocus ? 2 : (control.checked ? 1 : 0)
         Rectangle {
             x: 0
             y: 10
@@ -96,7 +103,7 @@ UiButton {
             radius: Theme.radius + 3
             color: "transparent"
             border.color: control.toneColor
-            border.width: control.activeFocus ? 2 : 0
+            border.width: control.visualFocus ? 2 : 0
         }
     }
 }

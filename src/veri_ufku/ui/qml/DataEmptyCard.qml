@@ -159,10 +159,12 @@ Item {
 
                 GridLayout {
                     Layout.fillWidth: true
-                    columns: card.width >= 720 ? 3 : 1
+                    columns: projects.opened ? 1 : (card.width >= 720 ? 3 : 1)
                     columnSpacing: Theme.md
                     rowSpacing: Theme.sm
                     ColumnLayout {
+                        // Proje Projelerim'de kuruldu; açıkken burada tekrar sorulmaz.
+                        visible: !projects.opened
                         Layout.fillWidth: true
                         spacing: Theme.xs
                         UiLabel { text: qsTr("Proje adı"); Layout.fillWidth: true }
@@ -188,6 +190,8 @@ Item {
                         }
                     }
                     ColumnLayout {
+                        // Proje Projelerim'de kuruldu; açıkken burada tekrar sorulmaz.
+                        visible: !projects.opened
                         Layout.fillWidth: true
                         spacing: Theme.xs
                         UiLabel { text: qsTr("Proje klasörü"); Layout.fillWidth: true }
@@ -252,6 +256,28 @@ Item {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         color: Theme.secondary
+                    }
+                    // İçe aktar düğmesi önizlemenin üstünde: ilk bakışta görünsün.
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.sm
+                        UiButton {
+                            objectName: "importCsvButton"
+                            text: qsTr("İçe aktar")
+                            primary: true
+                            Layout.preferredWidth: 220
+                            enabled: root.canImport || root.needsProjectForImport
+                            Accessible.description: root.canImport || root.needsProjectForImport ? qsTr("İçe aktar") : root.importBlockReason
+                            onClicked: root.beginImport()
+                        }
+                        UiLabel {
+                            visible: imports.columns.length > 0
+                            text: qsTr("Sütun türleri yanlışsa önce «Okuma ayarları»ndan düzelt.")
+                            color: Theme.secondary
+                            font.pixelSize: Theme.small
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
                     }
                     UiButton {
                         objectName: "importAdvancedButton"
@@ -349,7 +375,7 @@ Item {
                         visible: imports.columns.length > 0
                         objectName: "csvPreviewTable"
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Math.min(120, Math.max(72, Math.min(rows, 4) * 28 + 8))
+                        Layout.preferredHeight: Math.max(72, Math.min(rows, 8) * 28 + 8)
                         clip: true
                         model: imports.previewModel
                         columnWidthProvider: function(c) { return Math.max(72, width / Math.max(1, columns)) }
@@ -369,15 +395,6 @@ Item {
                                 verticalAlignment: Text.AlignVCenter
                             }
                         }
-                    }
-                    UiButton {
-                        objectName: "importCsvButton"
-                        text: qsTr("İçe aktar")
-                        primary: true
-                        Layout.fillWidth: true
-                        enabled: root.canImport || root.needsProjectForImport
-                        Accessible.description: root.canImport || root.needsProjectForImport ? qsTr("İçe aktar") : root.importBlockReason
-                        onClicked: root.beginImport()
                     }
                 }
                 // Boş kahramanda gizli; kaynak seçilince gösterilir. objectName test için kalır.
