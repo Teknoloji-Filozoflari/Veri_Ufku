@@ -375,3 +375,48 @@ def test_consistent_screens_marks_progress_and_hides_technical_ids(
         assert item("notebookReportNote") is None
     finally:
         teardown(app, window)
+
+
+def test_aktar_downloads_a_data_file_from_an_address_and_opens_connectors(
+    tmp_path, monkeypatch
+):
+    import http.server
+    import threading
+    from functools import partial
+
+    site = tmp_path / "site"
+    site.mkdir()
+    (site / "yolcular.csv").write_text("id,yas\n1,20.5\n2,31\n3,44.25\n", "utf8")
+    (site / "sayfa.html").write_text("<html><table></table></html>", "utf8")
+    handler = partial(http.server.SimpleHTTPRequestHandler, directory=str(site))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    app, window, _, projects, imports = setup(tmp_path, monkeypatch)
+    item = finder(window)
+    try:
+        item("moduleVeri").clicked.emit()
+        spin(app, lambda: item("dataEmptyRemote") is not None)
+        item("dataEmptyRemote").clicked.emit()
+        spin(app, lambda: item("dataEmptyRemotePanel").property("visible"))
+        # Veritabanı / API / bulut bağlayıcıları artık Aktar'dan açılır.
+        spin(app, lambda: item("connectorPanel") is not None)
+        assert item("connectorPanel").property("visible")
+        # Düz HTTP yalnız açık yerel test seçimiyle; arayüz HTTPS ister.
+        imports.downloadUrl(base + "/yolcular.csv", False)
+        assert "HTTPS" in imports.errorText
+        # Web sayfası kazınmaz.
+        imports.downloadUrl(base + "/sayfa.html", True)
+        spin(app, lambda: not imports.busy and imports.errorText, 30000)
+        assert "web sayfası" in imports.errorText
+        # Veri dosyası İndirilenler'e iner ve olağan önizlemeden geçer.
+        imports.downloadUrl(base + "/yolcular.csv", True)
+        spin(app, lambda: imports.ready and not imports.busy, 60000)
+        saved = tmp_path / "data" / "veri_ufku" / "indirilenler" / "yolcular.csv"
+        assert saved.read_bytes() == (site / "yolcular.csv").read_bytes()
+        assert imports.sourcePath == str(saved)
+        assert [c["name"] for c in imports.columns] == ["id", "yas"]
+    finally:
+        server.shutdown()
+        teardown(app, window)

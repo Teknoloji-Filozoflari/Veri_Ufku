@@ -211,8 +211,9 @@ def test_geo_online_qml_explicit_read_reopen(tmp_path, monkeypatch, kind):
         app, window, _, projects, imports = setup(tmp_path, monkeypatch)
         try:
             window.setProperty("selectedSection", 1)
-            window.findChild(QObject, "datasetTabs").setProperty("currentIndex", 1)
-            window.findChild(QObject, "importAdvancedButton").clicked.emit()
+            # Bağlayıcılar Aktar'daki "Adresten / bağlantıdan" bölümünde.
+            window.findChild(QObject, "dataEmptyRemote").clicked.emit()
+            spin(app, lambda: window.findChild(QObject, "connectorPanel") is not None)
             panel = window.findChild(QObject, "connectorPanel")
             if not panel.property("expanded"):
                 window.findChild(QObject, "connectorToggle").clicked.emit()

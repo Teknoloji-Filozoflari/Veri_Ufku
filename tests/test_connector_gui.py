@@ -18,8 +18,9 @@ from test_import_gui import setup, spin, teardown
 
 def fill(window, kind, values):
     window.setProperty("selectedSection", 1)
-    window.findChild(QObject, "datasetTabs").setProperty("currentIndex", 1)
-    window.findChild(QObject, "importAdvancedButton").clicked.emit()
+    # Bağlayıcılar Aktar'daki "Adresten / bağlantıdan" bölümünde.
+    if window.findChild(QObject, "connectorPanel") is None:
+        window.findChild(QObject, "dataEmptyRemote").clicked.emit()
     QTest.qWait(50)
     if not window.findChild(QObject, "connectorPanel").property("expanded"):
         window.findChild(QObject, "connectorToggle").clicked.emit()
