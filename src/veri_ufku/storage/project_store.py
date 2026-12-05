@@ -1283,8 +1283,7 @@ class ProjectStore:
             checkpoint("artifact_written")
             if file_hash(path) != {k: info[k] for k in ("sha256", "size")}:
                 raise ProjectError("Geçici artifact değişmiş.")
-            with open(path, "rb") as stream:
-                os.fsync(stream.fileno())
+            compat.fsync_file(path)
             checkpoint("artifact_fsynced")
             final = self.path(uri)
             # A retry after a failed promotion must verify, never overwrite.

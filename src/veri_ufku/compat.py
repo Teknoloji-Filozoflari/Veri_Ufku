@@ -30,6 +30,12 @@ def sync_dir(path):
         os.close(fd)
 
 
+def fsync_file(path):
+    """Flush a closed file to disk; Windows FlushFileBuffers needs write access."""
+    with open(path, "r+b" if WINDOWS else "rb") as stream:
+        os.fsync(stream.fileno())
+
+
 def lock_exclusive(fd):
     """Non-blocking exclusive lock. BlockingIOError when another process holds it."""
     if WINDOWS:

@@ -400,6 +400,12 @@ def test_replaced_project_directory_stops_writer(tmp_path):
     path = tmp_path / "project"
     store = ProjectStore.create(path)
     old = tmp_path / "renamed-project"
+    if os.name == "nt":
+        # Windows itself refuses to move a directory whose lock file is open.
+        with pytest.raises(PermissionError):
+            path.rename(old)
+        store.close()
+        return
     path.rename(old)
     path.symlink_to(tmp_path, target_is_directory=True)
     with pytest.raises(ProjectError, match="dizini değişti"):
