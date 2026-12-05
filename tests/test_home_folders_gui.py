@@ -18,7 +18,7 @@ def test_folder_picker_create_search_hidden_navigation_open_recent_names(
     (parent / "Diğer").mkdir()
     (parent / ".gizli").mkdir()
     try:
-        assert window.findChild(QObject, "helpButton").property("visible")
+        assert not window.findChild(QObject, "helpButton").property("visible")
         assert window.findChild(QObject, "projectHelpButton") is None
         assert (
             window.findChild(QObject, "roadmapHeading").property("text")
@@ -87,18 +87,17 @@ def test_folder_picker_create_search_hidden_navigation_open_recent_names(
         projects.request("save")
         spin(app, lambda: not projects.busy)
         assert projects.recentProjects[0]["name"] == "Çalışma projem"
-        # UX: proje açılınca Veri'ye geçilir; son projeler Başlangıç panelinde yan yana.
+        # Proje merkezi: son projeler kart olarak yan yana; açık proje ayrı kartta.
         window.setProperty("selectedSection", 0)
         app.processEvents()
-        recent = [
-            visual_item(window.contentItem(), "recentProject_" + r["name"])
-            for r in projects.recentProjects
-        ]
-        assert all(recent) and len(recent) == 2
-        spin(
-            app,
-            lambda: recent[0].y() == recent[1].y() and recent[0].x() != recent[1].x(),
+        assert visual_item(window.contentItem(), "projectHubCurrent").property(
+            "visible"
         )
+        recent = [
+            visual_item(window.contentItem(), f"projectHubRecent_{i}")
+            for i in range(len(projects.recentProjects) - 1)
+        ]
+        assert all(recent) and len(recent) == 1
         record = json.loads((projects.config / "recent-projects.json").read_text())
         assert record[0] == dict(path=str(parent / "Yeni_Proje"), name="Çalışma projem")
         assert projects.newProjectPath(parent.as_uri()) == str(parent / "Yeni_Proje_2")

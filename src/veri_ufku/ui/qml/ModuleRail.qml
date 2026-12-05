@@ -14,7 +14,7 @@ ColumnLayout {
 
     UiLabel {
         visible: !rail.compact
-        text: qsTr("ARAÇLAR")
+        text: qsTr("VERİ YOLCULUĞU")
         color: Theme.muted
         font.pixelSize: Theme.small
         font.letterSpacing: 1
@@ -24,30 +24,34 @@ ColumnLayout {
     }
 
     Repeater {
+        // Veri yolculuğu: Kaggle defterindeki sırayla yedi adım (docs/VERI_YOLCULUGU.md).
+        // Nesne adları eski modül adlarıyla aynı kalır; testler ve kısayollar bozulmaz.
         model: [
-            { key: "veri", section: 1, symbol: "table", tone: "cyan", text: qsTr("Veri") },
-            { key: "incele", section: 1, symbol: "compare", tone: "cyan", text: qsTr("İncele") },
-            { key: "gorsellestir", section: 3, symbol: "chart", tone: "cyan", text: qsTr("Görselleştir") },
-            { key: "hazirla", section: 2, symbol: "prepare", tone: "violet", text: qsTr("Hazırla") },
-            { key: "istatistik", section: 4, symbol: "compare", tone: "violet", text: qsTr("İstatistik") },
-            { key: "model", section: 5, symbol: "model", tone: "violet", text: qsTr("Model") },
-            { key: "raporla", section: 6, symbol: "report", tone: "warm", text: qsTr("Raporla") }
+            { key: "veri", name: "moduleVeri", section: 1, step: "1", symbol: "table", tone: "cyan", text: qsTr("Aktar"), hint: qsTr("Veri nereden geliyor?") },
+            { key: "incele", name: "moduleIncele", section: 1, step: "2", symbol: "compare", tone: "cyan", text: qsTr("İlk bakış"), hint: qsTr("Elimde ne var?") },
+            { key: "hazirla", name: "moduleHazirla", section: 2, step: "3", symbol: "prepare", tone: "violet", text: qsTr("Temizle"), hint: qsTr("Neyi düzeltmeliyim?") },
+            { key: "gorsellestir", name: "moduleGrafik", section: 3, step: "4", symbol: "chart", tone: "warm", text: qsTr("Keşfet"), hint: qsTr("Desen var mı?") },
+            { key: "istatistik", name: "moduleIstatistik", section: 4, step: "5", symbol: "compare", tone: "violet", text: qsTr("Analiz"), hint: qsTr("Gördüğüm gerçek mi?") },
+            { key: "model", name: "moduleModel", section: 5, step: "6", symbol: "model", tone: "mint", text: qsTr("Model"), hint: qsTr("Tahmin edebilir miyim?") },
+            { key: "raporla", name: "moduleRapor", section: 6, step: "7", symbol: "report", tone: "warm", text: qsTr("Sonuç"), hint: qsTr("Ne buldum?") }
         ]
         UiNavigationButton {
             id: moduleButton
             required property int index
             required property var modelData
-            objectName: ["moduleVeri", "moduleIncele", "moduleGrafik", "moduleHazirla", "moduleIstatistik", "moduleModel", "moduleRapor"][index]
+            objectName: modelData.name
             visible: modelData.key !== "model" || rail.modelInstalled
             compact: rail.compact
             Layout.fillWidth: true
             symbol: modelData.symbol
             tone: modelData.tone
             symbolColor: modelData.section === 6 ? Theme.reportTone : Theme.toneColor(modelData.tone)
+            step: modelData.step
+            hint: rail.compact ? "" : modelData.hint
             text: modelData.text
             checked: rail.currentKey === modelData.key
-            Accessible.name: modelData.text
-            Accessible.description: modelData.text
+            Accessible.name: qsTr("Adım %1: %2").arg(modelData.step).arg(modelData.text)
+            Accessible.description: modelData.hint
             onClicked: rail.moduleChosen(modelData.section, modelData.key, this)
             Keys.onDownPressed: nextItemInFocusChain().forceActiveFocus()
             Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus()

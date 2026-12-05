@@ -11,7 +11,7 @@ def test_learning_hierarchy_and_readable_modal(tmp_path, monkeypatch):
     app, window, _ = create_application()
     try:
         window.setProperty("selectedSection", 7)
-        assert window.findChild(QObject, "helpButton").property("visible")
+        assert not window.findChild(QObject, "helpButton").property("visible")
         assert window.findChild(QObject, "glossaryButton") is None
         assert window.findChild(QObject, "readingMarksButton") is None
         assert not window.findChild(QObject, "guidePanel").property("visible")

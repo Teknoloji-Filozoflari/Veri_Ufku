@@ -33,6 +33,7 @@ def test_statistics_workspace_shell_preflight_save_unsupported(tmp_path, monkeyp
         version_before = data.dataset()["version_id"]
         before = copy.deepcopy(projects.draft)
 
+        window.setProperty("toolsOpen", True)
         window.setProperty("selectedSection", 4)
         window.setProperty("examineTool", 0)
         spin(app, lambda: window.property("istatistikOpen"))
@@ -129,6 +130,7 @@ def test_statistics_block1_no_fake_shapiro(tmp_path, monkeypatch):
         spin(app, lambda: not imports.busy)
         imports.importData()
         spin(app, lambda: not imports.busy)
+        window.setProperty("toolsOpen", True)
         window.setProperty("selectedSection", 4)
         window.setProperty("examineTool", 0)
         spin(app, lambda: window.property("istatistikOpen"))

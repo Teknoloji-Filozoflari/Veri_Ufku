@@ -34,6 +34,7 @@ def test_model_workspace_shows_prediction_paths_only(tmp_path, monkeypatch):
         before = copy.deepcopy(projects.draft)
 
         assert window.property("modelInstalled")
+        window.setProperty("toolsOpen", True)
         window.setProperty("selectedSection", 5)
         spin(app, lambda: window.property("modelStageOpen"))
         assert window.property("centerOpen")
@@ -84,6 +85,7 @@ def test_model_workspace_explains_inference_moved_to_statistics(tmp_path, monkey
         spin(app, lambda: not imports.busy)
         imports.importData()
         spin(app, lambda: not imports.busy)
+        window.setProperty("toolsOpen", True)
         window.setProperty("selectedSection", 5)
         spin(app, lambda: window.property("modelStageOpen"))
         note = item(window, "modelCatalogInferenceNote")

@@ -271,6 +271,9 @@ def test_phase02_keyboard_preferences_and_view_preserve_session(tmp_path, monkey
         app.processEvents()
         assert not window.findChild(QQuickItem, "technicalSettings").isVisible()
         assert bridge.resultText == result
+        # Başlangıç görünümünde araç paneli "Araçlar" ile açılır; sonuç orada kalır.
+        window.setProperty("toolsOpen", True)
+        app.processEvents()
         assert window.findChild(QQuickItem, "resultLabel").isVisible()
         assert window.findChild(QQuickItem, "openFileButton") is None
         assert window.findChild(QQuickItem, "sampleButton") is None
@@ -329,10 +332,10 @@ def test_phase02_resize_help_navigation_and_fixed_dark_theme(tmp_path, monkeypat
             window.setProperty("selectedSection", 7)
             app.processEvents()
             help_button = window.findChild(QQuickItem, "helpButton")
-            assert help_button.isVisible()
+            assert not help_button.isVisible()
             window.setProperty("selectedSection", 1)
             app.processEvents()
-            assert help_button.isVisible()
+            assert not help_button.isVisible()
             origin = window.findChild(QQuickItem, "beginnerButton")
             origin.forceActiveFocus()
             QTest.keyClick(window, Qt.Key.Key_F1)
@@ -349,10 +352,11 @@ def test_phase02_resize_help_navigation_and_fixed_dark_theme(tmp_path, monkeypat
         palette.setColor(QPalette.ColorRole.Window, QColor("#ffffff"))
         app.setPalette(palette)
         spin(app, lambda: window.property("darkTheme"))
-        first = visual_item(window.contentItem(), "nav0")
+        # Yolculuk şeridi: adımlar arasında Tab/aşağı ok ile gezilir.
+        first = visual_item(window.contentItem(), "moduleVeri")
         first.forceActiveFocus()
         QTest.keyClick(window, Qt.Key.Key_Tab)
-        assert visual_item(window.contentItem(), "nav1").hasActiveFocus()
+        assert visual_item(window.contentItem(), "moduleIncele").hasActiveFocus()
         QTest.keyClick(window, Qt.Key.Key_Tab, Qt.KeyboardModifier.ShiftModifier)
         assert first.hasActiveFocus()
         QTest.keyClick(window, Qt.Key.Key_Down)
@@ -361,6 +365,8 @@ def test_phase02_resize_help_navigation_and_fixed_dark_theme(tmp_path, monkeypat
         notice = window.findChild(QQuickItem, "availabilityNotice")
         assert not notice.isVisible()
         assert window.property("dataPane") == ""
+        window.setProperty("toolsOpen", True)
+        app.processEvents()
         assert window.findChild(QQuickItem, "dataSectionHeadings").isVisible()
         assert window.findChild(QQuickItem, "dataContentPanel") is None
         window.setProperty("selectedSection", 2)

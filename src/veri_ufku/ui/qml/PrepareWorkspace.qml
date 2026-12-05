@@ -52,9 +52,7 @@ ColumnLayout {
             { key: "nulls", text: qsTr("yeni null ") + (impact.new_nulls || 0) },
             { key: "ver", text: qsTr("sürüm ") + root.shortId(dataView.dataContent.version) + " → " + qsTr("önizleme") },
             { key: "scope", text: qsTr("kapsam ") + root.scopeLabel }
-        ] : [
-            { key: "idle", text: qsTr("önizleme yok — sürüm yazılmaz") }
-        ]
+        ] : []
         Repeater {
             model: badges.items
             delegate: Rectangle {
@@ -85,14 +83,28 @@ ColumnLayout {
               + (impact.removed_rows || 0) + qsTr("; değişen hücre: ") + (impact.changed_cells || 0) + "."
     }
 
+    StepEmptyState {
+        objectName: "prepareEmptyState"
+        visible: !root.hasPreview
+        Layout.fillWidth: true
+        tone: "violet"
+        title: qsTr("Bir sorun seç, önce önizle, sonra uygula")
+        steps: [
+            qsTr("Araçlar düğmesinden ne düzelteceğini seç: eksik veri, aykırı değer, sütun temizliği…"),
+            qsTr("Ayarları yap ve Önizle'ye bas. Önce ve sonra tabloları burada yan yana görünür."),
+            qsTr("Beğendiysen Uygula ve kaydet. Yeni bir veri sürümü oluşur; kaynak dosyan değişmez.")
+        ]
+    }
+
     // --- Sürüm zinciri (salt okunur bakış; undo değil) ---
     ColumnLayout {
         objectName: "prepareVersionChain"
+        visible: root.hasPreview || operations.history.length > 1
         Layout.fillWidth: true
         spacing: Theme.xs
-        UiLabel { text: qsTr("Sürüm zinciri"); font.bold: true; Layout.fillWidth: true }
+        UiLabel { text: qsTr("Veri sürümleri"); font.bold: true; Layout.fillWidth: true }
         UiLabel {
-            text: qsTr("Tıklayınca salt okunur bakış. Geri al ayrı düğmedir; zincir silinmez.")
+            text: qsTr("Her uygulama yeni bir sürüm ekler, eskiler silinmez. Bir sürüme tıklayıp yalnızca bakabilirsin.")
             color: Theme.secondary
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
@@ -146,6 +158,7 @@ ColumnLayout {
 
     // --- Önce / Sonra ---
     RowLayout {
+        visible: root.hasPreview
         Layout.fillWidth: true
         Layout.fillHeight: true
         spacing: Theme.md
@@ -222,10 +235,13 @@ ColumnLayout {
         }
         UiButton {
             objectName: "findingAddHazirla"
-            text: qsTr("Bulgu defterine ekle")
+            text: qsTr("Deftere ekle")
             quiet: true
             enabled: findings.available
             onClicked: findings.openFor("hazirla")
         }
     }
+
+    // Boşken içerik yukarıda toplansın, ekrana dağılmasın.
+    Item { visible: !root.hasPreview; Layout.fillHeight: true; Layout.fillWidth: true }
 }

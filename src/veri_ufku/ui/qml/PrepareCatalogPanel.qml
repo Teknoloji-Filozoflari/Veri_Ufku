@@ -61,7 +61,7 @@ ColumnLayout {
         return status === "done" ? Theme.learningTone : status === "pending" ? Theme.warning : Theme.muted
     }
     function statusLabel(status) {
-        return status === "done" ? qsTr("Tamam") : status === "pending" ? qsTr("Karar bekliyor") : qsTr("Dokunulmamış")
+        return status === "done" ? qsTr("Tamam") : status === "pending" ? qsTr("Karar bekliyor") : qsTr("Henüz bakılmadı")
     }
     function chipStatus(index) {
         if (root.touchedBlocks[String(index)])
@@ -219,26 +219,19 @@ ColumnLayout {
         spacing: Theme.xs
         Repeater {
             model: root.chipDefs
-            delegate: UiButton {
+            delegate: CatalogItem {
                 required property var modelData
                 objectName: "prepareCatalogChip_" + modelData.index
-                Layout.fillWidth: true
-                multiline: true
-                primary: root.selectedBlock === modelData.index
+                number: String(modelData.index)
+                title: modelData.title
+                selected: root.selectedBlock === modelData.index
                 enabled: !root.needsModule(modelData.index)
                 opacity: root.needsModule(modelData.index) ? 0.6 : 1
-                text: modelData.box + " · " + modelData.title + " · "
-                      + (root.needsModule(modelData.index)
-                         ? root.moduleLabel(modelData.index)
-                         : root.statusLabel(root.chipStatus(modelData.index)))
+                statusText: root.needsModule(modelData.index) ? root.moduleLabel(modelData.index) : root.statusLabel(root.chipStatus(modelData.index))
+                statusColor: root.statusColor(root.chipStatus(modelData.index))
+                // Erişilebilir ad ve testler için düz metin özet.
+                text: modelData.box + " · " + modelData.title + " · " + statusText
                 onClicked: root.selectBlock(modelData.index)
-                Rectangle {
-                    width: 8; height: 8; radius: 4
-                    anchors.right: parent.right
-                    anchors.rightMargin: Theme.sm
-                    anchors.verticalCenter: parent.verticalCenter
-                    color: root.statusColor(root.chipStatus(modelData.index))
-                }
             }
         }
     }

@@ -16,8 +16,10 @@ ColumnLayout {
     readonly property bool hasResult: !!(reportBuilder.result && reportBuilder.result.status)
     readonly property bool stale: (reportBuilder.freshnessText || "").indexOf("STALE") === 0
     readonly property int selectedCount: catalogControls && catalogControls.selectedCount !== undefined ? catalogControls.selectedCount : 0
+    readonly property bool idle: !root.hasResult && root.previewText.length === 0
 
     UiLabel {
+        visible: !root.idle
         text: qsTr("Rapor önizleme")
         font.pixelSize: Theme.heading
         font.bold: true
@@ -25,8 +27,22 @@ ColumnLayout {
         wrapMode: Text.WordWrap
     }
 
+    StepEmptyState {
+        objectName: "reportEmptyState"
+        visible: root.idle
+        Layout.fillWidth: true
+        tone: "warm"
+        title: qsTr("Defterin rapora dönüşsün")
+        steps: [
+            qsTr("Defterim'deki notlar ve bulgular raporun ham maddesidir. Eksik bir not varsa şimdi ekle."),
+            qsTr("Araçlar düğmesinden rapora girecek bölümleri seç: bulgular, yöntem, sınırlar…"),
+            qsTr("Raporu oluştur, burada önizle ve HTML ya da PDF olarak dışa aktar.")
+        ]
+    }
+
     Flow {
         objectName: "reportPreviewTabs"
+        visible: !root.idle
         Layout.fillWidth: true
         spacing: Theme.sm
         UiButton {
@@ -51,6 +67,7 @@ ColumnLayout {
 
     Rectangle {
         objectName: "reportStatusStrip"
+        visible: !root.idle
         Layout.fillWidth: true
         implicitHeight: statusRow.implicitHeight + Theme.sm * 2
         radius: Theme.radius
@@ -88,6 +105,7 @@ ColumnLayout {
 
     Frame {
         objectName: "reportCanvasFrame"
+        visible: !root.idle
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.minimumHeight: 160
@@ -104,7 +122,7 @@ ColumnLayout {
                 color: Theme.secondary
                 text: root.hasResult
                     ? qsTr("Birleştirilmiş rapor önizlemesi (yeniden hesaplama yok).")
-                    : qsTr("Sağdan bölüm seçin, oluşturun; önizleme kayıtlı bulgulardan dolar. DOCX/LLM yok.")
+                    : qsTr("Sağdan bölüm seçin ve oluşturun; önizleme kayıtlı bulgulardan dolar.")
             }
             UiLabel {
                 visible: root.previewTab === 2
@@ -138,6 +156,7 @@ ColumnLayout {
 
     UiLabel {
         objectName: "reportLimitationsBanner"
+        visible: !root.idle
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.warning
@@ -154,10 +173,13 @@ ColumnLayout {
 
     UiButton {
         objectName: "findingAddRaporla"
-        text: qsTr("Bulgu defterine ekle")
+        text: qsTr("Deftere ekle")
         quiet: true
         Layout.fillWidth: true
         enabled: findings.available
         onClicked: findings.openFor("raporla")
     }
+
+    // Boşken içerik yukarıda toplansın, ekrana dağılmasın.
+    Item { visible: root.idle; Layout.fillHeight: true; Layout.fillWidth: true }
 }

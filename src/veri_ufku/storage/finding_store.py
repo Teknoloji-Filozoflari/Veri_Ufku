@@ -20,14 +20,15 @@ STAGES = (
     "model",
     "raporla",
 )
+# Veri yolculuğu adı (docs/VERI_YOLCULUGU.md); kimlikler değişmez.
 STAGE_LABELS = {
-    "veri": "Veri",
-    "incele": "İncele",
-    "gorsellestir": "Görselleştir",
-    "hazirla": "Hazırla",
-    "istatistik": "İstatistik",
+    "veri": "Aktar",
+    "incele": "İlk bakış",
+    "gorsellestir": "Keşfet",
+    "hazirla": "Temizle",
+    "istatistik": "Analiz",
     "model": "Model",
-    "raporla": "Raporla",
+    "raporla": "Sonuç",
 }
 SCOPES = ("full", "filtered", "sample")
 MAX_FINDINGS = 500

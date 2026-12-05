@@ -23,6 +23,9 @@ Frame {
         }
     }
     property string projectPath: ""
+    // Proje merkezi (ProjectHub) bu akışları kendi düğmeleriyle başlatır.
+    function startNewProject() { panel.targetAction = "create"; panel.projectPath = ""; panel.chosenFolder = ""; pathDialog.open() }
+    function startOpenProject() { openDialog.open() }
     property string chosenFolder: ""
     background: Rectangle { color: Theme.surface; border.color: Theme.border; radius: Theme.radius }
     ColumnLayout {
