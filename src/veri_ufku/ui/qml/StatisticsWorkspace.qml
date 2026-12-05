@@ -295,7 +295,7 @@ ColumnLayout {
         }
         UiButton {
             objectName: "findingAddIstatistik"
-            text: qsTr("Bulgu defterine ekle")
+            text: qsTr("Deftere ekle")
             quiet: true
             enabled: findings.available
             onClicked: findings.openFor("istatistik")

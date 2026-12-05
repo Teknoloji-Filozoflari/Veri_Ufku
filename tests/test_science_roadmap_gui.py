@@ -73,7 +73,7 @@ def test_science_roadmap_expand_keyboard_navigation_planned_and_resize(
         # Opening the explicit advanced route navigates, without starting a solver.
         item("roadmapStep_1_0").clicked.emit()
         assert window.property("selectedSection") == 1
-        assert item("nav1").hasActiveFocus()
+        assert item("moduleVeri").hasActiveFocus()
         assert window.findChild(QObject, "datasetTabs").property("currentIndex") == 0
         window.setProperty("selectedSection", 0)
         app.processEvents()

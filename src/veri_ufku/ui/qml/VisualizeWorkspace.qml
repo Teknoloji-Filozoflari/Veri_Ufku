@@ -389,7 +389,7 @@ ColumnLayout {
                 }
                 UiButton {
                     objectName: "findingAddGorsellestir"
-                    text: qsTr("Bulgu defterine ekle")
+                    text: qsTr("Deftere ekle")
                     tone: "mint"
                     quiet: true
                     enabled: findings.available

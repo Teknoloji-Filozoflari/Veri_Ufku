@@ -337,6 +337,12 @@ ApplicationWindow {
         }
         return learning.screenContexts[selectedSection]
     }
+    // Bir bölümün görünür gezinme düğmesi: önce eski bölüm listesi, yoksa yolculuk adımı.
+    function navigationButtonFor(section) {
+        const steps = ["", "moduleVeri", "moduleHazirla", "moduleGrafik", "moduleIstatistik", "moduleModel", "moduleRapor", ""]
+        return findVisibleItem(window.contentItem, "nav" + section)
+            || (steps[section] ? findVisibleItem(window.contentItem, steps[section]) : null)
+    }
     function findVisibleItem(item, name) {
         if (!item || !item.visible) return null
         if (item.objectName === name) return item
@@ -773,7 +779,7 @@ ApplicationWindow {
                     }
                     UiLabel {
                         visible: !window.compactNavigation
-                        text: window.advanced ? qsTr("ÇALIŞMA ALANI") : qsTr("BÖLÜMLER")
+                        text: window.advanced ? qsTr("ÇALIŞMA ALANI") : qsTr("DİĞER")
                         color: Theme.muted
                         font.pixelSize: Theme.small
                         font.letterSpacing: 1
@@ -788,6 +794,9 @@ ApplicationWindow {
                             required property int index
                             required property string modelData
                             objectName: "nav" + index
+                            // Başlangıç görünümünde aşamalar yukarıdaki yolculuk şeridinde;
+                            // burada yalnız Başlangıç ve Öğren kalır (çift menü yok).
+                            visible: window.advanced || index === 0 || index === 7
                             compact: window.compactNavigation
                             Layout.fillWidth: true
                             symbol: ["home", "table", "prepare", "chart", "compare", "model", "report", "book"][index]
@@ -1488,7 +1497,7 @@ ApplicationWindow {
                     visible: window.selectedSection === 0 && !window.advanced
                     onNavigate: function(section, tab, origin) {
                         if (origin && origin.expertRoute) preferences.setView("advanced")
-                        window.navigate(section, window.findVisibleItem(window.contentItem, "nav" + section))
+                        window.navigate(section, window.navigationButtonFor(section))
                         if (section === 1) {
                             window.openDataPane(tab < 0 ? "" : origin && origin.route ? origin.route : tab === 1 ? "import" : "rows")
                         }
@@ -1787,6 +1796,7 @@ ApplicationWindow {
     FindingDrawer {
         id: findingDrawer
         objectName: "findingDrawerHost"
+        noteStage: window.moduleKey === "ogren" ? "" : window.moduleKey
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom

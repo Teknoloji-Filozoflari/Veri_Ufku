@@ -74,7 +74,7 @@ def test_finding_is_created_persisted_and_removed(tmp_path, monkeypatch):
 
         row = findings.findings[0]
         assert row["question"] == "Kaç satır var?"
-        assert row["stage_label"] == "Veri"
+        assert row["stage_label"] == "Aktar"
         assert row["stale"] is False
         assert len(projects.draft["findings"]) == 1
 
@@ -87,6 +87,42 @@ def test_finding_is_created_persisted_and_removed(tmp_path, monkeypatch):
         spin(app, lambda: not projects.busy)
         assert findings.count == 0
         assert projects.draft["findings"] == []
+    finally:
+        teardown(app, window)
+
+
+def test_quick_note_is_saved_to_the_current_journey_step(tmp_path, monkeypatch):
+    app, window, projects, data, source = load(tmp_path, monkeypatch, 40)
+    engine = app._veri_ufku_resources[0]
+    findings = engine._findings_resources
+    try:
+        window.setProperty("selectedSection", 1)
+        window.setProperty("dataPane", "quality")
+        spin(app, lambda: window.property("inceleOpen"))
+        drawer = item(window, "findingDrawerHost")
+        assert drawer.property("effectiveNoteStage") == "incele"
+        drawer.setProperty("expanded", True)
+        app.processEvents()
+
+        field = item(window, "notebookNoteInput")
+        field.setProperty("text", "Yaş sütununda çok eksik var\nTemizle'de karar ver.")
+        app.processEvents()
+        add = item(window, "notebookNoteAdd")
+        assert add.property("enabled")
+        add.clicked.emit()
+        spin(app, lambda: not projects.busy and findings.count == 1)
+
+        row = findings.findings[0]
+        assert row["stage"] == "incele" and row["stage_label"] == "İlk bakış"
+        assert row["method"] == "Not"
+        assert row["question"] == "Yaş sütununda çok eksik var"
+        assert "Temizle'de karar ver." in row["interpretation"]
+        assert field.property("text") == ""
+        assert findings.summaryText.startswith("1 not · 0 bulgu")
+
+        # Boş not reddedilir; veri değişmez.
+        assert not findings.addNote("incele", "   ")
+        assert findings.count == 1
     finally:
         teardown(app, window)
 

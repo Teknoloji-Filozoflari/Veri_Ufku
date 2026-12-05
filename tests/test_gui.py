@@ -349,10 +349,11 @@ def test_phase02_resize_help_navigation_and_fixed_dark_theme(tmp_path, monkeypat
         palette.setColor(QPalette.ColorRole.Window, QColor("#ffffff"))
         app.setPalette(palette)
         spin(app, lambda: window.property("darkTheme"))
-        first = visual_item(window.contentItem(), "nav0")
+        # Yolculuk şeridi: adımlar arasında Tab/aşağı ok ile gezilir.
+        first = visual_item(window.contentItem(), "moduleVeri")
         first.forceActiveFocus()
         QTest.keyClick(window, Qt.Key.Key_Tab)
-        assert visual_item(window.contentItem(), "nav1").hasActiveFocus()
+        assert visual_item(window.contentItem(), "moduleIncele").hasActiveFocus()
         QTest.keyClick(window, Qt.Key.Key_Tab, Qt.KeyboardModifier.ShiftModifier)
         assert first.hasActiveFocus()
         QTest.keyClick(window, Qt.Key.Key_Down)

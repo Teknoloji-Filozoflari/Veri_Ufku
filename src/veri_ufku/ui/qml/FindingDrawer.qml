@@ -7,6 +7,10 @@ Rectangle {
     objectName: "findingDrawer"
     property bool expanded: false
     property string stage: findings.currentStage
+    // Serbest notun bağlanacağı yolculuk adımı (Main.moduleKey); boşsa stage.
+    property string noteStage: ""
+    property bool showFindingForm: false
+    readonly property string effectiveNoteStage: noteStage.length > 0 ? noteStage : stage
     signal closeRequested()
 
     color: Theme.chrome
@@ -34,9 +38,9 @@ Rectangle {
             UiButton {
                 objectName: "findingDrawerToggle"
                 quiet: true
-                glyph: drawer.expanded ? "chevron-down" : "chevron-up"
-                text: qsTr("Bulgu defteri") + " · " + findings.summaryText
-                Accessible.name: qsTr("Bulgu defterini aç/kapat")
+                glyph: drawer.expanded ? "▾" : "▴"
+                text: qsTr("Defterim") + " · " + findings.summaryText
+                Accessible.name: qsTr("Defterimi aç/kapat")
                 onClicked: drawer.expanded = !drawer.expanded
             }
             Item { Layout.fillWidth: true }
@@ -50,7 +54,7 @@ Rectangle {
             UiIconButton {
                 objectName: "findingDrawerClose"
                 symbol: "close"
-                accessibleLabel: qsTr("Bulgu defterini kapat")
+                accessibleLabel: qsTr("Defterimi kapat")
                 onClicked: {
                     drawer.expanded = false
                     drawer.closeRequested()
@@ -67,10 +71,46 @@ Rectangle {
             UiLabel {
                 objectName: "findingDrawerHint"
                 Layout.fillWidth: true
+                Layout.leftMargin: Theme.sm
+                Layout.rightMargin: Theme.sm
                 wrapMode: Text.Wrap
                 color: Theme.secondary
                 font.pixelSize: Theme.small
-                text: qsTr("Her aşama bulgu ekleyebilir. Sonuç kayıtlı çalışmadan okunur; veri sürümü değişirse bulgu \"güncel değil\" olarak işaretlenir.")
+                text: qsTr("Aklına geleni not al; not, bulunduğun adıma bağlanır ve rapora girer. Veri sürümü değişirse kayıt \"güncel değil\" olarak işaretlenir.")
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: Theme.sm
+                Layout.rightMargin: Theme.sm
+                spacing: Theme.sm
+                UiTextArea {
+                    id: noteField
+                    objectName: "notebookNoteInput"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 54 * Theme.scale
+                    placeholderText: qsTr("Not: ör. yaş sütununda çok eksik var, Temizle'de karar ver…")
+                    Accessible.name: qsTr("Yeni not")
+                }
+                ColumnLayout {
+                    spacing: 2
+                    UiButton {
+                        objectName: "notebookNoteAdd"
+                        text: qsTr("Not ekle")
+                        primary: true
+                        enabled: findings.available && noteField.text.trim().length > 0
+                        onClicked: {
+                            if (findings.addNote(drawer.effectiveNoteStage, noteField.text))
+                                noteField.text = ""
+                        }
+                    }
+                    UiLabel {
+                        objectName: "notebookNoteStage"
+                        text: qsTr("Adım: ") + findings.stageLabel(drawer.effectiveNoteStage)
+                        color: Theme.secondary
+                        font.pixelSize: Theme.small
+                    }
+                }
             }
 
             ListView {
@@ -133,6 +173,7 @@ Rectangle {
                             wrapMode: Text.Wrap
                             color: Theme.secondary
                             font.pixelSize: Theme.small
+                            visible: modelData.method !== "Not"
                             text: qsTr("Yöntem: ") + modelData.method
                         }
                         UiLabel {
@@ -140,16 +181,19 @@ Rectangle {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             font.pixelSize: Theme.small
+                            visible: modelData.method !== "Not"
                             text: qsTr("Sonuç: ") + modelData.result
                         }
                         UiLabel {
                             objectName: "findingInterpretation"
-                            visible: modelData.interpretation.length > 0
+                            readonly property bool note: modelData.method === "Not"
+                            readonly property string noteBody: modelData.interpretation.split("\n").slice(1).join("\n").trim()
+                            visible: note ? noteBody.length > 0 : modelData.interpretation.length > 0
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             color: Theme.secondary
                             font.pixelSize: Theme.small
-                            text: qsTr("Yorum: ") + modelData.interpretation
+                            text: note ? noteBody : qsTr("Yorum: ") + modelData.interpretation
                         }
                         UiLabel {
                             objectName: "findingDecision"
@@ -179,10 +223,18 @@ Rectangle {
                 wrapMode: Text.Wrap
                 color: Theme.secondary
                 font.pixelSize: Theme.small
-                text: qsTr("Henüz bulgu yok. Bir aşamanın sonucundan \"Bulgu defterine ekle\" ile başlayın.")
+                text: qsTr("Defterin boş. Yukarıya ilk notunu yaz ya da bir adımın sonucundan \"Deftere ekle\" ile başla.")
             }
 
+            UiButton {
+                objectName: "findingFormToggle"
+                quiet: true
+                glyph: drawer.showFindingForm ? "▾" : "▸"
+                text: qsTr("Resmî bulgu ekle")
+                onClicked: drawer.showFindingForm = !drawer.showFindingForm
+            }
             RowLayout {
+                visible: drawer.showFindingForm
                 Layout.fillWidth: true
                 spacing: Theme.sm
                 UiCombo {
@@ -212,6 +264,7 @@ Rectangle {
                 }
             }
             RowLayout {
+                visible: drawer.showFindingForm
                 Layout.fillWidth: true
                 spacing: Theme.sm
                 UiTextArea {
@@ -232,6 +285,7 @@ Rectangle {
                 }
             }
             RowLayout {
+                visible: drawer.showFindingForm
                 Layout.fillWidth: true
                 spacing: Theme.sm
                 UiLabel {
@@ -244,7 +298,7 @@ Rectangle {
                 }
                 UiButton {
                     objectName: "findingAdd"
-                    text: qsTr("Bulgu defterine ekle")
+                    text: qsTr("Bulgu olarak ekle")
                     tone: "mint"
                     primary: true
                     enabled: findings.available && questionField.text.trim().length > 0 && methodField.text.trim().length > 0

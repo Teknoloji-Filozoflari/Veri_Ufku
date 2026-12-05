@@ -11,6 +11,9 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from veri_ufku.storage import finding_store as storage
 from veri_ufku.storage.project_model import ProjectError, decode, encode, uid
 
+NOTE_METHOD = "Not"
+NOTE_TITLE_MAX = 120
+
 
 class FindingsController(QObject):
     changed = Signal()
@@ -58,18 +61,17 @@ class FindingsController(QObject):
     )
     currentStage = Property(str, lambda s: s._stage, notify=changed)
     errorText = Property(str, lambda s: s._error, notify=changed)
-    summaryText = Property(
-        str,
-        lambda s: (
-            f"{len(s._rows())} bulgu"
-            + (
-                f" · {sum(1 for row in s._rows() if row['stale'])} güncel değil"
-                if any(row["stale"] for row in s._rows())
-                else ""
-            )
-        ),
-        notify=changed,
-    )
+    summaryText = Property(str, lambda s: s._summary(), notify=changed)
+
+    def _summary(self):
+        rows = self._rows()
+        notes = sum(1 for row in rows if row["method"] == NOTE_METHOD)
+        text = f"{notes} not · {len(rows) - notes} bulgu"
+        stale = sum(1 for row in rows if row["stale"])
+        if stale:
+            text += f" · {stale} güncel değil"
+        return text
+
     available = Property(bool, lambda s: s.projects.opened, notify=changed)
 
     @Slot(str, result=str)
@@ -118,6 +120,24 @@ class FindingsController(QObject):
             self._error = str(error)
             self.changed.emit()
             return False
+
+    @Slot(str, str, result=bool)
+    def addNote(self, stage, text):
+        """Defterim: serbest not, bulgu kaydına "Not" yöntemiyle yazılır.
+
+        İlk satır başlık (soru alanı), metnin tamamı yorum alanıdır. Ayrı bir
+        proje şeması gerekmez; notlar bulgularla birlikte rapora girer.
+        """
+        body = (text or "").strip()
+        if not body:
+            self._error = "Not boş olamaz."
+            self.changed.emit()
+            return False
+        first = body.splitlines()[0].strip()
+        if len(first) > NOTE_TITLE_MAX:
+            first = first[: NOTE_TITLE_MAX - 1].rstrip() + "…"
+        stage = stage if stage in storage.STAGES else self._stage
+        return self.add(stage, first, NOTE_METHOD, body, "")
 
     @Slot(result=bool)
     def addMissingImpact(self):

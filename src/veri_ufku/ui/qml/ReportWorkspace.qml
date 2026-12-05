@@ -154,7 +154,7 @@ ColumnLayout {
 
     UiButton {
         objectName: "findingAddRaporla"
-        text: qsTr("Bulgu defterine ekle")
+        text: qsTr("Deftere ekle")
         quiet: true
         Layout.fillWidth: true
         enabled: findings.available
