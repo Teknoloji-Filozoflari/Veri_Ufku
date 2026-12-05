@@ -17,7 +17,7 @@ ColumnLayout {
 
     readonly property var purposeCards: [
         { id: "distribution", title: qsTr("Dağılımı gör"), detail: qsTr("Ölçümün dağılımı, uçlar ve eksikler."), need: qsTr("1 ölçüm (X)"), kind: "histogram", purposeIndex: 0 },
-        { id: "compare", title: qsTr("Grupları karşılaştır"), detail: qsTr("Kategoriye göre ölçüm farkları."), need: qsTr("kategori + ölçüm"), kind: "bar", purposeIndex: 1 },
+        { id: "compare", title: qsTr("Grupları karşılaştır"), detail: qsTr("Kategoriye göre ölçüm farkları."), need: qsTr("kategori + ölçüm"), kind: "box", purposeIndex: 1 },
         { id: "relationship", title: qsTr("İlişki ara"), detail: qsTr("İki ölçüm arasındaki ilişki ve güç."), need: qsTr("2 ölçüm (X, Y)"), kind: "scatter", purposeIndex: 2 },
         { id: "time", title: qsTr("Zaman içinde değişim"), detail: qsTr("Zaman/sıra boyunca trend."), need: qsTr("zaman + ölçüm"), kind: "line", purposeIndex: 3 },
         { id: "proportion", title: qsTr("Oranları göster"), detail: qsTr("Pay, yüzde ve bileşenler."), need: qsTr("kategori (+ ölçüm)"), kind: "percent-bar", purposeIndex: 1 },
@@ -295,6 +295,49 @@ ColumnLayout {
                     }
                 }
 
+                RowLayout {
+                    objectName: "visualizeSlots"
+                    visible: !!root.chartControls && charts.columns.length > 0
+                    Layout.fillWidth: true
+                    spacing: Theme.sm
+                    UiLabel { text: qsTr("Sütunlar"); font.bold: true }
+                    UiCombo {
+                        objectName: "visualizeSlotX"
+                        accessibleLabel: qsTr("X ölçümü")
+                        visible: !!root.chartControls && root.chartControls.needsX
+                        model: charts.columns
+                        textRole: "name"
+                        valueRole: "id"
+                        currentIndex: root.chartControls ? root.chartControls.xIndex : -1
+                        displayText: currentIndex < 0 ? qsTr("X: seç") : qsTr("X: ") + currentText
+                        Layout.fillWidth: true
+                        onActivated: function(index) { root.chartControls.setSlot("x", index) }
+                    }
+                    UiCombo {
+                        objectName: "visualizeSlotY"
+                        accessibleLabel: qsTr("Y ölçümü")
+                        visible: !!root.chartControls && root.chartControls.needsY
+                        model: charts.columns
+                        textRole: "name"
+                        valueRole: "id"
+                        currentIndex: root.chartControls ? root.chartControls.yIndex : -1
+                        displayText: currentIndex < 0 ? qsTr("Y: seç") : qsTr("Y: ") + currentText
+                        Layout.fillWidth: true
+                        onActivated: function(index) { root.chartControls.setSlot("y", index) }
+                    }
+                    UiCombo {
+                        objectName: "visualizeSlotGroup"
+                        accessibleLabel: qsTr("Grup")
+                        visible: !!root.chartControls && root.chartControls.wantsGroup
+                        model: [{id: "", name: qsTr("Grup yok")}].concat(charts.columns)
+                        textRole: "name"
+                        valueRole: "id"
+                        currentIndex: root.chartControls ? root.chartControls.groupIndex : 0
+                        displayText: currentIndex <= 0 ? qsTr("Grup: yok") : qsTr("Grup: ") + currentText
+                        Layout.fillWidth: true
+                        onActivated: function(index) { root.chartControls.setSlot("group", index) }
+                    }
+                }
                 StateNotice {
                     objectName: "chartCenterError"
                     visible: charts.errorText.length > 0
@@ -311,7 +354,7 @@ ColumnLayout {
                     title: qsTr("Grafiğin burada çizilecek")
                     steps: [
                         qsTr("Yukarıdan ne görmek istediğini seç: dağılım, grup farkı, ilişki…"),
-                        qsTr("Araçlar düğmesinden sütunları ata; grafik kendiliğinden çizilir."),
+                        qsTr("Hemen üstteki Sütunlar satırından ölçümü seç; grafik kendiliğinden çizilir."),
                         qsTr("Bir desen gördüysen Deftere ekle; Analiz adımında sınarsın.")
                     ]
                 }

@@ -450,7 +450,7 @@ def scan(request, parameters, workspace, control=None):
                 if len(variants) > 200:
                     warnings.append(
                         names[cid]
-                        + ": benzer kategori taraması ilk200 farklı etiketle sınırlı; eksiksiz aday listesi değildir."
+                        + ": benzer kategori taraması ilk 200 farklı etiketle sınırlı; eksiksiz aday listesi değildir."
                     )
                 if any(v[2] and len(v[2]) > 256 for v in variants):
                     warnings.append(

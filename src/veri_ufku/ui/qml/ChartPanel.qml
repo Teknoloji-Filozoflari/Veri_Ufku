@@ -22,6 +22,16 @@ ColumnLayout {
     // cannot spawn a worker under max_processes=1.
     Component.onCompleted: panel.liveArmed = false
 
+    // Orta alandaki sütun seçicileri için (Keşfet adımı): aynı combobox'ları sürer.
+    readonly property int xIndex: x.currentIndex
+    readonly property int yIndex: y.currentIndex
+    readonly property int groupIndex: group.currentIndex
+    function setSlot(slot, index) {
+        let picker = slot === "y" ? y : slot === "group" ? group : x
+        picker.currentIndex = index
+        picker.activated(index)
+    }
+
     function key(picker) { return picker.currentIndex >= 0 ? picker.currentValue : "" }
     function armLive() {
         if (!panel.liveArmed)

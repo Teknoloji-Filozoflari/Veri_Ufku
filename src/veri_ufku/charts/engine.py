@@ -884,7 +884,7 @@ def select(result, point_ids, row_ids=(), limit=200, page_row_ids=()):
         dataset_version=result["dataset_version"],
         shown_limit=limit,
         membership_ref=result["paths"]["members"],
-        scope="Seçilen nokta/grupların tüm kayıtları; kimlik listesi ilk200, tablo eşleşmesi görünen sayfada",
+        scope="Seçilen nokta/grupların tüm kayıtları; kimlik listesi ilk 200, tablo eşleşmesi görünen sayfada",
     )
 
 
