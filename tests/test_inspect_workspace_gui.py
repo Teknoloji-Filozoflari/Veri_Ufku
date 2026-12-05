@@ -25,6 +25,10 @@ def test_inspect_workspace_strip_chips_and_readonly_scan(tmp_path, monkeypatch):
         assert window.property("centerOpen")
         assert item("inspectScanStrip") is not None
         assert item("inspectWorkspacePanel").property("visible")
+        # İlk bakış sütun kartlarıyla açılır; tablo "Satırlar" görünümündedir.
+        assert window.property("inspectView") == "cards"
+        spin(app, lambda: not data.busy)
+        item("inspectViewRows").clicked.emit()
         assert item("datasetTable").property("visible")
         assert not item("dockClose").property("visible")
         for index in range(1, 6):

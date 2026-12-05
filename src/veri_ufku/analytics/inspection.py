@@ -55,6 +55,7 @@ def inspect(request, parameters, workspace, control=None):
     for index, column in enumerate(request["columns"]):
         value = pl.col(column["name"])
         expressions.append(value.null_count().alias(f"null_{index}"))
+        expressions.append(value.n_unique().alias(f"distinct_{index}"))
         if schema[column["name"]].is_float():
             expressions.append(value.is_nan().sum().alias(f"nan_{index}"))
     counts = query.select(expressions).collect(engine="streaming").row(0, named=True)
@@ -70,6 +71,7 @@ def inspect(request, parameters, workspace, control=None):
             non_null=used - counts[f"null_{index}"],
             null=counts[f"null_{index}"],
             nan=counts.get(f"nan_{index}", 0),
+            distinct=counts[f"distinct_{index}"],
         )
         if parameters.get("describe") and dtype.is_numeric():
             result = profile(
@@ -81,6 +83,19 @@ def inspect(request, parameters, workspace, control=None):
             entry["numeric"] = result["numeric"]
             entry["role"] = result["role"]
             entry["warnings"] = result["warnings"]
+        elif parameters.get("describe"):
+            # İlk bakış kartları için en sık üç değer (yalnız sayısal olmayan sütun).
+            top = (
+                query.select(pl.col(column["name"]).drop_nulls().cast(pl.String))
+                .group_by(column["name"])
+                .len()
+                .sort(["len", column["name"]], descending=[True, False])
+                .head(3)
+                .collect(engine="streaming")
+            )
+            entry["top_values"] = [
+                dict(value=str(v), count=int(n)) for v, n in top.iter_rows()
+            ]
         columns.append(entry)
         control.progress("Sütun özeti", index + 1, len(request["columns"]))
     checked(request, control)

@@ -11,6 +11,13 @@ Rectangle {
     property string noteStage: ""
     property bool showFindingForm: false
     readonly property string effectiveNoteStage: noteStage.length > 0 ? noteStage : stage
+    // Bir ekrandan (ör. sütun kartı) not başlatır: defteri açar, metni hazırlar.
+    function startNote(prefix) {
+        drawer.expanded = true
+        noteField.text = prefix
+        noteField.forceActiveFocus()
+        noteField.cursorPosition = noteField.text.length
+    }
     signal closeRequested()
 
     color: Theme.chrome

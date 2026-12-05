@@ -265,3 +265,41 @@ def test_report_output_contains_every_finding(tmp_path):
     assert "Kalite taraması" in markdown
     # A finding that is not recorded says so instead of inventing a number.
     assert "Bağlı kayıt yok" in markdown
+
+
+def test_prepare_finding_after_an_operation_has_no_foreign_source(tmp_path):
+    # Bir işlem kimliği sonuç kaydı değildir; Temizle notu yine kaydedilebilmeli.
+    store = build(tmp_path, with_run=False)
+    store.state.setdefault("operations", []).append(
+        dict(id="operation:00000000-0000-4000-8000-000000000009", spec={"kind": "fill"})
+    )
+    finding = storage.create(store.state, "hazirla", "Eksik yaşlar", "Not")
+    assert finding["result_source"] is None
+    assert finding["result"] == "fill"
+    storage.validate(finding, {VERSION_ID})
+
+
+def test_notebook_markdown_follows_the_journey_order(tmp_path):
+    from veri_ufku.ui.findings import notebook_markdown, notebook_sections
+
+    store = build(tmp_path)
+    for stage, text in (
+        ("gorsellestir", "3. sınıf daha az hayatta kalmış."),
+        ("veri", "Soru: sınıf hayatta kalmayı etkiler mi?"),
+        ("hazirla", "Eksik yaşları doldurdum."),
+    ):
+        storage.append(
+            store.state,
+            storage.create(store.state, stage, text, "Not", interpretation=text),
+        )
+    sections = notebook_sections(storage.rows(store.state))
+    assert [s["label"] for s in sections] == ["Aktar", "Temizle", "Keşfet"]
+    text = notebook_markdown("Yolcu analizi", sections)
+    assert text.startswith("# Yolcu analizi")
+    assert (
+        text.index("## 1. Aktar")
+        < text.index("## 3. Temizle")
+        < text.index("## 4. Keşfet")
+    )
+    assert "- Eksik yaşları doldurdum." in text
+    assert notebook_markdown("", []).count("Defter boş") == 1

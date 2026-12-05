@@ -26,6 +26,14 @@ Flow {
                 dups += f.count || 0
         }
         let content = dataView.dataContent || ({})
+        // Kalite taraması yoksa sütun kartlarının özetinden eksik oranını göster.
+        let described = dataView.describeResult || ({})
+        if (!missingDen && described.dataset_version && described.dataset_version === content.version) {
+            let cols = described.columns || []
+            for (let j = 0; j < cols.length; j++)
+                missing += (cols[j].null || 0) + (cols[j].nan || 0)
+            missingDen = (described.used_n || 0) * cols.length
+        }
         let rows = dataView.totalRows || content.rows || 0
         let cols = content.columns || (dataView.datasetColumns || []).length
         let missingPct = missingDen > 0 ? ((missing / missingDen) * 100).toFixed(2).replace(".", ",") : "—"

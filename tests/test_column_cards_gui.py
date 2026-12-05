@@ -1,0 +1,66 @@
+"""İlk bakış sütun kartları ve Sonuç adımındaki defterden rapor taslağı."""
+
+from PySide6.QtCore import QObject
+from test_dataset_gui import load
+from test_import_gui import spin, teardown
+from test_learning_gui import visual_item
+
+
+def test_first_look_opens_with_column_cards_from_the_summary(tmp_path, monkeypatch):
+    app, window, projects, data, source = load(tmp_path, monkeypatch, 40)
+
+    def item(name):
+        return window.findChild(QObject, name) or visual_item(
+            window.contentItem(), name
+        )
+
+    try:
+        version = data.dataset()["version_id"]
+        item("moduleIncele").clicked.emit()
+        spin(app, lambda: window.property("inceleOpen"))
+        assert item("columnCards").property("visible")
+        # Özet kendiliğinden hesaplanır; veri sürümü değişmez.
+        spin(app, lambda: data.describeResult.get("dataset_version") == version)
+        spin(app, lambda: item("columnCard_2") is not None)
+        assert item("columnCardName_0").property("text") == "id"
+        assert "Eksik yok" in item("columnCardFill_1").property("text")
+        assert "ort" in item("columnCardStats_1").property("text")
+        assert data.dataset()["version_id"] == version
+        # Karttan not: defter açılır, metin sütun adıyla başlar.
+        item("columnCardNote_1").clicked.emit()
+        drawer = item("findingDrawerHost")
+        assert drawer.property("expanded")
+        assert item("notebookNoteInput").property("text") == "amount: "
+        # Satırlar görünümü tabloyu gösterir.
+        item("columnCardsShowRows").clicked.emit()
+        assert window.property("inspectView") == "rows"
+        assert not item("columnCards").property("visible")
+    finally:
+        teardown(app, window)
+
+
+def test_result_step_turns_the_notebook_into_a_report_draft(tmp_path, monkeypatch):
+    app, window, projects, data, source = load(tmp_path, monkeypatch, 20)
+    engine = app._veri_ufku_resources[0]
+    findings = engine.rootContext().contextProperty("findings")
+
+    def item(name):
+        return window.findChild(QObject, name) or visual_item(
+            window.contentItem(), name
+        )
+
+    try:
+        assert findings.addNote("incele", "amount sütunu düzgün görünüyor.")
+        assert findings.addNote("hazirla", "Temizlik gerekmedi.")
+        item("moduleRapor").clicked.emit()
+        spin(app, lambda: window.property("raporlaOpen"))
+        assert item("reportNotebook").property("visible")
+        spin(app, lambda: item("notebookReportSection_hazirla") is not None)
+        assert item("notebookReportSection_incele") is not None
+        assert "2 kayıt" in item("notebookReportSummary").property("text")
+        target = tmp_path / "taslak"
+        assert findings.exportNotebook(str(target))
+        text = (tmp_path / "taslak.md").read_text(encoding="utf-8")
+        assert "## 2. İlk bakış" in text and "## 3. Temizle" in text
+    finally:
+        teardown(app, window)
