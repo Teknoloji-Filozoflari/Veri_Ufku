@@ -1,0 +1,52 @@
+name: Veri_Ufku full test suite
+# Tam paket (2.500+ test, GUI dahil) tek işte 6 saati aşıyordu. Burada gece ve elle,
+# dosya gruplarına bölünmüş ve her grup kendi zaman sınırıyla koşar. PR'ları bekletmez.
+on:
+  schedule:
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: full-suite-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  shard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        index: [0, 1, 2, 3, 4, 5]
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+      VU_TEST_HARD_EXIT: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # official v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install Qt native runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libegl1 libgl1
+      - name: Configure isolated local paths
+        run: |
+          printf 'XDG_CONFIG_HOME=%s\n' "$RUNNER_TEMP/veri-ufku/config" >> "$GITHUB_ENV"
+          printf 'XDG_STATE_HOME=%s\n' "$RUNNER_TEMP/veri-ufku/state" >> "$GITHUB_ENV"
+          printf 'XDG_CACHE_HOME=%s\n' "$RUNNER_TEMP/veri-ufku/cache" >> "$GITHUB_ENV"
+      - name: Install fixed uv tool
+        run: python3 -m pip install uv==0.12.23
+      - name: Resolve fixed Python and install locked dependencies
+        run: uv sync --locked --group dev --all-extras
+      - name: Test shard ${{ matrix.index }} / 6
+        run: |
+          uv run --frozen pytest -q -p no:cacheprovider --durations=10 \
+            $(uv run --frozen python scripts/test_shard.py --shards 6 --index ${{ matrix.index }}) \
+            --junitxml="$RUNNER_TEMP/shard-${{ matrix.index }}.xml"
+      - name: Keep JUnit result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: junit-shard-${{ matrix.index }}
+          path: ${{ runner.temp }}/shard-${{ matrix.index }}.xml
