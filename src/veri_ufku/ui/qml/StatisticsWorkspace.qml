@@ -67,11 +67,66 @@ ColumnLayout {
             rows.push(qsTr("Ortalama mı medyan mı: ") + center.reason)
         return rows.join("\n")
     }
+    // --- Orta alandaki soru kurucu (Araçlar paneli açılmadan) ---
+    property bool builderActive: false
+    property int questionIndex: -1
+    readonly property var questions: [
+        { path: "independent", method: "welch_t", needsY: false, title: qsTr("İki grup farklı mı?"), hint: qsTr("Bir ölçüm ve iki değerli bir grup. Örnek: ücret, hayatta kalanlara göre."), groupLabel: qsTr("Grup (iki değer)") },
+        { path: "groups", method: "welch_anova", needsY: false, title: qsTr("Birden çok grup farklı mı?"), hint: qsTr("Bir ölçüm ve üç ya da daha çok değerli grup. Örnek: ücret, sınıfa göre."), groupLabel: qsTr("Grup") },
+        { path: "numeric", method: "spearman", needsY: true, title: qsTr("İki ölçüm birlikte mi değişiyor?"), hint: qsTr("İki sayısal sütun. Örnek: yaş ile ücret. İlişki neden demek değildir."), groupLabel: "" },
+        { path: "categorical", method: "chi2", needsY: true, title: qsTr("İki kategori ilişkili mi?"), hint: qsTr("İki kategori sütunu. Örnek: cinsiyet ile hayatta kalma."), groupLabel: "" }
+    ]
+    readonly property var currentQuestion: questionIndex >= 0 ? questions[questionIndex] : null
+    function columnId(picker) { return picker.currentIndex >= 0 && picker.currentIndex < statistics.columns.length ? statistics.columns[picker.currentIndex].id : "" }
+    function columnName(picker) { return picker.currentIndex >= 0 && picker.currentIndex < statistics.columns.length ? statistics.columns[picker.currentIndex].name : "" }
+    readonly property bool builderReady: !!currentQuestion && measureX.currentIndex >= 0 && (currentQuestion.needsY ? measureY.currentIndex >= 0 : groupPicker.currentIndex >= 0)
+    function builderQuestion() {
+        if (!currentQuestion)
+            return ""
+        let x = columnName(measureX)
+        if (currentQuestion.needsY)
+            return x + qsTr(" ile ") + columnName(measureY) + qsTr(" ilişkili mi?")
+        return x + ", " + columnName(groupPicker) + qsTr(" gruplarına göre farklı mı?")
+    }
+    function builderSpec(confirmed) {
+        let q = currentQuestion
+        return {
+            path: q.path,
+            method: q.method,
+            x: columnId(measureX),
+            y: q.needsY ? columnId(measureY) : "",
+            group: q.needsY ? "" : columnId(groupPicker),
+            question: builderQuestion(),
+            hypothesis: q.needsY ? qsTr("İlişki yoktur") : qsTr("Gruplar arasında fark yoktur"),
+            unit: unitField.text.trim().length ? unitField.text.trim() : (q.path === "categorical" ? qsTr("birimsiz") : qsTr("birim belirtilmedi")),
+            observation_unit: qsTr("satır"),
+            independent: independentBox.checked,
+            measurement_confirmed: independentBox.checked,
+            assumptions_confirmed: confirmed,
+            precision: "approximate"
+        }
+    }
+    function builderPreflight() {
+        if (!root.builderReady)
+            return
+        root.builderActive = true
+        assumptionsBox.checked = false
+        statistics.create(JSON.stringify(root.builderSpec(false)), true)
+    }
+
     function runPreflight() {
+        if (root.builderActive && root.builderReady) {
+            root.builderPreflight()
+            return
+        }
         if (root.catalogControls && root.catalogControls.runPreflight)
             root.catalogControls.runPreflight()
     }
     function runFull() {
+        if (root.builderActive && root.builderReady) {
+            statistics.create(JSON.stringify(root.builderSpec(true)), false)
+            return
+        }
         if (root.catalogControls && root.catalogControls.runFull)
             root.catalogControls.runFull()
     }
@@ -128,17 +183,127 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
     }
-    StepEmptyState {
-        objectName: "statisticsEmptyState"
-        visible: root.idle
+    Frame {
+        objectName: "statisticsBuilder"
+        visible: dataView.datasets.length > 0 && statistics.columns.length > 0
         Layout.fillWidth: true
-        tone: "violet"
-        title: qsTr("Sorunu seç, uygun test önerilsin")
-        steps: [
-            qsTr("Araçlar düğmesinden sorunu seç: iki grup farklı mı, iki ölçüm ilişkili mi, oranlar değişiyor mu?"),
-            qsTr("Değişkenleri ata. Uygulama veriye bakıp hangi testin uygun olduğunu ve nedenini söyler."),
-            qsTr("Varsayımları kontrol et, Önizle'ye bas. Sonucu ve farkın büyüklüğünü burada oku.")
-        ]
+        padding: Theme.md
+        background: Rectangle { color: Theme.surface; border.color: Theme.border; radius: Theme.radius }
+        ColumnLayout {
+            width: parent.width
+            spacing: Theme.sm
+            UiLabel { text: qsTr("Ne soruyorsun?"); font.bold: true; font.pixelSize: Theme.body; Layout.fillWidth: true }
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.sm
+                Repeater {
+                    model: root.questions
+                    delegate: UiButton {
+                        required property var modelData
+                        required property int index
+                        objectName: "statisticsQuestionCard_" + index
+                        text: modelData.title
+                        tone: "violet"
+                        primary: root.questionIndex === index
+                        quiet: root.questionIndex !== index
+                        onClicked: { root.questionIndex = index; root.builderActive = true }
+                    }
+                }
+            }
+            UiLabel {
+                visible: !!root.currentQuestion
+                text: root.currentQuestion ? root.currentQuestion.hint : ""
+                color: Theme.secondary
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+            RowLayout {
+                visible: !!root.currentQuestion
+                Layout.fillWidth: true
+                spacing: Theme.sm
+                UiCombo {
+                    id: measureX
+                    objectName: "statisticsBuilderX"
+                    // ComboBox model gelince ilk sütunu seçer; kullanıcı seçene kadar boş kalsın.
+                    property bool touched: false
+                    onCountChanged: if (!touched) currentIndex = -1
+                    Component.onCompleted: currentIndex = -1
+                    accessibleLabel: qsTr("Ölçüm")
+                    model: statistics.columns
+                    textRole: "name"
+                    currentIndex: -1
+                    displayText: currentIndex < 0 ? qsTr("Ölçüm: seç") : qsTr("Ölçüm: ") + currentText
+                    Layout.fillWidth: true
+                    onActivated: { touched = true; statistics.invalidate() }
+                }
+                UiCombo {
+                    id: groupPicker
+                    objectName: "statisticsBuilderGroup"
+                    // ComboBox model gelince ilk sütunu seçer; kullanıcı seçene kadar boş kalsın.
+                    property bool touched: false
+                    onCountChanged: if (!touched) currentIndex = -1
+                    Component.onCompleted: currentIndex = -1
+                    accessibleLabel: qsTr("Grup")
+                    visible: !!root.currentQuestion && !root.currentQuestion.needsY
+                    model: statistics.columns
+                    textRole: "name"
+                    currentIndex: -1
+                    displayText: currentIndex < 0 ? qsTr("Grup: seç") : qsTr("Grup: ") + currentText
+                    Layout.fillWidth: true
+                    onActivated: { touched = true; statistics.invalidate() }
+                }
+                UiCombo {
+                    id: measureY
+                    objectName: "statisticsBuilderY"
+                    // ComboBox model gelince ilk sütunu seçer; kullanıcı seçene kadar boş kalsın.
+                    property bool touched: false
+                    onCountChanged: if (!touched) currentIndex = -1
+                    Component.onCompleted: currentIndex = -1
+                    accessibleLabel: qsTr("İkinci sütun")
+                    visible: !!root.currentQuestion && root.currentQuestion.needsY
+                    model: statistics.columns
+                    textRole: "name"
+                    currentIndex: -1
+                    displayText: currentIndex < 0 ? qsTr("İkinci sütun: seç") : qsTr("İkinci: ") + currentText
+                    Layout.fillWidth: true
+                    onActivated: { touched = true; statistics.invalidate() }
+                }
+            }
+            UiTextField {
+                id: unitField
+                objectName: "statisticsBuilderUnit"
+                visible: !!root.currentQuestion && root.currentQuestion.path !== "categorical"
+                placeholderText: qsTr("Ölçümün birimi (isteğe bağlı): sterlin, yıl, kg…")
+                maximumLength: 200
+                Layout.fillWidth: true
+                onTextEdited: statistics.invalidate()
+            }
+            UiCheckBox {
+                id: independentBox
+                objectName: "statisticsBuilderIndependent"
+                visible: !!root.currentQuestion
+                text: qsTr("Her satır ayrı bir kayıt (aynı kişi/şey tekrar ölçülmedi) ve seçtiğim sütunlar kimlik numarası değil")
+                Layout.fillWidth: true
+                onClicked: statistics.invalidate()
+            }
+            UiButton {
+                objectName: "statisticsBuilderPreflight"
+                visible: !!root.currentQuestion
+                text: qsTr("Önkontrol yap")
+                tone: "violet"
+                primary: true
+                enabled: root.builderReady && !statistics.busy && !projects.busy
+                onClicked: root.builderPreflight()
+            }
+            UiLabel {
+                visible: !root.currentQuestion
+                text: qsTr("Bir soru seç; sütunları burada ata. Daha ileri yöntemler Araçlar'da.")
+                color: Theme.secondary
+                font.pixelSize: Theme.small
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+        }
     }
 
     // --- Sonuç özeti ---
@@ -237,6 +402,7 @@ ColumnLayout {
     UiCheckBox {
         id: assumptionsBox
         objectName: "statisticsAssumptions"
+        visible: !root.idle
         text: qsTr("Önkontrolü, dağılım/uç değerleri, bağımsızlığı ve seçili yöntemin hipotezini inceledim")
         Layout.fillWidth: true
         onCheckedChanged: root.syncAssumptions(checked)
@@ -279,6 +445,7 @@ ColumnLayout {
         }
         UiButton {
             text: qsTr("Önizle")
+            visible: !root.idle && !root.builderActive
             tone: "violet"
             enabled: !projects.busy && dataView.datasets.length > 0 && !statistics.busy
             primary: !statistics.current

@@ -84,3 +84,75 @@ def test_statistics_defaults_to_approximate_for_decimal_columns(tmp_path, monkey
         assert item("statisticsApproximate").property("checked")
     finally:
         teardown(app, window)
+
+
+def test_clean_step_offers_first_look_fixes_and_focuses_the_column(
+    tmp_path, monkeypatch
+):
+    app, window, engine = passengers(tmp_path, monkeypatch)
+    data, ops = engine._dataset_resources, engine._operations_resources
+    item = finder(window)
+    try:
+        before = data.dataset()["version_id"]
+        item("moduleHazirla").clicked.emit()
+        spin(app, lambda: window.property("hazirlaOpen"))
+        # Araçlar kapalı: öneri ortada, İlk bakış özetinden gelir.
+        assert not window.property("toolsOpen")
+        spin(app, lambda: item("prepareSuggestion_0") is not None, 30000)
+        assert item("prepareSuggestionDedup").property("visible")
+        item("prepareSuggestionFill_0").clicked.emit()
+        spin(app, lambda: not ops.busy and ops.canApply, 60000)
+        after = item("prepareAfterTable")
+        spin(app, lambda: after.property("focusIndex") >= 0)
+        assert evaluate(after, "headerName(focusIndex)") == "yas"
+        item("operationApply").clicked.emit()
+        spin(
+            app, lambda: not ops.busy and data.dataset()["version_id"] != before, 60000
+        )
+        assert not ops.errorText
+    finally:
+        teardown(app, window)
+
+
+def test_explore_and_analysis_choices_live_in_the_center(tmp_path, monkeypatch):
+    app, window, engine = passengers(tmp_path, monkeypatch)
+    charts, stats = engine._charts_resources, engine._statistics_resources
+    item = finder(window)
+    try:
+        item("moduleGrafik").clicked.emit()
+        spin(app, lambda: window.property("gorsellestirOpen"))
+        assert not window.property("toolsOpen")
+        workspace = item("visualizeWorkspace")
+        spin(app, lambda: evaluate(workspace, "!!chartControls"))
+        evaluate(workspace, "applyPurpose(purposeCards[0])")
+        slot = item("visualizeSlotX")
+        assert slot.property("visible")
+        names = [c["name"] for c in charts.columns]
+        slot.setProperty("currentIndex", names.index("yas"))
+        slot.activated.emit(names.index("yas"))
+        spin(app, lambda: charts.busy or charts.current, 10000)
+        spin(app, lambda: not charts.busy, 60000)
+        assert charts.current and not charts.errorText, charts.errorText
+
+        item("moduleIstatistik").clicked.emit()
+        spin(app, lambda: window.property("istatistikOpen"))
+        assert item("statisticsBuilder").property("visible")
+        item("statisticsQuestionCard_0").clicked.emit()
+        columns = [c["name"] for c in stats.columns]
+        item("statisticsBuilderX").setProperty("currentIndex", columns.index("ucret"))
+        item("statisticsBuilderGroup").setProperty(
+            "currentIndex", columns.index("hayatta")
+        )
+        item("statisticsBuilderIndependent").setProperty("checked", True)
+        assert item("statisticsBuilderPreflight").property("enabled")
+        item("statisticsBuilderPreflight").clicked.emit()
+        spin(app, lambda: not stats.busy and stats.preflightCurrent, 60000)
+        box = item("statisticsAssumptions")
+        assert box.property("visible")
+        box.setProperty("checked", True)
+        box.clicked.emit()
+        spin(app, lambda: not stats.busy and bool(stats.result), 60000)
+        assert stats.result["method"] == "welch_t"
+        assert "farklı mı" in stats.result["spec"]["question"]
+    finally:
+        teardown(app, window)

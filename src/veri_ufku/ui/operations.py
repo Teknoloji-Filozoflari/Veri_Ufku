@@ -69,7 +69,7 @@ class OperationsController(QObject):
         self.signature = None
         # İşçi başlatılana kadar süre ölçümü yapılamaz.
         self.started = None
-        self._message = "Kaynak korunur. Önizleme tüm veriyi hesaplar; tablolar ilk200 kaydı gösterir."
+        self._message = "Kaynak korunur. Önizleme tüm veriyi hesaplar; tablolar ilk 200 kaydı gösterir."
         self._error = ""
         self._state = "idle"
         self._inspect_draft = {}
@@ -1091,7 +1091,7 @@ class OperationsController(QObject):
                 self.before.replace(value["before"])
                 self.after.replace(value["after"])
                 self._state = "previewed"
-                self._message = "Tam veri etki sayımı hazır. Karşılaştırma tabloları ilk200 kaydı gösterir. Uygula proje taslağını da kaydeder."
+                self._message = "Tam veri etki sayımı hazır. Karşılaştırma tabloları ilk 200 kaydı gösterir. Uygula proje taslağını da kaydeder."
             else:
                 self.clear_preview()
                 if kind == "error":

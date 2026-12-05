@@ -28,6 +28,80 @@ ColumnLayout {
         return t.length > 8 ? t.slice(-8) : t
     }
 
+    // --- İlk bakıştan gelen öneriler ---
+    readonly property var summary: dataView.describeResult || ({})
+    readonly property string version: (dataView.dataContent || {}).version || ""
+    readonly property bool summaryReady: !!summary.dataset_version && summary.dataset_version === version
+    property string autoRequested: ""
+    // Önizlenen işlemin sütun adları: önce/sonra tablosu bu sütuna kayar.
+    readonly property var focusNames: {
+        let spec = (operations.previewResult || {}).spec || {}
+        let ids = spec.column_ids || []
+        let names = []
+        let cols = dataView.datasetColumns || []
+        for (let i = 0; i < cols.length; ++i)
+            if (ids.indexOf(cols[i].id) >= 0)
+                names.push(cols[i].name)
+        return names
+    }
+    readonly property var suggestions: {
+        if (!summaryReady)
+            return []
+        let out = []
+        let cols = summary.columns || []
+        let total = summary.population_n || 0
+        for (let i = 0; i < cols.length; ++i) {
+            let c = cols[i]
+            let missing = (c.null || 0) + (c.nan || 0)
+            if (missing <= 0)
+                continue
+            let numeric = /int|float|decimal|double/i.test(String(c.physical_type || ""))
+            let share = total > 0 ? Math.round(100 * missing / total) : 0
+            out.push({
+                key: "missing_" + c.id,
+                column: c.id,
+                name: c.name,
+                title: c.name + qsTr(" · ") + missing + qsTr(" eksik (%") + share + ")",
+                detail: numeric
+                    ? qsTr("Ortadaki değerle (medyan) doldurmak satırları korur; uç değerlerden etkilenmez. Eksik satırları çıkarmak veriyi küçültür.")
+                    : qsTr("En sık değerle doldurmak satırları korur. Eksik satırları çıkarmak veriyi küçültür."),
+                fill: numeric ? "median" : "mode",
+                fillLabel: numeric ? qsTr("Medyanla doldur") : qsTr("En sık değerle doldur")
+            })
+        }
+        return out
+    }
+    function ensureSummary() {
+        if (!visible || summaryReady || dataView.busy || projects.busy || !version.length)
+            return
+        if (autoRequested === version)
+            return
+        autoRequested = version
+        dataView.inspectColumns(true, true)
+    }
+    onVisibleChanged: Qt.callLater(ensureSummary)
+    onVersionChanged: Qt.callLater(ensureSummary)
+    Component.onCompleted: Qt.callLater(ensureSummary)
+
+    function previewSuggestion(kind, column, method) {
+        let params = kind === "fill"
+            ? { method: method, missing: "null_nan", value: "", tie_policy: "choose" }
+            : { missing: "null_nan", rule: "any" }
+        operations.previewCleaning(kind, JSON.stringify([column]), JSON.stringify(params), "copy")
+    }
+    function previewDedup() {
+        let ids = (dataView.datasetColumns || []).map(c => c.id)
+        let params = { order_columns: [], descending: false, tie_policy: "input_order_then_rowid", null_order: "reject", keep: "first",
+                       equality: "v1:null_equal;nan_equal;zero_equal;decimal_numeric;timezone_instant;text_exact" }
+        operations.previewCleaning("dedup", JSON.stringify(ids), JSON.stringify(params), "copy")
+    }
+    function applyCurrent() {
+        if (root.catalogControls && root.catalogControls.runApply)
+            root.catalogControls.runApply()
+        else
+            operations.apply()
+    }
+
     function runPreview() {
         if (root.catalogControls && root.catalogControls.runPreview)
             root.catalogControls.runPreview()
@@ -90,10 +164,97 @@ ColumnLayout {
         tone: "violet"
         title: qsTr("Bir sorun seç, önce önizle, sonra uygula")
         steps: [
-            qsTr("Araçlar düğmesinden ne düzelteceğini seç: eksik veri, aykırı değer, sütun temizliği…"),
+            qsTr("Aşağıdaki önerilerden birini seç; başka bir düzeltme için Araçlar'ı aç."),
             qsTr("Ayarları yap ve Önizle'ye bas. Önce ve sonra tabloları burada yan yana görünür."),
             qsTr("Beğendiysen Uygula ve kaydet. Yeni bir veri sürümü oluşur; kaynak dosyan değişmez.")
         ]
+    }
+
+    ColumnLayout {
+        objectName: "prepareSuggestions"
+        visible: !root.hasPreview && dataView.datasets.length > 0
+        Layout.fillWidth: true
+        spacing: Theme.sm
+        UiLabel {
+            text: qsTr("İlk bakışta görülenler")
+            font.bold: true
+            font.pixelSize: Theme.body
+            Layout.fillWidth: true
+        }
+        UiLabel {
+            objectName: "prepareSuggestionsStatus"
+            visible: !root.summaryReady || root.suggestions.length === 0
+            text: !root.summaryReady ? qsTr("Sütun özeti hesaplanıyor…") : qsTr("Eksik değer görünmüyor. Tekrarlayan satırlara bakabilir ya da Araçlar'dan başka bir düzeltme seçebilirsin.")
+            color: Theme.secondary
+            wrapMode: Text.WordWrap
+            Layout.fillWidth: true
+        }
+        Repeater {
+            model: root.suggestions
+            delegate: Rectangle {
+                required property var modelData
+                required property int index
+                objectName: "prepareSuggestion_" + index
+                Layout.fillWidth: true
+                implicitHeight: suggestionBody.implicitHeight + 2 * Theme.md
+                radius: Theme.radius
+                color: Theme.surface
+                border.color: Theme.border
+                RowLayout {
+                    id: suggestionBody
+                    anchors.fill: parent
+                    anchors.margins: Theme.md
+                    spacing: Theme.md
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        UiLabel { text: modelData.title; font.bold: true; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                        UiLabel { text: modelData.detail; color: Theme.secondary; font.pixelSize: Theme.small; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    }
+                    UiButton {
+                        objectName: "prepareSuggestionFill_" + index
+                        tone: "violet"
+                        text: modelData.fillLabel
+                        enabled: !projects.busy && !projects.readOnly && !operations.busy
+                        onClicked: root.previewSuggestion("fill", modelData.column, modelData.fill)
+                    }
+                    UiButton {
+                        objectName: "prepareSuggestionDrop_" + index
+                        quiet: true
+                        text: qsTr("Eksik satırları çıkar")
+                        enabled: !projects.busy && !projects.readOnly && !operations.busy
+                        onClicked: root.previewSuggestion("missing_rows", modelData.column, "")
+                    }
+                }
+            }
+        }
+        Rectangle {
+            objectName: "prepareSuggestionDedup"
+            Layout.fillWidth: true
+            implicitHeight: dedupBody.implicitHeight + 2 * Theme.md
+            radius: Theme.radius
+            color: Theme.surface
+            border.color: Theme.border
+            RowLayout {
+                id: dedupBody
+                anchors.fill: parent
+                anchors.margins: Theme.md
+                spacing: Theme.md
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    UiLabel { text: qsTr("Tekrarlayan satırlar"); font.bold: true; Layout.fillWidth: true }
+                    UiLabel { text: qsTr("Bütün sütunları aynı olan satırlardan yalnız ilki kalır. Önizlemede kaç satırın çıkacağını görürsün."); color: Theme.secondary; font.pixelSize: Theme.small; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                }
+                UiButton {
+                    objectName: "prepareSuggestionDedupRun"
+                    tone: "violet"
+                    text: qsTr("Tekrarları bul")
+                    enabled: !projects.busy && !projects.readOnly && !operations.busy
+                    onClicked: root.previewDedup()
+                }
+            }
+        }
     }
 
     // --- Sürüm zinciri (salt okunur bakış; undo değil) ---
@@ -167,6 +328,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             title: qsTr("Önce")
+            focusNames: root.focusNames
             tableModel: operations.beforeModel
         }
         OperationTable {
@@ -174,6 +336,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             title: qsTr("Sonra")
+            focusNames: root.focusNames
             tableModel: operations.afterModel
         }
     }
@@ -231,7 +394,7 @@ ColumnLayout {
                 ? operations.canPlan === true
                 : operations.canApply
             primary: true
-            onClicked: root.runApply()
+            onClicked: root.applyCurrent()
         }
         UiButton {
             objectName: "findingAddHazirla"
