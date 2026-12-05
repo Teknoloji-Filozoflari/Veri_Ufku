@@ -2,7 +2,7 @@
 
 import copy
 
-from PySide6.QtCore import QObject, Qt
+from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtTest import QTest
 from test_import_gui import setup, spin, teardown
 from test_learning_gui import visual_item
@@ -44,7 +44,21 @@ def test_beginner_journey_project_last_shared_learning_and_modes(tmp_path, monke
             app.focusWindow() is window,
             window.activeFocusItem(),
         )
+        seen = []
+
+        class Spy(QObject):
+            def eventFilter(self, obj, event):
+                kinds = (QEvent.KeyPress, QEvent.ShortcutOverride, QEvent.Shortcut)
+                if event.type() in kinds:
+                    seen.append((type(obj).__name__, obj.objectName(), event.type()))
+                return False
+
+        spy = Spy()
+        app.installEventFilter(spy)
         QTest.keyClick(window, Qt.Key_Escape)
+        app.processEvents()
+        app.removeEventFilter(spy)
+        focus = (*focus, seen)
         try:
             spin(app, lambda: not window.property("readingOpen"), 5000)
         except AssertionError as error:
