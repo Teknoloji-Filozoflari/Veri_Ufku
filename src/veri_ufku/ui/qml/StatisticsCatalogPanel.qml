@@ -27,7 +27,7 @@ ColumnLayout {
         return status === "done" ? Theme.learningTone : status === "pending" ? Theme.warning : Theme.muted
     }
     function statusLabel(status) {
-        return status === "done" ? qsTr("Tamam") : status === "pending" ? qsTr("Karar bekliyor") : qsTr("Dokunulmamış")
+        return status === "done" ? qsTr("Tamam") : status === "pending" ? qsTr("Karar bekliyor") : qsTr("Henüz bakılmadı")
     }
     function chipStatus(index) {
         if (index === 8)
@@ -86,21 +86,16 @@ ColumnLayout {
         spacing: Theme.xs
         Repeater {
             model: root.chipDefs
-            delegate: UiButton {
+            delegate: CatalogItem {
                 required property var modelData
                 objectName: "statisticsCatalogChip_" + modelData.index
-                Layout.fillWidth: true
-                multiline: true
-                primary: root.selectedBlock === modelData.index
-                text: modelData.index + ". " + modelData.title + " · " + root.statusLabel(root.chipStatus(modelData.index))
+                number: String(modelData.index)
+                title: modelData.title
+                selected: root.selectedBlock === modelData.index
+                statusText: root.statusLabel(root.chipStatus(modelData.index))
+                statusColor: root.statusColor(root.chipStatus(modelData.index))
+                text: modelData.index + ". " + modelData.title + " · " + statusText
                 onClicked: root.selectBlock(modelData.index)
-                Rectangle {
-                    width: 8; height: 8; radius: 4
-                    anchors.right: parent.right
-                    anchors.rightMargin: Theme.sm
-                    anchors.verticalCenter: parent.verticalCenter
-                    color: root.statusColor(root.chipStatus(modelData.index))
-                }
             }
         }
     }

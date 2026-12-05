@@ -92,8 +92,11 @@ ColumnLayout {
             root.catalogControls.setAssumptions(checked)
     }
 
+    readonly property bool idle: !root.hasResult && !root.hasPreflight
     // --- Soru / öneri ---
     UiLabel {
+        // Adım başlığı soruyu zaten taşıyor; başlık yalnız sonuç varken görünür.
+        visible: !root.idle
         text: qsTr("Soru odaklı istatistik")
         font.pixelSize: Theme.heading
         font.bold: true
@@ -102,7 +105,7 @@ ColumnLayout {
     }
     ColumnLayout {
         objectName: "statisticsAdvice"
-        visible: (statistics.advice.question || "").length > 0
+        visible: (statistics.advice.question || "").length > 0 && (!root.idle || (statistics.advice.suggestion || "").length > 0)
         Layout.fillWidth: true
         spacing: Theme.sm
         UiLabel { objectName: "statisticsAdviceQuestion"; text: statistics.advice.question || ""; Layout.fillWidth: true; wrapMode: Text.Wrap; font.bold: true }
@@ -125,16 +128,22 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
     }
-    UiLabel {
-        visible: !((statistics.advice.question || "").length > 0)
-        text: qsTr("Sağdan soru / yol / değişken seçin. Canlı önkontrol öneri kartını doldurur; yöntem otomatik seçilmez.")
-        color: Theme.secondary
+    StepEmptyState {
+        objectName: "statisticsEmptyState"
+        visible: root.idle
         Layout.fillWidth: true
-        wrapMode: Text.WordWrap
+        tone: "violet"
+        title: qsTr("Sorunu seç, uygun test önerilsin")
+        steps: [
+            qsTr("Sağdan sorunu seç: iki grup farklı mı, iki ölçüm ilişkili mi, oranlar değişiyor mu?"),
+            qsTr("Değişkenleri ata. Uygulama veriye bakıp hangi testin uygun olduğunu ve nedenini söyler."),
+            qsTr("Varsayımları kontrol et, Önizle'ye bas. Sonucu ve farkın büyüklüğünü burada oku.")
+        ]
     }
 
     // --- Sonuç özeti ---
     Frame {
+        visible: !root.idle
         Layout.fillWidth: true
         padding: Theme.md
         background: Rectangle { color: Theme.surface; border.color: Theme.border; radius: Theme.radius }
@@ -197,6 +206,7 @@ ColumnLayout {
     // --- Grafik alanı (mevcut charts; yeni motor yok) ---
     Frame {
         objectName: "statisticsChartFrame"
+        visible: !root.idle
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.minimumHeight: 160
@@ -301,4 +311,7 @@ ColumnLayout {
             onClicked: findings.openFor("istatistik")
         }
     }
+
+    // Boşken içerik yukarıda toplansın, ekrana dağılmasın.
+    Item { visible: root.idle; Layout.fillHeight: true; Layout.fillWidth: true }
 }

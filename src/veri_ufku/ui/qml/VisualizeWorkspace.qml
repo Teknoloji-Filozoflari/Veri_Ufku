@@ -60,15 +60,41 @@ ColumnLayout {
         dataView.saveChartNote(charts.chartResult.dataset_version + ":chart", note)
     }
 
+    // Bölümlü sekme: tema renkleriyle uyumlu, seçili olan dolgu taşır.
+    component SegmentTab: TabButton {
+        id: seg
+        width: implicitWidth
+        implicitHeight: 36
+        leftPadding: 16
+        rightPadding: 16
+        contentItem: Text {
+            text: seg.text
+            color: seg.checked ? Theme.text : Theme.secondary
+            font.pixelSize: Theme.body
+            font.bold: seg.checked
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        background: Rectangle {
+            radius: 8
+            color: seg.checked ? Theme.surface : (seg.hovered ? Theme.hover : "transparent")
+            border.color: seg.activeFocus ? Theme.action : (seg.checked ? Theme.border : "transparent")
+            border.width: seg.activeFocus ? 2 : 1
+        }
+    }
+
     TabBar {
         id: tabs
         objectName: "visualizeTabBar"
-        Layout.fillWidth: true
+        Layout.fillWidth: false
+        padding: 4
+        spacing: 4
         currentIndex: root.currentTab
         onCurrentIndexChanged: root.currentTab = currentIndex
-        TabButton { objectName: "visualizeTab_0"; text: qsTr("Grafik"); width: implicitWidth }
-        TabButton { objectName: "visualizeTab_1"; text: qsTr("Çıktı"); width: implicitWidth }
-        TabButton { objectName: "visualizeTab_2"; text: qsTr("Tablo"); width: implicitWidth }
+        background: Rectangle { radius: 10; color: Theme.raised; border.color: Theme.border }
+        SegmentTab { objectName: "visualizeTab_0"; text: qsTr("Grafik") }
+        SegmentTab { objectName: "visualizeTab_1"; text: qsTr("Çıktı") }
+        SegmentTab { objectName: "visualizeTab_2"; text: qsTr("Tablo") }
     }
 
     StackLayout {
@@ -269,7 +295,19 @@ ColumnLayout {
                     }
                 }
 
-                UiCombo { accessibleLabel: qsTr("Grafikle etkileşim modu"); id: mode; objectName: "chartMode"; model: [qsTr("Sürükle / tıkla: RowId seçimi"), qsTr("Sürükle: yakınlaştır")]; Layout.fillWidth: true }
+                StepEmptyState {
+                    objectName: "chartEmptyState"
+                    visible: charts.imageUrl.length === 0
+                    Layout.fillWidth: true
+                    tone: "warm"
+                    title: qsTr("Grafiğin burada çizilecek")
+                    steps: [
+                        qsTr("Yukarıdan ne görmek istediğini seç: dağılım, grup farkı, ilişki…"),
+                        qsTr("Sağdan sütunları ata; grafik kendiliğinden çizilir."),
+                        qsTr("Bir desen gördüysen Deftere ekle; Analiz adımında sınarsın.")
+                    ]
+                }
+                UiCombo { accessibleLabel: qsTr("Grafikle etkileşim modu"); id: mode; objectName: "chartMode"; visible: charts.imageUrl.length > 0; model: [qsTr("Sürükle: noktaları seç"), qsTr("Sürükle: yakınlaştır")]; Layout.fillWidth: true }
                 Item {
                     id: canvas
                     objectName: "chartCanvas"
@@ -330,6 +368,7 @@ ColumnLayout {
                     Accessible.name: qsTr("Matplotlib grafik; seçim/yakınlaştırma modu ve metinli sonuç tablosu")
                 }
                 Flow {
+                    visible: charts.imageUrl.length > 0
                     Layout.fillWidth: true
                     spacing: Theme.sm
                     UiButton { objectName: "chartZoom"; text: qsTr("Yakınlaştır"); enabled: charts.current && !projects.busy; onClicked: charts.zoomRectangle(.25, .25, .75, .75) }
@@ -337,7 +376,8 @@ ColumnLayout {
                 }
                 UiLabel {
                     objectName: "chartSelection"
-                    text: qsTr("Seçim: ") + (charts.selectionResult.count || 0) + " RowId · " + (charts.selectionResult.scope || qsTr("seçim yok"))
+                    visible: charts.imageUrl.length > 0
+                    text: qsTr("Seçim: ") + (charts.selectionResult.count || 0) + qsTr(" satır · ") + (charts.selectionResult.scope || qsTr("seçim yok"))
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     font.pixelSize: Theme.small

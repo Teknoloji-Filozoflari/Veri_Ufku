@@ -41,7 +41,7 @@ ColumnLayout {
         return status === "done" ? Theme.learningTone : status === "pending" ? Theme.warning : Theme.muted
     }
     function statusLabel(status) {
-        return status === "done" ? qsTr("Tamam") : status === "pending" ? qsTr("Karar bekliyor") : qsTr("Dokunulmamış")
+        return status === "done" ? qsTr("Tamam") : status === "pending" ? qsTr("Karar bekliyor") : qsTr("Henüz bakılmadı")
     }
     function findingLabel(code) {
         return ({

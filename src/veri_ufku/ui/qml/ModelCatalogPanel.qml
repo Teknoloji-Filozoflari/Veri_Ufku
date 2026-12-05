@@ -91,7 +91,7 @@ ColumnLayout {
         return status === "done" ? Theme.learningTone : status === "pending" ? Theme.warning : Theme.muted
     }
     function statusLabel(status) {
-        return status === "done" ? qsTr("Kayıt var") : status === "pending" ? qsTr("Karar bekliyor") : qsTr("Dokunulmamış")
+        return status === "done" ? qsTr("Kayıt var") : status === "pending" ? qsTr("Karar bekliyor") : qsTr("Henüz bakılmadı")
     }
     function statusFor(index) {
         let map = modelPaths.statusMap || ({})

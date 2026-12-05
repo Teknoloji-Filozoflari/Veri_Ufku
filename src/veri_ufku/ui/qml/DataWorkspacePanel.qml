@@ -66,7 +66,7 @@ ColumnLayout {
         return status === "done" ? Theme.learningTone : status === "pending" ? Theme.warning : Theme.muted
     }
     function statusLabel(status) {
-        return status === "done" ? qsTr("Tamam") : status === "pending" ? qsTr("Karar bekliyor") : qsTr("Dokunulmamış")
+        return status === "done" ? qsTr("Tamam") : status === "pending" ? qsTr("Karar bekliyor") : qsTr("Henüz bakılmadı")
     }
     readonly property string healthText: {
         let warnings = (dataView.qualityResult.findings || []).length
@@ -198,7 +198,7 @@ ColumnLayout {
                     }
                     UiLabel {
                         Layout.fillWidth: true
-                        text: modelData.box + " · " + modelData.title
+                        text: modelData.title
                               + (panel.moduleBadge(modelData.index) ? " · " + panel.moduleBadge(modelData.index) : "")
                         elide: Text.ElideRight
                         wrapMode: Text.NoWrap

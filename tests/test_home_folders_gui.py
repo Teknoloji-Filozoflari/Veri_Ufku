@@ -18,7 +18,7 @@ def test_folder_picker_create_search_hidden_navigation_open_recent_names(
     (parent / "Diğer").mkdir()
     (parent / ".gizli").mkdir()
     try:
-        assert window.findChild(QObject, "helpButton").property("visible")
+        assert not window.findChild(QObject, "helpButton").property("visible")
         assert window.findChild(QObject, "projectHelpButton") is None
         assert (
             window.findChild(QObject, "roadmapHeading").property("text")
