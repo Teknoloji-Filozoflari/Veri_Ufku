@@ -26,7 +26,92 @@ ColumnLayout {
         return typeof value === "number" ? Number(value).toPrecision(6) : value === null ? qsTr("sunulmuyor") : String(value)
     }
     function pvalue(value) {
-        return value === 0 ? "0 (Float64 alt sınırı; kesinlik değildir)" : number(value)
+        if (value === 0)
+            return "0 (Float64 alt sınırı; kesinlik değildir)"
+        if (typeof value === "number" && value < 0.0001)
+            return "< 0,0001"
+        return number(value)
+    }
+    function fmt(value, digits) {
+        if (typeof value !== "number" || !isFinite(value))
+            return "—"
+        return Number(value).toLocaleString(Qt.locale("tr_TR"), "f", digits === undefined ? 2 : digits)
+    }
+    function sizeWord(name, value) {
+        let v = Math.abs(value)
+        let n = String(name || "").toLowerCase()
+        let cuts = /cohen|hedges/.test(n) ? [0.2, 0.5, 0.8]
+                 : /omega|epsilon|eta/.test(n) ? [0.01, 0.06, 0.14]
+                 : /cramér|cramer|pearson|spearman|^r\b|rho|korelasyon/.test(n) ? [0.1, 0.3, 0.5]
+                 : null
+        if (!cuts)
+            return ""
+        return v < cuts[0] ? qsTr("çok küçük") : v < cuts[1] ? qsTr("küçük") : v < cuts[2] ? qsTr("orta") : qsTr("büyük")
+    }
+    // Sonucun sade dille özeti: karar cümlesi + etki büyüklüğü + sınır.
+    function plainSummary() {
+        if (!root.hasResult)
+            return ""
+        let r = root.result
+        let p = r.primary.p_value
+        let e = r.primary.effect || ({})
+        let path = (r.spec && r.spec.path) || ""
+        let relation = path === "numeric" || path === "categorical"
+        let pText = typeof p !== "number" ? qsTr("p sunulmuyor") : p < 0.001 ? "p < 0,001" : "p = " + fmt(p, 3)
+        let sig = typeof p === "number" && p < 0.05
+        let lines = []
+        if (sig)
+            lines.push((relation ? qsTr("İki sütun arasında rastlantıyla açıklanması zor bir ilişki var") : qsTr("Gruplar arasında rastlantıyla açıklanması zor bir fark var")) + " (" + pText + ").")
+        else
+            lines.push((relation ? qsTr("Bu veriyle net bir ilişki gösterilemedi") : qsTr("Bu veriyle gruplar arasında net bir fark gösterilemedi")) + " (" + pText + ").")
+        if (typeof e.value === "number") {
+            let labels = r.group_labels || []
+            let name = String(e.name || qsTr("Etki"))
+            if (labels.length === 2)
+                name = name.replace(qsTr("ilk grup"), labels[0]).replace(qsTr("ikinci grup"), labels[1])
+            let c = e.confidence_interval
+            let s = name + " = " + fmt(e.value, 2)
+            if (c)
+                s += qsTr(" (%") + Math.round(c.level * 100) + qsTr(" güven aralığı ") + fmt(c.low, 2) + qsTr(" ile ") + fmt(c.high, 2) + ")"
+            let w = sizeWord(e.name, e.value)
+            if (w)
+                s += qsTr("; etki ") + w
+            lines.push(s + ".")
+        }
+        if (!sig)
+            lines.push(qsTr("Bu, fark ya da ilişki olmadığı anlamına gelmez; yalnızca bu veride yeterli kanıt yok."))
+        if (relation)
+            lines.push(qsTr("İlişki, nedensellik demek değildir."))
+        return lines.join("\n")
+    }
+
+    // Sonucu deftere iğnele: önce projeye kaydedilir, bulgu o kayda bağlanır.
+    property bool pinPending: false
+    property string pinStatus: ""
+    function pinResult() {
+        if (!statistics.current || statistics.busy || projects.busy)
+            return
+        root.pinPending = true
+        root.pinStatus = qsTr("Kaydediliyor…")
+        statistics.save()
+    }
+    function finishPin() {
+        if (!root.pinPending || statistics.busy || projects.busy)
+            return
+        root.pinPending = false
+        if (statistics.errorText) {
+            root.pinStatus = statistics.errorText
+            return
+        }
+        let q = (root.result.spec && root.result.spec.question) || qsTr("Analiz")
+        let ok = findings.add("istatistik", q, root.result.method_label || root.result.method || "", root.plainSummary(), "")
+        root.pinStatus = ok ? qsTr("Deftere iğnelendi; Sonuç raporunda görünür.") : findings.errorText
+    }
+    Timer {
+        interval: 150
+        repeat: true
+        running: root.pinPending
+        onTriggered: root.finishPin()
     }
     function statistic(method) {
         return ({ welch_t: "t", paired_t: "t", mann_whitney: "U", wilcoxon: "W", anova: "F", welch_anova: "F", kruskal: "H", chi2: "Ki-kare", fisher: "Örneklem odds oranı", pearson: "r", spearman: "rho" })[method] || qsTr("İstatistik")
@@ -69,6 +154,9 @@ ColumnLayout {
     }
     // --- Orta alandaki soru kurucu (Araçlar paneli açılmadan) ---
     property bool builderActive: false
+    property bool forceBuilder: false
+    property bool showDetails: false
+    onHasResultChanged: if (hasResult) forceBuilder = false
     property int questionIndex: -1
     readonly property var questions: [
         { path: "independent", method: "welch_t", needsY: false, title: qsTr("İki grup farklı mı?"), hint: qsTr("Bir ölçüm ve iki değerli bir grup. Örnek: ücret, hayatta kalanlara göre."), groupLabel: qsTr("Grup (iki değer)") },
@@ -148,10 +236,60 @@ ColumnLayout {
     }
 
     readonly property bool idle: !root.hasResult && !root.hasPreflight
+    Frame {
+        objectName: "statisticsPlain"
+        visible: root.hasResult
+        Layout.fillWidth: true
+        padding: Theme.md
+        background: Rectangle { color: Theme.violetSurface; border.color: Theme.border; radius: Theme.radius }
+        ColumnLayout {
+            width: parent.width
+            spacing: Theme.sm
+            UiLabel { text: qsTr("Ne buldum?"); font.bold: true; font.pixelSize: Theme.body; Layout.fillWidth: true }
+            UiLabel {
+                objectName: "statisticsPlainText"
+                text: root.plainSummary()
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.sm
+                UiButton {
+                    objectName: "statisticsPin"
+                    text: qsTr("📌 Deftere iğnele")
+                    tone: "violet"
+                    primary: true
+                    enabled: statistics.current && !statistics.busy && !projects.busy && !projects.readOnly && !root.pinPending
+                    onClicked: root.pinResult()
+                }
+                UiButton {
+                    objectName: "statisticsNewQuestion"
+                    text: qsTr("Yeni soru sor")
+                    quiet: true
+                    onClicked: root.forceBuilder = true
+                }
+                UiButton {
+                    objectName: "statisticsDetailsToggle"
+                    text: root.showDetails ? qsTr("Ayrıntıları gizle") : qsTr("Ayrıntılar")
+                    quiet: true
+                    onClicked: root.showDetails = !root.showDetails
+                }
+                UiLabel {
+                    objectName: "statisticsPinStatus"
+                    text: root.pinStatus
+                    color: Theme.secondary
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+            }
+        }
+    }
+
     // --- Soru / öneri ---
     UiLabel {
-        // Adım başlığı soruyu zaten taşıyor; başlık yalnız sonuç varken görünür.
-        visible: !root.idle
+        // Adım başlığı soruyu zaten taşıyor; başlık yalnız önkontrolde görünür.
+        visible: !root.idle && (!root.hasResult || root.showDetails)
         text: qsTr("Soru odaklı istatistik")
         font.pixelSize: Theme.heading
         font.bold: true
@@ -160,7 +298,7 @@ ColumnLayout {
     }
     ColumnLayout {
         objectName: "statisticsAdvice"
-        visible: (statistics.advice.question || "").length > 0 && (!root.idle || (statistics.advice.suggestion || "").length > 0)
+        visible: (statistics.advice.question || "").length > 0 && (!root.idle || (statistics.advice.suggestion || "").length > 0) && (!root.hasResult || root.showDetails)
         Layout.fillWidth: true
         spacing: Theme.sm
         UiLabel { objectName: "statisticsAdviceQuestion"; text: statistics.advice.question || ""; Layout.fillWidth: true; wrapMode: Text.Wrap; font.bold: true }
@@ -185,7 +323,7 @@ ColumnLayout {
     }
     Frame {
         objectName: "statisticsBuilder"
-        visible: dataView.datasets.length > 0 && statistics.columns.length > 0
+        visible: dataView.datasets.length > 0 && statistics.columns.length > 0 && (!root.hasResult || root.forceBuilder)
         Layout.fillWidth: true
         padding: Theme.md
         background: Rectangle { color: Theme.surface; border.color: Theme.border; radius: Theme.radius }
@@ -472,7 +610,8 @@ ColumnLayout {
         }
         UiButton {
             objectName: "findingAddIstatistik"
-            text: qsTr("Deftere ekle")
+            visible: !root.hasResult
+            text: qsTr("Not al")
             quiet: true
             enabled: findings.available
             onClicked: findings.openFor("istatistik")

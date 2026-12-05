@@ -50,6 +50,35 @@ ColumnLayout {
         root.currentTab = 0
     }
 
+    // Grafiği deftere iğnele: önce projeye kaydedilir, sonra bulgu o kayda bağlanır.
+    property bool pinPending: false
+    property string pinStatus: ""
+    function pinChart() {
+        if (!charts.current || charts.busy || projects.busy)
+            return
+        root.pinPending = true
+        root.pinStatus = qsTr("Kaydediliyor…")
+        charts.save()
+    }
+    function finishPin() {
+        if (!root.pinPending || charts.busy || projects.busy)
+            return
+        root.pinPending = false
+        if (charts.errorText) {
+            root.pinStatus = charts.errorText
+            return
+        }
+        let spec = charts.chartResult.spec || ({})
+        let ok = findings.add("gorsellestir", spec.title || qsTr("Grafik"), qsTr("Grafik · ") + (spec.kind || ""), charts.explanation.see || "", "")
+        root.pinStatus = ok ? qsTr("Deftere iğnelendi; Sonuç raporunda görünür.") : findings.errorText
+    }
+    Timer {
+        interval: 150
+        repeat: true
+        running: root.pinPending
+        onTriggered: root.finishPin()
+    }
+
     function saveFinding() {
         if (!charts.explanation.ready || !charts.chartResult.dataset_version)
             return
@@ -355,8 +384,28 @@ ColumnLayout {
                     steps: [
                         qsTr("Yukarıdan ne görmek istediğini seç: dağılım, grup farkı, ilişki…"),
                         qsTr("Hemen üstteki Sütunlar satırından ölçümü seç; grafik kendiliğinden çizilir."),
-                        qsTr("Bir desen gördüysen Deftere ekle; Analiz adımında sınarsın.")
+                        qsTr("Bir desen gördüysen grafiği deftere iğnele; Analiz adımında sınarsın.")
                     ]
+                }
+                RowLayout {
+                    visible: charts.imageUrl.length > 0
+                    Layout.fillWidth: true
+                    spacing: Theme.sm
+                    UiButton {
+                        objectName: "chartPin"
+                        text: qsTr("📌 Deftere iğnele")
+                        tone: "warm"
+                        primary: true
+                        enabled: charts.current && !charts.busy && !projects.busy && !projects.readOnly && !root.pinPending
+                        onClicked: root.pinChart()
+                    }
+                    UiLabel {
+                        objectName: "chartPinStatus"
+                        text: root.pinStatus
+                        color: Theme.secondary
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                    }
                 }
                 UiCombo { accessibleLabel: qsTr("Grafikle etkileşim modu"); id: mode; objectName: "chartMode"; visible: charts.imageUrl.length > 0; model: [qsTr("Sürükle: noktaları seç"), qsTr("Sürükle: yakınlaştır")]; Layout.fillWidth: true }
                 Item {
@@ -480,12 +529,12 @@ ColumnLayout {
                 }
                 UiButton {
                     objectName: "findingAddGorsellestir"
-                    text: qsTr("Deftere ekle")
+                    text: qsTr("📌 Deftere iğnele")
                     tone: "mint"
                     quiet: true
-                    enabled: findings.available
+                    enabled: charts.current && !charts.busy && !projects.busy && !projects.readOnly && !root.pinPending
                     Layout.fillWidth: true
-                    onClicked: findings.openFor("gorsellestir")
+                    onClicked: root.pinChart()
                 }
                 UiButton {
                     objectName: "chartPythonToggleOutput"

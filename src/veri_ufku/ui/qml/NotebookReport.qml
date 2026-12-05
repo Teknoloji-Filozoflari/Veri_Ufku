@@ -184,6 +184,17 @@ ColumnLayout {
                                            entry.modelData.decision ? qsTr("Karar: ") + entry.modelData.decision : ""]
                                           .filter(t => t.length > 0).join("\n")
                                 }
+                                Image {
+                                    objectName: "notebookReportImage"
+                                    visible: !!entry.modelData.image
+                                    source: entry.modelData.image ? "file://" + entry.modelData.image : ""
+                                    fillMode: Image.PreserveAspectFit
+                                    asynchronous: true
+                                    cache: false
+                                    Layout.fillWidth: true
+                                    Layout.maximumWidth: 720
+                                    Layout.preferredHeight: visible ? Math.min(420, width * 0.6) : 0
+                                }
                                 UiLabel {
                                     visible: entry.modelData.stale
                                     text: qsTr("Güncel değil: veri sürümü değişti")

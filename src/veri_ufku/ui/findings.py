@@ -6,6 +6,7 @@ transaction; this controller never writes a file of its own and never changes
 the dataset.
 """
 
+import shutil
 from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
@@ -60,6 +61,8 @@ def notebook_markdown(title, sections):
                 lines.append(f"- {body.replace(chr(10), chr(10) + '  ')}{stale}")
                 continue
             lines.append(f"- **{row['question']}**{stale}")
+            if row.get("image_ref"):
+                lines.append(f"\n  ![{row['question']}]({row['image_ref']})\n")
             lines.append(f"  - Yöntem: {row['method']}")
             if row["result"]:
                 lines.append(f"  - Sonuç: {row['result']}")
@@ -96,11 +99,33 @@ class FindingsController(QObject):
             dataset = None
         return (dataset or {}).get("version_id")
 
+    def _chart_images(self):
+        """result_id → kayıtlı grafik PNG yolu (deftere iğnelenen grafikler için)."""
+        store = getattr(self.projects, "store", None)
+        if store is None:
+            return {}
+        out = {}
+        for record in self.projects.draft.get("results") or []:
+            uri = ((record.get("chart") or {}).get("artifact_uris") or {}).get("png")
+            if not uri:
+                continue
+            try:
+                path = store.path(uri)
+            except (ProjectError, ValueError, TypeError, OSError):
+                continue
+            if path.is_file():
+                out[record["id"]] = str(path)
+        return out
+
     # --- read surface -----------------------------------------------------
     def _rows(self):
         rows = storage.rows(self.projects.draft)
         current = self._current_version()
+        images = self._chart_images()
         for row in rows:
+            row["image"] = images.get(row.get("result_source") or "", "")
+            if row["method"] == NOTE_METHOD:
+                continue
             versions = row["dataset_version_ids"]
             if current and versions and current not in versions:
                 row["stale"] = True
@@ -156,7 +181,20 @@ class FindingsController(QObject):
             path = Path(url.toLocalFile() if url.isLocalFile() else destination)
             if path.suffix.lower() != ".md":
                 path = path.with_suffix(".md")
-            path.write_text(self.notebookMarkdown(), encoding="utf-8")
+            sections = notebook_sections(self._rows())
+            # İğnelenen grafikler raporun yanındaki klasöre kopyalanır.
+            folder = path.with_name(path.stem + "_gorseller")
+            for section in sections:
+                for index, row in enumerate(section["entries"]):
+                    if not row.get("image"):
+                        continue
+                    folder.mkdir(exist_ok=True)
+                    name = f"{section['number']}-{index + 1}.png"
+                    shutil.copyfile(row["image"], folder / name)
+                    row["image_ref"] = f"{folder.name}/{name}"
+            path.write_text(
+                notebook_markdown(self._title(), sections), encoding="utf-8"
+            )
             self._error = ""
             self.changed.emit()
             return True
