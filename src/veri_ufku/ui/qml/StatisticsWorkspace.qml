@@ -410,6 +410,7 @@ ColumnLayout {
             UiTextField {
                 id: unitField
                 objectName: "statisticsBuilderUnit"
+                Accessible.name: qsTr("Ölçümün birimi")
                 visible: !!root.currentQuestion && root.currentQuestion.path !== "categorical"
                 placeholderText: qsTr("Ölçümün birimi (isteğe bağlı): sterlin, yıl, kg…")
                 maximumLength: 200
