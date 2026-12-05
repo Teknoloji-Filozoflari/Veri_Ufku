@@ -15,7 +15,7 @@ defaults:
   run:
     shell: bash
 jobs:
-  windows:
+  tests:
     runs-on: windows-2025
     timeout-minutes: 75
     env:
@@ -43,6 +43,26 @@ jobs:
             tests/test_config.py tests/test_projects.py tests/test_jobs.py \
             tests/test_exports.py tests/test_search_store.py tests/test_privacy.py \
             tests/test_workflow.py tests/test_journey_gui.py
+  package:
+    # Testlerden bağımsız koşar; paket hatası ayrı görünür.
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+      PYTHONUTF8: "1"
+      VU_TEST_HARD_EXIT: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # official v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install fixed uv tool
+        run: python -m pip install uv==0.12.23
+      - name: Resolve fixed Python and install locked runtime dependencies
+        # Geliştirme grubundaki ruff yalnız Linux wheel'i olarak kilitli; Windows'ta gerekmez.
+        run: |
+          uv sync --locked --no-dev --all-extras --no-extra neural
+          uv pip install pytest==9.1.1 pyinstaller==6.22.3
       - name: Build Windows package (PyInstaller, one folder)
         working-directory: packaging/windows
         run: uv run --no-dev --all-extras --no-extra neural --frozen pyinstaller --noconfirm --clean veri_ufku.spec
@@ -63,7 +83,7 @@ jobs:
   publish:
     # Yalnız main: herkesin Releases sayfasından indirebileceği güncel önizleme.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: windows
+    needs: [tests, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
