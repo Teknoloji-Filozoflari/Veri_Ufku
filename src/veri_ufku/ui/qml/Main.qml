@@ -1871,6 +1871,8 @@ ApplicationWindow {
             clip: true
             contentWidth: availableWidth
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            // Popup kısayolu her platformda ulaşmayabilir (Windows); odaktaki okuyucu da kapatır.
+            Keys.onEscapePressed: (event) => { event.accepted = true; window.closeInformation() }
             ArticleView { width: readerScroll.availableWidth; library: learning; readingMode: true }
         }
         onOpened: { readerScroll.contentItem.contentY = 0; readerScroll.forceActiveFocus() }
