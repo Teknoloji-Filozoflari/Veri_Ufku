@@ -256,3 +256,59 @@ def test_app_opens_on_projects_and_names_project_after_folder(tmp_path, monkeypa
         assert "AKTAR" in item("roadmapJourney_0").property("text")
     finally:
         teardown(app, window)
+
+
+def test_model_quick_start_explains_and_resolves_cleaning_leakage(
+    tmp_path, monkeypatch
+):
+    app, window, engine = passengers(tmp_path, monkeypatch)
+    data, ops = engine._dataset_resources, engine._operations_resources
+    prep, projects = engine._preparation_resources, engine._projects_resources
+    item = finder(window)
+    try:
+        # Temizle'de yaşı medyanla doldur: tüm veriden öğrenilen bir işlem.
+        cols = {c["name"]: c["id"] for c in data.datasetColumns}
+        params = dict(method="median", missing="null", value="", tie_policy="reject")
+        ops.previewCleaning(
+            "fill", json.dumps([cols["yas"]]), json.dumps(params), "copy"
+        )
+        spin(app, lambda: not ops.busy and ops.canApply, 60000)
+        ops.apply()
+        spin(app, lambda: not ops.busy and not projects.busy, 60000)
+
+        item("moduleModel").clicked.emit()
+        spin(app, lambda: window.property("modelStageOpen"))
+        spin(app, lambda: item("modelQuickTarget") is not None)
+        assert item("modelQuickStart").property("visible")
+        names = [c["name"] for c in prep.columns]
+        target = item("modelQuickTarget")
+        target.setProperty("currentIndex", names.index("hayatta"))
+        # Kimlik sütunu özellik olarak seçilemez.
+        assert not item("modelQuickFeature_yolcu_id").property("enabled")
+        item("modelQuickPlan").clicked.emit()
+        spin(app, lambda: prep.busy or prep.report.get("spec"), 10000)
+        spin(app, lambda: not prep.busy, 60000)
+        assert any(b.startswith("history_learned") for b in prep.report["blockers"])
+        relocate = item("modelQuickRelocate")
+        assert relocate.property("visible")
+        relocate.clicked.emit()
+        spin(
+            app,
+            lambda: (
+                not prep.busy
+                and (
+                    prep.errorText
+                    or (prep.report.get("spec") or {}).get("history_action")
+                    == "relocate"
+                )
+            ),
+            60000,
+        )
+        assert not prep.errorText, prep.errorText
+        assert prep.report["blockers"] == []
+        assert item("modelQuickNext").property("visible")
+        item("modelQuickNext").clicked.emit()
+        app.processEvents()
+        assert evaluate(item("modelWorkspace"), "selectedBlock") == 4
+    finally:
+        teardown(app, window)

@@ -13,10 +13,17 @@ ColumnLayout {
     signal helpRequested(var origin, string context)
     signal sectionRequested(int section)
 
+    property int localBlock: 1
     readonly property int selectedBlock: {
         if (root.catalogControls && root.catalogControls.selectedBlock !== undefined)
             return root.catalogControls.selectedBlock
-        return 1
+        return root.localBlock
+    }
+    function selectBlock(index) {
+        if (root.catalogControls && root.catalogControls.selectedBlock !== undefined)
+            root.catalogControls.selectedBlock = index
+        else
+            root.localBlock = index
     }
     readonly property var entry: {
         let list = (root.catalogControls && root.catalogControls.schemaEntries) || []
@@ -51,6 +58,14 @@ ColumnLayout {
         wrapMode: Text.WordWrap
     }
 
+    ModelQuickStart {
+        visible: root.selectedBlock === 1
+        Layout.fillWidth: true
+        protocolSurface: protocolSurface
+        onSectionRequested: function(section) { root.sectionRequested(section) }
+        onBlockRequested: function(index) { root.selectBlock(index) }
+    }
+
     Rectangle {
         objectName: "modelLayerStrip"
         Layout.fillWidth: true
@@ -65,19 +80,19 @@ ColumnLayout {
             spacing: Theme.md
             UiLabel {
                 objectName: "modelTrainN"
-                text: qsTr("Eğitim: n=") + (root.lastRun.estimated_cost ? root.lastRun.estimated_cost.train_n : qsTr("atanmadı"))
+                text: root.lastRun.estimated_cost ? qsTr("Eğitim verisi: ") + root.lastRun.estimated_cost.train_n + qsTr(" satır") : qsTr("Eğitim verisi: henüz ayrılmadı")
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
             }
             UiLabel {
                 objectName: "modelTestN"
-                text: qsTr("Test: n=") + (root.lastRun.estimated_cost ? root.lastRun.estimated_cost.test_n : qsTr("held-out bu ekranda yok"))
+                text: root.lastRun.estimated_cost ? qsTr("Test verisi: ") + root.lastRun.estimated_cost.test_n + qsTr(" satır (sona saklanır)") : qsTr("Test verisi: henüz ayrılmadı")
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
             }
             UiLabel {
                 objectName: "modelLeakageBadge"
-                text: qsTr("Sızıntı: ") + root.leakageText()
+                text: (modelPaths.leakageText || "").length > 0 ? qsTr("Bilgi sızıntısı uyarısı: ") + root.leakageText() : qsTr("Bilgi sızıntısı uyarısı yok")
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: (modelPaths.leakageText || "").length > 0 ? Theme.warning : Theme.text
