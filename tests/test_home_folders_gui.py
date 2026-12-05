@@ -90,7 +90,9 @@ def test_folder_picker_create_search_hidden_navigation_open_recent_names(
         # Proje merkezi: son projeler kart olarak yan yana; açık proje ayrı kartta.
         window.setProperty("selectedSection", 0)
         app.processEvents()
-        assert visual_item(window.contentItem(), "projectHubCurrent").property("visible")
+        assert visual_item(window.contentItem(), "projectHubCurrent").property(
+            "visible"
+        )
         recent = [
             visual_item(window.contentItem(), f"projectHubRecent_{i}")
             for i in range(len(projects.recentProjects) - 1)
