@@ -156,3 +156,75 @@ def test_explore_and_analysis_choices_live_in_the_center(tmp_path, monkeypatch):
         assert "farklı mı" in stats.result["spec"]["question"]
     finally:
         teardown(app, window)
+
+
+def test_pin_chart_and_result_to_the_notebook_report(tmp_path, monkeypatch):
+    app, window, engine = passengers(tmp_path, monkeypatch)
+    charts, stats = engine._charts_resources, engine._statistics_resources
+    findings, ops = engine._findings_resources, engine._operations_resources
+    data, projects = engine._dataset_resources, engine._projects_resources
+    item = finder(window)
+    try:
+        assert findings.addNote("veri", "Soru: Hayatta kalmayı ne etkiledi?")
+        item("moduleGrafik").clicked.emit()
+        spin(app, lambda: window.property("gorsellestirOpen"))
+        workspace = item("visualizeWorkspace")
+        spin(app, lambda: evaluate(workspace, "!!chartControls"))
+        evaluate(workspace, "applyPurpose(purposeCards[0])")
+        names = [c["name"] for c in charts.columns]
+        slot = item("visualizeSlotX")
+        slot.setProperty("currentIndex", names.index("yas"))
+        slot.activated.emit(names.index("yas"))
+        spin(app, lambda: charts.busy or charts.current, 10000)
+        spin(app, lambda: not charts.busy and charts.current, 60000)
+        item("chartPin").clicked.emit()
+        spin(app, lambda: findings.count == 2, 60000)
+        pinned = next(r for r in findings.findings if r["stage"] == "gorsellestir")
+        assert pinned["image"]
+
+        item("moduleIstatistik").clicked.emit()
+        spin(app, lambda: window.property("istatistikOpen"))
+        item("statisticsQuestionCard_0").clicked.emit()
+        columns = [c["name"] for c in stats.columns]
+        item("statisticsBuilderX").setProperty("currentIndex", columns.index("ucret"))
+        item("statisticsBuilderGroup").setProperty(
+            "currentIndex", columns.index("hayatta")
+        )
+        item("statisticsBuilderIndependent").setProperty("checked", True)
+        item("statisticsBuilderPreflight").clicked.emit()
+        spin(app, lambda: not stats.busy and stats.preflightCurrent, 60000)
+        box = item("statisticsAssumptions")
+        box.setProperty("checked", True)
+        box.clicked.emit()
+        spin(app, lambda: not stats.busy and bool(stats.result), 60000)
+        plain = item("statisticsPlainText").property("text")
+        assert "p" in plain and ("fark" in plain)
+        assert "e-" not in plain
+        item("statisticsPin").clicked.emit()
+        spin(app, lambda: findings.count == 3, 60000)
+        result = next(r for r in findings.findings if r["stage"] == "istatistik")
+        assert result["result_status"] == "recorded"
+        assert result["interpretation"] == plain
+
+        # Temizlik yeni sürüm üretir: bulgular eskir, serbest not eskimez.
+        cols = {c["name"]: c["id"] for c in data.datasetColumns}
+        params = dict(method="median", missing="null", value="", tie_policy="reject")
+        ops.previewCleaning(
+            "fill", json.dumps([cols["yas"]]), json.dumps(params), "copy"
+        )
+        spin(app, lambda: not ops.busy and ops.canApply, 60000)
+        ops.apply()
+        spin(app, lambda: not ops.busy and not projects.busy, 60000)
+        note = next(r for r in findings.findings if r["stage"] == "veri")
+        assert not note["stale"]
+
+        item("moduleRapor").clicked.emit()
+        spin(app, lambda: window.property("raporlaOpen"))
+        spin(app, lambda: item("notebookReportSection_gorsellestir") is not None)
+        target = tmp_path / "rapor"
+        assert findings.exportNotebook(str(target))
+        text = (tmp_path / "rapor.md").read_text(encoding="utf-8")
+        assert "](rapor_gorseller/" in text
+        assert any((tmp_path / "rapor_gorseller").iterdir())
+    finally:
+        teardown(app, window)

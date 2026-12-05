@@ -35,6 +35,7 @@ MAX_FINDINGS = 500
 MAX_TEXT = 2000
 MAX_SHORT = 500
 NOT_RECORDED = "Bağlı kayıt yok; sonuç uydurulmaz."
+NOTE_METHOD = "Not"
 
 
 def _text(value, maximum, required=False, label="Metin"):
@@ -195,6 +196,8 @@ def _record_summary(state, stage, version=None):
             if isinstance(p, (int, float)):
                 text += f" · p={p:.4g}"
             effect = primary.get("effect")
+            if isinstance(effect, dict):
+                effect = effect.get("value")
             if isinstance(effect, (int, float)):
                 text += f" · etki={effect:.4g}"
             return dict(
@@ -399,7 +402,11 @@ def rows(state):
     """Findings with their computed freshness, newest first."""
     out = []
     for finding in state.get("findings") or []:
-        is_stale, reason = stale(state, finding)
+        # Serbest notlar (Defterim) bir hesaba bağlı değildir; veri sürümüyle eskimez.
+        if finding["method"] == NOTE_METHOD:
+            is_stale, reason = False, ""
+        else:
+            is_stale, reason = stale(state, finding)
         out.append(
             dict(
                 id=finding["id"],
@@ -409,6 +416,7 @@ def rows(state):
                 method=finding["method"],
                 result=finding["result"],
                 result_status=finding["result_status"],
+                result_source=finding.get("result_source"),
                 interpretation=finding["interpretation"],
                 decision=finding["decision"],
                 dataset_version_ids=list(finding["dataset_version_ids"]),

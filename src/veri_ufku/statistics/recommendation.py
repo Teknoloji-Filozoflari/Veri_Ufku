@@ -46,7 +46,8 @@ def build(result):
         return _empty("Bu önkontrol şablona uymadı. Öneri uydurulmaz.")
     question = _clip(spec.get("question")) or "Soru metni yok"
     body["ready"] = True
-    body["question"] = f"Soru: {question}. Kullanılan kayıt {used}."
+    end = "" if question.endswith(("?", ".", "!")) else "."
+    body["question"] = f"Soru: {question}{end} Kullanılan kayıt {used}."
     body["selection"] = _selection(spec, used)
     body["selection_record"] = _selection_record(spec, result, used)
     body["dependence"] = _dependence(spec)
