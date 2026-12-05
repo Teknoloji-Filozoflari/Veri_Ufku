@@ -30,7 +30,8 @@ ApplicationWindow {
     palette.mid: Theme.controlBorder
     palette.dark: Theme.secondary
     palette.placeholderText: Theme.secondary
-    property int selectedSection: 1
+    // Açılış ekranı Projelerim; proje açılınca yolculuk Aktar'dan başlar.
+    property int selectedSection: 0
     property int prepareTool: 0
     property int chartTool: 0
     property int examineTool: 0

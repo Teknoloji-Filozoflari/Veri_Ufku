@@ -228,3 +228,31 @@ def test_pin_chart_and_result_to_the_notebook_report(tmp_path, monkeypatch):
         assert any((tmp_path / "rapor_gorseller").iterdir())
     finally:
         teardown(app, window)
+
+
+def test_app_opens_on_projects_and_names_project_after_folder(tmp_path, monkeypatch):
+    from test_import_gui import release_gui_heap
+
+    from veri_ufku.app import create_application
+
+    release_gui_heap()
+    for key in ("CONFIG", "STATE", "CACHE"):
+        monkeypatch.setenv("XDG_" + key + "_HOME", str(tmp_path / key.lower()))
+    app, window, _ = create_application()
+    engine = app._veri_ufku_resources[0]
+    projects = engine._projects_resources
+    item = finder(window)
+    try:
+        assert window.property("hubOpen")
+        assert item("projectHub").property("visible")
+        assert projects.create(str(tmp_path / "Titanik"))
+        spin(app, lambda: projects.opened)
+        assert projects.name == "Titanik"
+        # Proje açılınca yolculuk Aktar'dan başlar.
+        spin(app, lambda: window.property("selectedSection") == 1)
+        # Öğren haritası her aşamanın hangi adıma denk geldiğini söyler.
+        window.setProperty("selectedSection", 7)
+        spin(app, lambda: item("roadmapJourney_0") is not None)
+        assert "AKTAR" in item("roadmapJourney_0").property("text")
+    finally:
+        teardown(app, window)
