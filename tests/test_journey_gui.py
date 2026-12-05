@@ -39,8 +39,18 @@ def test_beginner_journey_project_last_shared_learning_and_modes(tmp_path, monke
         spin(app, lambda: window.property("readingOpen"))
         assert window.property("selectedSection") == 7
         assert engine._learning_resources.article["id"] == "data"
+        focus = (
+            window.isActive(),
+            app.focusWindow() is window,
+            window.activeFocusItem(),
+        )
         QTest.keyClick(window, Qt.Key_Escape)
-        spin(app, lambda: not window.property("readingOpen"))
+        try:
+            spin(app, lambda: not window.property("readingOpen"), 5000)
+        except AssertionError as error:
+            raise AssertionError(
+                f"Escape did not close reader; focus={focus}"
+            ) from error
         learn = item("learningRoadmap")
         assert learn.property("visible")
         assert evaluate(road, "stageModel.map(s => s.id).join(',')") == evaluate(
