@@ -98,6 +98,9 @@ def test_roundtrip_save_as_sources_and_autosave(tmp_path):
     reopened.close()
 
 
+# Windows has no SIGKILL; os.kill there is TerminateProcess(exit code = signal).
+KILLED = -signal.SIGKILL if hasattr(signal, "SIGKILL") else signal.SIGTERM
+
 CHILD_SAVE = """
 import os, signal, sys
 from pathlib import Path
@@ -110,7 +113,7 @@ uri = p.stage_parquet(pl.DataFrame({'value': [9, 8, 7]}))
 p.state['datasets'].append(dict(dataset_id='dataset:00000000-0000-4000-8000-000000000002', version_id='dv:00000000-0000-4000-8000-000000000002', source_id=source['id'], snapshot_uri=uri))
 def checkpoint(point):
     if point == sys.argv[2]:
-        os.kill(os.getpid(), signal.SIGKILL)
+        os.kill(os.getpid(), getattr(signal, 'SIGKILL', signal.SIGTERM))
 p.save(checkpoint=checkpoint)
 """
 
@@ -139,7 +142,7 @@ def test_sigkill_at_every_publication_boundary(tmp_path, point, artifact_kind):
         capture_output=True,
         timeout=20,
     )
-    assert result.returncode == -signal.SIGKILL, result.stderr
+    assert result.returncode == KILLED, result.stderr
     recovered = ProjectStore.open(tmp_path / "project", recover_lock=True)
     try:
         expected = "new" if point in {"pointer_replaced", "root_synced"} else "old"
@@ -482,7 +485,7 @@ import polars as pl
 from veri_ufku.storage.project_store import ProjectStore
 p = ProjectStore.open(sys.argv[1])
 def kill(point):
-    os.kill(os.getpid(), signal.SIGKILL)
+    os.kill(os.getpid(), getattr(signal, 'SIGKILL', signal.SIGTERM))
 if sys.argv[2] == 'source':
     p.stage_source(Path(sys.argv[1]).parent / 'source.csv', True, checkpoint=kill)
 else:
@@ -493,7 +496,7 @@ else:
         capture_output=True,
         timeout=20,
     )
-    assert result.returncode == -signal.SIGKILL, result.stderr
+    assert result.returncode == KILLED, result.stderr
     recovered = ProjectStore.open(tmp_path / "project", recover_lock=True)
     assert recovered.state["name"] == "old"
     assert (recovered.root / "ACTIVE").read_bytes() == active

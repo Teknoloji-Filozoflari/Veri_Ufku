@@ -2,6 +2,7 @@
 
 import gc
 import hashlib
+import os
 import time
 from ctypes import CDLL
 
@@ -44,6 +45,8 @@ def visible_item(item, name):
 def release_gui_heap():
     gc.collect()
     pa.default_memory_pool().release_unused()
+    if os.name == "nt":
+        return
     trim = getattr(CDLL(None), "malloc_trim", None)
     if trim is not None:
         trim(0)

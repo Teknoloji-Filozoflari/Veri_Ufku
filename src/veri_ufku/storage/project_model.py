@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import re
 import uuid
 from pathlib import PurePosixPath
@@ -152,7 +153,7 @@ def validate_state(state):
         seen.add(source["id"])
         if (
             not isinstance(source["path"], str)
-            or not source["path"].startswith("/")
+            or not os.path.isabs(source["path"])
             or len(source["path"]) > 4096
             or "\x00" in source["path"]
         ):

@@ -32,20 +32,20 @@ jobs:
       - name: Resolve fixed Python and install locked runtime dependencies
         # Geliştirme grubundaki ruff yalnız Linux wheel'i olarak kilitli; Windows'ta gerekmez.
         run: |
-          uv sync --locked --no-dev
+          uv sync --locked --no-dev --all-extras --no-extra neural
           uv pip install pytest==9.1.1 pyinstaller==6.22.3
       - name: Installed entry point Qt and process smoke
-        run: uv run --no-dev --frozen veri-ufku --smoke-test
+        run: uv run --no-dev --all-extras --no-extra neural --frozen veri-ufku --smoke-test
       - name: Windows core tests (storage, jobs, export, journey)
         timeout-minutes: 40
         run: |
-          uv run --no-dev --frozen python -m pytest -q -p no:cacheprovider --durations=10 \
+          uv run --no-dev --all-extras --no-extra neural --frozen python -m pytest -q -p no:cacheprovider --durations=10 \
             tests/test_config.py tests/test_projects.py tests/test_jobs.py \
             tests/test_exports.py tests/test_search_store.py tests/test_privacy.py \
             tests/test_workflow.py tests/test_journey_gui.py
       - name: Build Windows package (PyInstaller, one folder)
         working-directory: packaging/windows
-        run: uv run --no-dev --frozen pyinstaller --noconfirm --clean veri_ufku.spec
+        run: uv run --no-dev --all-extras --no-extra neural --frozen pyinstaller --noconfirm --clean veri_ufku.spec
       - name: Frozen executable smoke
         run: |
           ./packaging/windows/dist/Veri_Ufku/Veri_Ufku.exe --smoke-test

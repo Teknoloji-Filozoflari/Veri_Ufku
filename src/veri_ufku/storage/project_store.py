@@ -1469,6 +1469,11 @@ class ProjectStore:
             candidate.save()
             # Verify the completed copy before making its directory visible.
             candidate._load("ACTIVE")
+            if compat.WINDOWS:
+                # Windows cannot rename a directory holding an open lock file.
+                candidate.close()
+                publish_directory(parent, temporary_name, target.name)
+                return ProjectStore.open(parent / target.name)
             publish_directory(parent, temporary_name, target.name)
             candidate.root = parent / target.name
             return candidate

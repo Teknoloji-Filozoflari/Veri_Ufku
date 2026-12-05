@@ -299,11 +299,24 @@ def user_dirs():
     if WINDOWS:
         roaming = Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming")
         local = Path(os.environ.get("LOCALAPPDATA") or home / "AppData" / "Local")
-        return (
+        defaults = (
             roaming / "veri_ufku",
             local / "veri_ufku" / "state",
             local / "veri_ufku" / "cache",
             local / "veri_ufku" / "data",
+        )
+        # An explicit XDG_*_HOME still wins (isolated tests, portable setups).
+        return tuple(
+            Path(os.environ[name]) / "veri_ufku" if os.environ.get(name) else default
+            for name, default in zip(
+                (
+                    "XDG_CONFIG_HOME",
+                    "XDG_STATE_HOME",
+                    "XDG_CACHE_HOME",
+                    "XDG_DATA_HOME",
+                ),
+                defaults,
+            )
         )
     return (
         Path(os.environ.get("XDG_CONFIG_HOME", home / ".config")) / "veri_ufku",

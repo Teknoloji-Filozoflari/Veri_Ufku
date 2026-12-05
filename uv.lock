@@ -1675,6 +1675,7 @@ dependencies = [
     { name = "scikit-learn" },
     { name = "scipy" },
     { name = "skops" },
+    { name = "tzdata", marker = "sys_platform == 'win32'" },
 ]
 
 [package.optional-dependencies]
@@ -1770,6 +1771,7 @@ requires-dist = [
     { name = "scipy", specifier = "==1.18.0" },
     { name = "shapely", marker = "extra == 'geospatial'", specifier = "==2.2.0" },
     { name = "skops", specifier = "==0.16.0" },
+    { name = "tzdata", marker = "sys_platform == 'win32'", specifier = "==2026.5" },
     { name = "soundfile", marker = "extra == 'audio'", specifier = "==0.13.1" },
     { name = "statsmodels", marker = "extra == 'statistics-advanced'", specifier = "==0.15.0" },
     { name = "torch", marker = "extra == 'neural'", specifier = "==2.13.0+cpu", index = "https://download.pytorch.org/whl/cpu" },
