@@ -1,12 +1,13 @@
 <div align="center">
   <img src="src/veri_ufku/assets/branding/icon-128.png" alt="Veri_Ufku logosu" width="112" height="112">
   <h1>Veri_Ufku</h1>
-  <p><strong>Linux’ta yerel veri bilimi.</strong><br>
+  <p><strong>Linux’ta ve Windows’ta yerel veri bilimi.</strong><br>
   Veriyi tanı → incele → görselleştir → hazırla → ölç → modelle → raporla.</p>
   <p>
     <a href="#yedi-adımlık-veri-yolculuğu">Adımlar</a> ·
     <a href="#neden-veri_ufku">Neden</a> ·
     <a href="#kurulum">Kurulum</a> ·
+    <a href="#windows">Windows</a> ·
     <a href="#ilk-oturum">İlk oturum</a> ·
     <a href="docs/PRO_CAPABILITY_MATRIX.md">Yetenek matrisi</a> ·
     <a href="docs/INSTALL_EN.md">English install</a>
@@ -149,6 +150,39 @@ Diğerleri: `formats`, `audio`, `graphs`, `statistics-advanced`, `bayes`, `neura
 `connectors`, `privacy`, `audio-speech`. Flatpak altyapısı vardır; imzalı binary
 release iddiası yoktur.
 
+## Windows
+
+WSL gerekmez; Windows 10/11 (64 bit) üzerinde doğal olarak çalışır.
+
+**En kolay yol — hazır paket:**
+
+1. [Releases → Windows önizleme](https://github.com/Teknoloji-Filozoflari/Veri_Ufku/releases/tag/windows-onizleme)
+   sayfasından `Veri_Ufku-windows-x64.zip` dosyasını indirin.
+2. Zip'e sağ tıklayıp **Tümünü ayıkla** deyin (zip'in içinden çalıştırmayın).
+3. `Veri_Ufku` klasöründeki **`Veri_Ufku.exe`** dosyasını çift tıklayın.
+   İmzasız olduğu için SmartScreen uyarı verirse **Ek bilgi → Yine de çalıştır**.
+
+**Kaynaktan çalıştırma (PowerShell):**
+
+```powershell
+# uv yoksa bir kez kurun
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+
+git clone https://github.com/Teknoloji-Filozoflari/Veri_Ufku.git
+cd Veri_Ufku
+uv sync --locked --no-dev
+uv run --no-dev veri-ufku
+```
+
+`--no-dev` önemlidir: geliştirme grubu Linux'a özel bir ruff wheel'i içerir.
+Ayarlar `%APPDATA%\veri_ufku`, önbellek ve indirilenler `%LOCALAPPDATA%\veri_ufku`
+altında tutulur. Projeleri yerel bir NTFS sürücüsüne kaydedin; ağ sürücülerinde yazma doğrulanmaz,
+OneDrive gibi eşitlenen klasörler de önerilmez.
+
+Windows'ta farklı olanlar: işlem bellek sınırı Linux'taki `RLIMIT_AS` yerine
+gözetmenin bellek ölçümüyle uygulanır; Flatpak/masaüstü kısayolu kurulumu
+(`--install-desktop`) yalnız Linux içindir.
+
 ## İlk oturum
 
 1. Uygulamayı aç; **Projelerim**'de **Yeni proje**.
@@ -178,7 +212,7 @@ src/veri_ufku/   Uygulama, QML, analitik
 tests/           Birim + gerçek Qt iş akışları
 scripts/         Kapı, ölçüm, paket
 docs/            Mimari, matrisi, kanıt
-packaging/       Linux paket tanımları
+packaging/       Linux (Flatpak) ve Windows (PyInstaller) paket tanımları
 examples/        Örnek eklenti / kullanım
 ```
 

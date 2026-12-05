@@ -2,7 +2,7 @@
 
 import argparse
 import json
-import resource
+import multiprocessing
 import signal
 import sys
 import time
@@ -617,6 +617,11 @@ def main(argv=None):
         help="Measure the first rendered frame and exit",
     )
     args = parser.parse_args(argv)
+    from veri_ufku.compat import ensure_utf8_mode, peak_rss_bytes
+
+    relaunched = ensure_utf8_mode(argv)
+    if relaunched is not None:
+        return relaunched
     if args.install_desktop:
         from veri_ufku.desktop import install
 
@@ -642,8 +647,7 @@ def main(argv=None):
                 + json.dumps(
                     {
                         "ms": (time.monotonic() - started) * 1000,
-                        "rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-                        * 1024,
+                        "rss_bytes": peak_rss_bytes(),
                     }
                 ),
                 flush=True,
@@ -685,4 +689,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    multiprocessing.freeze_support()
     sys.exit(main())

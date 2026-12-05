@@ -3,7 +3,6 @@
 import copy
 import ctypes
 import errno
-import fcntl
 import os
 import platform
 import shutil
@@ -14,6 +13,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 
+from veri_ufku import compat
 from veri_ufku.domain.contracts import Provenance
 from veri_ufku.storage.project_model import (
     MAX_ARTIFACT,
@@ -50,11 +50,7 @@ CRASH_POINTS = (
 
 
 def sync_dir(path):
-    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+    compat.sync_dir(path)
 
 
 def file_hash(path):
@@ -101,6 +97,8 @@ def source_fingerprint(path):
 
 def filesystem(path):
     """Longest matching mount, including sandbox bind mounts. Unknown is not supported."""
+    if compat.WINDOWS:
+        return compat.windows_filesystem(path)
     resolved = str(Path(path).resolve())
     matches = []
     for line in Path("/proc/self/mountinfo").read_text().splitlines():
@@ -113,6 +111,12 @@ def filesystem(path):
 
 def require_local(path):
     fs = filesystem(path)
+    if compat.WINDOWS:
+        if fs not in {"ntfs", "refs"}:
+            raise ProjectError(
+                f"Bu dosya sisteminde yazma doğrulanmadı ({fs}). Yerel bir NTFS sürücüsünde klasör seçin."
+            )
+        return fs
     if fs not in {"ext4", "btrfs", "tmpfs"}:
         raise ProjectError(
             f"Bu dosya sisteminde yazma doğrulanmadı ({fs}). Yerel Btrfs/ext4 dizini seçin."
@@ -159,6 +163,15 @@ class CheckedWriter:
 
 def publish_directory(parent, temporary, destination):
     """Linux renameat2 NOREPLACE: an intervening target is never overwritten."""
+    if compat.WINDOWS:
+        # MoveFileEx without REPLACE_EXISTING fails on an existing target.
+        try:
+            os.rename(Path(parent) / temporary, Path(parent) / destination)
+        except FileExistsError:
+            raise ProjectError(
+                "Farklı kaydet hedefi bu sırada oluşturulmuş; mevcut hedef korunuyor."
+            ) from None
+        return
     fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         libc = ctypes.CDLL(None, use_errno=True)
@@ -186,8 +199,13 @@ def publish_directory(parent, temporary, destination):
 class ProjectStore:
     def __init__(self, root):
         self.root = Path(root).resolve(strict=True)
-        self.root_fd = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY)
-        self.base = Path(f"/proc/self/fd/{self.root_fd}")
+        if compat.WINDOWS:
+            # No directory fds: paths are revalidated against recorded identities.
+            self.root_fd = None
+            self.base = self.root
+        else:
+            self.root_fd = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY)
+            self.base = Path(f"/proc/self/fd/{self.root_fd}")
         self.identity = (self.root.stat().st_dev, self.root.stat().st_ino)
         self.directory_fds = {}
         self.lock_fd = None
@@ -207,10 +225,13 @@ class ProjectStore:
         if (
             not parts
             or Path(uri).is_absolute()
+            or Path(uri).drive
             or "\\" in uri
             or any(p in {"..", "."} for p in parts)
         ):
             raise ProjectError("Proje yolu geçersiz.")
+        if compat.WINDOWS:
+            return self._windows_path(parts)
         parent_fd = self.root_fd
         key_parts = []
         for part in parts[:-1]:
@@ -242,6 +263,32 @@ class ProjectStore:
             raise ProjectError("Proje içindeki sembolik bağlantılar desteklenmiyor.")
         return result
 
+    def _windows_path(self, parts):
+        """Path walk that refuses links/junctions and replaced directories."""
+        current = self.root
+        key_parts = []
+        for part in parts[:-1]:
+            key_parts.append(part)
+            key = "/".join(key_parts)
+            current = current / part
+            try:
+                stat = os.stat(current, follow_symlinks=False)
+            except OSError as error:
+                raise ProjectError(
+                    "Proje alt dizini eksik veya sembolik bağlantı; işlem durduruldu."
+                ) from error
+            if current.is_symlink() or current.is_junction() or not current.is_dir():
+                raise ProjectError(
+                    "Proje alt dizini eksik veya sembolik bağlantı; işlem durduruldu."
+                )
+            identity = (stat.st_dev, stat.st_ino)
+            if self.directory_fds.setdefault(key, identity) != identity:
+                raise ProjectError("Proje alt dizini değişti; işlem durduruldu.")
+        result = current / parts[-1]
+        if result.is_symlink() or result.is_junction():
+            raise ProjectError("Proje içindeki sembolik bağlantılar desteklenmiyor.")
+        return result
+
     def _guard(self):
         if self.closed or self.lock_fd is None or self.read_only:
             raise ProjectError(
@@ -258,10 +305,12 @@ class ProjectStore:
     def _acquire(self, recover_lock=False):
         require_local(self.root)
         fd = os.open(
-            self.path(".writer.lock"), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600
+            self.path(".writer.lock"),
+            os.O_RDWR | os.O_CREAT | compat.O_NOFOLLOW | compat.O_BINARY,
+            0o600,
         )
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            compat.lock_exclusive(fd)
         except BlockingIOError:
             os.close(fd)
             self.notice = "Başka bir uygulama bu projeyi yazıyor. Salt okunur açıldı."
@@ -269,7 +318,7 @@ class ProjectStore:
         marker = os.read(fd, 4096)
         self.stale_lock = bool(marker)
         if marker and not recover_lock:
-            fcntl.flock(fd, fcntl.LOCK_UN)
+            compat.unlock(fd)
             os.close(fd)
             self.notice = "Önceki yazıcı temiz kapanmamış. Salt okunur açıldı; kilidi kontrollü kurtarabilirsiniz."
             return
@@ -282,9 +331,7 @@ class ProjectStore:
             encode(
                 {
                     "pid": os.getpid(),
-                    "boot_id": Path("/proc/sys/kernel/random/boot_id")
-                    .read_text()
-                    .strip(),
+                    "boot_id": compat.boot_identity(),
                 }
             ),
         )
@@ -1245,7 +1292,11 @@ class ProjectStore:
                 if file_hash(final) != {k: info[k] for k in ("sha256", "size")}:
                     raise ProjectError("Artifact hedef çakışması.")
             else:
-                os.link(path, final, follow_symlinks=False)
+                if compat.WINDOWS:
+                    # CreateHardLink never follows; follow_symlinks is POSIX-only.
+                    os.link(path, final)
+                else:
+                    os.link(path, final, follow_symlinks=False)
             checkpoint("artifact_promoted")
             sync_dir(final.parent)
             checkpoint("artifact_directory_synced")
@@ -1431,9 +1482,10 @@ class ProjectStore:
         if self.lock_fd is not None:
             os.ftruncate(self.lock_fd, 0)
             os.fsync(self.lock_fd)
-            fcntl.flock(self.lock_fd, fcntl.LOCK_UN)
+            compat.unlock(self.lock_fd)
             os.close(self.lock_fd)
-        for fd in self.directory_fds.values():
-            os.close(fd)
-        os.close(self.root_fd)
+        if not compat.WINDOWS:
+            for fd in self.directory_fds.values():
+                os.close(fd)
+            os.close(self.root_fd)
         self.closed = True

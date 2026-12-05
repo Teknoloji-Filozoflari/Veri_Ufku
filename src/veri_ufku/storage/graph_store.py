@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+from veri_ufku.compat import O_BINARY, O_NOFOLLOW
 from veri_ufku.modeling.graphs import validate
 from veri_ufku.storage.project_model import ProjectError
 
@@ -133,6 +134,8 @@ def export_graph(data, destination, fmt):
         raw = ET.tostring(root, encoding="utf-8", xml_declaration=True)
     if len(raw) > 2 * 1024**2:
         raise ProjectError("Graph export2MiB sınırı.")
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    fd = os.open(
+        path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | O_NOFOLLOW | O_BINARY, 0o600
+    )
     with os.fdopen(fd, "wb") as f:
         f.write(raw)

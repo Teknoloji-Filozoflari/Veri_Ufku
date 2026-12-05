@@ -7,13 +7,13 @@ import copy
 import hashlib
 import importlib.metadata
 import math
-import os
 import platform
 import re
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 
+from veri_ufku import compat
 from veri_ufku.storage.project_model import ProjectError, digest, encode, uid
 
 
@@ -77,9 +77,8 @@ def capture(config):
         hardware=dict(
             system=platform.system(),
             machine=platform.machine(),
-            visible_cpu_count=len(os.sched_getaffinity(0)),
-            physical_memory_bytes=os.sysconf("SC_PAGE_SIZE")
-            * os.sysconf("SC_PHYS_PAGES"),
+            visible_cpu_count=len(compat.visible_cpus()),
+            physical_memory_bytes=compat.physical_memory_bytes(),
             device="not_recorded; inspect method spec",
             captured_at="same capture boundary",
         ),

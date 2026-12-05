@@ -11,21 +11,26 @@ import sys
 import time
 from pathlib import Path
 
+from veri_ufku.compat import WINDOWS, kill_pid
 from veri_ufku.jobs.admission import spawn
-from veri_ufku.jobs.resources import rss_bytes
+from veri_ufku.jobs.resources import process_tree, rss_bytes
 from veri_ufku.storage.project_model import ProjectError
 
 MAX_OUTPUT = 65536
-BOOTSTRAP = """import os, resource, sys
+# Windows has no SIGKILL; signal_group terminates the tree there anyway.
+KILL = getattr(signal, "SIGKILL", signal.SIGTERM)
+BOOTSTRAP = """import os, sys
 from pathlib import Path
 budget = __import__("json").loads(sys.argv[1])
 os.umask(0o077)
-resource.setrlimit(resource.RLIMIT_CPU, (budget["cpu_seconds"], budget["cpu_seconds"]+1))
-resource.setrlimit(resource.RLIMIT_FSIZE, (budget["file_bytes"], budget["file_bytes"]))
-resource.setrlimit(resource.RLIMIT_NOFILE, (64,64))
-baseline = next(int(x.split()[1])*1024 for x in Path("/proc/self/status").read_text().splitlines() if x.startswith("VmSize:"))
-resource.setrlimit(resource.RLIMIT_AS, (baseline+budget["ram_bytes"], baseline+budget["ram_bytes"]))
-os.sched_setaffinity(0, sorted(os.sched_getaffinity(0))[:budget["cpu_threads"]])
+if os.name != "nt":
+    import resource
+    resource.setrlimit(resource.RLIMIT_CPU, (budget["cpu_seconds"], budget["cpu_seconds"]+1))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (budget["file_bytes"], budget["file_bytes"]))
+    resource.setrlimit(resource.RLIMIT_NOFILE, (64,64))
+    baseline = next(int(x.split()[1])*1024 for x in Path("/proc/self/status").read_text().splitlines() if x.startswith("VmSize:"))
+    resource.setrlimit(resource.RLIMIT_AS, (baseline+budget["ram_bytes"], baseline+budget["ram_bytes"]))
+    os.sched_setaffinity(0, sorted(os.sched_getaffinity(0))[:budget["cpu_threads"]])
 try:
     source = sys.stdin.buffer.read(16385).decode("utf-8")
     if len(source.encode()) > 16384: raise ValueError("Cell size")
@@ -80,6 +85,12 @@ class Kernel:
         )
         env = {
             "PATH": os.defpath,
+            # Windows Python cannot initialize without SYSTEMROOT.
+            **(
+                {"SYSTEMROOT": os.environ.get("SYSTEMROOT", r"C:\Windows")}
+                if WINDOWS
+                else {}
+            ),
             "LANG": "C.UTF-8",
             "TZ": "UTC",
             **{
@@ -102,8 +113,12 @@ class Kernel:
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
-                start_new_session=True,
                 close_fds=True,
+                **(
+                    {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+                    if WINDOWS
+                    else {"start_new_session": True}
+                ),
             ),
             budget,
         )
@@ -117,6 +132,11 @@ class Kernel:
         self.started = time.monotonic()
 
     def signal_group(self, sig):
+        if WINDOWS:
+            # No process groups: terminate every owned process in the tree.
+            for pid in process_tree(self.process.pid):
+                kill_pid(pid)
+            return
         try:
             os.killpg(self.process.pid, sig)
         except ProcessLookupError:
@@ -171,10 +191,10 @@ class Kernel:
             self.cancel_at
             and now - self.cancel_at >= self.budget.cancel_grace_ms / 1000
         ):
-            self.signal_group(signal.SIGKILL)
+            self.signal_group(KILL)
         if self.process.poll() is not None:
             # Non-escaped descendants must not survive a cell or hold pipes open.
-            self.signal_group(signal.SIGKILL)
+            self.signal_group(KILL)
             for stream in (self.process.stdout, self.process.stderr):
                 stream.close()
             self.finished = True
@@ -195,7 +215,7 @@ class Kernel:
         if not self.process.stdin.closed:
             self.process.stdin.close()
         self._input = b""
-        self.signal_group(signal.SIGKILL)
+        self.signal_group(KILL)
         try:
             self.process.wait(timeout=2)
         except subprocess.TimeoutExpired:

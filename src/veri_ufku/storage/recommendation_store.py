@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 
+from veri_ufku.compat import O_BINARY, O_NOFOLLOW
 from veri_ufku.storage.project_model import ProjectError
 
 
@@ -45,6 +46,8 @@ def export_list(data, destination, include_ids=False):
     raw = json.dumps(payload, ensure_ascii=False, allow_nan=False, indent=2).encode()
     if len(raw) > 2 * 1024**2:
         raise ProjectError("Öneri export2MiB sınırı.")
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    fd = os.open(
+        path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | O_NOFOLLOW | O_BINARY, 0o600
+    )
     with os.fdopen(fd, "wb") as f:
         f.write(raw)

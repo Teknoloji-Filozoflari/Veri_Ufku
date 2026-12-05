@@ -8,6 +8,7 @@ from pathlib import Path
 import polars as pl
 
 from veri_ufku.analytics.dataset import checked
+from veri_ufku.compat import sync_dir
 from veri_ufku.domain.contracts import Progress
 from veri_ufku.importers.delimited import Control
 from veri_ufku.jobs.limits import apply_process_limits, resource_error_text
@@ -32,11 +33,7 @@ def publish_file(source, destination, control):
             os.fsync(f.fileno())
         control.check()
         os.link(staged, destination)
-        descriptor = os.open(destination.parent, os.O_DIRECTORY)
-        try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
+        sync_dir(destination.parent)
     return str(destination)
 
 

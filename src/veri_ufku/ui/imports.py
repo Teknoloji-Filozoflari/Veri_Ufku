@@ -3,7 +3,6 @@
 import copy
 import json
 import multiprocessing as mp
-import os
 import shutil
 import tempfile
 import time
@@ -111,11 +110,9 @@ class ImportController(QObject):
         self.started = 0
         self.portable = False
         # Adresten indirilen dosyalar kullanıcının kalıcı klasörüne yazılır.
-        self.downloads = (
-            Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
-            / "veri_ufku"
-            / "indirilenler"
-        )
+        from veri_ufku.compat import user_dirs
+
+        self.downloads = user_dirs()[3] / "indirilenler"
         self.download_ca = ""
         self.timer = QTimer(self)
         self.timer.setInterval(25)

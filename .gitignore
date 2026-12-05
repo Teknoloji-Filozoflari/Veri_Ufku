@@ -31,3 +31,7 @@ htmlcov/
 
 # Empty pre-publication Git directory backup
 .git-before-github.*/
+
+# Windows PyInstaller çıktıları
+packaging/windows/build/
+packaging/windows/dist/

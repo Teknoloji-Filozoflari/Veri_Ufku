@@ -7,6 +7,7 @@ from dataclasses import replace
 
 import numpy as np
 
+from veri_ufku.compat import sync_dir
 from veri_ufku.modeling.search_contracts import SearchSpec
 from veri_ufku.modeling.validation import ValidationSpec, development_folds
 from veri_ufku.storage.project_model import ProjectError, uid
@@ -551,11 +552,7 @@ def export_history(data, target):
             f.flush()
             os.fsync(f.fileno())
         os.link(temporary, path)
-        fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(fd)
-        finally:
-            os.close(fd)
+        sync_dir(path.parent)
         return str(path)
     finally:
         if temporary is not None:

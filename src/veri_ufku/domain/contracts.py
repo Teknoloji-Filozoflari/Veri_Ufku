@@ -1,10 +1,11 @@
 """Shared v1 job, capability, provenance and compute contracts; no Qt imports."""
 
 import math
-import os
 from dataclasses import dataclass, field
 from enum import StrEnum
 from uuid import uuid4
+
+from veri_ufku import compat
 
 
 class ExecutionKind(StrEnum):
@@ -62,7 +63,7 @@ class ComputeBudget:
             raise ValueError("Unsupported device; method admission is also required")
         # A settings file cannot request more native threads than visible CPUs.
         # Store the effective budget so later estimator/threadpool calls agree.
-        available = len(os.sched_getaffinity(0))
+        available = len(compat.visible_cpus())
         object.__setattr__(self, "cpu_threads", min(self.cpu_threads, available))
 
     @property
