@@ -57,6 +57,8 @@ ApplicationWindow {
     // adım başlığındaki "Araçlar" düğmesiyle açılır ve adımlar arasında açık
     // kalır. Uzman görünümünde hep açık.
     property bool toolsOpen: false
+    // İlk bakış görünümü: "cards" (sütun kartları) ya da "rows" (tablo).
+    property string inspectView: "cards"
     readonly property bool hubOpen: !advanced && selectedSection === 0
     readonly property bool dockOpen: dockRequested && !dockDismissed && (advanced || !centerOpen || toolsOpen)
     readonly property bool inceleOpen: {
@@ -931,8 +933,39 @@ ApplicationWindow {
                         selectedBlock: inspectWorkspacePanel.selectedBlock
                         onCardChosen: function(block) { inspectWorkspacePanel.selectedBlock = block }
                     }
+                    RowLayout {
+                        objectName: "inspectViewSwitch"
+                        visible: window.inceleOpen
+                        spacing: Theme.sm
+                        UiButton {
+                            objectName: "inspectViewCards"
+                            text: qsTr("Sütun kartları")
+                            tone: "cyan"
+                            checkable: true
+                            checked: window.inspectView === "cards"
+                            onClicked: window.inspectView = "cards"
+                        }
+                        UiButton {
+                            objectName: "inspectViewRows"
+                            text: qsTr("Satırlar")
+                            tone: "cyan"
+                            checkable: true
+                            checked: window.inspectView === "rows"
+                            onClicked: window.inspectView = "rows"
+                        }
+                    }
+                    ColumnCards {
+                        id: columnCards
+                        visible: window.inceleOpen && window.inspectView === "cards"
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 160
+                        onShowRows: window.inspectView = "rows"
+                        onNoteRequested: function(text) { findingDrawer.startNote(text) }
+                    }
                     Item {
                         id: tableBody
+                        visible: !(window.inceleOpen && window.inspectView === "cards")
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.minimumHeight: 160
@@ -978,6 +1011,8 @@ ApplicationWindow {
                     Layout.fillHeight: true
                     catalogControls: deferredReportCatalogPanel.item
                     onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
+                    onToolsRequested: { window.dockDismissed = false; window.toolsOpen = true }
+                    onNoteRequested: findingDrawer.startNote("")
                 }
             }
         }

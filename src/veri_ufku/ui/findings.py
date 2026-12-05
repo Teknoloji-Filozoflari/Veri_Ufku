@@ -6,13 +6,74 @@ transaction; this controller never writes a file of its own and never changes
 the dataset.
 """
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from pathlib import Path
+
+from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
 from veri_ufku.storage import finding_store as storage
 from veri_ufku.storage.project_model import ProjectError, decode, encode, uid
 
 NOTE_METHOD = "Not"
 NOTE_TITLE_MAX = 120
+# Rapor taslağında adımların sırası: Veri Yolculuğu (Temizle, Keşfet'ten önce).
+JOURNEY_ORDER = (
+    "veri",
+    "incele",
+    "hazirla",
+    "gorsellestir",
+    "istatistik",
+    "model",
+    "raporla",
+)
+
+
+def notebook_sections(rows):
+    """Defterim kayıtlarını yolculuk sırasına göre, eskiden yeniye gruplar."""
+    sections = []
+    for stage in JOURNEY_ORDER:
+        entries = [row for row in rows if row["stage"] == stage]
+        entries.sort(key=lambda row: row["created_at"])
+        if entries:
+            sections.append(
+                dict(
+                    stage=stage,
+                    label=storage.STAGE_LABELS[stage],
+                    number=JOURNEY_ORDER.index(stage) + 1,
+                    entries=entries,
+                )
+            )
+    return sections
+
+
+def notebook_markdown(title, sections):
+    """Defterden okunur bir Markdown rapor taslağı; yeni sayı üretmez."""
+    lines = [f"# {title or 'Adsız proje'}", ""]
+    if not sections:
+        lines += ["_Defter boş: henüz not ya da bulgu yok._", ""]
+    for section in sections:
+        lines += [f"## {section['number']}. {section['label']}", ""]
+        for row in section["entries"]:
+            note = row["method"] == NOTE_METHOD
+            stale = " _(güncel değil: veri sürümü değişti)_" if row["stale"] else ""
+            if note:
+                body = row["interpretation"].strip() or row["question"]
+                lines.append(f"- {body.replace(chr(10), chr(10) + '  ')}{stale}")
+                continue
+            lines.append(f"- **{row['question']}**{stale}")
+            lines.append(f"  - Yöntem: {row['method']}")
+            if row["result"]:
+                lines.append(f"  - Sonuç: {row['result']}")
+            if row["interpretation"]:
+                lines.append(f"  - Yorum: {row['interpretation']}")
+            if row["decision"]:
+                lines.append(f"  - Karar: {row['decision']}")
+        lines.append("")
+    lines += [
+        "---",
+        "_Bu taslak Defterim kayıtlarından derlendi; analizler yeniden hesaplanmadı._",
+        "",
+    ]
+    return "\n".join(lines)
 
 
 class FindingsController(QObject):
@@ -73,6 +134,36 @@ class FindingsController(QObject):
         return text
 
     available = Property(bool, lambda s: s.projects.opened, notify=changed)
+    notebookSections = Property(
+        "QVariantList", lambda s: notebook_sections(s._rows()), notify=changed
+    )
+
+    def _title(self):
+        try:
+            return self.projects.name
+        except AttributeError:
+            return ""
+
+    @Slot(result=str)
+    def notebookMarkdown(self):
+        return notebook_markdown(self._title(), notebook_sections(self._rows()))
+
+    @Slot(str, result=bool)
+    def exportNotebook(self, destination):
+        """Rapor taslağını kullanıcının seçtiği .md dosyasına yazar."""
+        try:
+            url = QUrl(destination)
+            path = Path(url.toLocalFile() if url.isLocalFile() else destination)
+            if path.suffix.lower() != ".md":
+                path = path.with_suffix(".md")
+            path.write_text(self.notebookMarkdown(), encoding="utf-8")
+            self._error = ""
+            self.changed.emit()
+            return True
+        except OSError as error:
+            self._error = f"Taslak kaydedilemedi: {error}"
+            self.changed.emit()
+            return False
 
     @Slot(str, result=str)
     def preview(self, stage):

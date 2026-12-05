@@ -169,9 +169,11 @@ def _record_summary(state, stage, version=None):
         for operation in reversed(state.get("operations") or []):
             spec = operation.get("spec") or {}
             text = spec.get("kind") or "hazırlama işlemi"
+            # İşlem kimliği bir sonuç kaydı değildir; kaynak yalnız "result:" olabilir.
+            ident = operation.get("id") or ""
             return dict(
                 text=text,
-                record_id=operation.get("id"),
+                record_id=ident if ident.startswith("result:") else None,
                 capability_id=operation.get("capability_id", ""),
                 status="recorded",
             )

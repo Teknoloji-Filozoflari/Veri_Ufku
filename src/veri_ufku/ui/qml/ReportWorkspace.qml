@@ -27,17 +27,24 @@ ColumnLayout {
         wrapMode: Text.WordWrap
     }
 
-    StepEmptyState {
-        objectName: "reportEmptyState"
+    signal toolsRequested()
+    signal noteRequested()
+
+    // Boşken Sonuç ekranı defterin kendisidir: notlar rapor taslağına dönüşür.
+    ScrollView {
+        id: notebookScroll
+        objectName: "reportNotebookScroll"
         visible: root.idle
         Layout.fillWidth: true
-        tone: "warm"
-        title: qsTr("Defterin rapora dönüşsün")
-        steps: [
-            qsTr("Defterim'deki notlar ve bulgular raporun ham maddesidir. Eksik bir not varsa şimdi ekle."),
-            qsTr("Araçlar düğmesinden rapora girecek bölümleri seç: bulgular, yöntem, sınırlar…"),
-            qsTr("Raporu oluştur, burada önizle ve HTML ya da PDF olarak dışa aktar.")
-        ]
+        Layout.fillHeight: true
+        contentWidth: availableWidth
+        clip: true
+        NotebookReport {
+            objectName: "reportNotebook"
+            width: notebookScroll.availableWidth
+            onToolsRequested: root.toolsRequested()
+            onNoteRequested: root.noteRequested()
+        }
     }
 
     Flow {
@@ -96,6 +103,7 @@ ColumnLayout {
 
     UiLabel {
         objectName: "reportWorkspacePreflight"
+        visible: !root.idle
         text: reportBuilder.preflightText || ""
         Layout.fillWidth: true
         wrapMode: Text.Wrap
@@ -165,6 +173,7 @@ ColumnLayout {
     }
 
     StateNotice {
+        visible: !root.idle || !!reportBuilder.errorText || reportBuilder.busy
         Layout.fillWidth: true
         kind: reportBuilder.errorText ? "error" : reportBuilder.busy ? "loading" : "info"
         heading: qsTr("Rapor durumu")
@@ -173,13 +182,11 @@ ColumnLayout {
 
     UiButton {
         objectName: "findingAddRaporla"
+        visible: !root.idle
         text: qsTr("Deftere ekle")
         quiet: true
         Layout.fillWidth: true
         enabled: findings.available
         onClicked: findings.openFor("raporla")
     }
-
-    // Boşken içerik yukarıda toplansın, ekrana dağılmasın.
-    Item { visible: root.idle; Layout.fillHeight: true; Layout.fillWidth: true }
 }
