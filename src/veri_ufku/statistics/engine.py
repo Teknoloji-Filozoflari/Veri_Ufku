@@ -18,6 +18,7 @@ from veri_ufku.analytics.contracts import ViewSpec
 from veri_ufku.analytics.dataset import checked, filtered
 from veri_ufku.importers.delimited import Control, hash_artifact
 from veri_ufku.statistics import bootstrap_ci
+from veri_ufku.statistics.assumptions import assumption_check
 from veri_ufku.statistics.contracts import LABELS, AnalysisSpec
 from veri_ufku.statistics.normality import SUPPORT as NORMALITY_SUPPORT
 from veri_ufku.statistics.normality import assess as normality_assess
@@ -385,6 +386,13 @@ def prepare(request, spec, control):
         )
         if spec.path != "categorical"
         else None,
+        assumption_check=assumption_check(
+            spec,
+            groups,
+            labels,
+            entries if spec.path != "categorical" else [],
+            table=arrays[0] if spec.path == "categorical" else None,
+        ),
         summaries=[
             dict(
                 label=label,

@@ -459,5 +459,12 @@ def test_analysis_result_refreshes_live_and_shows_code(tmp_path, monkeypatch):
         assert not stats.errorText, stats.errorText
         assert "yas" in stats.pythonSnippet
         assert item("statisticsShowCode") is not None
+        keys = {c["key"] for c in stats.result["assumption_check"]["cards"]}
+        assert {"size", "normality", "variance", "outliers", "independence"} <= keys
+        button = item("statisticsCheckAssumptions")
+        assert button is not None and "Varsayımları denetle" in button.property("text")
+        button.clicked.emit()
+        app.processEvents()
+        assert item("assumptionCard_variance") is not None
     finally:
         teardown(app, window)

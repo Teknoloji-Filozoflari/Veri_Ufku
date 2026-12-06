@@ -273,6 +273,12 @@ ColumnLayout {
                     onClicked: root.forceBuilder = !root.forceBuilder
                 }
                 UiButton {
+                    objectName: "statisticsCheckAssumptions"
+                    text: root.assumptionWarnCount > 0 ? qsTr("Varsayımları denetle (%1 uyarı)").arg(root.assumptionWarnCount) : qsTr("Varsayımları denetle")
+                    quiet: true
+                    onClicked: assumptionPopup.open()
+                }
+                UiButton {
                     objectName: "statisticsShowCode"
                     text: qsTr("Kodu göster")
                     quiet: true
@@ -335,6 +341,80 @@ ColumnLayout {
                 UiButton { objectName: "statisticsCodeCopy"; text: qsTr("Kopyala"); onClicked: { codeBody.selectAll(); codeBody.copy() } }
                 UiButton { text: qsTr("Kapat"); quiet: true; onClicked: codePopup.close() }
             }
+        }
+    }
+
+    readonly property var assumptionCheck: root.result.assumption_check || ({})
+    readonly property var assumptionCards: root.assumptionCheck.cards || []
+    readonly property int assumptionWarnCount: assumptionCards.filter(c => c.status === "warn").length
+    function statusMark(status) { return status === "ok" ? "✓" : status === "warn" ? "!" : "–" }
+    function statusColor(status) { return status === "ok" ? Theme.learningTone : status === "warn" ? Theme.warning : Theme.secondary }
+    Popup {
+        id: assumptionPopup
+        objectName: "statisticsAssumptionPanel"
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        width: Math.min(600, root.width - 24)
+        height: Math.min(560, Math.max(280, root.height - 24))
+        anchors.centerIn: Overlay.overlay
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: Theme.md
+            spacing: Theme.sm
+            UiLabel { text: qsTr("Varsayım denetimi: bu yöntem bu veride güvenilir mi?"); font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            ScrollView {
+                id: assumptionScroll
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                contentWidth: availableWidth
+                ColumnLayout {
+                    width: assumptionScroll.availableWidth
+                    spacing: Theme.sm
+                    Repeater {
+                        model: root.assumptionCards
+                        delegate: ColumnLayout {
+                            required property var modelData
+                            objectName: "assumptionCard_" + modelData.key
+                            Layout.fillWidth: true
+                            spacing: 2
+                            UiLabel {
+                                text: root.statusMark(modelData.status) + "  " + modelData.title
+                                color: root.statusColor(modelData.status)
+                                font.bold: true
+                                Layout.fillWidth: true
+                            }
+                            UiLabel { text: modelData.detail; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                            UiLabel {
+                                visible: modelData.status === "warn" && (modelData.if_violated || "").length > 0
+                                text: qsTr("Tutmazsa ne yapmalı? ") + modelData.if_violated
+                                color: Theme.secondary
+                                wrapMode: Text.Wrap
+                                Layout.fillWidth: true
+                            }
+                        }
+                    }
+                    QQPlot {
+                        visible: (root.assumptionCheck.qq || []).some(s => (s.points || []).length > 0)
+                        series: root.assumptionCheck.qq || []
+                        Layout.fillWidth: true
+                    }
+                    Frame {
+                        objectName: "assumptionRecommendation"
+                        visible: !!(root.assumptionCheck.recommendation && root.assumptionCheck.recommendation.text)
+                        Layout.fillWidth: true
+                        padding: Theme.sm
+                        background: Rectangle { color: Theme.violetSurface; border.color: Theme.border; radius: Theme.radius }
+                        UiLabel {
+                            width: parent.width
+                            text: root.assumptionCheck.recommendation ? root.assumptionCheck.recommendation.text : ""
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                }
+            }
+            UiButton { text: qsTr("Kapat"); quiet: true; onClicked: assumptionPopup.close() }
         }
     }
 
