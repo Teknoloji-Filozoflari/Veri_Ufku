@@ -18,7 +18,7 @@ ColumnLayout {
     property string modelRun:""
     Connections { target:lifecycle;function onLifecycleChanged(){if(panel.modelRun!==(lifecycle.card.run_id||"")){panel.modelRun=lifecycle.card.run_id||"";panel.defaults()}} }
     spacing:Theme.sm
-    UiCheckBox { id:expanded;objectName:"explanationExpanded";text:"Faz51 model açıklaması, hata dilimleri ve senaryolar";Layout.fillWidth:true }
+    UiCheckBox { id:expanded;objectName:"explanationExpanded";text:"Model açıklaması, hata dilimleri ve senaryolar";Layout.fillWidth:true }
     ColumnLayout { visible:expanded.checked;Layout.fillWidth:true;spacing:Theme.sm
         UiLabel { text:"Global/local açıklama · validation only · final test burada açılmaz";font.bold:true;Layout.fillWidth:true;wrapMode:Text.Wrap }
         UiLabel { text:"Önce yukarıdan kayıtlı development modelini açın. Evaluation modelin immutable source validation bölümü; background aynı datasetin model fit RowIds bölümünden seçilir. Başka kaynak/background ve final refitted model bu bounded adapterde kapalı. Açıklama sample500/background100/source5000/16feature; training fit yok.";Layout.fillWidth:true;wrapMode:Text.Wrap }

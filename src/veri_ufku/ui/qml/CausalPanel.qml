@@ -44,7 +44,7 @@ ColumnLayout {
         features=s.features;dag.graph=p.dag;assumptionsMap=p.assumptions;folds.value=p.folds;seed.value=s.seed;measurement.checked=s.measurement_confirmed;independent.checked=s.independent;assumptions.checked=false;restoring=false
     }
     Connections {target:expertWorkspace;function onSelectMethod(path,name){if(path!=="causal"){expand.checked=false;return}expand.checked=true;for(let i=0;i<methodChoice.model.length;i++)if(methodChoice.model[i].id===name)methodChoice.currentIndex=i;panel.invalidate()}function onRestorePreset(value){panel.restore(JSON.parse(value))}}
-    UiCheckBox {id:expand;objectName:"causalExpanded";text:"44 · Nedensel soru / identification · dört alt aşama"}
+    UiCheckBox {id:expand;objectName:"causalExpanded"; Layout.fillWidth: true;text:"Nedensel soru ve tanımlanabilirlik"}
     ColumnLayout {
         visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.md
         RowLayout {

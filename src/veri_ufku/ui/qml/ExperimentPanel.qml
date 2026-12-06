@@ -46,13 +46,13 @@ ColumnLayout {
         rows.push("Sequential monitoring KAPALI. Paired/cluster/factorial ayrı, uygulanmamış alt işler.",...(r.warnings||[]));return rows.join("\n")
     }
     Connections {target:expertWorkspace;function onSelectMethod(path,name){if(path!=="experiments"){expand.checked=false;return}expand.checked=true;for(let i=0;i<methodChoice.model.length;i++)if(methodChoice.model[i].id===name)methodChoice.currentIndex=i}function onRestorePreset(value){panel.restore(JSON.parse(value))}}
-    UiCheckBox {id:expand;objectName:"experimentExpanded";text:"Faz42 · Ölçüm planı, güç ve randomize deney";onToggled:panel.invalidate()}
+    UiCheckBox {id:expand;objectName:"experimentExpanded"; Layout.fillWidth: true;text:"Ölçüm planı, güç ve randomize deney";onToggled:panel.invalidate()}
     ColumnLayout {
         visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.md
         UiLabel {Layout.fillWidth:true;wrapMode:Text.WordWrap;text:"Bağımsız iki grup önce tamamlanır. Randomizasyon ve analiz birimi ayrı kaydedilir; bu yol aynı bağımsız birimi ister. Paired/cluster/factorial ve sequential alt işleri kapalı. Sabit ufukta tekrar bakarak durdurmak hata oranını korumaz."}
         RowLayout {
             Layout.fillWidth:true
-            UiCombo {id:methodChoice;objectName:"experimentMethod";Layout.fillWidth:true;model:statistics.methods("experiments");textRole:"label";valueRole:"id";accessibleLabel:"Faz42 yöntem";onActivated:panel.invalidate()}
+            UiCombo {id:methodChoice;objectName:"experimentMethod";Layout.fillWidth:true;model:statistics.methods("experiments");textRole:"label";valueRole:"id";accessibleLabel:"Deney yöntemi";onActivated:panel.invalidate()}
             UiButton { visible: false;objectName:"experimentHelp";text:"Yöntem yardımı";helpContext:panel.methodHelp;onClicked:panel.helpRequested(this,helpContext)}
             UiButton { visible: false;text:"Deney planı nedir?";helpContext:"experiment-plan";onClicked:panel.helpRequested(this,helpContext)}
         }

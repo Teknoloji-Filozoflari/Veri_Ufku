@@ -60,7 +60,7 @@ ApplicationWindow {
     property bool toolsOpen: false
     // İlk bakış görünümü: "cards" (sütun kartları) ya da "rows" (tablo).
     property string inspectView: "cards"
-    readonly property bool hubOpen: !advanced && selectedSection === 0
+    readonly property bool hubOpen: selectedSection === 0
     readonly property bool dockOpen: dockRequested && !dockDismissed && (advanced || !centerOpen || toolsOpen)
     readonly property bool inceleOpen: {
         if (selectedSection !== 1 || dataPane !== "quality")
@@ -324,7 +324,7 @@ ApplicationWindow {
         qsTr("Desenleri keşfet"), qsTr("Farkları karşılaştır"), qsTr("Model kur"),
         qsTr("Bulguları paylaş"), qsTr("Öğren")
     ] : [
-        qsTranslate("Shell", "Home"), qsTranslate("Shell", "Data"),
+        qsTr("Projelerim"), qsTranslate("Shell", "Data"),
         qsTranslate("Shell", "Prepare"), qsTranslate("Shell", "Explore"),
         qsTranslate("Shell", "Compare"), qsTranslate("Shell", "Model"),
         qsTranslate("Shell", "Report"), qsTranslate("Shell", "Learn")
@@ -647,6 +647,17 @@ ApplicationWindow {
                         onClicked: preferences.setView("advanced")
                     }
                     UiButton {
+                        // Uzman görünümünde araç paneli açık başlar; kapatılınca buradan geri gelir.
+                        objectName: "headerToolsToggle"
+                        visible: window.advanced && window.dockRequested && window.centerOpen
+                        text: window.dockOpen ? qsTr("Araçları gizle") : qsTr("Araçlar")
+                        quiet: true
+                        onClicked: {
+                            if (window.dockOpen) { window.dockDismissed = true; window.toolsOpen = false }
+                            else { window.dockDismissed = false; window.toolsOpen = true }
+                        }
+                    }
+                    UiButton {
                         objectName: "headerBack"
                         text: qsTr("Geri")
                         quiet: true
@@ -825,7 +836,7 @@ ApplicationWindow {
                     }
                     UiLabel {
                         visible: !window.compactNavigation
-                        text: window.advanced ? qsTr("ÇALIŞMA ALANI") : qsTr("DİĞER")
+                        text: qsTr("DİĞER")
                         color: Theme.muted
                         font.pixelSize: Theme.small
                         font.letterSpacing: 1
@@ -840,9 +851,9 @@ ApplicationWindow {
                             required property int index
                             required property string modelData
                             objectName: "nav" + index
-                            // Başlangıç görünümünde aşamalar yukarıdaki yolculuk şeridinde;
-                            // burada yalnız Başlangıç ve Öğren kalır (çift menü yok).
-                            visible: window.advanced || index === 0 || index === 7
+                            // İki görünümde de aşamalar yukarıdaki yolculuk şeridinde;
+                            // burada yalnız Projelerim ve Öğren kalır (çift menü yok).
+                            visible: index === 0 || index === 7
                             compact: window.compactNavigation
                             Layout.fillWidth: true
                             symbol: ["home", "table", "prepare", "chart", "compare", "model", "report", "book"][index]
@@ -1584,7 +1595,7 @@ ApplicationWindow {
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
                     expert: window.advanced
-                    visible: window.advanced || (window.selectedSection === 4 && !!expertWorkspace.selected.id)
+                    visible: (window.advanced && window.selectedSection >= 3 && window.selectedSection <= 6) || (window.selectedSection === 4 && !!expertWorkspace.selected.id)
                     onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
                 }
                 WorkspacePanel {
@@ -1674,7 +1685,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
-                    visible: window.advanced && (window.selectedSection === 0 || (window.selectedSection === 1 && !projects.opened))
+                    visible: window.advanced && window.selectedSection === 1 && !projects.opened
                     onHelpRequested: function(origin) { window.openInformation(origin, "", "project") }
                 }
                 LearningCenter {
@@ -1715,7 +1726,7 @@ ApplicationWindow {
                     UiButton { objectName: "cancelButton"; helpContext: "demo.cpu"; text: qsTranslate("Main", "Cancel task"); glyph: "×"; visible: bridge && bridge.active; enabled: bridge && bridge.active && !bridge.closing; onClicked: bridge.cancel() }
                     UiButton {
                         objectName: "demoToggle"
-                        visible: window.advanced || window.showDemo
+                        visible: (window.advanced && window.selectedSection === 0) || window.showDemo
                         text: qsTranslate("Shell", "Infrastructure trials")
                         glyph: window.showDemo ? "−" : "+"
                         checkable: true

@@ -39,7 +39,7 @@ ColumnLayout {
         components.value=p.components;folds.value=p.folds;innerFolds.value=p.inner_folds;batch.value=p.batch_size;neighbors.value=p.neighbors;seed.value=s.seed;iterations.value=s.max_iterations;features=s.features;independent.checked=s.independent;measurement.checked=s.measurement_confirmed;assumptions.checked=false;restoring=false
     }
     Connections {target:expertWorkspace;function onSelectMethod(path,name){if(path!=="dimensions"){expand.checked=false;return}expand.checked=true;for(let i=0;i<methodChoice.model.length;i++)if(methodChoice.model[i].id===name)methodChoice.currentIndex=i;panel.invalidate()}function onRestorePreset(value){panel.restore(JSON.parse(value))}}
-    UiCheckBox {id:expand;objectName:"dimensionExpanded";text:"46 · Boyut indirgeme / özellik seçimi / amaç"}
+    UiCheckBox {id:expand;objectName:"dimensionExpanded"; Layout.fillWidth: true;text:"Boyut indirgeme ve özellik seçimi"}
     ColumnLayout {
         visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.md
         RowLayout {
