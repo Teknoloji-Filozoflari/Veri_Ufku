@@ -27,7 +27,7 @@ ColumnLayout {
             expanded.checked=true
         }
     }
-    UiCheckBox { id:expanded;objectName:"familyExpanded";text:"Faz48 model ailelerini göster";Layout.fillWidth:true }
+    UiCheckBox { id:expanded;objectName:"familyExpanded";text:"Model ailelerini göster";Layout.fillWidth:true }
     ColumnLayout { visible:expanded.checked;Layout.fillWidth:true;spacing:Theme.sm
         UiLabel { text:"Model ailesini açıkça seç — baseline aynı validation planında";font.bold:true;Layout.fillWidth:true;wrapMode:Text.Wrap }
         UiLabel { text:"Mevcut modeller korunur. Burada seçtiğin aile CV skoruyla otomatik değiştirilmez; tek bir evrensel en iyi algoritma yoktur. Final test ayrı eylemdir. Preprocessing her eğitim katında; stacking iç OOF katlarında da yeniden öğrenilir.";Layout.fillWidth:true;wrapMode:Text.Wrap }

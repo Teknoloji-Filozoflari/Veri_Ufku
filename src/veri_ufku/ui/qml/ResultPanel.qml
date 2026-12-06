@@ -24,7 +24,7 @@ ColumnLayout {
         }
         UiCombo { objectName: "workspacePreset"; currentIndex: -1; displayText: currentIndex < 0 ? "Parametre presetini seç" : model[currentIndex].name; accessibleLabel: "Parametre preseti"; model: expertWorkspace.presets; textRole: "name"; Layout.fillWidth: true; onActivated: expertWorkspace.applyPreset(currentIndex) }
     }
-    UiCombo { objectName: "workspaceResultChoice"; currentIndex: { let rows=panel.resultChoices; for(let i=0;i<rows.length;i++) if(rows[i].id===panel.result.id) return i; return -1 }
+    UiCombo { objectName: "workspaceResultChoice"; visible: panel.resultChoices.length > 0; currentIndex: { let rows=panel.resultChoices; for(let i=0;i<rows.length;i++) if(rows[i].id===panel.result.id) return i; return -1 }
         accessibleLabel: "Sonuç seçimi"; model: panel.resultChoices; textRole: "label"; valueRole: "id"; Layout.fillWidth: true; onActivated: expertWorkspace.selectResult(currentValue) }
     UiLabel { visible: expertWorkspace.errorText.length>0; text: expertWorkspace.errorText; color: Theme.warning; Layout.fillWidth: true; wrapMode: Text.Wrap }
     ColumnLayout {

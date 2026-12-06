@@ -73,7 +73,9 @@ def test_beginner_journey_project_last_shared_learning_and_modes(tmp_path, monke
         window.setProperty("selectedSection", 0)
         app.processEvents()
         assert not road.property("visible")
-        assert item("projectPanel").property("visible")
+        # Uzman görünümde de açılış Projelerim merkezidir; eski proje paneli tekrar etmez.
+        assert hub.property("visible")
+        assert not item("projectPanel").property("visible")
         screenshot(window, "advanced-home")
         item("beginnerButton").clicked.emit()
         assert hub.property("visible")

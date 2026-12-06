@@ -8,7 +8,7 @@ ColumnLayout {
  readonly property var result:streams.historyReport
  function config(){return {event_id:event_id.currentValue,event_time:event_time.currentValue,processing_time:processing_time.currentValue,feedback_time:feedback_time.currentValue,target:target.currentValue,features:[feature.currentValue],buffer:Number(buffer.text),window:Number(windowSize.text),lateness:Number(lateness.text),late_policy:late.currentIndex===0?"quarantine":"reject",clock:clock.currentIndex===0?"event":"processing",retrain:retrain.currentIndex===0?"alarm_only":"reset",checkpoint_every:16,seed:62}}
  Connections {target:streams;function onSelectStream(value){expanded.checked=true}}
- UiCheckBox {id:expanded;objectName:"streamExpanded";text:"Faz62 yerel stream ve özel hedefler";Layout.fillWidth:true}
+ UiCheckBox {id:expanded;objectName:"streamExpanded";text:"Yerel akış ve özel hedefler";Layout.fillWidth:true}
  ColumnLayout {visible:expanded.checked;Layout.fillWidth:true
  UiLabel {text:"Append simülatörü — mevcut değişmez CSV/Parquet snapshot'ını16kayıtlık bloklarla oynatır. Canlı dosya izleme/ağ broker'ı mevcut değil; ağ isteği yapılmaz. Zamanlar aynı epoch/unit içinde saniye olmalı; wall clock değil kaynak processing time kullanılır.";Layout.fillWidth:true;wrapMode:Text.Wrap}
  UiLabel {text:"Binary SGD log-loss + incremental StandardScaler partial_fit. Önce predict, sonra zamanı gelen label ile score/train. Scaler yalnız label gelen eğitimde güncellenir; katsayılar yeni ölçeğe taşınır. İlk eğitimsiz tahmin NA, skor dışı. Offline modeller otomatik online sayılmaz.";Layout.fillWidth:true;wrapMode:Text.Wrap}

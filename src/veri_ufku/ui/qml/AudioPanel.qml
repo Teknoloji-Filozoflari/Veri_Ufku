@@ -13,7 +13,7 @@ ColumnLayout {
     function metrics(){var m=panel.result.metrics||{};return m.n!==undefined?"Validation n="+m.n+" · accuracy="+number(m.accuracy)+" · aynı split baseline="+number(m.baseline_accuracy)+"\nEtiket sırası: "+m.labels.join(", ")+" · confusion gerçek → tahmin: "+JSON.stringify(m.confusion):"Model/metric hesabı yok"}
     function quality(v){var a=v.source_quality||{},b=v.quality||{};return "Kaynak: clipping="+number(100*a.clipped_sample_fraction)+"% · RMS="+number(a.rms)+" · sessiz sample="+number(100*a.silence_sample_fraction)+"%\nİşlenmiş: clipping="+number(100*b.clipped_sample_fraction)+"% · sessiz window="+number(100*b.silence_window_fraction)+"% · dış full-scale="+number(100*b.outside_fullscale_fraction)+"%"}
     Connections {target:audioAnalysis;function onSelectAudio(value){expanded.checked=true;task.currentIndex=panel.tasks.indexOf(value)}}
-    UiCheckBox {id:expanded;objectName:"audioExpanded";text:"Faz58 yerel ses çalışma alanını göster";Layout.fillWidth:true}
+    UiCheckBox {id:expanded;objectName:"audioExpanded";text:"Yerel ses çalışma alanını göster";Layout.fillWidth:true}
     ColumnLayout {visible:expanded.checked;Layout.fillWidth:true;spacing:Theme.sm
         UiLabel {text:"Yerel WAV/FLAC · segment/kanal · konuşmacı sızıntısı";font.bold:true;Layout.fillWidth:true;wrapMode:Text.Wrap}
         UiLabel {text:"WAV/FLAC, klasör veya audio.json. AudioManifest/v1: classes/recordings; id/file/label/label_status/speaker/session/source_recording/segments. Segment id/start_frame/end_frame kaynak sample frame aralığıdır. Folder etiketleri proposed; training için human gerekir. Ses kopyası proje içinde, kaynak değişmez.";Layout.fillWidth:true;wrapMode:Text.Wrap}

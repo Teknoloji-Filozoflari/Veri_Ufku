@@ -28,13 +28,13 @@ ColumnLayout {
         question.text=s.question;hypothesis.text=s.hypothesis;measurementUnit.text=s.unit;observation.text=s.observation_unit;before.text=s.before;after.text=s.after;trim.text=String(s.trim_fraction);nullValue.text=String(s.null_value);block.value=s.block_length;replicates.value=s.resamples;seed.value=s.seed;confidence.currentIndex=[.95,.90,.99].indexOf(s.confidence);complete.checked=s.missing_policy==="complete";full.checked=s.scope==="full";familyName.text=s.family_name;familyIds.text=s.family_ids.join("\n");scenarioList=s.scenarios;exchangeable.checked=s.exchangeability_confirmed;symmetric.checked=s.symmetry_confirmed;measurement.checked=s.measurement_confirmed;independent.checked=s.independent;assumptions.checked=false;restoring=false
     }
     Connections {target:expertWorkspace;function onSelectMethod(path,name){if(path!=="resampling"){expand.checked=false;return}expand.checked=true;for(let i=0;i<methodChoice.model.length;i++)if(methodChoice.model[i].id===name)methodChoice.currentIndex=i}function onRestorePreset(value){panel.restore(JSON.parse(value))}}
-    UiCheckBox {id:expand;objectName:"resamplingExpanded";text:"Faz41 · Resampling, sağlam ölçüler ve test ailesi";onToggled:panel.invalidate()}
+    UiCheckBox {id:expand;objectName:"resamplingExpanded"; Layout.fillWidth: true;text:"Yeniden örnekleme, sağlam ölçüler ve test ailesi";onToggled:panel.invalidate()}
     ColumnLayout {
         visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.md
         UiLabel {Layout.fillWidth:true;wrapMode:Text.WordWrap;text:"Bağımlı ölçüm tek satır örneklenmez. Grup bütünlüğü ve zaman sırası açık seçilir. Exchangeability ve null hypothesis tasarım varsayımlarıdır; p-değeri nedensellik kanıtı değildir. Filtre/yöntem/aileyi p gördükten sonra seçmek p-hacking yaratır."}
         RowLayout {
             Layout.fillWidth:true
-            UiCombo {id:methodChoice;objectName:"resamplingMethod";Layout.fillWidth:true;model:statistics.methods("resampling");textRole:"label";valueRole:"id";accessibleLabel:"Faz41 yöntem";onActivated:panel.invalidate()}
+            UiCombo {id:methodChoice;objectName:"resamplingMethod";Layout.fillWidth:true;model:statistics.methods("resampling");textRole:"label";valueRole:"id";accessibleLabel:"Yeniden örnekleme yöntemi";onActivated:panel.invalidate()}
             UiButton { visible: false;objectName:"resamplingHelp";text:"Yöntem yardımı";helpContext:panel.methodHelp;onClicked:panel.helpRequested(this,helpContext)}
             UiButton { visible: false;text:"Resampling nedir?";helpContext:"resampling";onClicked:panel.helpRequested(this,helpContext)}
         }

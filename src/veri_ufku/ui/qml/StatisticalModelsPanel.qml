@@ -41,7 +41,7 @@ ColumnLayout {
         question.text=s.question;hypothesis.text=s.hypothesis;unit.text=s.unit;observation.text=s.observation_unit;measurement.checked=s.measurement_confirmed;independent.checked=s.independent;complete.checked=s.missing_policy==="complete";full.checked=s.scope==="full";quantile.text=String(s.quantile);alpha.text=String(s.nb_alpha);reml.checked=s.reml;iterations.value=s.max_iterations;assumptions.checked=false;confidence.currentIndex=[.95,.90,.99].indexOf(s.confidence)
     }
     Connections { target: expertWorkspace; function onSelectMethod(path,name){if(path!=="models"){expand.checked=false;return}expand.checked=true;for(let i=0;i<methodChoice.model.length;i++)if(methodChoice.model[i].id===name)methodChoice.currentIndex=i} function onRestorePreset(value){panel.restore(JSON.parse(value))} }
-    UiCheckBox { id: expand; objectName:"modelsExpanded"; text:"Faz40 · İstatistiksel modeller ve tanılama"; onToggled: panel.changedConfig() }
+    UiCheckBox { id: expand; objectName:"modelsExpanded"; Layout.fillWidth: true; text:"İstatistiksel modeller ve tanılama"; onToggled: panel.changedConfig() }
     ColumnLayout {
         visible: panel.expanded
         Layout.fillWidth: true

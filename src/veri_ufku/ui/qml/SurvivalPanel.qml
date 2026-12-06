@@ -41,7 +41,7 @@ ColumnLayout {
         unit.currentIndex=unit.model.indexOf(s.unit);ties.currentIndex=ties.model.indexOf(p.ties);features=s.features;iterations.value=s.max_iterations;sameUnit.checked=p.unit_confirmation;measurement.checked=s.measurement_confirmed;independent.checked=s.independent;assumptions.checked=false;restoring=false
     }
     Connections {target:expertWorkspace;function onSelectMethod(path,name){if(path!=="survival"){expand.checked=false;return}expand.checked=true;for(let i=0;i<methodChoice.model.length;i++)if(methodChoice.model[i].id===name)methodChoice.currentIndex=i;panel.invalidate()}function onRestorePreset(value){panel.restore(JSON.parse(value))}}
-    UiCheckBox {id:expand;objectName:"survivalExpanded";text:"45 · Sağkalım / olay zamanı / risk set"}
+    UiCheckBox {id:expand;objectName:"survivalExpanded"; Layout.fillWidth: true;text:"Sağkalım, olay zamanı ve risk kümesi"}
     ColumnLayout {
         visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.md
         RowLayout {

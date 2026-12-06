@@ -48,7 +48,7 @@ ColumnLayout {
         chains.value=p.chains;draws.value=p.draws;warmup.value=p.warmup;seed.value=s.seed;features=s.features;featureUnits=s.bayes_feature_units;measurement.checked=s.measurement_confirmed;independent.checked=s.independent;assumptions.checked=false;restoring=false
     }
     Connections {target:expertWorkspace;function onSelectMethod(path,name){if(path!=="bayes"){expand.checked=false;return}expand.checked=true;for(let i=0;i<methodChoice.model.length;i++)if(methodChoice.model[i].id===name)methodChoice.currentIndex=i;panel.invalidate()}function onRestorePreset(value){panel.restore(JSON.parse(value))}}
-    UiCheckBox {id:expand;objectName:"bayesExpanded";text:"43 · Bayes şablonları · isteğe bağlı yerel backend"}
+    UiCheckBox {id:expand;objectName:"bayesExpanded"; Layout.fillWidth: true;text:"Bayes şablonları (isteğe bağlı yerel arka uç)"}
     ColumnLayout {
         visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.md
         RowLayout {
