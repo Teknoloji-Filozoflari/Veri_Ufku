@@ -30,26 +30,30 @@ QtObject {
     readonly property color modelTone: dark ? "#C3A6EF" : "#66379D"
     readonly property color reportTone: dark ? "#D9C28C" : "#6B5419"
     readonly property color learningTone: dark ? "#91D7B2" : "#20603F"
-    readonly property color violetSurface: dark ? "#30273F" : "#EEE5F7"
+    readonly property color violetSurface: dark ? "#20242F" : "#EBEDF2"
     readonly property color violetHover: dark ? "#D2B9FA" : "#572E85"
     readonly property color violetPressed: dark ? "#AE8DD9" : "#49266F"
-    readonly property color mintSurface: dark ? "#20372F" : "#E0F1E7"
+    readonly property color mintSurface: dark ? "#20242F" : "#EBEDF2"
     readonly property color mintHover: dark ? "#ADE9C7" : "#194F34"
     readonly property color mintPressed: dark ? "#79BD99" : "#143F2A"
-    readonly property color cyanSurface: dark ? "#223541" : "#E2F0F5"
+    readonly property color cyanSurface: dark ? "#20242F" : "#EBEDF2"
     readonly property color cyanHover: dark ? "#B2E0ED" : "#12455A"
     readonly property color cyanPressed: dark ? "#79ADC3" : "#103849"
     function toneColor(tone) {
-        return tone === "violet" ? modelTone : tone === "mint" ? learningTone : tone === "cyan" ? dataTone : accent
+        // Tek vurgu: Laboratuvar tasarımı adımları renk yerine sıra ve yerleşimle ayırır.
+        return accent
     }
     function toneSurface(tone) {
-        return tone === "violet" ? violetSurface : tone === "mint" ? mintSurface : tone === "cyan" ? cyanSurface : accentSoft
+        // Tek vurgu: Laboratuvar tasarımı adımları renk yerine sıra ve yerleşimle ayırır.
+        return accentSoft
     }
     function toneHover(tone) {
-        return tone === "violet" ? violetHover : tone === "mint" ? mintHover : tone === "cyan" ? cyanHover : accentHover
+        // Tek vurgu: Laboratuvar tasarımı adımları renk yerine sıra ve yerleşimle ayırır.
+        return accentHover
     }
     function tonePressed(tone) {
-        return tone === "violet" ? violetPressed : tone === "mint" ? mintPressed : tone === "cyan" ? cyanPressed : accentPressed
+        // Tek vurgu: Laboratuvar tasarımı adımları renk yerine sıra ve yerleşimle ayırır.
+        return accentPressed
     }
     readonly property color warning: dark ? "#FDE68A" : "#694400"
     readonly property color warningSurface: dark ? "#422006" : "#FFF0C2"

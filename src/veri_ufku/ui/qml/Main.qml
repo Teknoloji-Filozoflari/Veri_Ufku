@@ -606,17 +606,17 @@ ApplicationWindow {
     }
     header: Rectangle {
         color: Theme.chrome
-        implicitHeight: headerBody.implicitHeight + 2 * Theme.lg
+        implicitHeight: headerBody.implicitHeight + 2 * Theme.sm
         ColumnLayout {
             id: headerBody
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: Theme.lg
-            spacing: Theme.md
+            anchors.margins: Theme.md
+            spacing: Theme.sm
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.xl
+                spacing: Theme.lg
                 UiIconButton {
                     objectName: "navigationToggle"
                     visible: true
@@ -628,8 +628,8 @@ ApplicationWindow {
                     spacing: Theme.sm
 
                     Layout.fillWidth: window.width < 1000 * Theme.scale
-                    BrandMark { objectName: "applicationLogo"; Layout.preferredWidth: 36; Layout.preferredHeight: 36 }
-                    UiLabel { text: "Veri_Ufku"; font.pixelSize: Theme.subheading; font.bold: true }
+                    BrandMark { objectName: "applicationLogo"; Layout.preferredWidth: 28; Layout.preferredHeight: 28 }
+                    UiLabel { text: "Veri_Ufku"; font.pixelSize: Theme.body + 2; font.bold: true; color: Theme.accent }
                 }
                 UiLabel {
                     objectName: "datasetContext"
@@ -837,16 +837,16 @@ ApplicationWindow {
         Rectangle {
             objectName: "navigationRail"
             Layout.fillHeight: true
-            Layout.preferredWidth: window.compactNavigation ? 68 : 212 * Math.min(Theme.scale, 1.25)
+            Layout.preferredWidth: window.compactNavigation ? 64 : 184 * Math.min(Theme.scale, 1.25)
             color: Theme.chrome
             ScrollView {
                 anchors.fill: parent
-                anchors.margins: Theme.md
+                anchors.margins: Theme.sm
                 clip: true
                 contentWidth: availableWidth
                 ColumnLayout {
                     width: parent.width
-                    spacing: Theme.sm
+                    spacing: Theme.xs
                     UiNavigationButton {
                         objectName: "nav0"
                         compact: window.compactNavigation
