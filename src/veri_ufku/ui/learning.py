@@ -16,6 +16,7 @@ from PySide6.QtCore import (
 
 from veri_ufku.learning.catalog import SCREEN_CONTEXTS, Catalog
 from veri_ufku.learning.curriculum import Curriculum
+from veri_ufku.learning.journey import journey
 from veri_ufku.learning.taxonomy import CONTEXT_ONLY, learning_tree
 
 
@@ -162,6 +163,10 @@ class LearningController(QObject):
             ),
         )
 
+    @Property("QVariantList", notify=resultsChanged)
+    def journey(self):
+        return journey(self.catalog.articles, self._read, self._bookmarks)
+
     @Property("QVariantMap", notify=changed)
     def article(self):
         return dict(self.catalog.articles[self._article_id])
@@ -200,8 +205,13 @@ class LearningController(QObject):
                 "learn.example": "Örnek öğrenme projesi",
             }
         )
+        # Yalnız kullanıcıya anlamlı ekran adları; iç bağlam kimlikleri gösterilmez.
         return ", ".join(
-            labels.get(context, context) for context in self.article["contexts"]
+            dict.fromkeys(
+                labels[context]
+                for context in self.article["contexts"]
+                if context in labels
+            )
         )
 
     @Property("QStringList", constant=True)

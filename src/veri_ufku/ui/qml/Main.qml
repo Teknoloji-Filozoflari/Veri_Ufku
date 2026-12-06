@@ -125,6 +125,9 @@ ApplicationWindow {
             return "veri"
         return ""
     }
+    // Öğren açıldığında bulunduğun adımın okuma yolu seçili gelsin.
+    property string lastStepKey: ""
+    onModuleKeyChanged: if (moduleKey.length > 0 && moduleKey !== "ogren") lastStepKey = moduleKey
     function openIncele(origin) {
         let hasData = dataView && dataView.datasets && dataView.datasets.length > 0
         if (!projects.opened || !hasData) {
@@ -337,7 +340,7 @@ ApplicationWindow {
         "Sorundan hareketle grup farkını veya sayısal/kategorik ilişkiyi araştır; önce varsayımları incele.",
         "Model amacına göre uygunluğu incele ve eğitim katında öğrenilecek hazırlama planını kaydet.",
         qsTr("Temizlenmiş veriyi dışa aktarın ve yerel HTML/PDF raporunu kaydedin."),
-        "Merak ettiğin konuyu çevrimdışı ara; özet, örnek veya rehber olarak oku."
+        "Veri yolculuğunun her adımı için kısa okuma yolları; terimleri çevrimdışı ara."
     ]
     function navigate(index, origin) {
         selectedSection = index
@@ -1093,7 +1096,7 @@ ApplicationWindow {
                 spacing: Theme.xl
                 Item { Layout.preferredHeight: Theme.xs }
                 GridLayout {
-                    visible: !window.slimToolDock && !window.hubOpen
+                    visible: !window.slimToolDock && !window.hubOpen && window.selectedSection !== 7
                     columns: workspace.availableWidth < 650 * Theme.scale ? 1 : 2
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
@@ -1108,7 +1111,7 @@ ApplicationWindow {
                     }
                 }
                 UiLabel {
-                    visible: !window.slimToolDock && !window.hubOpen
+                    visible: !window.slimToolDock && !window.hubOpen && window.selectedSection !== 7
                     text: window.descriptions[window.selectedSection]
                     color: Theme.secondary
                     Layout.fillWidth: true
@@ -1127,7 +1130,7 @@ ApplicationWindow {
                 }
                 UiButton {
                     objectName: "dockClose"
-                    visible: !window.slimToolDock && !window.hubOpen
+                    visible: !window.slimToolDock && !window.hubOpen && window.selectedSection !== 7
                     text: qsTr("Kapat")
                     quiet: true
                     Layout.fillWidth: true
@@ -1712,7 +1715,9 @@ ApplicationWindow {
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
                     library: learning
+                    preferredKey: window.lastStepKey
                     onArticleRequested: function(articleId, origin) { window.openReading(origin, articleId) }
+                    onStepRequested: function(key, origin) { window.openStep(key, origin) }
                 }
 
                 // Results and errors remain visible in either view, even if trial controls are collapsed.

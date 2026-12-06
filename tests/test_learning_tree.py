@@ -107,3 +107,38 @@ def test_cleaning_source_excludes_code_and_preserves_training_scope():
         "transform",
         "reduce",
     }
+
+
+def test_journey_has_seven_steps_with_resolvable_beginner_paths():
+    from veri_ufku.learning import journey as j
+
+    catalog = Catalog()
+    assert j.validate()
+    steps = j.journey(catalog.articles)
+    assert [s["key"] for s in steps] == [
+        "veri",
+        "incele",
+        "hazirla",
+        "gorsellestir",
+        "istatistik",
+        "model",
+        "raporla",
+    ]
+    for step in steps:
+        assert 4 <= len(step["path"]) <= 6, step["key"]
+        assert all(item["hint"] for item in step["path"])
+    # Her yayımlanmış konu tam olarak bir adımın "tüm konular" listesinde yer alır.
+    listed = [t["id"] for s in steps for g in s["groups"] for t in g["topics"]]
+    assert len(listed) == len(set(listed))
+    assert set(listed) == set(catalog.articles) - CONTEXT_ONLY
+
+
+def test_reading_content_has_no_words_glued_to_numbers():
+    import re
+
+    text = json.dumps(Catalog().data, ensure_ascii=False)
+    glued = re.findall(
+        r"(?<![\w/.\-])(?:ve|ilk|fazla|toplam|Bütün|parça|Payda|ortalama|medyan|yaklaşık)\d",
+        text,
+    )
+    assert glued == []

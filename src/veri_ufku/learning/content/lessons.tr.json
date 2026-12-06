@@ -1,6 +1,6 @@
 {
   "schema": "LessonCatalog/v1",
-  "content_version": 1,
+  "content_version": 2,
   "paths": [
     {
       "id": "data",
@@ -46,12 +46,12 @@
   "lessons": [
     {
       "id": "mean-median",
-      "version": 1,
+      "version": 2,
       "path": "data",
       "article_id": "mean-median",
       "title": "Ortalama ve medyan",
       "purpose": "Uç tutar değişirken iki merkez ölçüsü nasıl davranır?",
-      "data": "Tutarlar10,20 ve slider değeri; üç sentetik kayıt.",
+      "data": "Tutarlar 10,20 ve slider değeri; üç sentetik kayıt.",
       "problem": "Uç tutar değişirken iki merkez ölçüsü nasıl davranır?",
       "assumptions": "Aynı birimde üç sonlu ölçüm; kayıtlar gerçek kişi değildir.",
       "steps": [
@@ -74,10 +74,10 @@
         "step": 1
       },
       "review": {
-        "date": "2026-10-16",
+        "date": "2026-12-06",
         "status": "technical-reference",
         "scope": "algorithm/reference fixtures+source links; independent educator/scientist review not recorded",
-        "article_version": 1
+        "article_version": 2
       },
       "check": {
         "question": "Bu örneğin güvenli yorumu hangisi?",
@@ -149,7 +149,7 @@
       "article_id": "chart-histogram",
       "title": "Bin ve sayım",
       "purpose": "Bin sayısı görünüşü nasıl değiştirir?",
-      "data": "Seed ile200 standard normal sentetik ölçüm.",
+      "data": "Seed ile 200 standard normal sentetik ölçüm.",
       "problem": "Bin sayısı görünüşü nasıl değiştirir?",
       "assumptions": "Aynı veri, numpy histogram uç nokta kuralı; normalize counts.",
       "steps": [
@@ -158,7 +158,7 @@
         "Gerçek metrik/grafiği, n ve yanlış yorum sınırını karşılaştır.",
         "İstersen self-check yap veya dersi tamamlandı olarak işaretle."
       ],
-      "expected": "Bin sayıları gerçek hesap; toplam200, dışlanan0.",
+      "expected": "Bin sayıları gerçek hesap; toplam 200, dışlanan 0.",
       "misinterpretation": "Daha çok tepe göründü diye yeni doğal sınıf bulundu sanma.",
       "own_data": "İncele histogramında bin/normalizasyon/n ve dışlanan kayıtları kontrol et.",
       "daily_example": "Aynı boy ölçümlerini dar veya geniş aralıklara ayırmak.",
@@ -212,7 +212,7 @@
       "misinterpretation": "Büyük örnek her seçim yanlılığını çözer sanma.",
       "own_data": "Analiz birimi, sampling tasarımı ve seed seç; seçili RowId listesini sakla.",
       "daily_example": "Kutudan karıştırarak belirli sayıda kart çekmek.",
-      "equation": "x̄ₛ=Σselected xᵢ/n; bilinen popülasyon ortalaması49.5.",
+      "equation": "x̄ₛ=Σselected xᵢ/n; bilinen popülasyon ortalaması 49.5.",
       "prerequisites": [
         "mean-median"
       ],
@@ -244,25 +244,25 @@
     },
     {
       "id": "ci",
-      "version": 1,
+      "version": 2,
       "path": "uncertainty",
       "article_id": "statistics-ci",
       "title": "Güven aralığı tekrarı",
       "purpose": "95% CI tekrarlarda ne demektir?",
       "data": "100 bağımsız N(0,1) örneği; her biri n kayıt.",
       "problem": "95% CI tekrarlarda ne demektir?",
-      "assumptions": "iid normal, bilinmeyen varyans, Student t; seedli100tekrar.",
+      "assumptions": "iid normal, bilinmeyen varyans, Student t; seedli 100 tekrar.",
       "steps": [
         "Veriyi ve varsayımı oku veya doğrudan denemeye geç.",
         "Slider ve seed seç; Hesapla düğmesine bas.",
         "Gerçek metrik/grafiği, n ve yanlış yorum sınırını karşılaştır.",
         "İstersen self-check yap veya dersi tamamlandı olarak işaretle."
       ],
-      "expected": "Aralıklar ve gözlenen coverage hesaplanır; tam95/100 zorunlu değildir.",
-      "misinterpretation": "Tek eldeki CI için μ%95olasılıkla içeride veya yeni gözlemin aralığı deme.",
+      "expected": "Aralıklar ve gözlenen coverage hesaplanır; tam 95/100 zorunlu değildir.",
+      "misinterpretation": "Tek eldeki CI için μ%95 olasılıkla içeride veya yeni gözlemin aralığı deme.",
       "own_data": "Ölçüm/bağımlılık varsayımlarını kontrol et; uygun CI yöntemi ve analiz birimini seç.",
       "daily_example": "Farklı gruplardan örnek alıp aynı tahmin yöntemini tekrarlamak.",
-      "equation": "CI=x̄±t₀.₉₇₅,n−1 s/√n; ddof1.",
+      "equation": "CI=x̄±t₀.₉₇₅,n−1 s/√n; ddof 1.",
       "prerequisites": [
         "sampling"
       ],
@@ -274,10 +274,10 @@
         "step": 1
       },
       "review": {
-        "date": "2026-10-16",
+        "date": "2026-12-06",
         "status": "technical-reference",
         "scope": "algorithm/reference fixtures+source links; independent educator/scientist review not recorded",
-        "article_version": 1
+        "article_version": 2
       },
       "check": {
         "question": "Bu örneğin güvenli yorumu hangisi?",
@@ -287,8 +287,8 @@
         ],
         "correct": 0,
         "feedback": [
-          "Evet. Tek eldeki CI için μ%95olasılıkla içeride veya yeni gözlemin aralığı deme.",
-          "Bu sonuç yeterlilik sertifikası değildir. Tek eldeki CI için μ%95olasılıkla içeride veya yeni gözlemin aralığı deme."
+          "Evet. Tek eldeki CI için μ%95 olasılıkla içeride veya yeni gözlemin aralığı deme.",
+          "Bu sonuç yeterlilik sertifikası değildir. Tek eldeki CI için μ%95 olasılıkla içeride veya yeni gözlemin aralığı deme."
         ]
       }
     },
@@ -299,7 +299,7 @@
       "article_id": "search-validation-overfit",
       "title": "Overfitting ve validation",
       "purpose": "Karmaşıklık artınca train ve validation hatası nasıl değişir?",
-      "data": "40train+160validation; sin(x)+gürültü, ayrı kayıtlar.",
+      "data": "40 train+160 validation; sin(x)+gürültü, ayrı kayıtlar.",
       "problem": "Karmaşıklık artınca train ve validation hatası nasıl değişir?",
       "assumptions": "Sabit keşifsel validation slider ile yeniden görülür; final test yok.",
       "steps": [
@@ -344,12 +344,12 @@
     },
     {
       "id": "leakage",
-      "version": 1,
+      "version": 2,
       "path": "ml",
       "article_id": "leakage",
       "title": "Gelecek bilgisi sızıntısı",
       "purpose": "Gelecek hedefi içeri sızınca hata niye şaşırtıcı küçülür?",
-      "data": "Aynı200sentetik kayıt; dürüst x ve kasıtlı yasak hedef proxy.",
+      "data": "Aynı 200 sentetik kayıt; dürüst x ve kasıtlı yasak hedef proxy.",
       "problem": "Gelecek hedefi içeri sızınca hata niye şaşırtıcı küçülür?",
       "assumptions": "İkinci karşılaştırma bilinçli GEÇERSİZ; proxy validation hedefini de kullanır.",
       "steps": [
@@ -374,10 +374,10 @@
         "step": 1
       },
       "review": {
-        "date": "2026-10-16",
+        "date": "2026-12-06",
         "status": "technical-reference",
         "scope": "algorithm/reference fixtures+source links; independent educator/scientist review not recorded",
-        "article_version": 1
+        "article_version": 2
       },
       "check": {
         "question": "Bu örneğin güvenli yorumu hangisi?",
@@ -399,7 +399,7 @@
       "article_id": "uncertainty-probability",
       "title": "Kalibrasyon ve olasılık",
       "purpose": "Olasılık aşırı keskinleşirse sigmoid calibration ne yapar?",
-      "data": "200train/200calibration/200evaluation sentetik kayıt.",
+      "data": "200 train/200 calibration/200 evaluation sentetik kayıt.",
       "problem": "Olasılık aşırı keskinleşirse sigmoid calibration ne yapar?",
       "assumptions": "Bölümler ayrık; evaluation keşifseldir ve slider ile tekrar görülür.",
       "steps": [
@@ -411,7 +411,7 @@
       "expected": "Gerçek classifier ve disjoint sigmoid fit, reliability bin n/Brier/logloss üretir.",
       "misinterpretation": "Brier yalnız calibration ölçer veya her fit iyileştirir deme.",
       "own_data": "Group/time planını koruyarak bağımsız calibration veya uygun CV seç; label order/n kontrol et.",
-      "daily_example": "%80yağmur dediğin günlerin yaklaşık kaçı yağmurlu?",
+      "daily_example": "%80 yağmur dediğin günlerin yaklaşık kaçı yağmurlu?",
       "equation": "p=σ(score); sigmoid recalibration=σ(a score+b), fit yalnız calibration.",
       "prerequisites": [
         "overfitting"
@@ -449,7 +449,7 @@
       "article_id": "timeseries-validation",
       "title": "Geçmişten geleceğe",
       "purpose": "Seasonal naive yalnız geçmişle nasıl tahmin eder?",
-      "data": "72zaman noktası; origin60, horizon12.",
+      "data": "72 zaman noktası; origin 60, horizon 12.",
       "problem": "Seasonal naive yalnız geçmişle nasıl tahmin eder?",
       "assumptions": "Düzenli zaman; bilinen sentetik mevsim varsayımı; tek keşifsel origin.",
       "steps": [
@@ -458,7 +458,7 @@
         "Gerçek metrik/grafiği, n ve yanlış yorum sınırını karşılaştır.",
         "İstersen self-check yap veya dersi tamamlandı olarak işaretle."
       ],
-      "expected": "Son geçmiş mevsim döngüsü tekrarı ve ufuk12MAE gerçek hesap.",
+      "expected": "Son geçmiş mevsim döngüsü tekrarı ve ufuk 12, MAE gerçek hesap.",
       "misinterpretation": "Tek origin sonucu her mevsimde garantili forecast sayma.",
       "own_data": "Zaman birimi/seri kimliği ve rolling origin planını seç; future covariate erişimini doğrula.",
       "daily_example": "Geçen haftanın aynı gününü başlangıç tahmini yapmak.",
@@ -499,7 +499,7 @@
       "article_id": "causal-adjustment",
       "title": "Confounding ve adjustment",
       "purpose": "Ortak neden naif katsayıyı nasıl etkiler?",
-      "data": "400sentetik z,treatment,outcome; bilinen DGP etki2.",
+      "data": "400 sentetik z,treatment,outcome; bilinen DGP etki 2.",
       "problem": "Ortak neden naif katsayıyı nasıl etkiler?",
       "assumptions": "Yalnız bilinen sentetik DGP; measured z, consistency/exchangeability/positivity.",
       "steps": [
@@ -508,7 +508,7 @@
         "Gerçek metrik/grafiği, n ve yanlış yorum sınırını karşılaştır.",
         "İstersen self-check yap veya dersi tamamlandı olarak işaretle."
       ],
-      "expected": "Naif ve z-adjusted gerçek OLS katsayıları; adjusted tam2olmak zorunda değil.",
+      "expected": "Naif ve z-adjusted gerçek OLS katsayıları; adjusted tam 2 olmak zorunda değil.",
       "misinterpretation": "Gerçek veride adjustment nedenselliği kanıtladı deme.",
       "own_data": "DAG/analiz birimi ve gerekçeli varsayımları kaydet; overlap/sensitivity incele.",
       "daily_example": "Hem ders çalışma süresini hem sonucu etkileyen önceki bilgi.",
