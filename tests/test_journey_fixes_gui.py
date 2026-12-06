@@ -462,7 +462,7 @@ def test_analysis_result_refreshes_live_and_shows_code(tmp_path, monkeypatch):
         keys = {c["key"] for c in stats.result["assumption_check"]["cards"]}
         assert {"size", "normality", "variance", "outliers", "independence"} <= keys
         button = item("statisticsCheckAssumptions")
-        assert button is not None and "Varsayımları denetle" in button.property("text")
+        assert button is not None and "Varsayımlar" in button.property("text")
         button.clicked.emit()
         app.processEvents()
         assert item("assumptionCard_variance") is not None
