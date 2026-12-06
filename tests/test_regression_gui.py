@@ -42,6 +42,10 @@ def test_qml_regression_comparison_plots_final_and_retuning(tmp_path, monkeypatc
         assert visual_find(window.contentItem(), "regressionResidualPlot")
         scope = window.findChild(QObject, "regressionScope")
         assert "GELİŞTİRME" in scope.property("text")
+        card = c.comparisonCard
+        assert len(card["rows"]) == 4 and card["verdict"]
+        assert visual_find(window.contentItem(), "modelComparison")
+        assert visual_find(window.contentItem(), "modelComparisonVerdict")
         record = next(r for r in projects.draft["results"] if "baseline" in r)
         consent = window.findChild(QObject, "validationTestConsent")
         consent.setProperty("checked", True)
