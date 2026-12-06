@@ -12,7 +12,9 @@ Item {
     signal continueRequested()
     signal saveRequested()
     signal learnRequested()
-    signal modulesRequested()
+    signal helpRequested(var origin, string context)
+    // 0: Projeler, 1: Modüller (aynı sayfada sekme).
+    property int tab: 0
     signal stepRequested(string key)
     // Açık projenin ilerleyişi: tamamlanan adımlar ve sıradaki adım.
     property var doneSteps: ({})
@@ -80,12 +82,6 @@ Item {
                 Layout.alignment: hub.width >= 760 ? Qt.AlignRight | Qt.AlignVCenter : Qt.AlignLeft
                 spacing: Theme.sm
                 UiButton {
-                    objectName: "projectHubModules"
-                    text: qsTr("Modüller")
-                    quiet: true
-                    onClicked: hub.modulesRequested()
-                }
-                UiButton {
                     objectName: "projectHubOpen"
                     text: qsTr("Klasörden aç")
                     enabled: !projects.busy
@@ -101,6 +97,30 @@ Item {
             }
         }
 
+        Row {
+            spacing: Theme.xs
+            UiButton {
+                objectName: "projectHubProjects"
+                text: qsTr("Projeler")
+                quiet: true
+                checked: hub.tab === 0
+                onClicked: hub.tab = 0
+            }
+            UiButton {
+                objectName: "projectHubModules"
+                text: qsTr("Modüller")
+                quiet: true
+                checked: hub.tab === 1
+                onClicked: hub.tab = 1
+            }
+        }
+
+        ModuleManagerPanel {
+            visible: hub.tab === 1
+            Layout.fillWidth: true
+            onHelpRequested: function(origin, context) { hub.helpRequested(origin, context) }
+        }
+
         UiLabel {
             visible: (projects.errorText || "").length > 0
             Layout.fillWidth: true
@@ -112,7 +132,7 @@ Item {
         // --- Açık proje ---
         Rectangle {
             objectName: "projectHubCurrent"
-            visible: projects.opened
+            visible: projects.opened && hub.tab === 0
             Layout.fillWidth: true
             implicitHeight: current.implicitHeight + 2 * Theme.lg
             radius: 8
@@ -201,6 +221,7 @@ Item {
 
         // --- Son projeler ---
         ColumnLayout {
+            visible: hub.tab === 0
             Layout.fillWidth: true
             spacing: Theme.md
             UiLabel {
@@ -289,6 +310,7 @@ Item {
 
         // --- Yolculuk özeti ---
         ColumnLayout {
+            visible: hub.tab === 0
             Layout.fillWidth: true
             spacing: Theme.md
             RowLayout {
