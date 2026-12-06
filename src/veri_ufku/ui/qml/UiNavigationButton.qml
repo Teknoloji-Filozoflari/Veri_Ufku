@@ -13,18 +13,18 @@ UiButton {
     // Adım tamamlandıysa numaranın yerinde ✓ görünür.
     property bool done: false
     // Numaralı adımlar daha sık dizilir; küçük ekranlarda menü kesilmesin.
-    implicitHeight: Math.max(step.length > 0 ? 40 : 44, contentItem.implicitHeight + (step.length > 0 ? 14 : 24))
+    implicitHeight: Math.max(step.length > 0 ? 34 : 40, contentItem.implicitHeight + (step.length > 0 ? 8 : 20))
     implicitWidth: 160
     padding: 12
-    topPadding: step.length > 0 ? 7 : 12
-    bottomPadding: step.length > 0 ? 7 : 12
+    topPadding: step.length > 0 ? 4 : 10
+    bottomPadding: step.length > 0 ? 4 : 10
     quiet: true
     Layout.maximumWidth: -1
     ToolTip.visible: compact && (hovered || activeFocus)
     ToolTip.text: text
     ToolTip.delay: hovered ? 450 : 0
     contentItem: RowLayout {
-        spacing: 12
+        spacing: 10
         UiSymbol {
             visible: control.step.length === 0
             Layout.alignment: Qt.AlignHCenter
@@ -33,23 +33,20 @@ UiButton {
             symbol: control.symbol
             ink: control.checked ? control.toneColor : control.symbolColor
         }
-        Rectangle {
+        Item {
             objectName: "navigationStep"
             visible: control.step.length > 0
             Layout.alignment: Qt.AlignVCenter
-            Layout.preferredWidth: 26
-            Layout.preferredHeight: 26
-            radius: 13
-            color: control.checked ? control.toneColor : (control.done ? control.toneSurface : "transparent")
-            border.color: control.toneColor
-            border.width: 2
+            Layout.preferredWidth: 22
+            Layout.preferredHeight: 20
             UiLabel {
                 objectName: "navigationStepMark"
                 anchors.centerIn: parent
-                text: control.done && !control.checked ? "✓" : control.step
-                color: control.checked ? Theme.surface : control.toneColor
+                text: control.done && !control.checked ? "✓" : (control.step.length < 2 ? "0" + control.step : control.step)
+                color: control.done && !control.checked ? Theme.learningTone : (control.checked ? control.toneColor : Theme.muted)
+                font.family: Theme.monoFont
                 font.pixelSize: Theme.small
-                font.bold: true
+                font.bold: control.checked
             }
         }
         ColumnLayout {
@@ -71,7 +68,7 @@ UiButton {
             }
             UiLabel {
                 objectName: "navigationHint"
-                visible: control.hint.length > 0
+                visible: control.hint.length > 0 && control.step.length === 0
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 text: control.hint
