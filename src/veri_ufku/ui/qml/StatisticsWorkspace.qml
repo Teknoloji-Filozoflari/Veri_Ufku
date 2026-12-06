@@ -268,15 +268,28 @@ ColumnLayout {
                 }
                 UiButton {
                     objectName: "statisticsNewQuestion"
-                    text: qsTr("Yeni soru sor")
+                    text: root.forceBuilder ? qsTr("Seçenekleri gizle") : qsTr("Seçenekleri değiştir")
                     quiet: true
-                    onClicked: root.forceBuilder = true
+                    onClicked: root.forceBuilder = !root.forceBuilder
+                }
+                UiButton {
+                    objectName: "statisticsShowCode"
+                    text: qsTr("Kodu göster")
+                    quiet: true
+                    onClicked: codePopup.open()
                 }
                 UiButton {
                     objectName: "statisticsDetailsToggle"
                     text: root.showDetails ? qsTr("Ayrıntıları gizle") : qsTr("Ayrıntılar")
                     quiet: true
                     onClicked: root.showDetails = !root.showDetails
+                }
+                UiLabel {
+                    objectName: "statisticsLiveStatus"
+                    visible: root.livePhase !== "" || (root.liveArmed && root.forceBuilder)
+                    text: root.livePhase !== "" ? qsTr("Yenileniyor…") : qsTr("Canlı: seçenek değişince sonuç kendiliğinden yenilenir.")
+                    color: Theme.secondary
+                    wrapMode: Text.WordWrap
                 }
                 UiLabel {
                     objectName: "statisticsPinStatus"
@@ -288,6 +301,101 @@ ColumnLayout {
             }
         }
     }
+
+    Popup {
+        id: codePopup
+        objectName: "statisticsCodePanel"
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        width: Math.min(560, root.width - 24)
+        height: Math.min(380, Math.max(240, root.height - 24))
+        anchors.centerIn: Overlay.overlay
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: Theme.md
+            spacing: Theme.sm
+            UiLabel { text: qsTr("Bu sonuç nasıl çıktı? Python (salt okunur, burada çalıştırılmaz)"); font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                UiTextArea {
+                    id: codeBody
+                    objectName: "statisticsCode"
+                    readOnly: true
+                    text: statistics.pythonSnippet
+                    wrapMode: TextEdit.Wrap
+                    selectByMouse: true
+                    color: Theme.text
+                    Accessible.name: qsTr("Python kodu")
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                UiButton { objectName: "statisticsCodeCopy"; text: qsTr("Kopyala"); onClicked: { codeBody.selectAll(); codeBody.copy() } }
+                UiButton { text: qsTr("Kapat"); quiet: true; onClicked: codePopup.close() }
+            }
+        }
+    }
+
+    // --- Canlı sonuç ---
+    // İlk tam analiz kullanıcının varsayım onayıyla yapılır; bundan sonra seçenek
+    // değişince önkontrol + tam analiz kendiliğinden yeniden çalışır, eski sonuç
+    // yenisi gelene kadar görünür kalır.
+    property bool liveArmed: false
+    property string livePhase: ""
+    readonly property bool liveCanRun: root.builderActive && root.builderReady
+    function liveChanged() {
+        statistics.invalidate()
+        if (!root.liveArmed || !root.liveCanRun)
+            return
+        liveTimer.restart()
+    }
+    Timer {
+        id: liveTimer
+        interval: 450
+        onTriggered: {
+            if (!root.liveArmed || !root.liveCanRun)
+                return
+            if (statistics.busy || projects.busy) {
+                liveTimer.restart()
+                return
+            }
+            root.livePhase = "pre"
+            assumptionsBox.checked = false
+            statistics.create(JSON.stringify(root.builderSpec(false)), true)
+            root.liveStep()
+        }
+    }
+    function liveStep() {
+        if (root.livePhase === "" || statistics.busy)
+            return
+        if (statistics.errorText || !root.liveCanRun) {
+            root.livePhase = ""
+            return
+        }
+        if (root.livePhase === "pre") {
+            if (!statistics.preflightCurrent) {
+                root.livePhase = ""
+                return
+            }
+            root.livePhase = "full"
+            assumptionsBox.checked = true
+            statistics.create(JSON.stringify(root.builderSpec(true)), false)
+            root.liveStep()
+            return
+        }
+        root.livePhase = ""
+    }
+    Connections {
+        target: statistics
+        function onChanged() {
+            root.liveStep()
+            if (root.hasResult && statistics.current && root.builderActive && !statistics.errorText)
+                root.liveArmed = true
+        }
+    }
+    onQuestionIndexChanged: { root.liveArmed = false; root.livePhase = "" }
 
     // --- Soru / öneri ---
     UiLabel {
@@ -377,7 +485,7 @@ ColumnLayout {
                     currentIndex: -1
                     displayText: currentIndex < 0 ? qsTr("Ölçüm: seç") : qsTr("Ölçüm: ") + currentText
                     Layout.fillWidth: true
-                    onActivated: { touched = true; statistics.invalidate() }
+                    onActivated: { touched = true; root.liveChanged() }
                 }
                 UiCombo {
                     id: groupPicker
@@ -393,7 +501,7 @@ ColumnLayout {
                     currentIndex: -1
                     displayText: currentIndex < 0 ? qsTr("Grup: seç") : qsTr("Grup: ") + currentText
                     Layout.fillWidth: true
-                    onActivated: { touched = true; statistics.invalidate() }
+                    onActivated: { touched = true; root.liveChanged() }
                 }
                 UiCombo {
                     id: measureY
@@ -409,7 +517,7 @@ ColumnLayout {
                     currentIndex: -1
                     displayText: currentIndex < 0 ? qsTr("İkinci sütun: seç") : qsTr("İkinci: ") + currentText
                     Layout.fillWidth: true
-                    onActivated: { touched = true; statistics.invalidate() }
+                    onActivated: { touched = true; root.liveChanged() }
                 }
             }
             UiTextField {
@@ -420,7 +528,7 @@ ColumnLayout {
                 placeholderText: qsTr("Ölçümün birimi (isteğe bağlı): sterlin, yıl, kg…")
                 maximumLength: 200
                 Layout.fillWidth: true
-                onTextEdited: statistics.invalidate()
+                onTextEdited: root.liveChanged()
             }
             UiCheckBox {
                 id: independentBox
@@ -428,7 +536,7 @@ ColumnLayout {
                 visible: !!root.currentQuestion
                 text: qsTr("Her satır ayrı bir kayıt (aynı kişi/şey tekrar ölçülmedi) ve seçtiğim sütunlar kimlik numarası değil")
                 Layout.fillWidth: true
-                onClicked: statistics.invalidate()
+                onClicked: root.liveChanged()
             }
             UiButton {
                 objectName: "statisticsBuilderPreflight"

@@ -96,6 +96,7 @@ class StatisticsController(QObject):
         notify=changed,
     )
     advice = Property("QVariantMap", lambda self: self.advice_card(), notify=changed)
+    pythonSnippet = Property(str, lambda self: self.python_snippet(), notify=changed)
     current = Property(
         bool,
         lambda self: bool(
@@ -229,6 +230,11 @@ class StatisticsController(QObject):
         self._model_prediction = {}
         self.revision += 1
         self.changed.emit()
+
+    def python_snippet(self):
+        from veri_ufku.ui.statistics_python import statistics_python_snippet
+
+        return statistics_python_snippet(self.result, self.charts.column_rows())
 
     def advice_card(self):
         from veri_ufku.ui.statistics_advice import statistics_advice
