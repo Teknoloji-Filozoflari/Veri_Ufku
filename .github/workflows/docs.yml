@@ -45,13 +45,14 @@ jobs:
           uv run --frozen ruff format --check src tests scripts
       - name: Core correctness and journey QML tests
         # Hızlı küme: GUI dışı testler + yolculuk ve güvenilirlik denetiminin istediği GUI dosyaları.
-        # Tam GUI paketi full-suite.yml'de gece ve elle koşar.
+        # Tam GUI paketi full-suite.yml'de gece ve elle koşar. Dosyalar tek tek verilir: "tests"
+        # dizini ile --ignore-glob birlikte verilince pytest açıkça adı geçen GUI dosyalarını da düşürüyordu.
         timeout-minutes: 60
         env:
           VU_TEST_HARD_EXIT: "1"
         run: |
           uv run --frozen pytest -q -p no:cacheprovider --durations=15 \
-            --ignore-glob='tests/*_gui.py' tests \
+            $(ls tests/test_*.py | grep -v '_gui\.py$') \
             tests/test_journey_gui.py tests/test_journey_fixes_gui.py tests/test_column_cards_gui.py \
             tests/test_findings_gui.py tests/test_security_gui.py tests/test_operations_gui.py tests/test_quality_gui.py \
             --junitxml="$RUNNER_TEMP/reliability-tests.xml"
