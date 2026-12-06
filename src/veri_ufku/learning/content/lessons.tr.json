@@ -1,6 +1,6 @@
 {
   "schema": "LessonCatalog/v1",
-  "content_version": 2,
+  "content_version": 3,
   "paths": [
     {
       "id": "data",
