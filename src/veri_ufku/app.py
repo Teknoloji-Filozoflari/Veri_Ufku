@@ -192,6 +192,11 @@ def create_application():
     data_library = DataLibraryController(paths, projects, imports, guide, engine)
     engine._data_library_resources = data_library
     engine.rootContext().setContextProperty("dataLibrary", data_library)
+    from veri_ufku.ui.open_catalog import OpenCatalogController
+
+    open_catalog = OpenCatalogController(engine)
+    engine._open_catalog_resources = open_catalog
+    engine.rootContext().setContextProperty("openCatalog", open_catalog)
     from veri_ufku.ui.ux_content import UxContentController
 
     ux_content = UxContentController(paths.config, engine)

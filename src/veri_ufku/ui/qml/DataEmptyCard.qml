@@ -161,6 +161,7 @@ Item {
                     visible: root.remoteOpen
                     Layout.fillWidth: true
                     spacing: Theme.sm
+                    OpenDataCatalog { Layout.fillWidth: true }
                     UiLabel {
                         text: qsTr("Adresten indir")
                         font.bold: true
