@@ -1,0 +1,45 @@
+"""Öğren'in etkileşimli mini laboratuvarları için ince Qt köprüsü.
+
+Proje, dosya ya da ağ yok; yalnız tohumlu yapay veri ve yerel hesap.
+"""
+
+from PySide6.QtCore import QObject, Slot
+
+from veri_ufku.learning import play_lab
+
+
+def safe(call, *args):
+    try:
+        return call(*args)
+    except (ValueError, TypeError) as error:
+        return dict(error=str(error))
+
+
+class PlayLabController(QObject):
+    @Slot(int, result="QVariantMap")
+    def regressionData(self, seed):
+        return safe(play_lab.regression_data, seed)
+
+    @Slot(int, float, float, result="QVariantMap")
+    def regressionScore(self, seed, slope, intercept):
+        return safe(play_lab.regression_score, seed, slope, intercept)
+
+    @Slot(int, result="QVariantMap")
+    def kmeansData(self, seed):
+        return safe(play_lab.kmeans_data, seed)
+
+    @Slot(int, "QVariantList", result="QVariantMap")
+    def kmeansAssign(self, seed, centroids):
+        return safe(play_lab.kmeans_assign, seed, centroids)
+
+    @Slot(int, "QVariantList", result="QVariantMap")
+    def kmeansUpdate(self, seed, centroids):
+        return safe(play_lab.kmeans_update, seed, centroids)
+
+    @Slot(int, int, float, result="QVariantMap")
+    def pvalueStudy(self, seed, n, effect):
+        return safe(play_lab.pvalue_study, seed, n, effect)
+
+    @Slot(int, int, float, result="QVariantMap")
+    def pvalueRepeat(self, seed, n, effect):
+        return safe(play_lab.pvalue_repeat, seed, n, effect)

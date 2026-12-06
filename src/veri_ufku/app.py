@@ -402,6 +402,11 @@ def create_application():
         controller.admission = lambda: not projects.busy
         projects.external_busy = lambda: controller._active
         controller.changed.connect(projects.changed.emit)
+    from veri_ufku.ui.play_lab import PlayLabController
+
+    play_lab = PlayLabController(engine)
+    engine._play_lab_resources = play_lab
+    engine.rootContext().setContextProperty("playLab", play_lab)
     from veri_ufku.ui.learning_lab import LearningLabController
 
     learning_lab = LearningLabController(
