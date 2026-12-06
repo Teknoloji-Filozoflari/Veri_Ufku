@@ -31,7 +31,10 @@ class PresentationPreferences(QObject):
         self._notebook_path = config_path / "ui-notebook.json"
         self._notebook_visible = False
         try:
-            if self._notebook_path.exists() and self._notebook_path.stat().st_size < 256:
+            if (
+                self._notebook_path.exists()
+                and self._notebook_path.stat().st_size < 256
+            ):
                 self._notebook_visible = bool(
                     json.loads(self._notebook_path.read_text()).get("visible", False)
                 )
