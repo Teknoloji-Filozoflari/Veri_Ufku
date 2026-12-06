@@ -25,7 +25,7 @@ Aşağıdaki renk tablosu 2026-10-17 yenilemesinin kaydıdır. Güncel açık y�
 | background / surface | #11161F / #1B2330 | #F3F5F8 / #FFFFFF |
 | chrome | #171E29 | #FFFFFF |
 | text / secondary | #F4F1EC / #BAC3CF | #182230 / #40516A |
-| accent / accentText | #F6A35D / #24170E | #9B4200 / #FFFFFF |
+| accent / accentText | #F5A524 / #201300 | #8F5500 / #FFFFFF |
 | border | #344155 | #CBD3DF |
 | alternateRow | #1E2938 | #F4F7FA |
 

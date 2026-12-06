@@ -4,27 +4,27 @@ import QtQuick
 QtObject {
     readonly property bool dark: !preferences || preferences.theme !== "light"
     readonly property real scale: 1
-    readonly property color background: dark ? "#10151C" : "#F5F7FA"
-    readonly property color surface: dark ? "#1B2330" : "#FFFFFF"
-    readonly property color text: dark ? "#F4F7FB" : "#1C2838"
-    readonly property color secondary: dark ? "#B7C3D4" : "#4E5E74"
-    readonly property color accent: dark ? "#9DC4FF" : "#1F4E79"
-    readonly property color accentText: dark ? "#0C1B33" : "#FFFFFF"
+    readonly property color background: dark ? "#12141A" : "#F5F6F8"
+    readonly property color surface: dark ? "#1A1D26" : "#FFFFFF"
+    readonly property color text: dark ? "#E4E7EE" : "#1D2330"
+    readonly property color secondary: dark ? "#B4BBCA" : "#4B5565"
+    readonly property color accent: dark ? "#F5A524" : "#8F5500"
+    readonly property color accentText: dark ? "#201300" : "#FFFFFF"
     readonly property color action: accent
     readonly property color actionText: accentText
-    readonly property color actionHover: dark ? "#C5DCFF" : "#173E61"
-    readonly property color actionPressed: dark ? "#7EB0F5" : "#14324F"
-    readonly property color border: dark ? "#344155" : "#D5DEE8"
-    readonly property color chrome: dark ? "#171E29" : "#FFFFFF"
-    readonly property color raised: dark ? "#253145" : "#E7EEF6"
-    readonly property color field: dark ? "#131C29" : "#FFFFFF"
-    readonly property color hover: dark ? "#2D3D52" : "#E3EBF4"
-    readonly property color alternateRow: dark ? "#1E2938" : "#F4F7FB"
-    readonly property color accentSoft: dark ? "#1A2C44" : "#E7F0FA"
+    readonly property color actionHover: dark ? "#FFC15A" : "#744400"
+    readonly property color actionPressed: dark ? "#D98E0A" : "#5C3600"
+    readonly property color border: dark ? "#2C3240" : "#D8DCE4"
+    readonly property color chrome: dark ? "#14161D" : "#FFFFFF"
+    readonly property color raised: dark ? "#20242F" : "#EBEDF2"
+    readonly property color field: dark ? "#12141A" : "#FFFFFF"
+    readonly property color hover: dark ? "#2A3040" : "#E6E9EF"
+    readonly property color alternateRow: dark ? "#1D212B" : "#F4F5F8"
+    readonly property color accentSoft: dark ? "#2B2412" : "#FBEFD8"
     readonly property color accentHover: actionHover
     readonly property color accentPressed: actionPressed
-    readonly property color controlBorder: dark ? "#7D88A2" : "#6A7C92"
-    readonly property color muted: dark ? "#919CAD" : "#54657A"
+    readonly property color controlBorder: dark ? "#7D879C" : "#6B7385"
+    readonly property color muted: dark ? "#98A1B3" : "#566074"
     readonly property color dataTone: dark ? "#94C9DF" : "#18536D"
     readonly property color prepareTone: dark ? "#C3A6EF" : "#66379D"
     readonly property color modelTone: dark ? "#C3A6EF" : "#66379D"
@@ -55,6 +55,7 @@ QtObject {
     readonly property color warningSurface: dark ? "#422006" : "#FFF0C2"
     readonly property color error: dark ? "#FECACA" : "#8C1C1C"
     readonly property color errorSurface: dark ? "#450A0A" : "#FFE7E7"
+    readonly property string monoFont: "JetBrains Mono, DejaVu Sans Mono, monospace"
     readonly property int xs: 4
     readonly property int sm: 8
     readonly property int md: 12
