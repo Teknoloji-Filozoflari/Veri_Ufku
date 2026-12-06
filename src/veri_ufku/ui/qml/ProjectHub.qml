@@ -12,6 +12,7 @@ Item {
     signal continueRequested()
     signal saveRequested()
     signal learnRequested()
+    signal modulesRequested()
     signal stepRequested(string key)
     // Açık projenin ilerleyişi: tamamlanan adımlar ve sıradaki adım.
     property var doneSteps: ({})
@@ -78,6 +79,12 @@ Item {
             Flow {
                 Layout.alignment: hub.width >= 760 ? Qt.AlignRight | Qt.AlignVCenter : Qt.AlignLeft
                 spacing: Theme.sm
+                UiButton {
+                    objectName: "projectHubModules"
+                    text: qsTr("Modüller")
+                    quiet: true
+                    onClicked: hub.modulesRequested()
+                }
                 UiButton {
                     objectName: "projectHubOpen"
                     text: qsTr("Klasörden aç")

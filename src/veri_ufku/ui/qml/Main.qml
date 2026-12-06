@@ -428,6 +428,25 @@ ApplicationWindow {
     }
     Shortcut { sequence: "F1"; onActivated: window.openInformation(window.activeFocusItem || helpButton, "", window.focusedHelpContext()) }
     Shortcut { sequence: "Escape"; enabled: window.infoOpen && window.dockInfo; onActivated: window.closeInformation() }
+    Dialog {
+        id: modulesDialog
+        objectName: "modulesDialog"
+        title: qsTr("Modüller: ek özellikleri kur veya kaldır")
+        modal: true
+        anchors.centerIn: parent
+        width: Math.min(window.width - 40, 760)
+        height: Math.min(window.height - 40, 600)
+        standardButtons: Dialog.Close
+        contentItem: ScrollView {
+            id: modulesScroll
+            clip: true
+            contentWidth: availableWidth
+            ModuleManagerPanel {
+                width: modulesScroll.availableWidth
+                onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
+            }
+        }
+    }
     Shortcut { sequence: "Ctrl+K"; onActivated: { expertWorkspace.search(""); commandPalette.open() } }
     Dialog {
         id: commandPalette
@@ -1646,6 +1665,7 @@ ApplicationWindow {
                     onOpenProjectRequested: projectPanelMain.startOpenProject()
                     onSaveRequested: projects.request("save")
                     onLearnRequested: window.navigate(7, null)
+                    onModulesRequested: modulesDialog.open()
                     onContinueRequested: window.openVeri(null)
                     doneSteps: window.doneSteps
                     nextStepKey: window.nextStepKey
