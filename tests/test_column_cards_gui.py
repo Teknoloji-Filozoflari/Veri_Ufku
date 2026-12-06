@@ -5,6 +5,8 @@ from test_dataset_gui import load
 from test_import_gui import spin, teardown
 from test_learning_gui import visual_item
 
+from veri_ufku.ui.model_comparison import comparison_card
+
 
 def test_first_look_opens_with_column_cards_from_the_summary(tmp_path, monkeypatch):
     app, window, projects, data, source = load(tmp_path, monkeypatch, 40)
@@ -63,5 +65,43 @@ def test_result_step_turns_the_notebook_into_a_report_draft(tmp_path, monkeypatc
         assert findings.exportNotebook(str(target))
         text = (tmp_path / "taslak.md").read_text(encoding="utf-8")
         assert "## 2. İlk bakış" in text and "## 3. Temizle" in text
+    finally:
+        teardown(app, window)
+
+
+def test_result_step_shows_model_comparison_next_to_the_notebook(tmp_path, monkeypatch):
+    app, window, projects, data, source = load(tmp_path, monkeypatch, 20)
+    engine = app._veri_ufku_resources[0]
+    validation = engine.rootContext().contextProperty("validation")
+
+    def item(name):
+        return window.findChild(QObject, name) or visual_item(
+            window.contentItem(), name
+        )
+
+    try:
+        item("moduleRapor").clicked.emit()
+        spin(app, lambda: window.property("raporlaOpen"))
+        assert item("reportNotebook").property("visible")
+        # Doğrulama sonucu yokken karşılaştırma çerçevesi görünmez.
+        assert not item("reportModelComparisonFrame").property("visible")
+        card = comparison_card(
+            {
+                "comparison": [
+                    {"model": "baseline", "cv_mae": 10.0},
+                    {"model": "linear", "cv_mae": 6.0},
+                ],
+                "selected_model": "linear",
+                "regression": {"unit": "TL"},
+            }
+        )
+        monkeypatch.setattr(validation, "comparison_card", lambda: card)
+        validation.validationChanged.emit()
+        spin(app, lambda: item("reportModelComparisonFrame").property("visible"))
+        assert item("modelComparisonRow_linear") is not None
+        panel = item("modelComparison")
+        assert panel.property("width") > 100, panel.property("width")
+        assert panel.property("height") > 40, panel.property("height")
+        assert item("reportNotebook").property("visible")
     finally:
         teardown(app, window)

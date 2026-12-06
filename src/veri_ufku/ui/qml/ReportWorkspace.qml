@@ -39,11 +39,34 @@ ColumnLayout {
         Layout.fillHeight: true
         contentWidth: availableWidth
         clip: true
-        NotebookReport {
-            objectName: "reportNotebook"
+        // Defter solda, model karşılaştırma yanında (yalnız bir doğrulama sonucu varsa).
+        // Geniş ekranda yan yana, dar ekranda alt alta.
+        GridLayout {
+            id: notebookRow
             width: notebookScroll.availableWidth
-            onToolsRequested: root.toolsRequested()
-            onNoteRequested: root.noteRequested()
+            columns: width >= 980 ? 2 : 1
+            columnSpacing: Theme.lg
+            rowSpacing: Theme.md
+            NotebookReport {
+                objectName: "reportNotebook"
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignTop
+                onToolsRequested: root.toolsRequested()
+                onNoteRequested: root.noteRequested()
+            }
+            Frame {
+                objectName: "reportModelComparisonFrame"
+                visible: comparison.rows.length > 0
+                Layout.alignment: Qt.AlignTop
+                Layout.preferredWidth: notebookRow.columns === 2 ? 380 : -1
+                Layout.fillWidth: notebookRow.columns === 1
+                padding: Theme.md
+                background: Rectangle { color: Theme.surface; border.color: Theme.border; radius: Theme.radius }
+                ModelComparison {
+                    id: comparison
+                    width: parent.width
+                }
+            }
         }
     }
 
