@@ -115,21 +115,59 @@ STEPS = (
 
 # taxonomy.STAGES grup kimliği -> yolculuk adımı (1-7). Her grup tek adıma aittir.
 GROUP_STEP = {
-    "inventory": 2, "values": 2, "describe": 2, "notes": 2, "descriptive": 2,
-    "advanced-import": 1, "contracts": 1, "definition": 1, "journey": 1,
-    "arrays": 1, "types": 1, "structure": 1, "context": 1,
-    "cleaning-intro": 3, "clean": 3, "merge": 3, "transform": 3, "reduce": 3,
+    "inventory": 2,
+    "values": 2,
+    "describe": 2,
+    "notes": 2,
+    "descriptive": 2,
+    "advanced-import": 1,
+    "contracts": 1,
+    "definition": 1,
+    "journey": 1,
+    "arrays": 1,
+    "types": 1,
+    "structure": 1,
+    "context": 1,
+    "cleaning-intro": 3,
+    "clean": 3,
+    "merge": 3,
+    "transform": 3,
+    "reduce": 3,
     "diagnostic": 3,
-    "distribution": 4, "time": 4, "association": 4, "exploration": 4,
+    "distribution": 4,
+    "time": 4,
+    "association": 4,
+    "exploration": 4,
     "exploratory": 4,
-    "analysis-intro": 5, "interpretation": 5, "tests": 5, "causal": 5,
+    "analysis-intro": 5,
+    "interpretation": 5,
+    "tests": 5,
+    "causal": 5,
     "survival": 5,
-    "preparation": 6, "regression": 6, "neural": 6, "text": 6, "timeseries": 6,
-    "clustering": 6, "anomaly": 6, "classification": 6, "validation": 6,
-    "leakage": 6, "dimensions": 6, "model-families": 6, "model-search": 6,
-    "model-uncertainty": 6, "predictive": 6, "prescriptive": 6,
-    "model-explanation": 7, "outputs": 7, "lifecycle": 7, "followup": 7,
-    "laboratory": 7, "batchmonitor": 7, "dag": 7, "reproducibility": 7,
+    "preparation": 6,
+    "regression": 6,
+    "neural": 6,
+    "text": 6,
+    "timeseries": 6,
+    "clustering": 6,
+    "anomaly": 6,
+    "classification": 6,
+    "validation": 6,
+    "leakage": 6,
+    "dimensions": 6,
+    "model-families": 6,
+    "model-search": 6,
+    "model-uncertainty": 6,
+    "predictive": 6,
+    "prescriptive": 6,
+    "model-explanation": 7,
+    "outputs": 7,
+    "lifecycle": 7,
+    "followup": 7,
+    "laboratory": 7,
+    "batchmonitor": 7,
+    "dag": 7,
+    "reproducibility": 7,
 }
 
 
@@ -148,7 +186,10 @@ def journey(articles, read=frozenset(), bookmarked=frozenset()):
     atlanmaz; içerik bozuk demektir ve burada hata verir.
     """
     tree = learning_tree(
-        [dict(id=k, title=a["title"], summary=_short(a["summary"])) for k, a in articles.items()],
+        [
+            dict(id=k, title=a["title"], summary=_short(a["summary"]))
+            for k, a in articles.items()
+        ],
         include_empty=True,
     )
     groups = {}
