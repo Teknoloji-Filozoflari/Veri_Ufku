@@ -39,6 +39,15 @@ class ValidationController(PreparationController):
         self._invalid = []
         self._message = "Hazırlama planını oluşturun; kayıt yapısını ve tahmin bağlamını seçin. Final test ayrı değerlendirilir."
 
+    comparisonCard = Property(
+        "QVariantMap", lambda self: self.comparison_card(), notify=validationChanged
+    )
+
+    def comparison_card(self):
+        from veri_ufku.ui.model_comparison import comparison_card
+
+        return comparison_card(self.ui_report())
+
     summaryReport = Property(
         "QVariantMap", lambda self: self.ui_report(), notify=validationChanged
     )

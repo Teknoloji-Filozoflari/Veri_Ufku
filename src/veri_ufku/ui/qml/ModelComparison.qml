@@ -1,0 +1,65 @@
+import QtQuick
+import QtQuick.Layouts
+
+// Aday modeller yan yana: en iyi üstte, başlangıç referansına göre fark ve gerekçe.
+ColumnLayout {
+    id: root
+    objectName: "modelComparison"
+    property var card: validation.comparisonCard || ({})
+    readonly property var rows: card.rows || []
+    visible: rows.length > 0
+    spacing: Theme.xs
+    Layout.fillWidth: true
+
+    UiLabel { text: qsTr("Modeller karşılaştırması"); font.bold: true; Layout.fillWidth: true }
+    UiLabel {
+        objectName: "modelComparisonVerdict"
+        text: root.card.verdict || ""
+        wrapMode: Text.Wrap
+        Layout.fillWidth: true
+    }
+    Repeater {
+        model: root.rows
+        delegate: ColumnLayout {
+            required property var modelData
+            objectName: "modelComparisonRow_" + modelData.model
+            Layout.fillWidth: true
+            spacing: 2
+            RowLayout {
+                Layout.fillWidth: true
+                UiLabel {
+                    text: modelData.rank + ". " + modelData.label + (modelData.selected ? "  ★ seçilen" : "")
+                    font.bold: modelData.selected
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                }
+                UiLabel {
+                    text: Number(modelData.value).toLocaleString(Qt.locale("tr_TR"), "f", 3)
+                          + (root.card.unit ? " " + root.card.unit : "")
+                          + (modelData.gain_vs_baseline === null || modelData.gain_vs_baseline === undefined ? ""
+                             : "  (" + (modelData.gain_vs_baseline >= 0 ? "+" : "") + Math.round(modelData.gain_vs_baseline * 100) + "% referansa göre)")
+                    color: Theme.secondary
+                }
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 6
+                radius: 3
+                color: Theme.border
+                Rectangle {
+                    width: parent.width * Math.max(0.05, modelData.bar)
+                    height: parent.height
+                    radius: 3
+                    color: modelData.selected ? Theme.modelTone : Theme.secondary
+                }
+            }
+        }
+    }
+    UiLabel {
+        text: qsTr("Ölçüt: ") + (root.card.metric || "") + ". " + (root.card.rule || "")
+        color: Theme.secondary
+        font.pixelSize: Theme.small
+        wrapMode: Text.Wrap
+        Layout.fillWidth: true
+    }
+}
