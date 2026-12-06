@@ -133,6 +133,20 @@ ColumnLayout {
     UiButton { tone: "cyan"; objectName: "datasetClearFilters"; text: qsTr("Tüm filtreleri kaldır"); enabled: !projects.busy; onClicked: dataView.clearFilters(); Layout.fillWidth: true }
     }
     UiLabel { text: dataView.errorText; visible: text.length > 0; color: Theme.error; Layout.fillWidth: true; wrapMode: Text.Wrap }
+    RowLayout {
+        objectName: "datasetRowFilterBanner"
+        visible: panel.pane === "rows" && dataView.rowFilterCount > 0
+        Layout.fillWidth: true
+        spacing: Theme.sm
+        UiLabel {
+            objectName: "datasetRowFilterText"
+            text: qsTr("Grafikte seçtiğin %1 satır gösteriliyor.").arg(dataView.rowFilterCount)
+            font.bold: true
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+        }
+        UiButton { objectName: "datasetRowFilterClear"; text: qsTr("Tüm satırları göster"); quiet: true; enabled: !projects.busy && !dataView.busy; onClicked: dataView.clearRowFilter() }
+    }
     UiLabel { text: dataView.message; visible: dataView.busy && text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
     ColumnHeaderMenu { id: columnHeaderMenu }
     HorizontalHeaderView {

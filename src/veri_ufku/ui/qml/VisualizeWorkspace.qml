@@ -411,7 +411,7 @@ ColumnLayout {
                         wrapMode: Text.WordWrap
                     }
                 }
-                UiCombo { accessibleLabel: qsTr("Grafikle etkileşim modu"); id: mode; objectName: "chartMode"; visible: root.expert && charts.imageUrl.length > 0; model: [qsTr("Sürükle: noktaları seç"), qsTr("Sürükle: yakınlaştır")]; Layout.fillWidth: true }
+                UiCombo { accessibleLabel: qsTr("Grafikle etkileşim modu"); id: mode; objectName: "chartMode"; visible: charts.imageUrl.length > 0; model: [qsTr("Sürükle: noktaları seç"), qsTr("Sürükle: yakınlaştır")]; Layout.fillWidth: true }
                 Item {
                     id: canvas
                     objectName: "chartCanvas"
@@ -485,6 +485,34 @@ ColumnLayout {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     font.pixelSize: Theme.small
+                }
+                Flow {
+                    objectName: "chartSelectionActions"
+                    visible: charts.imageUrl.length > 0
+                    Layout.fillWidth: true
+                    spacing: Theme.sm
+                    UiLabel {
+                        visible: !(charts.selectionResult.count > 0)
+                        text: qsTr("İpucu: grafikte sürükleyerek nokta seç; seçtiklerini tabloda ayrıca incele.")
+                        color: Theme.secondary
+                        font.pixelSize: Theme.small
+                    }
+                    UiButton {
+                        objectName: "chartShowSelection"
+                        visible: charts.selectionResult.count > 0
+                        text: qsTr("Seçilenleri tabloda göster")
+                        primary: true
+                        enabled: charts.current && !charts.busy && !projects.busy && (charts.selectionResult.dataset_row_ids || []).length > 0
+                        onClicked: if (charts.showSelectionInTable()) root.currentTab = 2
+                    }
+                    UiButton {
+                        objectName: "chartClearSelection"
+                        visible: charts.selectionResult.count > 0
+                        text: qsTr("Seçimi temizle")
+                        quiet: true
+                        enabled: !charts.busy && !projects.busy
+                        onClicked: charts.clearSelection()
+                    }
                 }
             }
         }

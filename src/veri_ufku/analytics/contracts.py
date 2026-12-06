@@ -105,12 +105,18 @@ def metadata_version(
     return result
 
 
+MAX_VIEW_ROW_IDS = 10000
+
+
 @dataclass(frozen=True)
 class ViewSpec:
     filters: tuple = ()
     sort_column: str = ""
     descending: bool = False
     hidden: tuple = ()
+    # Grafikte seçilen satırların RowId'leri; boşsa kısıt yok. Görünümü daraltır,
+    # veriyi değiştirmez.
+    row_ids: tuple = ()
 
     @classmethod
     def from_dict(cls, data):
@@ -119,6 +125,7 @@ class ViewSpec:
             "sort_column",
             "descending",
             "hidden",
+            "row_ids",
         }:
             raise ProjectError("Görünüm alanları geçersiz.")
         return cls(
@@ -126,6 +133,7 @@ class ViewSpec:
             data.get("sort_column", ""),
             data.get("descending", False),
             tuple(data.get("hidden", ())),
+            tuple(data.get("row_ids", ())),
         )
 
     def validate(self, columns):
@@ -137,6 +145,8 @@ class ViewSpec:
             or not set(self.hidden) <= ids
             or len(set(self.hidden)) != len(self.hidden)
             or len(self.filters) > 8
+            or len(self.row_ids) > MAX_VIEW_ROW_IDS
+            or any(not isinstance(v, str) or len(v) > 256 for v in self.row_ids)
         ):
             raise ProjectError("Sıralama/gizleme/filtre ColumnId bağı geçersiz.")
         for item in self.filters:
@@ -151,12 +161,15 @@ class ViewSpec:
                 raise ProjectError("Filtre alanı/türü/değeri geçersiz.")
 
     def data(self):
-        return dict(
+        data = dict(
             filters=list(self.filters),
             sort_column=self.sort_column,
             descending=self.descending,
             hidden=list(self.hidden),
         )
+        if self.row_ids:
+            data["row_ids"] = list(self.row_ids)
+        return data
 
 
 @dataclass(frozen=True)
