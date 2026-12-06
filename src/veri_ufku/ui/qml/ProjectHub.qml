@@ -23,7 +23,7 @@ Item {
     readonly property int datasetCount: dataView && dataView.datasets ? dataView.datasets.length : 0
     readonly property int recordCount: findings ? findings.count : 0
     readonly property var recent: (projects.recentProjects || []).filter(p => !projects.opened || p.path !== projects.path)
-    readonly property int columns: width >= 1000 ? 3 : width >= 640 ? 2 : 1
+    readonly property int columns: 1
     readonly property var cardTones: [Theme.dataTone, Theme.modelTone, Theme.learningTone, Theme.reportTone, Theme.accent]
     implicitHeight: page.implicitHeight + 2 * Theme.xxl
 
@@ -51,8 +51,8 @@ Item {
         id: page
         x: Math.max(Theme.xl, (parent.width - width) / 2)
         y: Theme.xxl
-        width: Math.min(1120, hub.width - 2 * Theme.xl)
-        spacing: Theme.xxl
+        width: Math.min(1100, hub.width - 2 * Theme.xl)
+        spacing: Theme.xl
 
         // --- Başlık ---
         GridLayout {
@@ -66,7 +66,7 @@ Item {
                 UiLabel {
                     objectName: "projectHubTitle"
                     text: qsTr("Projelerim")
-                    font.pixelSize: Math.round(Theme.heading * 1.35)
+                    font.pixelSize: Math.round(Theme.heading * 1.15)
                     font.bold: true
                 }
                 UiLabel {
@@ -114,29 +114,29 @@ Item {
             objectName: "projectHubCurrent"
             visible: projects.opened
             Layout.fillWidth: true
-            implicitHeight: current.implicitHeight + 2 * Theme.xl
-            radius: 16
-            color: Theme.cyanSurface
-            border.color: Theme.dataTone
+            implicitHeight: current.implicitHeight + 2 * Theme.lg
+            radius: 8
+            color: Theme.accentSoft
+            border.color: Theme.accent
             border.width: 1
             GridLayout {
                 id: current
-                x: Theme.xl
-                y: Theme.xl
-                width: parent.width - 2 * Theme.xl
+                x: Theme.lg
+                y: Theme.lg
+                width: parent.width - 2 * Theme.lg
                 columns: hub.width >= 760 ? 3 : 2
                 columnSpacing: Theme.lg
                 rowSpacing: Theme.md
                 Rectangle {
                     Layout.alignment: Qt.AlignTop
-                    implicitWidth: 56
-                    implicitHeight: 56
-                    radius: 14
-                    color: Theme.dataTone
+                    implicitWidth: 44
+                    implicitHeight: 44
+                    radius: 8
+                    color: Theme.accent
                     UiLabel {
                         anchors.centerIn: parent
                         text: hub.initial(projects.name)
-                        color: Theme.surface
+                        color: Theme.accentText
                         font.pixelSize: Theme.heading
                         font.bold: true
                     }
@@ -145,12 +145,12 @@ Item {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     spacing: 2
-                    UiLabel { text: qsTr("AÇIK PROJE"); color: Theme.dataTone; font.pixelSize: Theme.small; font.bold: true; font.letterSpacing: 1 }
+                    UiLabel { text: qsTr("AÇIK PROJE"); color: Theme.accent; font.pixelSize: Theme.small; font.bold: true; font.letterSpacing: 1 }
                     UiLabel {
                         objectName: "projectHubCurrentName"
                         Layout.fillWidth: true
                         text: projects.name || qsTr("Adsız proje")
-                        font.pixelSize: Theme.heading
+                        font.pixelSize: Theme.subheading + 2
                         font.bold: true
                         wrapMode: Text.Wrap
                     }
@@ -163,6 +163,20 @@ Item {
                               + (projects.dirty ? " · " + qsTr("kaydedilmemiş değişiklik var") : "")
                         color: Theme.secondary
                         wrapMode: Text.Wrap
+                    }
+                    Row {
+                        objectName: "projectHubSegments"
+                        spacing: 3
+                        Repeater {
+                            model: ["veri", "incele", "hazirla", "gorsellestir", "istatistik", "model", "raporla"]
+                            Rectangle {
+                                required property string modelData
+                                width: 22
+                                height: 6
+                                radius: 2
+                                color: hub.doneSteps[modelData] ? Theme.accent : Theme.border
+                            }
+                        }
                     }
                 }
                 Flow {
@@ -191,7 +205,7 @@ Item {
             spacing: Theme.md
             UiLabel {
                 text: projects.opened ? qsTr("Diğer projeler") : qsTr("Son projeler")
-                font.pixelSize: Theme.subheading
+                font.pixelSize: Theme.body + 1
                 font.bold: true
             }
             GridLayout {
@@ -200,7 +214,7 @@ Item {
                 Layout.fillWidth: true
                 columns: hub.columns
                 columnSpacing: Theme.md
-                rowSpacing: Theme.md
+                rowSpacing: Theme.xs
                 Repeater {
                     model: hub.recent
                     UiButton {
@@ -213,35 +227,30 @@ Item {
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         Layout.maximumWidth: -1
-                        implicitHeight: 92
+                        implicitHeight: 52
                         enabled: !projects.busy
                         onClicked: { hub.pendingOpen = true; projects.request("open", modelData.path) }
                         contentItem: RowLayout {
                             spacing: Theme.md
                             Rectangle {
-                                implicitWidth: 44
-                                implicitHeight: 44
-                                radius: 12
-                                color: hub.cardTones[card.index % hub.cardTones.length]
+                                implicitWidth: 30
+                                implicitHeight: 30
+                                radius: 6
+                                color: Theme.raised
                                 UiLabel {
                                     anchors.centerIn: parent
                                     text: hub.initial(card.modelData.name)
-                                    color: Theme.surface
-                                    font.pixelSize: Theme.subheading
+                                    color: Theme.accent
+                                    font.pixelSize: Theme.body
                                     font.bold: true
                                 }
                             }
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                spacing: 2
-                                UiLabel { Layout.fillWidth: true; text: card.modelData.name; font.bold: true; elide: Text.ElideRight }
-                                UiLabel { Layout.fillWidth: true; text: hub.folderOf(card.modelData.path); color: Theme.secondary; font.pixelSize: Theme.small; elide: Text.ElideMiddle }
-                            }
-                            UiLabel { text: "→"; color: Theme.secondary; font.pixelSize: Theme.subheading }
+                            UiLabel { Layout.preferredWidth: 1; Layout.fillWidth: true; Layout.minimumWidth: 0; text: card.modelData.name; font.bold: true; elide: Text.ElideRight }
+                            UiLabel { Layout.preferredWidth: 1; Layout.fillWidth: true; Layout.minimumWidth: 0; text: hub.folderOf(card.modelData.path); color: Theme.secondary; font.family: Theme.monoFont; font.pixelSize: Theme.small; elide: Text.ElideMiddle }
+                            UiLabel { text: "→"; color: Theme.accent; font.pixelSize: Theme.body }
                         }
                         background: Rectangle {
-                            radius: 14
+                            radius: 8
                             color: card.hovered ? Theme.hover : Theme.surface
                             border.color: card.activeFocus ? Theme.action : Theme.border
                             border.width: card.activeFocus ? 2 : 1
@@ -253,8 +262,8 @@ Item {
                 objectName: "projectHubEmpty"
                 visible: hub.recent.length === 0
                 Layout.fillWidth: true
-                implicitHeight: emptyBody.implicitHeight + 2 * Theme.xl
-                radius: 14
+                implicitHeight: emptyBody.implicitHeight + 2 * Theme.lg
+                radius: 8
                 color: "transparent"
                 border.color: Theme.controlBorder
                 border.width: 1
@@ -284,7 +293,7 @@ Item {
             spacing: Theme.md
             RowLayout {
                 Layout.fillWidth: true
-                UiLabel { text: qsTr("Her projede aynı yol"); font.pixelSize: Theme.subheading; font.bold: true; Layout.fillWidth: true }
+                UiLabel { text: qsTr("Her projede aynı yol"); font.pixelSize: Theme.body + 1; font.bold: true; Layout.fillWidth: true }
                 UiButton { objectName: "projectHubLearn"; text: qsTr("Öğren"); tone: "mint"; quiet: true; onClicked: hub.learnRequested() }
             }
             GridLayout {
@@ -309,7 +318,7 @@ Item {
                         Layout.alignment: Qt.AlignTop
                         Layout.preferredWidth: 1
                         implicitHeight: stepBody.implicitHeight + 2 * Theme.md
-                        radius: 12
+                        radius: 8
                         color: Theme.surface
                         border.color: Theme.border
                         ColumnLayout {
@@ -318,13 +327,7 @@ Item {
                             y: Theme.md
                             width: parent.width - 2 * Theme.md
                             spacing: 4
-                            Rectangle {
-                                implicitWidth: 26
-                                implicitHeight: 26
-                                radius: 13
-                                color: Theme.toneColor(modelData.tone)
-                                UiLabel { objectName: "projectHubStepMark_" + modelData.key; anchors.centerIn: parent; text: hub.doneSteps[modelData.key] ? "✓" : String(modelData.n); color: Theme.surface; font.pixelSize: Theme.small; font.bold: true }
-                            }
+                            UiLabel { objectName: "projectHubStepMark_" + modelData.key; text: hub.doneSteps[modelData.key] ? "✓" : "0" + modelData.n; color: hub.doneSteps[modelData.key] ? Theme.learningTone : Theme.accent; font.family: Theme.monoFont; font.pixelSize: Theme.small; font.bold: true }
                             UiLabel { Layout.fillWidth: true; text: modelData.name; font.bold: true; wrapMode: Text.Wrap }
                             UiLabel { Layout.fillWidth: true; text: modelData.q; color: Theme.secondary; font.pixelSize: Theme.small; wrapMode: Text.Wrap }
                         }
