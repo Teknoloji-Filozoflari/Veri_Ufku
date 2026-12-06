@@ -125,6 +125,9 @@ ApplicationWindow {
             return "veri"
         return ""
     }
+    // Öğren açıldığında bulunduğun adımın okuma yolu seçili gelsin.
+    property string lastStepKey: ""
+    onModuleKeyChanged: if (moduleKey.length > 0 && moduleKey !== "ogren") lastStepKey = moduleKey
     function openIncele(origin) {
         let hasData = dataView && dataView.datasets && dataView.datasets.length > 0
         if (!projects.opened || !hasData) {
@@ -337,7 +340,7 @@ ApplicationWindow {
         "Sorundan hareketle grup farkını veya sayısal/kategorik ilişkiyi araştır; önce varsayımları incele.",
         "Model amacına göre uygunluğu incele ve eğitim katında öğrenilecek hazırlama planını kaydet.",
         qsTr("Temizlenmiş veriyi dışa aktarın ve yerel HTML/PDF raporunu kaydedin."),
-        "Merak ettiğin konuyu çevrimdışı ara; özet, örnek veya rehber olarak oku."
+        "Veri yolculuğunun her adımı için kısa okuma yolları; terimleri çevrimdışı ara."
     ]
     function navigate(index, origin) {
         selectedSection = index
@@ -825,6 +828,19 @@ ApplicationWindow {
                 ColumnLayout {
                     width: parent.width
                     spacing: Theme.sm
+                    UiNavigationButton {
+                        objectName: "nav0"
+                        compact: window.compactNavigation
+                        Layout.fillWidth: true
+                        symbol: "home"
+                        tone: window.sectionTones[0]
+                        text: window.sections[0]
+                        checked: window.selectedSection === 0
+                        Accessible.description: window.sections[0]
+                        onClicked: window.navigate(0, this)
+                        Keys.onDownPressed: nextItemInFocusChain().forceActiveFocus()
+                        Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus()
+                    }
                     ModuleRail {
                         compact: window.compactNavigation
                         currentSection: window.selectedSection
@@ -850,10 +866,10 @@ ApplicationWindow {
                             id: navButton
                             required property int index
                             required property string modelData
-                            objectName: "nav" + index
+                            objectName: index === 0 ? "navProjectsDuplicate" : "nav" + index
                             // İki görünümde de aşamalar yukarıdaki yolculuk şeridinde;
-                            // burada yalnız Projelerim ve Öğren kalır (çift menü yok).
-                            visible: index === 0 || index === 7
+                            // burada yalnız Öğren kalır (çift menü yok).
+                            visible: index === 7
                             compact: window.compactNavigation
                             Layout.fillWidth: true
                             symbol: ["home", "table", "prepare", "chart", "compare", "model", "report", "book"][index]
@@ -865,6 +881,21 @@ ApplicationWindow {
                             onClicked: window.navigate(index, this)
                             Keys.onDownPressed: nextItemInFocusChain().forceActiveFocus()
                             Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus()
+                        }
+                    }
+                    UiNavigationButton {
+                        objectName: "notebookToggle"
+                        compact: window.compactNavigation
+                        Layout.fillWidth: true
+                        symbol: "report"
+                        tone: "mint"
+                        text: qsTr("Defterim")
+                        hint: window.compactNavigation ? "" : (findingDrawer.shown ? qsTr("Çubuğu gizle") : qsTr("Çubuğu göster"))
+                        checked: findingDrawer.shown
+                        Accessible.name: findingDrawer.shown ? qsTr("Defterim çubuğunu gizle") : qsTr("Defterim çubuğunu göster")
+                        onClicked: {
+                            if (findingDrawer.shown) { findingDrawer.expanded = false; preferences.setNotebookVisible(false) }
+                            else preferences.setNotebookVisible(true)
                         }
                     }
                     UiNavigationButton {
@@ -1076,7 +1107,7 @@ ApplicationWindow {
                 spacing: Theme.xl
                 Item { Layout.preferredHeight: Theme.xs }
                 GridLayout {
-                    visible: !window.slimToolDock && !window.hubOpen
+                    visible: !window.slimToolDock && !window.hubOpen && window.selectedSection !== 7
                     columns: workspace.availableWidth < 650 * Theme.scale ? 1 : 2
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
@@ -1091,7 +1122,7 @@ ApplicationWindow {
                     }
                 }
                 UiLabel {
-                    visible: !window.slimToolDock && !window.hubOpen
+                    visible: !window.slimToolDock && !window.hubOpen && window.selectedSection !== 7
                     text: window.descriptions[window.selectedSection]
                     color: Theme.secondary
                     Layout.fillWidth: true
@@ -1110,7 +1141,7 @@ ApplicationWindow {
                 }
                 UiButton {
                     objectName: "dockClose"
-                    visible: !window.slimToolDock && !window.hubOpen
+                    visible: !window.slimToolDock && !window.hubOpen && window.selectedSection !== 7
                     text: qsTr("Kapat")
                     quiet: true
                     Layout.fillWidth: true
@@ -1208,7 +1239,7 @@ ApplicationWindow {
                             window.selectedSection = 6
                             window.reportTool = tool
                         }
-                        onOpenDrawer: function() { findingDrawer.expanded = true }
+                        onOpenDrawer: function() { findingDrawer.reveal(); findingDrawer.expanded = true }
                     }
                 }
                 WorkspacePanel {
@@ -1695,7 +1726,9 @@ ApplicationWindow {
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
                     library: learning
+                    preferredKey: window.lastStepKey
                     onArticleRequested: function(articleId, origin) { window.openReading(origin, articleId) }
+                    onStepRequested: function(key, origin) { window.openStep(key, origin) }
                 }
 
                 // Results and errors remain visible in either view, even if trial controls are collapsed.
@@ -1943,6 +1976,7 @@ ApplicationWindow {
             target: findings
             function onDrawerRequested(stage) {
                 findingDrawer.stage = stage
+                findingDrawer.reveal()
                 findingDrawer.expanded = true
             }
         }

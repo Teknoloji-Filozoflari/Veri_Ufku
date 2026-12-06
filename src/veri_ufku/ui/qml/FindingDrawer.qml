@@ -12,7 +12,14 @@ Rectangle {
     property bool showFindingForm: false
     readonly property string effectiveNoteStage: noteStage.length > 0 ? noteStage : stage
     // Bir ekrandan (ör. sütun kartı) not başlatır: defteri açar, metni hazırlar.
+    // Defterim çubuğu varsayılan gizli; tercih kalıcıdır (preferences.notebookVisible).
+    readonly property bool shown: preferences ? preferences.notebookVisible : true
+    function reveal() {
+        if (preferences && !preferences.notebookVisible)
+            preferences.setNotebookVisible(true)
+    }
     function startNote(prefix) {
+        drawer.reveal()
         drawer.expanded = true
         noteField.text = prefix
         noteField.forceActiveFocus()
@@ -34,7 +41,7 @@ Rectangle {
     color: Theme.chrome
     border.color: Theme.border
     border.width: 0
-    height: drawer.expanded ? Math.min(drawer.maxOpenHeight, bar.height + openBody.implicitHeight + Theme.sm) : drawer.barHeight
+    height: !drawer.shown ? 0 : drawer.expanded ? Math.min(drawer.maxOpenHeight, bar.height + openBody.implicitHeight + Theme.sm) : drawer.barHeight
     visible: height > 0
     clip: true
 
@@ -121,6 +128,17 @@ Rectangle {
                 onClicked: {
                     drawer.expanded = false
                     drawer.closeRequested()
+                }
+            }
+            UiButton {
+                objectName: "findingDrawerHide"
+                quiet: true
+                text: qsTr("Gizle")
+                implicitHeight: 36 * Theme.scale
+                Accessible.name: qsTr("Defterim çubuğunu gizle")
+                onClicked: {
+                    drawer.expanded = false
+                    if (preferences) preferences.setNotebookVisible(false)
                 }
             }
         }
