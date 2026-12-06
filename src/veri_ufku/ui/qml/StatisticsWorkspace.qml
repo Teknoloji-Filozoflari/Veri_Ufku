@@ -239,32 +239,56 @@ ColumnLayout {
     }
 
     readonly property bool idle: !root.hasResult && !root.hasPreflight
+    property int resultTab: 0
     Frame {
         objectName: "statisticsPlain"
         visible: root.hasResult
         Layout.fillWidth: true
-        padding: Theme.md
-        background: Rectangle { color: Theme.violetSurface; border.color: Theme.border; radius: Theme.radius }
+        padding: 0
+        background: Rectangle { color: Theme.surface; border.color: Theme.border; radius: Theme.radius }
         ColumnLayout {
             width: parent.width
-            spacing: Theme.sm
-            UiLabel { text: qsTr("Ne buldum?"); font.bold: true; font.pixelSize: Theme.body; Layout.fillWidth: true }
-            UiLabel {
-                objectName: "statisticsPlainText"
-                text: root.plainSummary()
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
-            }
+            spacing: 0
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.sm
+                Layout.margins: Theme.sm
+                spacing: Theme.xs
                 UiButton {
-                    objectName: "statisticsPin"
-                    text: qsTr("📌 Deftere iğnele")
-                    tone: "violet"
-                    primary: true
-                    enabled: statistics.current && !statistics.busy && !projects.busy && !projects.readOnly && !root.pinPending
-                    onClicked: root.pinResult()
+                    objectName: "statisticsResultTab"
+                    text: qsTr("Sonuç")
+                    quiet: true
+                    checked: root.resultTab === 0
+                    onClicked: root.resultTab = 0
+                }
+                UiButton {
+                    objectName: "statisticsCheckAssumptions"
+                    text: root.assumptionWarnCount > 0 ? qsTr("Varsayımlar (%1 uyarı)").arg(root.assumptionWarnCount) : qsTr("Varsayımlar")
+                    Accessible.name: root.assumptionWarnCount > 0 ? qsTr("Varsayımları denetle (%1 uyarı)").arg(root.assumptionWarnCount) : qsTr("Varsayımları denetle")
+                    quiet: true
+                    checked: root.resultTab === 1
+                    onClicked: root.resultTab = 1
+                }
+                UiButton {
+                    objectName: "statisticsShowCode"
+                    text: qsTr("Kodu göster")
+                    quiet: true
+                    checked: root.resultTab === 2
+                    onClicked: root.resultTab = 2
+                }
+                UiButton {
+                    objectName: "statisticsDetailsToggle"
+                    text: root.showDetails ? qsTr("Ayrıntıları gizle") : qsTr("Ayrıntılar")
+                    quiet: true
+                    onClicked: root.showDetails = !root.showDetails
+                }
+                Item { Layout.fillWidth: true }
+                UiLabel {
+                    objectName: "statisticsLiveStatus"
+                    text: root.livePhase !== "" ? qsTr("● Yenileniyor…") : qsTr("● Canlı")
+                    visible: root.livePhase !== "" || root.liveArmed
+                    color: Theme.accent
+                    font.pixelSize: Theme.small
+                    font.bold: true
                 }
                 UiButton {
                     objectName: "statisticsNewQuestion"
@@ -273,73 +297,129 @@ ColumnLayout {
                     onClicked: root.forceBuilder = !root.forceBuilder
                 }
                 UiButton {
-                    objectName: "statisticsCheckAssumptions"
-                    text: root.assumptionWarnCount > 0 ? qsTr("Varsayımları denetle (%1 uyarı)").arg(root.assumptionWarnCount) : qsTr("Varsayımları denetle")
-                    quiet: true
-                    onClicked: assumptionPopup.open()
-                }
-                UiButton {
-                    objectName: "statisticsShowCode"
-                    text: qsTr("Kodu göster")
-                    quiet: true
-                    onClicked: codePopup.open()
-                }
-                UiButton {
-                    objectName: "statisticsDetailsToggle"
-                    text: root.showDetails ? qsTr("Ayrıntıları gizle") : qsTr("Ayrıntılar")
-                    quiet: true
-                    onClicked: root.showDetails = !root.showDetails
-                }
-                UiLabel {
-                    objectName: "statisticsLiveStatus"
-                    visible: root.livePhase !== "" || (root.liveArmed && root.forceBuilder)
-                    text: root.livePhase !== "" ? qsTr("Yenileniyor…") : qsTr("Canlı: seçenek değişince sonuç kendiliğinden yenilenir.")
-                    color: Theme.secondary
-                    wrapMode: Text.WordWrap
-                }
-                UiLabel {
-                    objectName: "statisticsPinStatus"
-                    text: root.pinStatus
-                    color: Theme.secondary
-                    wrapMode: Text.WordWrap
-                    Layout.fillWidth: true
+                    objectName: "statisticsPin"
+                    text: qsTr("Deftere iğnele")
+                    primary: true
+                    enabled: statistics.current && !statistics.busy && !projects.busy && !projects.readOnly && !root.pinPending
+                    onClicked: root.pinResult()
                 }
             }
-        }
-    }
-
-    Popup {
-        id: codePopup
-        objectName: "statisticsCodePanel"
-        modal: true
-        focus: true
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        width: Math.min(560, root.width - 24)
-        height: Math.min(380, Math.max(240, root.height - 24))
-        anchors.centerIn: Overlay.overlay
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: Theme.md
-            spacing: Theme.sm
-            UiLabel { text: qsTr("Bu sonuç nasıl çıktı? Python (salt okunur, burada çalıştırılmaz)"); font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
-            ScrollView {
+            Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
+            StackLayout {
                 Layout.fillWidth: true
-                Layout.fillHeight: true
-                UiTextArea {
-                    id: codeBody
-                    objectName: "statisticsCode"
-                    readOnly: true
-                    text: statistics.pythonSnippet
-                    wrapMode: TextEdit.Wrap
-                    selectByMouse: true
-                    color: Theme.text
-                    Accessible.name: qsTr("Python kodu")
+                Layout.margins: Theme.md
+                currentIndex: root.resultTab
+                ColumnLayout {
+                    spacing: Theme.sm
+                    UiLabel {
+                        objectName: "statisticsPlainText"
+                        text: root.plainSummary()
+                        wrapMode: Text.WordWrap
+                        font.pixelSize: Theme.body + 2
+                        Layout.fillWidth: true
+                    }
+                    UiLabel {
+                        objectName: "statisticsStatLine"
+                        visible: text.length > 0
+                        Layout.fillWidth: true
+                        font.family: Theme.monoFont
+                        font.pixelSize: Theme.small
+                        color: Theme.secondary
+                        wrapMode: Text.WordWrap
+                        text: {
+                            let r = root.result
+                            let pr = r.primary || ({})
+                            let parts = []
+                            if (typeof pr.statistic === "number")
+                                parts.push(root.statistic(r.method) + " = " + root.fmt(pr.statistic, 2))
+                            if (typeof pr.p_value === "number")
+                                parts.push(pr.p_value < 0.001 ? "p < 0,001" : "p = " + root.fmt(pr.p_value, 3))
+                            return parts.join("   ·   ")
+                        }
+                    }
+                    UiLabel {
+                        objectName: "statisticsPinStatus"
+                        text: root.pinStatus
+                        color: Theme.secondary
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
                 }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                UiButton { objectName: "statisticsCodeCopy"; text: qsTr("Kopyala"); onClicked: { codeBody.selectAll(); codeBody.copy() } }
-                UiButton { text: qsTr("Kapat"); quiet: true; onClicked: codePopup.close() }
+                ColumnLayout {
+                    spacing: Theme.sm
+                        ScrollView {
+                            id: assumptionScroll
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.preferredHeight: 320
+                            clip: true
+                            contentWidth: availableWidth
+                            ColumnLayout {
+                                width: assumptionScroll.availableWidth
+                                spacing: Theme.sm
+                                Repeater {
+                                    model: root.assumptionCards
+                                    delegate: ColumnLayout {
+                                        required property var modelData
+                                        objectName: "assumptionCard_" + modelData.key
+                                        Layout.fillWidth: true
+                                        spacing: 2
+                                        UiLabel {
+                                            text: root.statusMark(modelData.status) + "  " + modelData.title
+                                            color: root.statusColor(modelData.status)
+                                            font.bold: true
+                                            Layout.fillWidth: true
+                                        }
+                                        UiLabel { text: modelData.detail; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                                        UiLabel {
+                                            visible: modelData.status === "warn" && (modelData.if_violated || "").length > 0
+                                            text: qsTr("Tutmazsa ne yapmalı? ") + modelData.if_violated
+                                            color: Theme.secondary
+                                            wrapMode: Text.Wrap
+                                            Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+                                QQPlot {
+                                    visible: (root.assumptionCheck.qq || []).some(s => (s.points || []).length > 0)
+                                    series: root.assumptionCheck.qq || []
+                                    Layout.fillWidth: true
+                                }
+                                Frame {
+                                    objectName: "assumptionRecommendation"
+                                    visible: !!(root.assumptionCheck.recommendation && root.assumptionCheck.recommendation.text)
+                                    Layout.fillWidth: true
+                                    padding: Theme.sm
+                                    background: Rectangle { color: Theme.violetSurface; border.color: Theme.border; radius: Theme.radius }
+                                    UiLabel {
+                                        width: parent.width
+                                        text: root.assumptionCheck.recommendation ? root.assumptionCheck.recommendation.text : ""
+                                        wrapMode: Text.Wrap
+                                    }
+                                }
+                            }
+                        }
+                }
+                ColumnLayout {
+                    spacing: Theme.sm
+                    UiLabel { text: qsTr("Bu sonuç nasıl çıktı? Python (salt okunur, burada çalıştırılmaz)"); font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    ScrollView {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 260
+                        UiTextArea {
+                            id: codeBody
+                            objectName: "statisticsCode"
+                            readOnly: true
+                            text: statistics.pythonSnippet
+                            wrapMode: TextEdit.Wrap
+                            selectByMouse: true
+                            color: Theme.text
+                            font.family: Theme.monoFont
+                            Accessible.name: qsTr("Python kodu")
+                        }
+                    }
+                    UiButton { objectName: "statisticsCodeCopy"; text: qsTr("Kopyala"); onClicked: { codeBody.selectAll(); codeBody.copy() } }
+                }
             }
         }
     }
@@ -349,74 +429,6 @@ ColumnLayout {
     readonly property int assumptionWarnCount: assumptionCards.filter(c => c.status === "warn").length
     function statusMark(status) { return status === "ok" ? "✓" : status === "warn" ? "!" : "–" }
     function statusColor(status) { return status === "ok" ? Theme.learningTone : status === "warn" ? Theme.warning : Theme.secondary }
-    Popup {
-        id: assumptionPopup
-        objectName: "statisticsAssumptionPanel"
-        modal: true
-        focus: true
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        width: Math.min(600, root.width - 24)
-        height: Math.min(560, Math.max(280, root.height - 24))
-        anchors.centerIn: Overlay.overlay
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: Theme.md
-            spacing: Theme.sm
-            UiLabel { text: qsTr("Varsayım denetimi: bu yöntem bu veride güvenilir mi?"); font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
-            ScrollView {
-                id: assumptionScroll
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                contentWidth: availableWidth
-                ColumnLayout {
-                    width: assumptionScroll.availableWidth
-                    spacing: Theme.sm
-                    Repeater {
-                        model: root.assumptionCards
-                        delegate: ColumnLayout {
-                            required property var modelData
-                            objectName: "assumptionCard_" + modelData.key
-                            Layout.fillWidth: true
-                            spacing: 2
-                            UiLabel {
-                                text: root.statusMark(modelData.status) + "  " + modelData.title
-                                color: root.statusColor(modelData.status)
-                                font.bold: true
-                                Layout.fillWidth: true
-                            }
-                            UiLabel { text: modelData.detail; wrapMode: Text.Wrap; Layout.fillWidth: true }
-                            UiLabel {
-                                visible: modelData.status === "warn" && (modelData.if_violated || "").length > 0
-                                text: qsTr("Tutmazsa ne yapmalı? ") + modelData.if_violated
-                                color: Theme.secondary
-                                wrapMode: Text.Wrap
-                                Layout.fillWidth: true
-                            }
-                        }
-                    }
-                    QQPlot {
-                        visible: (root.assumptionCheck.qq || []).some(s => (s.points || []).length > 0)
-                        series: root.assumptionCheck.qq || []
-                        Layout.fillWidth: true
-                    }
-                    Frame {
-                        objectName: "assumptionRecommendation"
-                        visible: !!(root.assumptionCheck.recommendation && root.assumptionCheck.recommendation.text)
-                        Layout.fillWidth: true
-                        padding: Theme.sm
-                        background: Rectangle { color: Theme.violetSurface; border.color: Theme.border; radius: Theme.radius }
-                        UiLabel {
-                            width: parent.width
-                            text: root.assumptionCheck.recommendation ? root.assumptionCheck.recommendation.text : ""
-                            wrapMode: Text.Wrap
-                        }
-                    }
-                }
-            }
-            UiButton { text: qsTr("Kapat"); quiet: true; onClicked: assumptionPopup.close() }
-        }
-    }
 
     // --- Canlı sonuç ---
     // İlk tam analiz kullanıcının varsayım onayıyla yapılır; bundan sonra seçenek
