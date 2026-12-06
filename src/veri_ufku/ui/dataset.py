@@ -214,6 +214,7 @@ class DatasetController(QObject):
         self.total = 0
         self.revision = 0
         self.quality_result = None
+        self.advanced_result = None
         self.missing_impact = None
         self.outlier_candidates = None
         self.chart_marked_ids = []
@@ -634,6 +635,30 @@ class DatasetController(QObject):
             validate(parameters, self.dataset()["import_metadata"]["columns"])
             self.quality_result = None
             self.start("quality", parameters)
+        except (ValueError, TypeError, AttributeError) as error:
+            self.fail(error)
+
+    advancedResult = Property(
+        "QVariantMap", lambda self: self.advanced_result or {}, notify=changed
+    )
+
+    @Slot(str, "QVariantList", str)
+    def computeAdvanced(self, kind, column_ids, options_json):
+        """Ölçek, faktör, meta-analiz, uydurma, kontrol grafiği, STL (salt okunur)."""
+        try:
+            import json
+
+            from veri_ufku.analytics.advanced import validate
+
+            parameters = dict(
+                view=self.view.data(),
+                kind=kind,
+                columns=[str(c) for c in column_ids],
+                options=json.loads(options_json or "{}"),
+            )
+            validate(parameters, self.dataset()["import_metadata"]["columns"])
+            self.advanced_result = None
+            self.start("advanced", parameters)
         except (ValueError, TypeError, AttributeError) as error:
             self.fail(error)
 
@@ -1218,6 +1243,9 @@ class DatasetController(QObject):
                     f"{value['offset'] + len(value['rows'])} / {value['total']} "
                     f"(görünen sayfa; tam veri değil). Model en fazla200 kayıt taşır."
                 )
+            elif self.action == "advanced":
+                self.advanced_result = value
+                self._message = f"İleri analiz: {value['scope']} · {value['used_n']}/{value['population_n']} kayıt; veri değiştirilmedi."
             elif self.action == "quality":
                 self.quality_result = value
                 self._message = f"Kalite taraması: {value['scope']} · {value['used_n']}/{value['population_n']} kayıt; veri değiştirilmedi."

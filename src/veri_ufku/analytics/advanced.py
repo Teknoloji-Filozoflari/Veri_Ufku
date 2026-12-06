@@ -1,0 +1,706 @@
+"""İleri analizler: ölçek güvenilirliği, faktör analizi, meta-analiz, uydurma,
+kontrol grafikleri ve mevsimsel ayrıştırma.
+
+Salt okunur; veri sürümünü değiştirmez. Her sonuç düz Türkçe özet, tablolar ve
+çizim belirtimi (`panels`) taşır; yorum sınırı (`caution`) her zaman yazılır.
+"""
+
+import math
+
+import numpy as np
+import polars as pl
+from scipy import optimize, stats
+
+from veri_ufku.analytics.contracts import ViewSpec
+from veri_ufku.analytics.dataset import checked, filtered
+from veri_ufku.storage.project_model import ProjectError
+
+KINDS = (
+    "reliability",
+    "factor",
+    "meta",
+    "curve",
+    "distribution",
+    "control",
+    "decompose",
+)
+MAX_ROWS = 200_000
+MAX_POINTS = 400
+CURVES = ("linear", "quadratic", "exponential", "power", "logistic")
+DISTRIBUTIONS = {
+    "normal": ("Normal", stats.norm),
+    "lognormal": ("Log-normal", stats.lognorm),
+    "exponential": ("Üstel", stats.expon),
+    "gamma": ("Gamma", stats.gamma),
+    "weibull": ("Weibull", stats.weibull_min),
+}
+
+
+def validate(parameters, columns):
+    ids = {c["id"] for c in columns}
+    kind = parameters.get("kind")
+    if kind not in KINDS:
+        raise ProjectError("İleri analiz türü geçersiz.")
+    chosen = parameters.get("columns")
+    if (
+        not isinstance(chosen, list)
+        or not 1 <= len(chosen) <= 64
+        or any(c not in ids for c in chosen)
+        or len(set(chosen)) != len(chosen)
+    ):
+        raise ProjectError("Sütun seçimi geçersiz.")
+    options = parameters.get("options", {})
+    if not isinstance(options, dict) or len(options) > 8:
+        raise ProjectError("Seçenekler geçersiz.")
+    need = dict(
+        reliability=(2, 64),
+        factor=(3, 64),
+        meta=(2, 2),
+        curve=(2, 2),
+        distribution=(1, 1),
+        control=(1, 1),
+        decompose=(1, 1),
+    )[kind]
+    if not need[0] <= len(chosen) <= need[1]:
+        raise ProjectError(f"Bu analiz için {need[0]}–{need[1]} sütun seçin.")
+
+
+def numeric_matrix(request, view, column_ids, control):
+    """Seçili sütunlar için tam gözlemli (liste bazında) sayısal matris."""
+    query, schema, names = filtered(request, view)
+    ordered = [names[c] for c in column_ids]
+    population = query.select(pl.len()).collect(engine="streaming").item()
+    frame = query.select(ordered).head(MAX_ROWS).collect(engine="streaming")
+    control.check()
+    for name in ordered:
+        if not (schema[name].is_numeric() or schema[name] == pl.Boolean):
+            raise ProjectError(f"'{name}' sayısal değil; yalnız sayısal sütun seçin.")
+    data = np.column_stack(
+        [frame[name].cast(pl.Float64, strict=False).to_numpy() for name in ordered]
+    )
+    keep = np.isfinite(data).all(axis=1)
+    return (
+        ordered,
+        data[keep],
+        dict(
+            population_n=int(population),
+            loaded_n=int(frame.height),
+            used_n=int(keep.sum()),
+        ),
+    )
+
+
+def _line(x, y, color="accent", label=""):
+    return dict(kind="line", x=_f(x), y=_f(y), color=color, label=label)
+
+
+def _points(x, y, color="data", label=""):
+    return dict(kind="points", x=_f(x), y=_f(y), color=color, label=label)
+
+
+def _f(values):
+    return [None if not math.isfinite(v) else float(v) for v in np.asarray(values)]
+
+
+def _table(title, columns, rows):
+    return dict(
+        title=title,
+        columns=columns,
+        rows=[[_cell(v) for v in row] for row in rows],
+    )
+
+
+def _cell(value):
+    if isinstance(value, (float, np.floating)):
+        return "—" if not math.isfinite(value) else f"{value:.3f}"
+    return str(value)
+
+
+# --- 3.1 Ölçek güvenilirliği ve faktör analizi --------------------------------
+
+
+def reliability(names, data, options):
+    n, k = data.shape
+    if n < 10:
+        raise ProjectError("Güvenilirlik için en az 10 tam gözlem gerekir.")
+    variances = data.var(axis=0, ddof=1)
+    total = data.sum(axis=1)
+    if variances.sum() == 0 or total.var(ddof=1) == 0:
+        raise ProjectError("Maddelerde değişkenlik yok; α hesaplanamaz.")
+    alpha = k / (k - 1) * (1 - variances.sum() / total.var(ddof=1))
+    corr = np.corrcoef(data, rowvar=False)
+    mean_r = (corr.sum() - k) / (k * (k - 1))
+    rows = []
+    for index, name in enumerate(names):
+        rest = np.delete(data, index, axis=1)
+        rest_total = rest.sum(axis=1)
+        item_total = float(np.corrcoef(data[:, index], rest_total)[0, 1])
+        rest_var = rest.var(axis=0, ddof=1).sum()
+        dropped = (
+            (k - 1) / (k - 2) * (1 - rest_var / rest_total.var(ddof=1))
+            if k > 2 and rest_total.var(ddof=1) > 0
+            else float("nan")
+        )
+        rows.append([name, item_total, dropped])
+    label = (
+        "çok yüksek (madde fazlalığı olabilir)"
+        if alpha > 0.95
+        else "iyi"
+        if alpha >= 0.8
+        else "kabul edilebilir"
+        if alpha >= 0.7
+        else "zayıf"
+    )
+    weak = [r[0] for r in rows if r[1] < 0.3]
+    summary = [
+        f"Cronbach α = {alpha:.2f} ({label}); {k} madde, {n} tam gözlem.",
+        f"Maddeler arası ortalama korelasyon {mean_r:.2f}.",
+    ]
+    if weak:
+        summary.append("Toplamla zayıf ilişkili maddeler (r<0,30): " + ", ".join(weak))
+    return dict(
+        summary=summary,
+        tables=[
+            _table(
+                "Madde ayrıntısı",
+                ["Madde", "Düzeltilmiş madde-toplam r", "Madde çıkarılırsa α"],
+                rows,
+            )
+        ],
+        panels=[
+            dict(
+                title="Madde çıkarılırsa α",
+                kind="bars",
+                labels=names,
+                values=_f([r[2] for r in rows]),
+                reference=float(alpha),
+            )
+        ],
+        metrics=dict(alpha=float(alpha), mean_inter_item_r=float(mean_r), items=k),
+        caution="α, maddelerin tek bir yapıyı ölçtüğünü kanıtlamaz; madde sayısı arttıkça yükselir. Ters kodlu maddeleri önce çevirin.",
+    )
+
+
+def _kmo(corr):
+    inverse = np.linalg.pinv(corr)
+    d = np.sqrt(np.outer(np.diag(inverse), np.diag(inverse)))
+    partial = -inverse / d
+    np.fill_diagonal(partial, 0)
+    r = corr.copy()
+    np.fill_diagonal(r, 0)
+    return float((r**2).sum() / ((r**2).sum() + (partial**2).sum()))
+
+
+def factor(names, data, options):
+    from sklearn.decomposition import FactorAnalysis
+
+    n, k = data.shape
+    if n < max(30, 3 * k):
+        raise ProjectError(
+            f"Faktör analizi için en az {max(30, 3 * k)} tam gözlem gerekir (şu an {n})."
+        )
+    z = (data - data.mean(axis=0)) / data.std(axis=0, ddof=1)
+    corr = np.corrcoef(z, rowvar=False)
+    if not np.isfinite(corr).all():
+        raise ProjectError("Sabit sütun var; faktör analizi yapılamaz.")
+    eigen = np.sort(np.linalg.eigvalsh(corr))[::-1]
+    requested = options.get("factors")
+    count = int(requested) if requested else max(1, int(np.sum(eigen > 1)))
+    if not 1 <= count <= min(k - 1, 6):
+        raise ProjectError(
+            "Faktör sayısı 1 ile en fazla 6 (ve sütun sayısı−1) olabilir."
+        )
+    kmo = _kmo(corr)
+    chi = -(n - 1 - (2 * k + 5) / 6) * math.log(max(np.linalg.det(corr), 1e-300))
+    df = k * (k - 1) / 2
+    bartlett_p = float(stats.chi2.sf(chi, df))
+    model = FactorAnalysis(n_components=count, rotation="varimax", random_state=0)
+    model.fit(z)
+    loadings = model.components_.T
+    communality = (loadings**2).sum(axis=1)
+    rows = [
+        [names[i]] + [loadings[i, j] for j in range(count)] + [communality[i]]
+        for i in range(k)
+    ]
+    explained = (loadings**2).sum(axis=0) / k
+    kmo_label = (
+        "çok iyi"
+        if kmo >= 0.8
+        else "iyi"
+        if kmo >= 0.7
+        else "orta"
+        if kmo >= 0.6
+        else "zayıf"
+    )
+    summary = [
+        f"KMO = {kmo:.2f} ({kmo_label}); Bartlett p {'< 0,001' if bartlett_p < 0.001 else f'= {bartlett_p:.3f}'}.",
+        f"{count} faktör çıkarıldı (özdeğeri 1'den büyük sayısı {int(np.sum(eigen > 1))}); varimax döndürme.",
+        "Açıklanan varyans payı: "
+        + ", ".join(f"F{j + 1} %{explained[j] * 100:.0f}" for j in range(count))
+        + f" (toplam %{explained.sum() * 100:.0f}).",
+    ]
+    if kmo < 0.6 or bartlett_p >= 0.05:
+        summary.append("Uyarı: veri faktör analizine pek uygun görünmüyor.")
+    return dict(
+        summary=summary,
+        tables=[
+            _table(
+                "Faktör yükleri (|yük| ≥ 0,40 anlamlı sayılır)",
+                ["Madde"] + [f"F{j + 1}" for j in range(count)] + ["Ortaklık"],
+                rows,
+            )
+        ],
+        panels=[
+            dict(
+                title="Yamaç grafiği (özdeğerler)",
+                kind="xy",
+                series=[
+                    _line(range(1, k + 1), eigen),
+                    _points(range(1, k + 1), eigen),
+                ],
+                hlines=[dict(y=1.0, label="1")],
+            )
+        ],
+        metrics=dict(kmo=kmo, bartlett_p=bartlett_p, factors=count),
+        caution="Bu keşfedici (EFA) bir analizdir; doğrulayıcı (CFA/SEM) değildir. Faktörlerin adlandırılması yoruma bağlıdır; sıralı anket maddelerinde polikorik korelasyon daha uygun olabilir.",
+    )
+
+
+# --- 3.2 Meta-analiz -----------------------------------------------------------
+
+
+def meta(names, data, options):
+    effect, se = data[:, 0], data[:, 1]
+    k = len(effect)
+    if k < 3:
+        raise ProjectError("Meta-analiz için en az 3 çalışma gerekir.")
+    if (se <= 0).any():
+        raise ProjectError("Standart hata sütunu pozitif olmalı.")
+    labels = options.get("labels") or [f"Çalışma {i + 1}" for i in range(k)]
+    w = 1 / se**2
+    fixed = float((w * effect).sum() / w.sum())
+    fixed_se = float(math.sqrt(1 / w.sum()))
+    q = float((w * (effect - fixed) ** 2).sum())
+    df = k - 1
+    q_p = float(stats.chi2.sf(q, df))
+    c = w.sum() - (w**2).sum() / w.sum()
+    tau2 = max(0.0, (q - df) / c)
+    i2 = max(0.0, (q - df) / q) * 100 if q > 0 else 0.0
+    wr = 1 / (se**2 + tau2)
+    rand = float((wr * effect).sum() / wr.sum())
+    rand_se = float(math.sqrt(1 / wr.sum()))
+    z = 1.959964
+    rows = [
+        [
+            labels[i],
+            effect[i],
+            effect[i] - z * se[i],
+            effect[i] + z * se[i],
+            wr[i] / wr.sum() * 100,
+        ]
+        for i in range(k)
+    ]
+    forest = dict(
+        title="Orman grafiği",
+        kind="forest",
+        labels=[str(label) for label in labels] + ["Rastgele etkili toplam"],
+        effects=_f(list(effect) + [rand]),
+        lows=_f(list(effect - z * se) + [rand - z * rand_se]),
+        highs=_f(list(effect + z * se) + [rand + z * rand_se]),
+        weights=_f(list(wr / wr.sum()) + [1.0]),
+        reference=0.0,
+    )
+    funnel = dict(
+        title="Huni grafiği (yayın yanlılığı için bakış)",
+        kind="xy",
+        series=[_points(effect, se)],
+        vlines=[dict(x=rand, label="toplam")],
+        invert_y=True,
+        xlabel="Etki",
+        ylabel="Standart hata",
+    )
+    summary = [
+        f"{k} çalışma. Rastgele etkili toplam etki {rand:.3f} "
+        f"(%95 GA {rand - z * rand_se:.3f} … {rand + z * rand_se:.3f}).",
+        f"Sabit etkili toplam {fixed:.3f} (SE {fixed_se:.3f}).",
+        f"Heterojenlik: Q = {q:.2f}, p {'< 0,001' if q_p < 0.001 else f'= {q_p:.3f}'}; I² = %{i2:.0f}; τ² = {tau2:.3f}.",
+    ]
+    if i2 > 50:
+        summary.append(
+            "Çalışmalar arası değişim yüksek: tek toplam sayıya dikkatle bakın."
+        )
+    if k < 10:
+        summary.append(
+            "10'dan az çalışmada huni grafiği ve yanlılık yorumu güvenilir değildir."
+        )
+    return dict(
+        summary=summary,
+        tables=[
+            _table(
+                "Çalışmalar (%95 GA)",
+                ["Çalışma", "Etki", "Alt", "Üst", "Ağırlık %"],
+                rows,
+            )
+        ],
+        panels=[forest, funnel],
+        metrics=dict(random=rand, fixed=fixed, q=q, i2=i2, tau2=tau2, k=k),
+        caution="Etki ölçüsü (ör. ortalama fark, log oran) ve standart hata her çalışma için aynı ölçekte olmalı. Toplam sonuç, çalışmaların kalitesinden daha iyi olamaz.",
+    )
+
+
+# --- 3.5 Eğri/dağılım uydurma ---------------------------------------------------
+
+
+def _curve_fn(name):
+    return {
+        "linear": (lambda x, a, b: a * x + b, [1.0, 0.0], "y = a·x + b"),
+        "quadratic": (
+            lambda x, a, b, c: a * x**2 + b * x + c,
+            [0.1, 1.0, 0.0],
+            "y = a·x² + b·x + c",
+        ),
+        "exponential": (lambda x, a, b: a * np.exp(b * x), [1.0, 0.1], "y = a·e^(b·x)"),
+        "power": (lambda x, a, b: a * np.power(x, b), [1.0, 1.0], "y = a·x^b"),
+        "logistic": (
+            lambda x, cap, k, x0: cap / (1 + np.exp(-k * (x - x0))),
+            [1.0, 1.0, 0.0],
+            "y = L / (1 + e^(−k(x−x0)))",
+        ),
+    }[name]
+
+
+def _fit_one(name, x, y):
+    fn, start, formula = _curve_fn(name)
+    if name == "power" and (x <= 0).any():
+        raise ProjectError("Kuvvet eğrisi için x pozitif olmalı.")
+    if name == "logistic":
+        start = [float(y.max()), 1.0 / max(np.ptp(x), 1e-9) * 4, float(np.median(x))]
+    if name in ("exponential", "power") and (y > 0).all():
+        # Başlangıç: log-doğrusal uyum.
+        slope, intercept = np.polyfit(
+            x if name == "exponential" else np.log(x), np.log(y), 1
+        )
+        start = [float(math.exp(intercept)), float(slope)]
+    popt, pcov = optimize.curve_fit(fn, x, y, p0=start, maxfev=20000)
+    fitted = fn(x, *popt)
+    resid = y - fitted
+    sse = float((resid**2).sum())
+    n = len(x)
+    p = len(popt)
+    tss = float(((y - y.mean()) ** 2).sum())
+    aic = n * math.log(max(sse / n, 1e-300)) + 2 * p
+    se = np.sqrt(np.diag(pcov)) if np.isfinite(pcov).all() else np.full(p, np.nan)
+    return dict(
+        name=name,
+        formula=formula,
+        params=[float(v) for v in popt],
+        se=[float(v) for v in se],
+        r2=1 - sse / tss if tss else float("nan"),
+        rmse=math.sqrt(sse / n),
+        aic=float(aic),
+        fn=fn,
+    )
+
+
+def curve(names, data, options):
+    x, y = data[:, 0], data[:, 1]
+    if len(x) < 8:
+        raise ProjectError("Eğri uydurma için en az 8 tam gözlem gerekir.")
+    wanted = options.get("model")
+    models = [wanted] if wanted in CURVES else list(CURVES)
+    fits, failed = [], []
+    for name in models:
+        try:
+            fits.append(_fit_one(name, x, y))
+        except (RuntimeError, ProjectError, ValueError, FloatingPointError):
+            failed.append(name)
+    if not fits:
+        raise ProjectError("Hiçbir eğri yakınsamadı; veriyi ya da modeli değiştirin.")
+    fits.sort(key=lambda f: f["aic"])
+    best = fits[0]
+    grid = np.linspace(x.min(), x.max(), 120)
+    rows = [[f["name"], f["formula"], f["r2"], f["rmse"], f["aic"]] for f in fits]
+    param_rows = [
+        [f"p{i + 1}", v, s] for i, (v, s) in enumerate(zip(best["params"], best["se"]))
+    ]
+    sample = np.random.default_rng(0).permutation(len(x))[:MAX_POINTS]
+    summary = [
+        f"En uygun eğri (AIC en düşük): {best['name']} — {best['formula']}; R² {best['r2']:.3f}, RMSE {best['rmse']:.3f}.",
+        f"{len(fits)} aday eğri denendi"
+        + (f"; yakınsamayan: {', '.join(failed)}." if failed else "."),
+    ]
+    return dict(
+        summary=summary,
+        tables=[
+            _table(
+                "Eğri kıyası (AIC küçük iyi)",
+                ["Eğri", "Formül", "R²", "RMSE", "AIC"],
+                rows,
+            ),
+            _table(
+                f"{best['name']} parametreleri",
+                ["Parametre", "Tahmin", "SE"],
+                param_rows,
+            ),
+        ],
+        panels=[
+            dict(
+                title="Veri ve uydurulan eğri",
+                kind="xy",
+                series=[
+                    _points(x[sample], y[sample]),
+                    _line(grid, best["fn"](grid, *best["params"])),
+                ],
+                xlabel=names[0],
+                ylabel=names[1],
+            )
+        ],
+        metrics=dict(best=best["name"], r2=best["r2"], aic=best["aic"]),
+        caution="İyi uyum nedensel ya da kuramsal doğruluk değildir; veri aralığı dışına tahmin yapmayın. Çok parametreli eğri daha iyi uyar ama aşırı uyum yapabilir (AIC bunu cezalandırır).",
+    )
+
+
+def distribution(names, data, options):
+    values = data[:, 0]
+    if len(values) < 20:
+        raise ProjectError("Dağılım uydurma için en az 20 gözlem gerekir.")
+    rows, fitted = [], []
+    for key, (label, dist) in DISTRIBUTIONS.items():
+        if (
+            key in ("lognormal", "gamma", "weibull", "exponential")
+            and (values <= 0).any()
+        ):
+            if key != "exponential" or (values < 0).any():
+                continue
+        try:
+            params = dist.fit(values) if key == "normal" else dist.fit(values, floc=0)
+            loglik = float(np.sum(dist.logpdf(values, *params)))
+            if not math.isfinite(loglik):
+                continue
+            ks = stats.kstest(values, dist.cdf, args=params)
+            k = len(params) - (0 if key == "normal" else 1)
+            aic = 2 * k - 2 * loglik
+        except (RuntimeError, ValueError, FloatingPointError):
+            continue
+        fitted.append((aic, label, dist, params))
+        rows.append([label, aic, float(ks.statistic), float(ks.pvalue)])
+    if not fitted:
+        raise ProjectError("Hiçbir dağılım uydurulamadı.")
+    fitted.sort(key=lambda f: f[0])
+    rows.sort(key=lambda r: r[1])
+    best = fitted[0]
+    counts, edges = np.histogram(values, bins=24, density=True)
+    mids = (edges[:-1] + edges[1:]) / 2
+    grid = np.linspace(values.min(), values.max(), 150)
+    return dict(
+        summary=[
+            f"En uygun dağılım (AIC en düşük): {best[1]}.",
+            "KS p değeri küçükse (<0,05) o dağılım veriyle uyuşmuyor demektir; büyük n'de küçük sapmalar bile anlamlı çıkar.",
+        ],
+        tables=[_table("Dağılım kıyası", ["Dağılım", "AIC", "KS D", "KS p"], rows)],
+        panels=[
+            dict(
+                title="Yoğunluk: histogram ve en iyi dağılım",
+                kind="xy",
+                series=[
+                    _points(mids, counts),
+                    _line(grid, best[2].pdf(grid, *best[3])),
+                ],
+                xlabel=names[0],
+            )
+        ],
+        metrics=dict(best=best[1], aic=float(best[0])),
+        caution="Aday dağılımlar sınırlıdır; hiçbiri uygun olmayabilir. Uydurulan dağılım verinin üretim sürecini kanıtlamaz.",
+    )
+
+
+# --- Kontrol grafikleri ---------------------------------------------------------
+
+
+def control(names, data, options):
+    values = data[:, 0]
+    n = len(values)
+    if n < 12:
+        raise ProjectError("Kontrol grafiği için en az 12 gözlem gerekir (sıralı).")
+    kind = options.get("chart", "imr")
+    index = np.arange(1, n + 1)
+    if kind == "run":
+        center = float(np.median(values))
+        above = values > center
+        usable = values != center
+        signs = above[usable]
+        runs = 1 + int(np.sum(signs[1:] != signs[:-1])) if len(signs) > 1 else 1
+        n1, n2 = int(signs.sum()), int((~signs).sum())
+        expected = 1 + 2 * n1 * n2 / max(n1 + n2, 1)
+        var = (
+            2
+            * n1
+            * n2
+            * (2 * n1 * n2 - n1 - n2)
+            / (max(n1 + n2, 2) ** 2 * max(n1 + n2 - 1, 1))
+        )
+        z = (runs - expected) / math.sqrt(var) if var > 0 else 0.0
+        p = float(2 * stats.norm.sf(abs(z)))
+        summary = [
+            f"Medyan {center:.3f}; {runs} ardışık dizi (beklenen ≈ {expected:.1f}), p = {p:.3f}.",
+            "p küçükse (<0,05) süreçte tesadüf dışı bir kayma, trend ya da döngü olabilir."
+            if p < 0.05
+            else "Tesadüf dışı bir desen işareti görünmüyor.",
+        ]
+        panel = dict(
+            title="Çalışma grafiği (run chart)",
+            kind="xy",
+            series=[_line(index, values), _points(index, values)],
+            hlines=[dict(y=center, label="medyan")],
+            xlabel="Gözlem sırası",
+        )
+        return dict(
+            summary=summary,
+            tables=[],
+            panels=[panel],
+            metrics=dict(runs=runs, p=p, median=center),
+            caution="Gözlemler zaman/üretim sırasında olmalı. Bu test yalnızca desen arar; nedenini söylemez.",
+        )
+    mr = np.abs(np.diff(values))
+    mean = float(values.mean())
+    mr_bar = float(mr.mean())
+    sigma = mr_bar / 1.128
+    ucl, lcl = mean + 3 * sigma, mean - 3 * sigma
+    beyond = [int(i) + 1 for i in np.where((values > ucl) | (values < lcl))[0]]
+    side = np.sign(values - mean)
+    long_run = []
+    streak = 1
+    for i in range(1, n):
+        streak = streak + 1 if side[i] == side[i - 1] and side[i] != 0 else 1
+        if streak >= 8:
+            long_run.append(i + 1)
+    summary = [
+        f"Ortalama {mean:.3f}; kontrol sınırları {lcl:.3f} … {ucl:.3f} (hareketli aralıktan, 3σ).",
+        f"Sınır dışı nokta: {', '.join(map(str, beyond)) if beyond else 'yok'}.",
+        f"Aynı yanda 8+ ardışık nokta: {'var (gözlem ' + str(long_run[0]) + ' civarı)' if long_run else 'yok'}.",
+    ]
+    return dict(
+        summary=summary,
+        tables=[],
+        panels=[
+            dict(
+                title="Bireysel değerler (I) grafiği",
+                kind="xy",
+                series=[
+                    _line(index, values),
+                    _points(index, values),
+                    _points(
+                        index[[b - 1 for b in beyond]],
+                        values[[b - 1 for b in beyond]],
+                        "alert",
+                    ),
+                ],
+                hlines=[
+                    dict(y=mean, label="merkez"),
+                    dict(y=ucl, label="UCL", dashed=True),
+                    dict(y=lcl, label="LCL", dashed=True),
+                ],
+                xlabel="Gözlem sırası",
+            ),
+            dict(
+                title="Hareketli aralık (MR)",
+                kind="xy",
+                series=[_line(index[1:], mr), _points(index[1:], mr)],
+                hlines=[
+                    dict(y=mr_bar, label="MR ort."),
+                    dict(y=3.267 * mr_bar, label="UCL", dashed=True),
+                ],
+            ),
+        ],
+        metrics=dict(mean=mean, ucl=ucl, lcl=lcl, beyond=len(beyond)),
+        caution="Sınırlar sürecin kendi değişkenliğinden gelir, şartnameden değil. Bireysel değer grafiği ardışık, bağımsız gözlem varsayar; sınır dışı nokta 'neden araştırılmalı' demektir.",
+    )
+
+
+# --- Mevsimsel ayrıştırma -------------------------------------------------------
+
+
+def decompose(names, data, options):
+    try:
+        from statsmodels.tsa.seasonal import STL
+    except ImportError as error:
+        raise ProjectError(
+            "Mevsimsel ayrıştırma için statsmodels gerekir (isteğe bağlı kurulum)."
+        ) from error
+    values = data[:, 0]
+    period = int(options.get("period", 12))
+    if not 2 <= period <= 366:
+        raise ProjectError("Dönem uzunluğu 2–366 olmalı.")
+    if len(values) < 2 * period + 2:
+        raise ProjectError(
+            f"En az {2 * period + 2} gözlem gerekir (iki dönem ve fazlası)."
+        )
+    result = STL(values, period=period, robust=True).fit()
+    var_resid = float(np.var(result.resid))
+    trend_strength = max(
+        0.0, 1 - var_resid / float(np.var(result.trend + result.resid))
+    )
+    season_strength = max(
+        0.0, 1 - var_resid / float(np.var(result.seasonal + result.resid))
+    )
+    index = np.arange(1, len(values) + 1)
+    step = max(1, len(values) // MAX_POINTS)
+    pick = slice(None, None, step)
+    panels = [
+        dict(title=title, kind="xy", series=[_line(index[pick], series[pick])])
+        for title, series in (
+            ("Gözlenen", values),
+            ("Eğilim", result.trend),
+            ("Mevsimsel", result.seasonal),
+            ("Artık", result.resid),
+        )
+    ]
+    return dict(
+        summary=[
+            f"STL ayrıştırma (dönem {period}): eğilim gücü {trend_strength:.2f}, mevsimsellik gücü {season_strength:.2f} (0–1).",
+            "Mevsimsellik gücü 0,64'ten büyükse belirgin mevsimsel desen vardır (Hyndman)."
+            if season_strength > 0.64
+            else "Belirgin bir mevsimsel desen görünmüyor.",
+        ],
+        tables=[],
+        panels=panels,
+        metrics=dict(
+            trend_strength=trend_strength,
+            seasonal_strength=season_strength,
+            period=period,
+        ),
+        caution="Gözlemler eşit aralıklı ve eksiksiz olmalı; dönem uzunluğunu sen seçersin (ör. aylık veride 12). Ayrıştırma tahmin değil, betimlemedir.",
+    )
+
+
+RUNNERS = dict(
+    reliability=reliability,
+    factor=factor,
+    meta=meta,
+    curve=curve,
+    distribution=distribution,
+    control=control,
+    decompose=decompose,
+)
+
+
+def calculate(request, parameters, workspace, control_handle):
+    """Çalışan işlem girişi: seçili sütunları okur ve ilgili analizi yürütür."""
+    checked(request, control_handle)
+    view = ViewSpec.from_dict(parameters["view"])
+    validate(parameters, request["columns"])
+    names, data, scope = numeric_matrix(
+        request, view, parameters["columns"], control_handle
+    )
+    if scope["used_n"] == 0:
+        raise ProjectError("Seçili sütunlarda tam gözlem yok.")
+    options = dict(parameters.get("options", {}))
+    result = RUNNERS[parameters["kind"]](names, data, options)
+    return dict(
+        result,
+        kind=parameters["kind"],
+        columns=names,
+        scope="görünüm" if view.filters or view.row_ids else "tam veri",
+        dataset_version=request["version_id"],
+        **scope,
+    )

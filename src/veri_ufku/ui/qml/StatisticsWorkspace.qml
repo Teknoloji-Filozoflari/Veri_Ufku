@@ -6,6 +6,7 @@ ColumnLayout {
     id: root
     objectName: "statisticsWorkspace"
     property var catalogControls: null
+    property bool advancedOpen: false
     spacing: Theme.sm
     Layout.fillWidth: true
     Layout.fillHeight: true
@@ -826,6 +827,23 @@ ColumnLayout {
             enabled: findings.available
             onClicked: findings.openFor("istatistik")
         }
+    }
+
+    // İleri analizler: yalnız istenince açılır.
+    UiButton {
+        objectName: "advancedToggle"
+        text: root.advancedOpen ? qsTr("İleri analizleri gizle") : qsTr("İleri analizler: ölçek, faktör, meta-analiz, eğri, kontrol grafiği")
+        quiet: true
+        glyph: root.advancedOpen ? "⌄" : "›"
+        Layout.fillWidth: true
+        Layout.maximumWidth: 100000
+        onClicked: root.advancedOpen = !root.advancedOpen
+    }
+    Loader {
+        objectName: "advancedLoader"
+        active: root.advancedOpen
+        Layout.fillWidth: true
+        sourceComponent: Component { AdvancedAnalysis {} }
     }
 
     // Boşken içerik yukarıda toplansın, ekrana dağılmasın.
