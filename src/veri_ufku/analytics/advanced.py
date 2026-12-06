@@ -23,6 +23,7 @@ KINDS = (
     "distribution",
     "control",
     "decompose",
+    "bayes",
 )
 MAX_ROWS = 200_000
 MAX_POINTS = 400
@@ -60,6 +61,7 @@ def validate(parameters, columns):
         distribution=(1, 1),
         control=(1, 1),
         decompose=(1, 1),
+        bayes=(2, 2),
     )[kind]
     if not need[0] <= len(chosen) <= need[1]:
         raise ProjectError(f"Bu analiz için {need[0]}–{need[1]} sütun seçin.")
@@ -673,6 +675,107 @@ def decompose(names, data, options):
     )
 
 
+# --- Klasik + Bayes yan yana ------------------------------------------------------
+
+
+def jzs_bf10(t, n_eff, df, scale=0.7071):
+    """Tek örneklem/eşli t için JZS Bayes faktörü (Rouder ve ark., 2009)."""
+    n = float(n_eff)
+
+    def integrand(g):
+        a = 1 + n * g
+        return (
+            a**-0.5
+            * (1 + t**2 / (a * df)) ** (-(df + 1) / 2)
+            * (2 * math.pi) ** -0.5
+            * scale
+            * g**-1.5
+            * math.exp(-(scale**2) / (2 * g))
+        )
+
+    numerator = (1 + t**2 / df) ** (-(df + 1) / 2)
+    integral, _ = __import__("scipy.integrate", fromlist=["quad"]).quad(
+        integrand, 0, math.inf
+    )
+    return integral / numerator
+
+
+def evidence_label(bf10):
+    strength = max(bf10, 1 / bf10) if bf10 > 0 else float("inf")
+    side = "H1 (fark/ilişki var)" if bf10 >= 1 else "H0 (fark/ilişki yok)"
+    if strength < 3:
+        return "belirsiz: veri iki yanı da neredeyse eşit destekliyor"
+    word = (
+        "orta"
+        if strength < 10
+        else "güçlü"
+        if strength < 30
+        else "çok güçlü"
+        if strength < 100
+        else "aşırı güçlü"
+    )
+    return f"{side} lehine {word} kanıt"
+
+
+def bayes(names, data, options):
+    n = len(data)
+    mode = options.get("mode", "paired")
+    if n < 8:
+        raise ProjectError("Bayes bakışı için en az 8 tam gözlem gerekir.")
+    a, b = data[:, 0], data[:, 1]
+    if mode == "correlation":
+        r, p = stats.pearsonr(a, b)
+        # BIC yaklaşımı (Wagenmakers, 2007): BF01 = √n · (1−r²)^(n/2)
+        log_bf10 = -(0.5 * math.log(n) + (n / 2) * math.log(max(1 - r**2, 1e-300)))
+        bf10 = math.exp(max(min(log_bf10, 700), -700))
+        classical = [
+            f"Klasik: Pearson r = {r:.3f}, p {'< 0,001' if p < 0.001 else f'= {p:.3f}'}.",
+        ]
+        method = "BIC yaklaşımı"
+        sensitivity = []
+    else:
+        diff = b - a
+        sd = diff.std(ddof=1)
+        if sd == 0:
+            raise ProjectError("Farkta değişkenlik yok; test yapılamaz.")
+        t = float(diff.mean() / (sd / math.sqrt(n)))
+        p = float(2 * stats.t.sf(abs(t), n - 1))
+        d = float(diff.mean() / sd)
+        classical = [
+            f"Klasik: eşli t = {t:.2f} (sd {n - 1}), p {'< 0,001' if p < 0.001 else f'= {p:.3f}'}; etki büyüklüğü d = {d:.2f}.",
+        ]
+        bf10 = jzs_bf10(t, n, n - 1)
+        method = "JZS (Cauchy ölçeği 0,707)"
+        sensitivity = [
+            [f"{sc:g}", jzs_bf10(t, n, n - 1, sc)] for sc in (0.5, 0.7071, 1.0, 1.414)
+        ]
+    bf10 = float(bf10)
+    summary = [
+        f"Bayes faktörü BF₁₀ = {bf10:.3g} ({method}) → {evidence_label(bf10)}.",
+        *classical,
+        "BF₁₀ > 1: veri H1'i destekler; < 1: H0'ı. p değeri 'H0 doğruyken bu kadar uç veri ne sıklıkta' sorusunu yanıtlar; BF ise iki açıklamayı doğrudan kıyaslar.",
+    ]
+    tables = []
+    if sensitivity:
+        tables.append(
+            _table("Önsel duyarlılığı (Cauchy ölçeği)", ["Ölçek", "BF₁₀"], sensitivity)
+        )
+    panel = dict(
+        title="Kanıt ölçeği (log₁₀ BF₁₀)",
+        kind="bars",
+        labels=["H0 lehine", "BF₁₀"],
+        values=[0.0, float(math.log10(max(bf10, 1e-300)))],
+        reference=0.0,
+    )
+    return dict(
+        summary=summary,
+        tables=tables,
+        panels=[panel],
+        metrics=dict(bf10=bf10, method=method, n=n),
+        caution="Bayes faktörü önsel seçimine duyarlıdır (tabloya bakın) ve yöntem varsayımlarını (normallik, bağımsızlık) taşır. 'Kanıt' bir olasılık değil, iki açıklamanın göreli desteğidir.",
+    )
+
+
 RUNNERS = dict(
     reliability=reliability,
     factor=factor,
@@ -681,6 +784,7 @@ RUNNERS = dict(
     distribution=distribution,
     control=control,
     decompose=decompose,
+    bayes=bayes,
 )
 
 

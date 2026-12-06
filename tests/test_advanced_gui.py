@@ -41,6 +41,8 @@ def test_advanced_analyses_in_worker_and_panel(tmp_path, monkeypatch):
         assert 0.6 < alpha["metrics"]["alpha"] < 0.95
         fit = run("curve", ["x", "y"], {"model": "linear"})
         assert fit["metrics"]["r2"] > 0.98 and fit["dataset_version"]
+        bayes = run("bayes", ["m0", "m1"], {"mode": "correlation"})
+        assert bayes["metrics"]["bf10"] > 1 and "BF" in bayes["summary"][0]
         # Sayısal olmayan sütun reddedilir, veri değişmez.
         data.computeAdvanced("distribution", [cols["etiket"]], "{}")
         spin(app, lambda: not data.busy, timeout=60000)

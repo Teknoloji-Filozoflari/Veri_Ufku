@@ -16,6 +16,7 @@ ColumnLayout {
         { key: "curve", title: qsTr("Eğri uydurma"), slots: [qsTr("X"), qsTr("Y")], hint: qsTr("Doğrusal, ikinci derece, üstel, kuvvet ve lojistik eğriler denenir.") },
         { key: "distribution", title: qsTr("Dağılım uydurma"), slots: [qsTr("Ölçüm")], hint: qsTr("Normal, log-normal, üstel, gamma ve Weibull karşılaştırılır.") },
         { key: "control", title: qsTr("Kontrol grafiği"), slots: [qsTr("Ölçüm (sıralı)")], hint: qsTr("Satırlar zaman ya da üretim sırasında olmalı.") },
+        { key: "bayes", title: qsTr("Bayes bakışı (klasik yanında)"), slots: [qsTr("Ölçüm A"), qsTr("Ölçüm B")], hint: qsTr("İki sütun: eşli karşılaştırma ya da korelasyon için klasik sonucun yanında Bayes faktörü.") },
         { key: "decompose", title: qsTr("Mevsimsel ayrıştırma (STL)"), slots: [qsTr("Ölçüm (sıralı)")], hint: qsTr("Eşit aralıklı zaman serisi; eğilim, mevsim ve artık ayrılır.") }
     ]
     property int kindIndex: 0
@@ -45,6 +46,7 @@ ColumnLayout {
         if (kind.key === "factor" && factors.currentIndex > 0) o.factors = factors.currentIndex
         if (kind.key === "curve" && curveModel.currentIndex > 0) o.model = ["", "linear", "quadratic", "exponential", "power", "logistic"][curveModel.currentIndex]
         if (kind.key === "control") o.chart = chart.currentIndex === 1 ? "run" : "imr"
+        if (kind.key === "bayes") o.mode = bayesMode.currentIndex === 1 ? "correlation" : "paired"
         if (kind.key === "decompose") o.period = Math.max(2, parseInt(period.text) || 12)
         return o
     }
@@ -121,6 +123,7 @@ ColumnLayout {
         UiCombo { id: factors; objectName: "advancedFactors"; visible: root.kind.key === "factor"; accessibleLabel: qsTr("Faktör sayısı"); model: [qsTr("Faktör sayısı: otomatik"), "1", "2", "3", "4", "5", "6"]; Layout.fillWidth: true }
         UiCombo { id: curveModel; objectName: "advancedCurveModel"; visible: root.kind.key === "curve"; accessibleLabel: qsTr("Eğri türü"); model: [qsTr("Hepsini dene"), qsTr("Doğrusal"), qsTr("İkinci derece"), qsTr("Üstel"), qsTr("Kuvvet"), qsTr("Lojistik")]; Layout.fillWidth: true }
         UiCombo { id: chart; objectName: "advancedChart"; visible: root.kind.key === "control"; accessibleLabel: qsTr("Grafik türü"); model: [qsTr("Bireysel değerler (I-MR)"), qsTr("Çalışma grafiği (run chart)")]; Layout.fillWidth: true }
+        UiCombo { id: bayesMode; objectName: "advancedBayesMode"; visible: root.kind.key === "bayes"; accessibleLabel: qsTr("Bayes karşılaştırma türü"); model: [qsTr("Eşli karşılaştırma (B − A)"), qsTr("Korelasyon")]; Layout.fillWidth: true }
         UiTextField { id: period; objectName: "advancedPeriod"; visible: root.kind.key === "decompose"; Accessible.name: qsTr("Dönem uzunluğu"); placeholderText: qsTr("Dönem (aylıkta 12)"); text: "12"; Layout.preferredWidth: 180 }
         UiButton {
             objectName: "advancedRun"
