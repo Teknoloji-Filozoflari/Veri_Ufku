@@ -70,15 +70,48 @@ jobs:
         run: |
           ./packaging/pyinstaller/dist/Veri_Ufku/Veri_Ufku.exe --smoke-test
           echo "exit=$?"
+      - name: Sign executable (only when the certificate secret exists)
+        # Sertifika yoksa atlanır; bkz. docs/PAKETLEME_IMZALAMA.md
+        env:
+          VU_PFX_BASE64: ${{ secrets.VU_SIGN_PFX_BASE64 }}
+          VU_SIGN_PASSWORD: ${{ secrets.VU_SIGN_PASSWORD }}
+        run: |
+          if [ -z "$VU_PFX_BASE64" ]; then echo "İmza sertifikası tanımlı değil; imzasız."; exit 0; fi
+          echo "$VU_PFX_BASE64" | base64 -d > "$RUNNER_TEMP/sign.pfx"
+          signtool=$(ls /c/Program\ Files\ \(x86\)/Windows\ Kits/10/bin/*/x64/signtool.exe | tail -1)
+          "$signtool" sign //fd SHA256 //f "$RUNNER_TEMP/sign.pfx" //p "$VU_SIGN_PASSWORD" \
+            //tr http://timestamp.digicert.com //td SHA256 packaging/pyinstaller/dist/Veri_Ufku/Veri_Ufku.exe
+          rm -f "$RUNNER_TEMP/sign.pfx"
       - name: Zip package
         run: |
           cp README.md LICENSE packaging/pyinstaller/dist/Veri_Ufku/
           cd packaging/pyinstaller/dist
           7z a -tzip ../../../Veri_Ufku-windows-x64.zip Veri_Ufku > /dev/null
+      - name: Build MSIX (non-blocking; signed only with certificate)
+        continue-on-error: true
+        env:
+          VU_PUBLISHER: ${{ vars.VU_PUBLISHER }}
+          VU_PFX_BASE64: ${{ secrets.VU_SIGN_PFX_BASE64 }}
+          VU_SIGN_PASSWORD: ${{ secrets.VU_SIGN_PASSWORD }}
+        run: |
+          kits=$(ls -d /c/Program\ Files\ \(x86\)/Windows\ Kits/10/bin/*/x64 | tail -1)
+          export PATH="$PATH:$kits"
+          if [ -n "$VU_PFX_BASE64" ]; then
+            echo "$VU_PFX_BASE64" | base64 -d > "$RUNNER_TEMP/sign.pfx"
+            export VU_SIGN_PFX="$(cygpath -w "$RUNNER_TEMP/sign.pfx")"
+          fi
+          uv run --no-dev --all-extras --no-extra neural --frozen python scripts/build_msix.py
+          rm -f "$RUNNER_TEMP/sign.pfx"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Veri_Ufku-windows-x64
           path: Veri_Ufku-windows-x64.zip
+          retention-days: 30
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Veri_Ufku-windows-msix
+          path: Veri_Ufku-windows-x64.msix
+          if-no-files-found: ignore
           retention-days: 30
   linux-package:
     runs-on: ubuntu-24.04
@@ -143,3 +176,4 @@ jobs:
               --title "Önizleme (Windows + Linux)" --notes "$notes"
           fi
           gh release upload onizleme Veri_Ufku-windows-x64.zip Veri_Ufku-linux-x64.tar.gz --clobber
+          if [ -f Veri_Ufku-windows-x64.msix ]; then gh release upload onizleme Veri_Ufku-windows-x64.msix --clobber; fi
