@@ -25,14 +25,14 @@ ColumnLayout {
 
     Rectangle {
         Layout.fillWidth: true
-        implicitHeight: head.implicitHeight + 2 * Theme.lg
-        radius: 12
+        implicitHeight: head.implicitHeight + 2 * Theme.md
+        radius: 8
         color: Theme.surface
         border.color: Theme.border
         GridLayout {
             id: head
             x: Theme.lg
-            y: Theme.lg
+            y: Theme.md
             width: parent.width - 2 * Theme.lg
             columns: width >= 720 ? 2 : 1
             columnSpacing: Theme.lg
@@ -42,7 +42,7 @@ ColumnLayout {
                 spacing: 2
                 UiLabel {
                     text: qsTr("Defterinden rapor taslağı")
-                    font.pixelSize: Theme.subheading
+                    font.pixelSize: Theme.body + 2
                     font.bold: true
                 }
                 UiLabel {
@@ -91,7 +91,7 @@ ColumnLayout {
         visible: root.sections.length > 0
         Layout.fillWidth: true
         implicitHeight: paper.implicitHeight + 2 * Theme.xl
-        radius: 12
+        radius: 8
         color: Theme.raised
         border.color: Theme.border
         ColumnLayout {
@@ -118,22 +118,16 @@ ColumnLayout {
                     spacing: Theme.sm
                     RowLayout {
                         spacing: Theme.sm
-                        Rectangle {
-                            implicitWidth: 26
-                            implicitHeight: 26
-                            radius: 13
-                            color: Theme.toneColor(root.tones[section.modelData.stage] || "cyan")
-                            UiLabel {
-                                anchors.centerIn: parent
-                                text: String(section.modelData.number)
-                                color: Theme.surface
-                                font.pixelSize: Theme.small
-                                font.bold: true
-                            }
+                        UiLabel {
+                            text: (section.modelData.number < 10 ? "0" : "") + String(section.modelData.number)
+                            color: Theme.accent
+                            font.family: Theme.monoFont
+                            font.pixelSize: Theme.small
+                            font.bold: true
                         }
                         UiLabel {
                             text: section.modelData.label
-                            font.pixelSize: Theme.subheading
+                            font.pixelSize: Theme.body + 2
                             font.bold: true
                         }
                     }
@@ -144,7 +138,7 @@ ColumnLayout {
                             required property var modelData
                             readonly property bool note: modelData.method === "Not"
                             Layout.fillWidth: true
-                            Layout.leftMargin: 34
+                            Layout.leftMargin: 28
                             spacing: Theme.sm
                             Rectangle {
                                 Layout.alignment: Qt.AlignTop
