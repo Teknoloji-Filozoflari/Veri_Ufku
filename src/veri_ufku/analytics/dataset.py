@@ -143,6 +143,8 @@ def filtered(request, view):
             if dt.is_float():
                 predicate = predicate & col.is_finite()
         query = query.filter(predicate.fill_null(False))
+    if view.row_ids:
+        query = query.filter(pl.col("__vu_row_id").is_in(list(view.row_ids)))
     return query, schema, names
 
 

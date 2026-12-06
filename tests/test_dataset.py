@@ -385,3 +385,22 @@ def test_mid_profile_mutation_discards_mixed_version(tmp_path):
                 Control(progress=mutate),
             )
         assert not list(work.glob("profile-*.sqlite"))
+
+
+def test_view_spec_row_ids_roundtrip_and_limits():
+    import pytest
+
+    from veri_ufku.analytics.contracts import MAX_VIEW_ROW_IDS, ViewSpec
+    from veri_ufku.storage.project_model import ProjectError
+
+    columns = [{"id": "c1", "name": "a"}]
+    plain = ViewSpec()
+    assert "row_ids" not in plain.data()
+    chosen = ViewSpec.from_dict(dict(plain.data(), row_ids=["r1", "r2"]))
+    chosen.validate(columns)
+    assert chosen.data()["row_ids"] == ["r1", "r2"]
+    too_many = ViewSpec(row_ids=tuple(str(i) for i in range(MAX_VIEW_ROW_IDS + 1)))
+    with pytest.raises(ProjectError):
+        too_many.validate(columns)
+    with pytest.raises(ProjectError):
+        ViewSpec(row_ids=(1,)).validate(columns)

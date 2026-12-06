@@ -115,6 +115,31 @@ def test_seven_forms_spawn_selection_zoom_export_and_reopen(tmp_path, monkeypatc
         assert charts.selection["point_ids"] == [0]
         assert charts.selection["row_ids"] == [data.model.result["row_ids"][0]]
         assert data.selectedRowIds == charts.selection["row_ids"]
+        # Seçimi tabloya daralt: yalnız seçilen RowId görünür, çizili grafik eskimez.
+        chosen = list(charts.selection["dataset_row_ids"])
+        assert chosen
+        assert charts.showSelectionInTable()
+        spin(app, lambda: not data.busy and data.rowFilterCount == len(chosen))
+        spin(app, lambda: not data.busy and not charts.busy)
+        assert data.model.result["row_ids"] == chosen
+        assert data.view.row_ids == tuple(chosen)
+        assert "grafikte seçilen" in data.viewSummary
+        assert charts.current
+        data.clearRowFilter()
+        spin(app, lambda: not data.busy and data.rowFilterCount == 0)
+        spin(app, lambda: not data.busy and not charts.busy)
+        assert len(data.model.result["row_ids"]) > len(chosen)
+        assert charts.current
+        charts.clearSelection()
+        assert charts.selection == {}
+        assert not charts.showSelectionInTable()
+        charts.selectRectangle(
+            p["x"] / meta["width"],
+            p["y"] / meta["height"],
+            p["x"] / meta["width"],
+            p["y"] / meta["height"],
+        )
+        spin(app, lambda: not charts.busy and charts.selection.get("point_ids") == [0])
         original_bounds = charts.result["render"]["bounds"]
         charts.zoomRectangle(0.25, 0.25, 0.75, 0.75)
         spin(app, lambda: not charts.busy)

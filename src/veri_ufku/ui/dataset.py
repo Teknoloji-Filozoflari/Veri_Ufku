@@ -277,6 +277,7 @@ class DatasetController(QObject):
     filters = Property(
         "QVariantList", lambda self: list(self.view.filters), notify=changed
     )
+    rowFilterCount = Property(int, lambda self: len(self.view.row_ids), notify=changed)
     viewSummary = Property(str, lambda self: self._view_summary(), notify=changed)
     datasetColumns = Property(
         "QVariantList",
@@ -439,7 +440,17 @@ class DatasetController(QObject):
             f"{next(c['name'] for c in d['import_metadata']['columns'] if c['id'] == f['column_id'])} {f['operator']} {f['value']}"
             for f in self.view.filters
         )
-        return f"Salt okunur · Görünüm: {'filtreli alt küme' if self.view.filters else 'tüm veri'} · {self.total} / {d['import_metadata']['row_count']} kayıt · {len(d['import_metadata']['columns'])} sütun\nVeri sürümü: {d['version_id']}\nAktif filtreler: {filters or 'yok'}. Gizli sütun: {len(self.view.hidden)}. Görünüm filtreleri analiz dataset’ini değiştirmez; profil kapsamını ayrıca seçin."
+        if self.view.row_ids:
+            filters = "; ".join(
+                part
+                for part in (
+                    filters,
+                    f"grafikte seçilen {len(self.view.row_ids)} satır",
+                )
+                if part
+            )
+        narrowed = bool(self.view.filters or self.view.row_ids)
+        return f"Salt okunur · Görünüm: {'filtreli alt küme' if narrowed else 'tüm veri'} · {self.total} / {d['import_metadata']['row_count']} kayıt · {len(d['import_metadata']['columns'])} sütun\nVeri sürümü: {d['version_id']}\nAktif filtreler: {filters or 'yok'}. Gizli sütun: {len(self.view.hidden)}. Görünüm filtreleri analiz dataset’ini değiştirmez; profil kapsamını ayrıca seçin."
 
     def project_changed(self):
         signature = (
@@ -571,7 +582,28 @@ class DatasetController(QObject):
         if not self.busy:
             data = self.view.data()
             data["filters"] = []
+            data.pop("row_ids", None)
             self.change_view(data)
+
+    @Slot("QVariantList")
+    def filterToRows(self, row_ids):
+        """Tabloyu grafikte seçilen satırlara daraltır; veri sürümü değişmez."""
+        if self.busy:
+            return
+        ids = [str(row) for row in (row_ids or []) if str(row)]
+        if not ids:
+            return
+        data = self.view.data()
+        data["row_ids"] = ids
+        self.change_view(data)
+
+    @Slot()
+    def clearRowFilter(self):
+        if self.busy or not self.view.row_ids:
+            return
+        data = self.view.data()
+        data.pop("row_ids", None)
+        self.change_view(data)
 
     @Slot()
     def refresh(self):
@@ -1018,6 +1050,10 @@ class DatasetController(QObject):
 
     def selectChartRows(self, row_ids, count):
         self._selected_ids = list(row_ids)
+        if not count:
+            self._selection = ""
+            self.changed.emit()
+            return
         self._selection = f"Grafik seçimi: {count} gerçek RowId; bu sayfada {len(row_ids)} eşleşme. Toplulaştırılmış nokta tüm üyelerini seçer."
         self.changed.emit()
 

@@ -22,6 +22,11 @@ from veri_ufku.storage.project_model import ProjectError, uid
 from veri_ufku.ui.projects import project_error_text
 
 
+def without_row_ids(view):
+    """Grafik seçiminden gelen satır daraltması, çizili grafiği eskitmez."""
+    return {k: v for k, v in view.items() if k != "row_ids"}
+
+
 class ChartImages(QQuickImageProvider):
     def __init__(self):
         super().__init__(QQuickImageProvider.Image)
@@ -204,7 +209,8 @@ class ChartController(QObject):
             self.result
             and self.result["dataset_version"]
             == (self.data.dataset() or {}).get("version_id")
-            and self.result["spec"]["view"] == self.data.view.data()
+            and without_row_ids(self.result["spec"]["view"])
+            == without_row_ids(self.data.view.data())
             and self.result["config_revision"] == self.revision
         ),
         notify=changed,
@@ -598,6 +604,34 @@ class ChartController(QObject):
             self.result,
             dict(point_ids=selected, page_row_ids=page.get("row_ids", [])),
         )
+
+    @Slot(result=bool)
+    def showSelectionInTable(self):
+        """Seçilen noktaların tüm satırlarına tabloyu daraltır (veri değişmez)."""
+        ids = list(self.selection.get("dataset_row_ids") or [])
+        if not ids:
+            self._error = (
+                "Tabloda göstermek için 1–10000 satırlık bir seçim yapın "
+                "(şu an seçim yok ya da çok geniş)."
+            )
+            self.changed.emit()
+            return False
+        self._error = ""
+        self.data.filterToRows(ids)
+        self._message = f"Tablo, grafikte seçilen {len(ids)} satıra daraltıldı."
+        self.changed.emit()
+        return True
+
+    @Slot()
+    def clearSelection(self):
+        if not self.selection:
+            return
+        self.selection = {}
+        self.data.selectChartRows([], 0)
+        self.data.markChartRows([])
+        self.data.clearRowFilter()
+        self._message = "Seçim temizlendi."
+        self.changed.emit()
 
     @Slot()
     def freezeSelection(self):
