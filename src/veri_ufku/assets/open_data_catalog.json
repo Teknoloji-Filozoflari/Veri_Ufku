@@ -1,0 +1,158 @@
+{
+ "version": 1,
+ "note": "Yalnız açık tıklamayla indirilen, doğrudan dosya adresleri. Kazıma yok.",
+ "datasets": [
+  {
+   "id": "tips",
+   "title": "Restoran bahşişleri",
+   "description": "Bir garsonun topladığı hesap, bahşiş ve masa bilgileri.",
+   "topic": "Ekonomi",
+   "rows": 244,
+   "columns": 7,
+   "level": "başlangıç",
+   "tour": [
+    "İlk bakış: sayısal ve kategorik sütunları ayır",
+    "Keşfet: hesap tutarı ile bahşişi dağılım grafiğiyle karşılaştır",
+    "Analiz: gün ve sigara içilen alana göre bahşiş yüzdesini karşılaştır"
+   ],
+   "warning": "Kişi verisi yok.",
+   "size": "küçük",
+   "license": "Kaynak depoda ayrı lisans dosyası görmedim; eğitim örneği olarak kullan, yeniden dağıtmadan önce kaynağa bak.",
+   "source_url": "https://github.com/mwaskom/seaborn-data",
+   "download_url": "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/tips.csv"
+  },
+  {
+   "id": "penguins",
+   "title": "Penguenler",
+   "description": "Üç penguen türü için gaga ve yüzgeç ölçüleri, vücut kütlesi.",
+   "topic": "Biyoloji",
+   "rows": 344,
+   "columns": 7,
+   "level": "başlangıç",
+   "tour": [
+    "Temizle: eksik değerleri bul",
+    "Keşfet: tür başına yüzgeç uzunluğu ile kütle ilişkisi",
+    "Analiz: türler arası kütle farkı için grup karşılaştırması"
+   ],
+   "warning": "Birkaç satırda eksik ölçüm var.",
+   "size": "küçük",
+   "license": "Kaynak depoda ayrı lisans dosyası görmedim; eğitim örneği olarak kullan, yeniden dağıtmadan önce kaynağa bak.",
+   "source_url": "https://github.com/mwaskom/seaborn-data",
+   "download_url": "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/penguins.csv"
+  },
+  {
+   "id": "iris",
+   "title": "Iris çiçekleri",
+   "description": "Üç iris türünün taç ve çanak yaprağı ölçüleri.",
+   "topic": "Biyoloji",
+   "rows": 150,
+   "columns": 5,
+   "level": "başlangıç",
+   "tour": [
+    "İlk bakış: tür başına ölçü özetleri",
+    "Keşfet: çiftli dağılım grafikleri",
+    "Model: türü ölçülerden sınıflandır"
+   ],
+   "warning": "Kişi verisi yok.",
+   "size": "küçük",
+   "license": "Kaynak depoda ayrı lisans dosyası görmedim; eğitim örneği olarak kullan, yeniden dağıtmadan önce kaynağa bak.",
+   "source_url": "https://github.com/mwaskom/seaborn-data",
+   "download_url": "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/iris.csv"
+  },
+  {
+   "id": "titanic",
+   "title": "Titanik yolcuları",
+   "description": "Yolcu sınıfı, yaş, cinsiyet ve hayatta kalma bilgisi.",
+   "topic": "Tarih / sınıflandırma",
+   "rows": 891,
+   "columns": 15,
+   "level": "başlangıç",
+   "tour": [
+    "Temizle: yaş ve kabin (deck) sütunundaki eksikleri incele",
+    "Keşfet: sınıf ve cinsiyete göre hayatta kalma oranı",
+    "Model: hayatta kalmayı basit bir modelle tahmin et"
+   ],
+   "warning": "Gerçek kişilere dayanır; ad içermez. Yaş ve kabin sütunlarında çok eksik var.",
+   "size": "küçük",
+   "license": "Kaynak depoda ayrı lisans dosyası görmedim; eğitim örneği olarak kullan, yeniden dağıtmadan önce kaynağa bak.",
+   "source_url": "https://github.com/mwaskom/seaborn-data",
+   "download_url": "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/titanic.csv"
+  },
+  {
+   "id": "mpg",
+   "title": "Araç yakıt tüketimi",
+   "description": "1970–82 model araçların yakıt tüketimi ve motor özellikleri.",
+   "topic": "Mühendislik",
+   "rows": 398,
+   "columns": 9,
+   "level": "başlangıç",
+   "tour": [
+    "Temizle: beygir gücündeki eksikleri bul",
+    "Keşfet: ağırlık ile mpg ilişkisi",
+    "Analiz: köken bölgelerini karşılaştır"
+   ],
+   "warning": "Kişi verisi yok.",
+   "size": "küçük",
+   "license": "Kaynak depoda ayrı lisans dosyası görmedim; eğitim örneği olarak kullan, yeniden dağıtmadan önce kaynağa bak.",
+   "source_url": "https://github.com/mwaskom/seaborn-data",
+   "download_url": "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/mpg.csv"
+  },
+  {
+   "id": "flights",
+   "title": "Aylık uçuş yolcuları",
+   "description": "1949–1960 arası aylık yolcu sayıları (zaman serisi).",
+   "topic": "Zaman serisi",
+   "rows": 144,
+   "columns": 3,
+   "level": "orta",
+   "tour": [
+    "Keşfet: yıl ve aya göre çizgi grafik",
+    "Analiz: mevsimsel ayrıştırma (Analiz › İleri analizler)",
+    "Analiz: kontrol grafiği ile sapmaları bak"
+   ],
+   "warning": "Kişi verisi yok. Ay sütunu metindir; tarih sütununa dönüştürmek gerekebilir.",
+   "size": "küçük",
+   "license": "Kaynak depoda ayrı lisans dosyası görmedim; eğitim örneği olarak kullan, yeniden dağıtmadan önce kaynağa bak.",
+   "source_url": "https://github.com/mwaskom/seaborn-data",
+   "download_url": "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/flights.csv"
+  },
+  {
+   "id": "planets",
+   "title": "Ötegezegenler",
+   "description": "Keşfedilmiş ötegezegenlerin yöntem, yörünge ve kütle bilgileri.",
+   "topic": "Astronomi",
+   "rows": 1035,
+   "columns": 6,
+   "level": "orta",
+   "tour": [
+    "Temizle: kütle ve mesafedeki eksikleri incele",
+    "Keşfet: yörünge süresi dağılımı (logaritmik ölçek düşün)",
+    "Analiz: keşif yöntemlerine göre kütle karşılaştırması"
+   ],
+   "warning": "Çarpık dağılımlar ve çok eksik değer var.",
+   "size": "küçük",
+   "license": "Kaynak depoda ayrı lisans dosyası görmedim; eğitim örneği olarak kullan, yeniden dağıtmadan önce kaynağa bak.",
+   "source_url": "https://github.com/mwaskom/seaborn-data",
+   "download_url": "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/planets.csv"
+  },
+  {
+   "id": "diamonds",
+   "title": "Elmaslar",
+   "description": "Elmasların kesim, renk, berraklık, karat ve fiyat bilgileri.",
+   "topic": "Ekonomi",
+   "rows": 53940,
+   "columns": 10,
+   "level": "orta",
+   "tour": [
+    "İlk bakış: büyük tabloda sıralama ve süzme",
+    "Keşfet: karat ile fiyat; fiyatın logaritması",
+    "Model: fiyatı tahmin eden regresyon"
+   ],
+   "warning": "Yaklaşık 2,7 MB; indirme birkaç saniye sürebilir.",
+   "size": "2,7 MB",
+   "license": "Kaynak depoda ayrı lisans dosyası görmedim; eğitim örneği olarak kullan, yeniden dağıtmadan önce kaynağa bak.",
+   "source_url": "https://github.com/mwaskom/seaborn-data",
+   "download_url": "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/diamonds.csv"
+  }
+ ]
+}
