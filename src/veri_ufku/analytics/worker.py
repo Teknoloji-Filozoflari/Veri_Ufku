@@ -41,6 +41,13 @@ def process_entry(action, request, parameters, workspace, cancel, connection, bu
             control.check()
             connection.send(("result", parameters["cached_page"]))
             return
+        if action == "advanced":
+            from veri_ufku.analytics.advanced import calculate
+
+            result = calculate(request, parameters, workspace, control)
+            control.check()
+            connection.send(("result", result))
+            return
         if action == "quality":
             result = scan(request, parameters, workspace, control)
             control.check()
