@@ -1,6 +1,6 @@
-name: Veri_Ufku Windows
-# Windows'ta doğal (WSL'siz) çalışmayı denetler ve indirilebilir paket üretir.
-# main'e her itmede "windows-onizleme" ön sürümündeki .zip güncellenir.
+name: Veri_Ufku Windows and Linux packages
+# Windows'ta doğal (WSL'siz) çalışmayı denetler; Windows ve Linux için indirilebilir paket üretir.
+# main'e her itmede "onizleme" ön sürümündeki Windows .zip ve Linux .tar.gz güncellenir.
 on:
   push:
     branches: [main]
@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: windows-${{ github.ref }}
+  group: packages-${{ github.ref }}
   cancel-in-progress: true
 defaults:
   run:
@@ -64,26 +64,60 @@ jobs:
           uv sync --locked --no-dev --all-extras --no-extra neural
           uv pip install pytest==9.1.1 pyinstaller==6.22.3
       - name: Build Windows package (PyInstaller, one folder)
-        working-directory: packaging/windows
+        working-directory: packaging/pyinstaller
         run: uv run --no-dev --all-extras --no-extra neural --frozen pyinstaller --noconfirm --clean veri_ufku.spec
       - name: Frozen executable smoke
         run: |
-          ./packaging/windows/dist/Veri_Ufku/Veri_Ufku.exe --smoke-test
+          ./packaging/pyinstaller/dist/Veri_Ufku/Veri_Ufku.exe --smoke-test
           echo "exit=$?"
       - name: Zip package
         run: |
-          cp README.md LICENSE packaging/windows/dist/Veri_Ufku/
-          cd packaging/windows/dist
+          cp README.md LICENSE packaging/pyinstaller/dist/Veri_Ufku/
+          cd packaging/pyinstaller/dist
           7z a -tzip ../../../Veri_Ufku-windows-x64.zip Veri_Ufku > /dev/null
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Veri_Ufku-windows-x64
           path: Veri_Ufku-windows-x64.zip
           retention-days: 30
+  linux-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # official v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install Qt native runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libegl1 libgl1
+      - name: Install fixed uv tool
+        run: python3 -m pip install uv==0.12.23
+      - name: Resolve fixed Python and install locked runtime dependencies
+        run: |
+          uv sync --locked --no-dev --all-extras --no-extra neural
+          uv pip install pyinstaller==6.22.3
+      - name: Build Linux package (PyInstaller, one folder)
+        working-directory: packaging/pyinstaller
+        run: uv run --no-dev --all-extras --no-extra neural --frozen pyinstaller --noconfirm --clean veri_ufku.spec
+      - name: Frozen executable smoke
+        run: ./packaging/pyinstaller/dist/Veri_Ufku/Veri_Ufku --smoke-test
+      - name: Tar package
+        run: |
+          cp README.md LICENSE packaging/pyinstaller/dist/Veri_Ufku/
+          tar -C packaging/pyinstaller/dist -czf Veri_Ufku-linux-x64.tar.gz Veri_Ufku
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Veri_Ufku-linux-x64
+          path: Veri_Ufku-linux-x64.tar.gz
+          retention-days: 30
   publish:
     # Yalnız main: herkesin Releases sayfasından indirebileceği güncel önizleme.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [tests, package]
+    needs: [tests, package, linux-package]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -91,17 +125,21 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: Veri_Ufku-windows-x64
-      - name: Update windows-onizleme pre-release
+          pattern: Veri_Ufku-*
+          merge-multiple: true
+      - name: Update onizleme pre-release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          notes="main dalındaki ${GITHUB_SHA::7} sürümünden otomatik üretilen Windows paketi. Zip'i açın, Veri_Ufku klasöründeki Veri_Ufku.exe'yi çalıştırın."
-          if gh release view windows-onizleme > /dev/null 2>&1; then
-            gh release edit windows-onizleme --notes "$notes"
+          notes="main dalındaki ${GITHUB_SHA::7} sürümünden otomatik üretilen önizleme paketleri.
+
+          Windows: Veri_Ufku-windows-x64.zip dosyasını indirin, Tümünü ayıkla deyin, Veri_Ufku klasöründeki Veri_Ufku.exe'yi çalıştırın.
+          Linux: Veri_Ufku-linux-x64.tar.gz dosyasını indirin, tar xzf Veri_Ufku-linux-x64.tar.gz ile açın, Veri_Ufku/Veri_Ufku dosyasını çalıştırın."
+          if gh release view onizleme > /dev/null 2>&1; then
+            gh release edit onizleme --notes "$notes"
           else
-            gh release create windows-onizleme --prerelease --target "$GITHUB_SHA" \
-              --title "Windows önizleme" --notes "$notes"
+            gh release create onizleme --prerelease --target "$GITHUB_SHA" \
+              --title "Önizleme (Windows + Linux)" --notes "$notes"
           fi
-          gh release upload windows-onizleme Veri_Ufku-windows-x64.zip --clobber
+          gh release upload onizleme Veri_Ufku-windows-x64.zip Veri_Ufku-linux-x64.tar.gz --clobber

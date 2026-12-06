@@ -124,7 +124,12 @@ kullanıcı kodu **açık kullanıcı eylemidir**; eski proje açılışı bunla
 
 ## Kurulum
 
-**Gereksinim:** Linux masaüstü, Qt sistem kitaplıkları, **CPython 3.13.15**, **uv**.
+**Hazır paket (Linux ve Windows):** [Releases → Önizleme](https://github.com/Teknoloji-Filozoflari/Veri_Ufku/releases/tag/onizleme)
+sayfasında `Veri_Ufku-linux-x64.tar.gz` ve `Veri_Ufku-windows-x64.zip` bulunur. Linux'ta
+`tar xzf Veri_Ufku-linux-x64.tar.gz` ile açıp `Veri_Ufku/Veri_Ufku` dosyasını çalıştırın
+(Qt için `libegl1 libgl1` kurulu olmalı). Windows adımları [aşağıda](#windows).
+
+**Kaynaktan — gereksinim:** Linux masaüstü, Qt sistem kitaplıkları, **CPython 3.13.15**, **uv**.
 
 ```bash
 # Ubuntu/Debian örneği — Qt
@@ -156,7 +161,7 @@ WSL gerekmez; Windows 10/11 (64 bit) üzerinde doğal olarak çalışır.
 
 **En kolay yol — hazır paket:**
 
-1. [Releases → Windows önizleme](https://github.com/Teknoloji-Filozoflari/Veri_Ufku/releases/tag/windows-onizleme)
+1. [Releases → Önizleme](https://github.com/Teknoloji-Filozoflari/Veri_Ufku/releases/tag/onizleme)
    sayfasından `Veri_Ufku-windows-x64.zip` dosyasını indirin.
 2. Zip'e sağ tıklayıp **Tümünü ayıkla** deyin (zip'in içinden çalıştırmayın).
 3. `Veri_Ufku` klasöründeki **`Veri_Ufku.exe`** dosyasını çift tıklayın.
@@ -212,7 +217,7 @@ src/veri_ufku/   Uygulama, QML, analitik
 tests/           Birim + gerçek Qt iş akışları
 scripts/         Kapı, ölçüm, paket
 docs/            Mimari, matrisi, kanıt
-packaging/       Linux (Flatpak) ve Windows (PyInstaller) paket tanımları
+packaging/       Flatpak ve PyInstaller (Windows/Linux) paket tanımları
 examples/        Örnek eklenti / kullanım
 ```
 

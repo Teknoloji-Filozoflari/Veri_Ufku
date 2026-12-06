@@ -33,5 +33,5 @@ htmlcov/
 .git-before-github.*/
 
 # Windows PyInstaller çıktıları
-packaging/windows/build/
-packaging/windows/dist/
+packaging/pyinstaller/build/
+packaging/pyinstaller/dist/
