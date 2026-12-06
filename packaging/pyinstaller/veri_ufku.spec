@@ -1,5 +1,5 @@
-# PyInstaller spec: one-folder Windows build of Veri_Ufku.
-# Build from the repository root:  pyinstaller packaging/windows/veri_ufku.spec
+# PyInstaller spec: one-folder Windows and Linux build of Veri_Ufku.
+# Build from the repository root:  pyinstaller packaging/pyinstaller/veri_ufku.spec
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
 
 datas = collect_data_files("veri_ufku")

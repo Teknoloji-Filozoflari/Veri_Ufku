@@ -1,4 +1,4 @@
-"""Windows (PyInstaller) entry point for Veri_Ufku.
+"""PyInstaller (Windows and Linux) entry point for Veri_Ufku.
 
 The frozen executable also stands in for "python": spawn workers re-enter via
 freeze_support, and the code-cell kernel calls `<exe> -I -u -c SOURCE ARGS`.
