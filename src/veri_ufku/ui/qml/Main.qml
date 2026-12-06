@@ -628,7 +628,7 @@ ApplicationWindow {
                     spacing: Theme.sm
 
                     Layout.fillWidth: window.width < 1000 * Theme.scale
-                    BrandMark { objectName: "applicationLogo"; Layout.preferredWidth: 28; Layout.preferredHeight: 28 }
+                    BrandMark { objectName: "applicationLogo"; Layout.preferredWidth: 36; Layout.preferredHeight: 36 }
                     UiLabel { text: "Veri_Ufku"; font.pixelSize: Theme.body + 2; font.bold: true; color: Theme.accent }
                 }
                 UiLabel {
@@ -837,7 +837,7 @@ ApplicationWindow {
         Rectangle {
             objectName: "navigationRail"
             Layout.fillHeight: true
-            Layout.preferredWidth: window.compactNavigation ? 64 : 184 * Math.min(Theme.scale, 1.25)
+            Layout.preferredWidth: window.compactNavigation ? 68 : 184 * Math.min(Theme.scale, 1.25)
             color: Theme.chrome
             ScrollView {
                 anchors.fill: parent
