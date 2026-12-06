@@ -2,6 +2,7 @@
 
 import gc
 import hashlib
+import os
 import time
 from ctypes import CDLL
 
@@ -44,6 +45,8 @@ def visible_item(item, name):
 def release_gui_heap():
     gc.collect()
     pa.default_memory_pool().release_unused()
+    if os.name == "nt":
+        return
     trim = getattr(CDLL(None), "malloc_trim", None)
     if trim is not None:
         trim(0)
@@ -54,6 +57,9 @@ def setup(tmp_path, monkeypatch):
     for key in ("CONFIG", "STATE", "CACHE"):
         monkeypatch.setenv("XDG_" + key + "_HOME", str(tmp_path / key.lower()))
     app, window, bridge = create_application()
+    # Keyboard tests need the focus window; Windows offscreen does not grant it implicitly.
+    window.requestActivate()
+    QTest.qWaitForWindowActive(window, 2000)
     engine = app._veri_ufku_resources[0]
     projects, imports = engine._projects_resources, engine._imports_resources
     assert projects.create(str(tmp_path / "project"))

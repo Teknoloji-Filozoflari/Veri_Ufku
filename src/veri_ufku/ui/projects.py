@@ -2,6 +2,7 @@
 
 import copy
 import errno
+import os
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -145,7 +146,7 @@ class ProjectController(QObject):
                         not isinstance(item, dict)
                         or set(item) != {"path", "name"}
                         or not isinstance(item["path"], str)
-                        or not item["path"].startswith("/")
+                        or not os.path.isabs(item["path"])
                         or len(item["path"]) > 4096
                         or not isinstance(item["name"], str)
                         or not 1 <= len(item["name"]) <= 200

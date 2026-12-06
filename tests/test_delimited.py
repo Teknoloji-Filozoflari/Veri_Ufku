@@ -302,7 +302,8 @@ def test_preview_bounded_and_disk_time_record_limits(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "point", ("import_copy_begin", "import_copy_chunk") + CRASH_POINTS
+    "point",
+    ("import_source_verify", "import_copy_begin", "import_copy_chunk") + CRASH_POINTS,
 )
 def test_sigkill_import_publication_recovers_whole_dataset_or_previous(tmp_path, point):
     snapshot, work = captured(tmp_path, "id,v\n001,1\n002,2\n")
@@ -315,7 +316,10 @@ from veri_ufku.importers.delimited import capture,ImportSettings,import_snapshot
 from veri_ufku.storage.project_store import ProjectStore
 store=ProjectStore.open(sys.argv[1])
 work=Path(sys.argv[2]); work.mkdir()
-result=import_snapshot(capture(sys.argv[3],work),ImportSettings(),work)
+snapshot=capture(sys.argv[3],work)
+# Interactive imports re-verify the user's source before publication.
+snapshot["strict_source"]=sys.argv[4]=="import_source_verify"
+result=import_snapshot(snapshot,ImportSettings(),work)
 def die(point):
     if point==sys.argv[4]: os.kill(os.getpid(),signal.SIGKILL)
 store.publish_import(result,portable=True,checkpoint=die)

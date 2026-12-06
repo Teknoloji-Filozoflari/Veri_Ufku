@@ -10,6 +10,8 @@ ASSETS = Path(__file__).parent / "assets/branding"
 
 
 def install(data_home=None):
+    if os.name == "nt":
+        raise OSError("Windows: Başlat menüsü kısayolunu paket kurulumu oluşturur.")
     target = Path(
         data_home or os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")
     )

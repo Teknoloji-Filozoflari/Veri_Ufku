@@ -1,7 +1,6 @@
 """One Qt-free bounded DAG engine used by GUI worker and CLI; no ACTIVE writes."""
 
 import copy
-import fcntl
 import json
 import os
 import shutil
@@ -15,6 +14,7 @@ import polars as pl
 
 from veri_ufku.analytics.contracts import ProfileSpec, validate_semantics
 from veri_ufku.analytics.dataset import checked, profile
+from veri_ufku.compat import O_BINARY, O_NOFOLLOW, lock_exclusive
 from veri_ufku.domain.contracts import Provenance
 from veri_ufku.importers.delimited import Control, hash_artifact
 from veri_ufku.jobs.workers import Canceled
@@ -204,10 +204,10 @@ class Cache:
         if marker.is_symlink() or marker.read_text() != "Veri_UfkuWorkflowCache/v1":
             raise ProjectError("Workflow cache sahipliği geçersiz.")
         self.fd = os.open(
-            self.root / "LOCK", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600
+            self.root / "LOCK", os.O_RDWR | os.O_CREAT | O_NOFOLLOW | O_BINARY, 0o600
         )
         try:
-            fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock_exclusive(self.fd)
         except BlockingIOError:
             os.close(self.fd)
             raise ProjectError(

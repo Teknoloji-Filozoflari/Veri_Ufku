@@ -6,11 +6,13 @@ import os
 import stat
 from logging.handlers import RotatingFileHandler
 
+from veri_ufku.compat import O_BINARY, O_NOFOLLOW, O_NONBLOCK
+
 
 def private_stream(path, mode):
     fd = os.open(
         path,
-        os.O_CREAT | os.O_APPEND | os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+        os.O_CREAT | os.O_APPEND | os.O_WRONLY | O_NOFOLLOW | O_NONBLOCK | O_BINARY,
         0o600,
     )
     try:

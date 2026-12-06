@@ -21,7 +21,8 @@ ApplicationWindow {
     palette.highlightedText: Theme.accentText
     property string selectedLesson: ""
     onClosing: lab.closeView()
-    Shortcut { sequence: "Escape"; onActivated: labWindow.close() }
+    // Gizli pencerenin kısayolu ana pencerenin Escape tuşunu yutmasın (Windows).
+    Shortcut { sequence: "Escape"; enabled: labWindow.visible && labWindow.active; onActivated: labWindow.close() }
     Connections { target: library; function onChanged() { if(labWindow.selectedLesson!==library.lesson.id){labWindow.selectedLesson=library.lesson.id;slider.value=library.lesson.control.default} } }
     ScrollView {
         id: scroll

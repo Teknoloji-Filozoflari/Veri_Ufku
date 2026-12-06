@@ -5,6 +5,7 @@ import stat
 from datetime import UTC, datetime
 from pathlib import Path
 
+from veri_ufku.compat import WINDOWS, pid_alive
 from veri_ufku.importers.delimited import Control
 from veri_ufku.modeling.validation import digest
 from veri_ufku.storage.project_model import ProjectError, decode
@@ -77,13 +78,7 @@ def preview(cache, project_root, days=1, control=None):
                 or not 1 <= mark["pid"] <= 2147483647
             ):
                 raise ValueError()
-            try:
-                os.kill(mark["pid"], 0)
-            except ProcessLookupError:
-                pass
-            except PermissionError:
-                raise ValueError() from None
-            else:
+            if pid_alive(mark["pid"]):
                 raise ValueError()  # Live or recycled PID: conservatively protect.
             candidates.append(
                 dict(
@@ -132,6 +127,27 @@ def apply(cache, project_root, plan, confirmed, control=None):
     for item in plan["candidates"]:
         control.check()
         d = Path(cache) / item["directory"]
+        if WINDOWS:
+            # No dir_fd on Windows: identities are rechecked on the resolved path.
+            st = os.stat(d, follow_symlinks=False)
+            if stat.S_ISLNK(st.st_mode) or (st.st_dev, st.st_ino) != (
+                item["device"],
+                item["inode"],
+            ):
+                raise ProjectError("Cleanup dizin kimliği değişmiş.")
+            for f in item["files"]:
+                st = os.stat(d / f["name"], follow_symlinks=False)
+                if (
+                    not stat.S_ISREG(st.st_mode)
+                    or st.st_nlink != 1
+                    or (st.st_dev, st.st_ino) != (f["device"], f["inode"])
+                ):
+                    raise ProjectError("Cleanup dosya kimliği değişmiş.")
+            for f in item["files"]:
+                os.unlink(d / f["name"])
+            d.rmdir()
+            removed.append(item["directory"])
+            continue
         fd = os.open(d, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
             st = os.fstat(fd)

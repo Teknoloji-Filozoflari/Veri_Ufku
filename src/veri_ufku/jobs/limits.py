@@ -1,7 +1,8 @@
-"""Shared Linux process admission for import and dataset jobs."""
+"""Shared process admission for import and dataset jobs (rlimits on Linux only)."""
 
 import os
-import resource
+
+from veri_ufku import compat
 
 THREAD_VARIABLES = (
     "POLARS_MAX_THREADS",
@@ -46,7 +47,12 @@ def apply_process_limits(budget):
     from threadpoolctl import threadpool_limits
 
     threadpool_limits(limits=budget.worker_threads)
-    os.sched_setaffinity(0, sorted(os.sched_getaffinity(0))[: budget.worker_threads])
+    compat.restrict_cpus(budget.worker_threads)
+    if compat.WINDOWS:
+        # No RLIMIT_AS/RLIMIT_CPU: the supervisor's RSS probe and wall clock enforce it.
+        return
+    import resource
+
     with open("/proc/self/status") as status:
         baseline = next(
             int(line.split()[1]) * 1024 for line in status if line.startswith("VmSize:")

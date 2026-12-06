@@ -1,10 +1,10 @@
 """Exclusive atomic export: an existing file, source or project artifact is never replaced."""
 
-import os
 from pathlib import Path
 
+from veri_ufku.compat import publish_exclusive
 from veri_ufku.importers.delimited import Control, hash_artifact
-from veri_ufku.storage.project_model import ProjectError, uid
+from veri_ufku.storage.project_model import ProjectError
 
 
 def export(result, destination, fmt, project_root, control=None):
@@ -24,36 +24,15 @@ def export(result, destination, fmt, project_root, control=None):
     source = Path(result["paths"][fmt])
     if hash_artifact(source, control) != result["fingerprints"][fmt]:
         raise ProjectError("Çizim artifact değişmiş; yeniden oluşturun.")
-    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    temp = "." + uid() + ".export"
-    try:
-        fd = os.open(
-            temp,
-            os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
-            0o600,
-            dir_fd=directory,
-        )
-        with os.fdopen(fd, "wb") as out, source.open("rb") as inp:
+
+    def write(out):
+        with source.open("rb") as inp:
             while chunk := inp.read(1024**2):
                 control.check()
                 out.write(chunk)
-            out.flush()
-            os.fsync(out.fileno())
         control.check()
-        os.link(
-            temp,
-            path.name,
-            src_dir_fd=directory,
-            dst_dir_fd=directory,
-            follow_symlinks=False,
-        )
-        os.fsync(directory)
         return dict(
             exported=str(path), format=fmt, dataset_version=result["dataset_version"]
         )
-    finally:
-        try:
-            os.unlink(temp, dir_fd=directory)
-        except FileNotFoundError:
-            pass
-        os.close(directory)
+
+    return publish_exclusive(path.parent, path.name, write)

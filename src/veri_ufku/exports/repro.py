@@ -3,7 +3,6 @@
 import hashlib
 import importlib.metadata as md
 import json
-import os
 import platform
 import re
 import stat
@@ -11,6 +10,7 @@ import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 
+from veri_ufku import compat
 from veri_ufku.exports.code_bridge import environment as code_environment
 from veri_ufku.exports.files import publish
 from veri_ufku.importers.delimited import Control, hash_artifact
@@ -155,8 +155,8 @@ def hardware():
     return dict(
         system=platform.system(),
         machine=platform.machine(),
-        visible_cpu_count=len(os.sched_getaffinity(0)),
-        physical_memory_bytes=os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES"),
+        visible_cpu_count=len(compat.visible_cpus()),
+        physical_memory_bytes=compat.physical_memory_bytes(),
         device="cpu",
         gpu="not_probed",
         scope="captured now; not attributed to historical runs",

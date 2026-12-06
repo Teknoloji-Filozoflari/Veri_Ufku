@@ -1,7 +1,6 @@
-"""Local configuration and XDG paths; no network or project writes."""
+"""Local configuration and per-user paths (XDG or %APPDATA%); no network or project writes."""
 
 import json
-import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,19 +23,16 @@ class AppPaths:
 
     @property
     def data(self):
-        return (
-            Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
-            / "veri_ufku"
-        )
+        from veri_ufku.compat import user_dirs
+
+        return user_dirs()[3]
 
     @classmethod
     def discover(cls):
-        home = Path.home()
-        return cls(
-            Path(os.environ.get("XDG_CONFIG_HOME", home / ".config")) / "veri_ufku",
-            Path(os.environ.get("XDG_STATE_HOME", home / ".local/state")) / "veri_ufku",
-            Path(os.environ.get("XDG_CACHE_HOME", home / ".cache")) / "veri_ufku",
-        )
+        from veri_ufku.compat import user_dirs
+
+        config, state, cache, _ = user_dirs()
+        return cls(config, state, cache)
 
     def prepare(self):
         for path in (self.config, self.state, self.cache, self.data):

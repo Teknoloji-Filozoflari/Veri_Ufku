@@ -1,9 +1,9 @@
 """Registered deterministic infrastructure fixtures, never file-supplied code."""
 
 import os
-import resource
 from pathlib import Path
 
+from veri_ufku import compat
 from veri_ufku.domain.contracts import Progress
 
 
@@ -50,11 +50,13 @@ def process_entry(spec, workspace, cancel, connection):
     try:
         for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
             os.environ[name] = str(spec.budget.cpu_threads)
-        available_cpus = sorted(os.sched_getaffinity(0))
-        os.sched_setaffinity(0, available_cpus[: spec.budget.cpu_threads])
-        resource.setrlimit(
-            resource.RLIMIT_AS, (spec.budget.ram_bytes, spec.budget.ram_bytes)
-        )
+        compat.restrict_cpus(spec.budget.cpu_threads)
+        if not compat.WINDOWS:
+            import resource
+
+            resource.setrlimit(
+                resource.RLIMIT_AS, (spec.budget.ram_bytes, spec.budget.ram_bytes)
+            )
         value = run_fixture(
             spec.capability_id,
             spec.parameters,

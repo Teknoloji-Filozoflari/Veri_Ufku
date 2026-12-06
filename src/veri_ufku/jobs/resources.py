@@ -1,19 +1,34 @@
-"""Lightweight shared Linux RSS probe; importing it never initializes a backend."""
+"""Lightweight shared RSS probe; importing it never initializes a backend.
+
+Linux reads /proc and kills through pidfd; Windows uses Toolhelp/psapi and a
+process creation time as identity against PID reuse.
+"""
 
 import os
 from pathlib import Path
 
+from veri_ufku import compat
+
 
 def rss_bytes(pid):
-    try:
-        with open(f"/proc/{pid}/statm") as stream:
-            return int(stream.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
-    except (OSError, ValueError, IndexError):
-        return 0
+    return compat.rss_bytes(pid)
 
 
 def process_tree(pid):
     """Owned descendants, including children created by native libraries."""
+    if compat.WINDOWS:
+        try:
+            children = compat.windows_process_children()
+        except OSError:
+            return {pid}
+        found, pending = set(), [pid]
+        while pending:
+            current = pending.pop()
+            if current in found:
+                continue
+            found.add(current)
+            pending.extend(c for c in children.get(current, ()) if c != current)
+        return found
     found, pending = set(), [pid]
     while pending:
         current = pending.pop()
@@ -29,6 +44,8 @@ def process_tree(pid):
 
 
 def process_identity(pid):
+    if compat.WINDOWS:
+        return compat.process_creation_time(pid)
     try:
         # comm may contain spaces/parentheses; fields following the final ')' are fixed.
         return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19]
@@ -41,6 +58,10 @@ def terminate_identity(pid, identity):
     import signal
 
     if identity is None:
+        return
+    if compat.WINDOWS:
+        if process_identity(pid) == identity:
+            compat.kill_pid(pid)
         return
     try:
         fd = os.pidfd_open(pid)
