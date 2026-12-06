@@ -88,7 +88,13 @@ def test_beginner_journey_project_last_shared_learning_and_modes(tmp_path, monke
             assert hub.property("width") > 300
             screenshot(window, f"home-{width}-{scale}")
         item("projectHubModules").clicked.emit()
-        spin(app, lambda: item("modulesDialog").property("visible"))
+        spin(
+            app,
+            lambda: visual_item(window.contentItem(), "moduleManagerPanel").property(
+                "visible"
+            ),
+        )
+        assert hub.property("tab") == 1
         assert visual_item(window.contentItem(), "moduleManagerPanel") is not None
         assert projects.draft == before
     finally:
