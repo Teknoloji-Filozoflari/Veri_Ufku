@@ -420,3 +420,44 @@ def test_aktar_downloads_a_data_file_from_an_address_and_opens_connectors(
     finally:
         server.shutdown()
         teardown(app, window)
+
+
+def test_analysis_result_refreshes_live_and_shows_code(tmp_path, monkeypatch):
+    app, window, engine = passengers(tmp_path, monkeypatch)
+    stats = engine._statistics_resources
+    item = finder(window)
+    try:
+        item("moduleIstatistik").clicked.emit()
+        spin(app, lambda: window.property("istatistikOpen"))
+        item("statisticsQuestionCard_0").clicked.emit()
+        columns = [c["name"] for c in stats.columns]
+        x = item("statisticsBuilderX")
+        x.setProperty("currentIndex", columns.index("ucret"))
+        item("statisticsBuilderGroup").setProperty(
+            "currentIndex", columns.index("hayatta")
+        )
+        item("statisticsBuilderIndependent").setProperty("checked", True)
+        item("statisticsBuilderPreflight").clicked.emit()
+        spin(app, lambda: not stats.busy and stats.preflightCurrent, 60000)
+        box = item("statisticsAssumptions")
+        box.setProperty("checked", True)
+        box.clicked.emit()
+        spin(app, lambda: not stats.busy and bool(stats.result), 60000)
+        first = stats.result["spec"]["x"]
+        assert "ttest_ind" in stats.pythonSnippet and "ucret" in stats.pythonSnippet
+
+        # Önkontrol ve onay düğmesine basmadan: seçenek değişince sonuç yenilenir.
+        x.setProperty("currentIndex", columns.index("yas"))
+        x.activated.emit(columns.index("yas"))
+        spin(
+            app,
+            lambda: (
+                stats.current and not stats.busy and stats.result["spec"]["x"] != first
+            ),
+            90000,
+        )
+        assert not stats.errorText, stats.errorText
+        assert "yas" in stats.pythonSnippet
+        assert item("statisticsShowCode") is not None
+    finally:
+        teardown(app, window)
