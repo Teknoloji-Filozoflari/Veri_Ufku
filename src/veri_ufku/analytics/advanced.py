@@ -92,6 +92,42 @@ def numeric_matrix(request, view, column_ids, control):
     )
 
 
+def group_matrix(request, view, column_ids, control):
+    """Ölçüm sütunu + iki düzeyli grup sütunu: (ölçüm dizisi, etiket dizisi)."""
+    query, schema, names = filtered(request, view)
+    value_name, group_name = (names[c] for c in column_ids)
+    population = query.select(pl.len()).collect(engine="streaming").item()
+    frame = (
+        query.select([value_name, group_name])
+        .head(MAX_ROWS)
+        .collect(engine="streaming")
+    )
+    control.check()
+    if not (schema[value_name].is_numeric()):
+        raise ProjectError(
+            f"'{value_name}' sayısal değil; ölçüm sütunu sayısal olmalı."
+        )
+    values = frame[value_name].cast(pl.Float64, strict=False).to_numpy()
+    labels = frame[group_name].cast(pl.String, strict=False).to_list()
+    keep = [
+        i
+        for i, (v, g) in enumerate(zip(values, labels))
+        if np.isfinite(v) and g is not None
+    ]
+    values = values[keep]
+    labels = np.array([labels[i] for i in keep])
+    return (
+        [value_name, group_name],
+        values,
+        labels,
+        dict(
+            population_n=int(population),
+            loaded_n=int(frame.height),
+            used_n=len(keep),
+        ),
+    )
+
+
 def _line(x, y, color="accent", label=""):
     return dict(kind="line", x=_f(x), y=_f(y), color=color, label=label)
 
@@ -717,6 +753,56 @@ def evidence_label(bf10):
     return f"{side} lehine {word} kanıt"
 
 
+def bayes_groups(names, values, labels, options):
+    levels = sorted(set(labels.tolist()))
+    if len(levels) != 2:
+        raise ProjectError(
+            f"Grup sütunu tam iki düzey içermeli (şu an {len(levels)}); "
+            "ikiden fazla grup için ANOVA kullanın."
+        )
+    a, b = values[labels == levels[0]], values[labels == levels[1]]
+    if min(len(a), len(b)) < 4:
+        raise ProjectError("Her grupta en az 4 gözlem gerekir.")
+    n1, n2 = len(a), len(b)
+    pooled = math.sqrt(
+        ((n1 - 1) * a.var(ddof=1) + (n2 - 1) * b.var(ddof=1)) / (n1 + n2 - 2)
+    )
+    if pooled == 0:
+        raise ProjectError("Gruplarda değişkenlik yok; test yapılamaz.")
+    t = float((b.mean() - a.mean()) / (pooled * math.sqrt(1 / n1 + 1 / n2)))
+    df = n1 + n2 - 2
+    welch = stats.ttest_ind(b, a, equal_var=False)
+    d = float((b.mean() - a.mean()) / pooled)
+    n_eff = n1 * n2 / (n1 + n2)
+    bf10 = float(jzs_bf10(t, n_eff, df))
+    sensitivity = [
+        [f"{sc:g}", jzs_bf10(t, n_eff, df, sc)] for sc in (0.5, 0.7071, 1.0, 1.414)
+    ]
+    summary = [
+        f"Bayes faktörü BF₁₀ = {bf10:.3g} (JZS, Cauchy ölçeği 0,707) → {evidence_label(bf10)}.",
+        f"Klasik: Welch t = {welch.statistic:.2f}, p {'< 0,001' if welch.pvalue < 0.001 else f'= {welch.pvalue:.3f}'}; d = {d:.2f}.",
+        f"Gruplar: {levels[0]} (n={n1}, ort. {a.mean():.3g}) ve {levels[1]} (n={n2}, ort. {b.mean():.3g}).",
+        "BF₁₀ > 1: veri H1'i (grup farkı var) destekler; < 1: H0'ı. BF, eşit varyanslı (Student) t üzerinden hesaplanır; Welch p yalnız klasik yanındadır.",
+    ]
+    return dict(
+        summary=summary,
+        tables=[
+            _table("Önsel duyarlılığı (Cauchy ölçeği)", ["Ölçek", "BF₁₀"], sensitivity)
+        ],
+        panels=[
+            dict(
+                title="Gruplar (kutu özeti: ortalama ± 1 SD)",
+                kind="bars",
+                labels=[str(levels[0]), str(levels[1])],
+                values=[float(a.mean()), float(b.mean())],
+                reference=0.0,
+            )
+        ],
+        metrics=dict(bf10=bf10, method="JZS, bağımsız gruplar", n=n1 + n2, d=d),
+        caution="BF önsel seçimine duyarlıdır (tabloya bakın) ve normallik ile bağımsızlık varsayar; BF eşit varyans varsayar, varyanslar çok farklıysa dikkatli yorumlayın. Rastgele atama yoksa fark nedensel değildir.",
+    )
+
+
 def bayes(names, data, options):
     n = len(data)
     mode = options.get("mode", "paired")
@@ -793,6 +879,26 @@ def calculate(request, parameters, workspace, control_handle):
     checked(request, control_handle)
     view = ViewSpec.from_dict(parameters["view"])
     validate(parameters, request["columns"])
+    if (
+        parameters["kind"] == "bayes"
+        and parameters.get("options", {}).get("mode") == "groups"
+    ):
+        names, values, labels, scope = group_matrix(
+            request, view, parameters["columns"], control_handle
+        )
+        if scope["used_n"] == 0:
+            raise ProjectError("Seçili sütunlarda tam gözlem yok.")
+        result = bayes_groups(
+            names, values, labels, dict(parameters.get("options", {}))
+        )
+        return dict(
+            result,
+            kind="bayes",
+            columns=names,
+            scope="görünüm" if view.filters or view.row_ids else "tam veri",
+            dataset_version=request["version_id"],
+            **scope,
+        )
     names, data, scope = numeric_matrix(
         request, view, parameters["columns"], control_handle
     )
