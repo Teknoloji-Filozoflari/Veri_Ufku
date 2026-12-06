@@ -22,11 +22,24 @@ _HISTORICAL_SCALES = {1.0, 1.25, 1.5, 2.0}
 class PresentationPreferences(QObject):
     changed = Signal()
     errorChanged = Signal()
+    notebookChanged = Signal()
 
     def __init__(self, config_path: Path, parent=None, locale="tr"):
         super().__init__(parent)
         self.path = config_path / "ui-preferences.json"
         self._view = "beginner"
+        self._notebook_path = config_path / "ui-notebook.json"
+        self._notebook_visible = False
+        try:
+            if (
+                self._notebook_path.exists()
+                and self._notebook_path.stat().st_size < 256
+            ):
+                self._notebook_visible = bool(
+                    json.loads(self._notebook_path.read_text()).get("visible", False)
+                )
+        except (OSError, ValueError, AttributeError):
+            pass
         self._theme = "dark"
         self._text_scale = 1.0
         self._locale = locale
@@ -96,6 +109,25 @@ class PresentationPreferences(QObject):
         return self._error
 
     theme = Property(str, lambda self: self._theme, notify=changed)
+
+    # Defterim çubuğunun görünürlüğü: ayrı küçük dosyada tutulur (ana şema değişmez).
+    # Varsayılan gizli; bulgu eklenince ya da kullanıcı açınca görünür.
+    @Property(bool, notify=notebookChanged)
+    def notebookVisible(self):
+        return self._notebook_visible
+
+    @Slot(bool)
+    def setNotebookVisible(self, visible):
+        visible = bool(visible)
+        if visible == self._notebook_visible:
+            return
+        self._notebook_visible = visible
+        try:
+            self._notebook_path.write_text(json.dumps({"visible": visible}))
+        except OSError:
+            pass
+        self.notebookChanged.emit()
+
     textScale = Property(float, lambda self: self._text_scale, notify=changed)
     locale = Property(str, lambda self: self._locale, notify=changed)
 

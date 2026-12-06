@@ -17,7 +17,14 @@ def test_finding_drawer_is_reachable_from_every_stage(tmp_path, monkeypatch):
     findings = engine._findings_resources
     try:
         drawer = item(window, "findingDrawerHost")
-        assert drawer.property("visible")
+        # Defterim çubuğu varsayılan gizli; kenar çubuğundaki düğmeyle açılır, kalıcıdır.
+        assert not drawer.property("visible")
+        item(window, "notebookToggle").clicked.emit()
+        spin(app, lambda: drawer.property("visible"))
+        item(window, "notebookToggle").clicked.emit()
+        spin(app, lambda: not drawer.property("visible"))
+        item(window, "notebookToggle").clicked.emit()
+        spin(app, lambda: drawer.property("visible"))
 
         # Veri aşaması: kalıcı yüzey ve bulgu ekleme eylemi.
         window.setProperty("selectedSection", 1)

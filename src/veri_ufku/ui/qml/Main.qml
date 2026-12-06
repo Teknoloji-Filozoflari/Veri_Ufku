@@ -814,6 +814,19 @@ ApplicationWindow {
                 ColumnLayout {
                     width: parent.width
                     spacing: Theme.sm
+                    UiNavigationButton {
+                        objectName: "nav0"
+                        compact: window.compactNavigation
+                        Layout.fillWidth: true
+                        symbol: "home"
+                        tone: window.sectionTones[0]
+                        text: window.sections[0]
+                        checked: window.selectedSection === 0
+                        Accessible.description: window.sections[0]
+                        onClicked: window.navigate(0, this)
+                        Keys.onDownPressed: nextItemInFocusChain().forceActiveFocus()
+                        Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus()
+                    }
                     ModuleRail {
                         compact: window.compactNavigation
                         currentSection: window.selectedSection
@@ -839,10 +852,10 @@ ApplicationWindow {
                             id: navButton
                             required property int index
                             required property string modelData
-                            objectName: "nav" + index
+                            objectName: index === 0 ? "navProjectsDuplicate" : "nav" + index
                             // Başlangıç görünümünde aşamalar yukarıdaki yolculuk şeridinde;
                             // burada yalnız Başlangıç ve Öğren kalır (çift menü yok).
-                            visible: window.advanced || index === 0 || index === 7
+                            visible: index === 0 ? false : (window.advanced ? true : index === 7)
                             compact: window.compactNavigation
                             Layout.fillWidth: true
                             symbol: ["home", "table", "prepare", "chart", "compare", "model", "report", "book"][index]
@@ -854,6 +867,21 @@ ApplicationWindow {
                             onClicked: window.navigate(index, this)
                             Keys.onDownPressed: nextItemInFocusChain().forceActiveFocus()
                             Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus()
+                        }
+                    }
+                    UiNavigationButton {
+                        objectName: "notebookToggle"
+                        compact: window.compactNavigation
+                        Layout.fillWidth: true
+                        symbol: "report"
+                        tone: "mint"
+                        text: qsTr("Defterim")
+                        hint: window.compactNavigation ? "" : (findingDrawer.shown ? qsTr("Çubuğu gizle") : qsTr("Çubuğu göster"))
+                        checked: findingDrawer.shown
+                        Accessible.name: findingDrawer.shown ? qsTr("Defterim çubuğunu gizle") : qsTr("Defterim çubuğunu göster")
+                        onClicked: {
+                            if (findingDrawer.shown) { findingDrawer.expanded = false; preferences.setNotebookVisible(false) }
+                            else preferences.setNotebookVisible(true)
                         }
                     }
                     UiNavigationButton {
@@ -1197,7 +1225,7 @@ ApplicationWindow {
                             window.selectedSection = 6
                             window.reportTool = tool
                         }
-                        onOpenDrawer: function() { findingDrawer.expanded = true }
+                        onOpenDrawer: function() { findingDrawer.reveal(); findingDrawer.expanded = true }
                     }
                 }
                 WorkspacePanel {
@@ -1932,6 +1960,7 @@ ApplicationWindow {
             target: findings
             function onDrawerRequested(stage) {
                 findingDrawer.stage = stage
+                findingDrawer.reveal()
                 findingDrawer.expanded = true
             }
         }
