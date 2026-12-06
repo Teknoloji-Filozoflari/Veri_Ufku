@@ -1626,7 +1626,7 @@ ApplicationWindow {
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
                     expert: window.advanced
-                    visible: (window.advanced && window.selectedSection >= 3 && window.selectedSection <= 6) || (window.selectedSection === 4 && !!expertWorkspace.selected.id)
+                    visible: (window.advanced && window.selectedSection >= 1 && window.selectedSection <= 6) || (window.selectedSection === 4 && !!expertWorkspace.selected.id)
                     onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
                 }
                 WorkspacePanel {
