@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "content_version": 94,
+  "content_version": 95,
   "locale": "tr",
   "articles": [
     {
@@ -3233,20 +3233,20 @@
     },
     {
       "id": "export",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Veriyi dışa aktarmak",
       "category": "Uygulama",
       "summary": "Çalışma verisinin seçili sürümünü ve filtreli kayıtlarını yeni bir dosyada saklarsın.",
       "purpose": "Çalışma verisinin seçili sürümünü ve filtreli kayıtlarını yeni bir dosyada saklarsın.",
       "when": "Veri incelemesini kaydetmek veya örnek projeyle ilk kez çalışmak istediğinde.",
-      "when_not": "Kaynağı ve veri kapsamını bilmeden kesin sonuç çıkarmak için.",
+      "when_not": "Çalışma verisini kaynak dosyanın yerine geçirmek (üzerine yazmak) için.",
       "example": {
-        "before": "Kaynak dosya ve seçili çalışma verisi farklı sürümlerdir.",
-        "after": "-12 sayısı aynı kalır; =1+1 metni güvenli CSV’de apostrofla korunur."
+        "before": "Çalışma verisinin 3. sürümü ve 'sınıf = 1' filtresi seçili.",
+        "after": "Dosyaya yalnız bu sürümün filtreyi geçen kayıtları yazılır; kaynak dosya hiç değişmez."
       },
-      "interpretation": "Sürüm, filtre, kayıt sayısı ve açık sınırlamalar sonucu anlamlandırır.",
-      "common_mistake": "Bir örnek veya raporu bütün veri ya da doğrulanmış model sanmak.",
+      "interpretation": "Dışa aktarılan dosya seçili veri sürümünü ve filtreyi yansıtır; sütun rolleri ve birimler biçime göre korunmayabilir.",
+      "common_mistake": "Filtreli bir görünümü tüm veri sanarak dışa aktarmak.",
       "guide": [
         {
           "kind": "paragraph",
@@ -3277,20 +3277,20 @@
     },
     {
       "id": "guide",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Dosyamı anlamak istiyorum",
       "category": "Uygulama",
       "summary": "İstersen dosyadan rapora giden altı adımı kendi hızında izlersin.",
       "purpose": "İstersen dosyadan rapora giden altı adımı kendi hızında izlersin.",
       "when": "Veri incelemesini kaydetmek veya örnek projeyle ilk kez çalışmak istediğinde.",
-      "when_not": "Kaynağı ve veri kapsamını bilmeden kesin sonuç çıkarmak için.",
+      "when_not": "Dosyanın kaynağını sormadan içeriğini kesin yorumlamak için.",
       "example": {
         "before": "Kaynak dosya ve seçili çalışma verisi farklı sürümlerdir.",
         "after": "Problemli örnekte boş tutarı gör, istediğin temizliği önizle; grafiği ve raporu kaydet."
       },
-      "interpretation": "Sürüm, filtre, kayıt sayısı ve açık sınırlamalar sonucu anlamlandırır.",
-      "common_mistake": "Bir örnek veya raporu bütün veri ya da doğrulanmış model sanmak.",
+      "interpretation": "Öneriler tahmindir; sütunları gözle kontrol et.",
+      "common_mistake": "Uygulamanın önerdiği türü ve rolü doğrulamadan kabul etmek.",
       "guide": [
         {
           "kind": "paragraph",
@@ -3518,20 +3518,20 @@
     },
     {
       "id": "statistics-pairing",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Anahtarla eşleştirme",
       "category": "İstatistik",
       "summary": "Aynı kişilerin önce/sonra ölçümleri kişi anahtarıyla eşlenir; satır sırası eş değildir.",
       "purpose": "Aynı kişilerin önce/sonra ölçümleri kişi anahtarıyla eşlenir; satır sırası eş değildir.",
       "when": "Araştırma sorusu, gözlem birimi, veri kapsamı ve hipotez açıkça belirlendiğinde.",
-      "when_not": "Bağımlı gözlemleri bağımsız saymak, eksik/eşleşmeyen kişileri gizlemek veya sonuçtan sonra hipotez seçmek için.",
+      "when_not": "Eşleştirme anahtarı güvenilir değilken veya eşleşmeyen kişileri sessizce dışarıda bırakarak.",
       "example": {
-        "before": "Önce: A=10,B=20. Sonra sırası: B=25,A=12.",
-        "after": "A farkı 2; B farkı 5. Kişilerin satır sırası sonucu değiştirmez."
+        "before": "Önce ve sonra tabloları kişi numarasıyla eşleştiriliyor; 3 kişi yalnız birinde var.",
+        "after": "Yalnız iki tabloda da olan kişiler eşleşir; dışarıda kalan 3 kişi raporda açıkça belirtilmelidir."
       },
       "interpretation": "Tekrarlanan kişi/etiket belirsizdir; eksik eşler raporlanmalı. Eşlerin bağımlılığı korunurken farklı kişiler bağımsız olmalıdır.",
-      "common_mistake": "Küçük p değerini kesinlik veya pratik önem saymak.",
+      "common_mistake": "Eşleşmeyen kişileri fark etmeden dışarıda bırakmak.",
       "guide": [
         {
           "kind": "paragraph",
@@ -3564,20 +3564,20 @@
     },
     {
       "id": "statistics-multiple",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Çoklu karşılaştırma",
       "category": "İstatistik",
       "summary": "Birçok test yaptığında tesadüfi küçük p bulma olasılığı artar; test ailesini ve düzeltmeyi açık seç.",
       "purpose": "Birçok test yaptığında tesadüfi küçük p bulma olasılığı artar; test ailesini ve düzeltmeyi açık seç.",
       "when": "Araştırma sorusu, gözlem birimi, veri kapsamı ve hipotez açıkça belirlendiğinde.",
-      "when_not": "Bağımlı gözlemleri bağımsız saymak, eksik/eşleşmeyen kişileri gizlemek veya sonuçtan sonra hipotez seçmek için.",
+      "when_not": "Tek bir önceden planlanmış karşılaştırma için düzeltme gerekmez; ama sonuçtan sonra hipotez seçerek düzeltmeyi atlamak için de kullanılamaz.",
       "example": {
-        "before": "Üç grup için üç çift p: 0,01;0,04;0,20.",
-        "after": "Holm düzeltilmiş p: 0,03;0,08;0,20."
+        "before": "Hiçbir gerçek fark yokken 20 bağımsız test, her biri 0,05 eşiğiyle.",
+        "after": "Ortalama olarak 20 × 0,05 = 1 test tesadüfen 'anlamlı' çıkar; Holm veya Benjamini–Hochberg gibi düzeltmeler gerekir."
       },
       "interpretation": "Holm/Bonferroni aile hata oranı, BH yanlış keşif oranını hedefler. BH bağımsız/pozitif bağımlı test varsayımına bağlıdır. Tekil CIlar eşzamanlı aile CI değildir.",
-      "common_mistake": "Küçük p değerini kesinlik veya pratik önem saymak.",
+      "common_mistake": "Yirmi test yapıp yalnızca küçük p bulanı sunmak: tesadüfen en az bir 'anlamlı' sonuç beklenir.",
       "guide": [
         {
           "kind": "paragraph",
@@ -3656,20 +3656,20 @@
     },
     {
       "id": "statistics-welch-t",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Welch t — bağımsız grup ortalamaları",
       "category": "İstatistik",
       "summary": "Birbirinden bağımsız iki grubun ortalamalarının farkını, farkın büyüklüğü ve belirsizliğiyle inceler.",
       "purpose": "Bağımsız gözlemler; ortalamalar hedeflenir. Küçük örneklemde grup dağılımı ve uç değerler incelenmeli; eşit varyans gerekmez.",
       "when": "Araştırma sorusu, gözlem birimi, veri kapsamı ve hipotez açıkça belirlendiğinde.",
-      "when_not": "Bağımlı gözlemleri bağımsız saymak, eksik/eşleşmeyen kişileri gizlemek veya sonuçtan sonra hipotez seçmek için.",
+      "when_not": "Aynı kişilerin önce-sonra ölçümleri (eşleşmiş) için veya çok küçük örneklemde uç değerlerle çarpık veride.",
       "example": {
-        "before": "Kullanıcı soruyu, ölçümü/grubu/birimi ve hipotezi seçer.",
-        "after": "Önkontrol n ve dışlamaları gösterir; sonuç p, uygun etki ve mevcutsa güven aralığıyla birlikte yorumlanır."
+        "before": "A şubesinin satışları: 100, 110, 120 TL; B şubesininki: 90, 95, 100 TL.",
+        "after": "Ortalamalar 110 ve 95, fark 15 TL. Test bu farkın şansla açıklanıp açıklanamayacağına bakar; güven aralığı belirsizliği gösterir."
       },
       "interpretation": "Bağımsız gözlemler; ortalamalar hedeflenir. Küçük örneklemde grup dağılımı ve uç değerler incelenmeli; eşit varyans gerekmez.",
-      "common_mistake": "Küçük p değerini kesinlik veya pratik önem saymak.",
+      "common_mistake": "Ortalama farkını farkın pratik önemiyle karıştırmak veya uç değerlere bakmadan ortalama karşılaştırmak.",
       "guide": [
         {
           "kind": "paragraph",
@@ -3707,20 +3707,20 @@
     },
     {
       "id": "statistics-mann-whitney",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Mann–Whitney — dağılımların sıra üstünlüğü",
       "category": "İstatistik",
       "summary": "İki bağımsız grupta değerlerin birbirinden daha büyük olma eğilimini sıralarla karşılaştırır.",
       "purpose": "Bağımsız gözlemler; eşit dağılımlar sıfır hipotezi ve sıra üstünlüğü hedeflenir. Dağılım şekilleri eşit değilse medyan farkı testi diye yorumlanmaz.",
       "when": "Araştırma sorusu, gözlem birimi, veri kapsamı ve hipotez açıkça belirlendiğinde.",
-      "when_not": "Bağımlı gözlemleri bağımsız saymak, eksik/eşleşmeyen kişileri gizlemek veya sonuçtan sonra hipotez seçmek için.",
+      "when_not": "Eşleşmiş ölçümler için veya ortalama farkını doğrudan kanıtlamak için.",
       "example": {
-        "before": "Kullanıcı soruyu, ölçümü/grubu/birimi ve hipotezi seçer.",
-        "after": "Önkontrol n ve dışlamaları gösterir; sonuç p, uygun etki ve mevcutsa güven aralığıyla birlikte yorumlanır."
+        "before": "Süreler (dk): A grubu 3, 5, 8, 40; B grubu 6, 9, 12, 15.",
+        "after": "40'lık uç değer ortalamayı şişirir; sıralara bakan test bu uca daha az duyarlıdır."
       },
       "interpretation": "Bağımsız gözlemler; eşit dağılımlar sıfır hipotezi ve sıra üstünlüğü hedeflenir. Dağılım şekilleri eşit değilse medyan farkı testi diye yorumlanmaz.",
-      "common_mistake": "Küçük p değerini kesinlik veya pratik önem saymak.",
+      "common_mistake": "Testi 'medyanlar farklı' kanıtı saymak: dağılım biçimleri benzer değilse bu yorum doğru olmaz, test sıraları karşılaştırır.",
       "guide": [
         {
           "kind": "paragraph",
@@ -3758,20 +3758,20 @@
     },
     {
       "id": "statistics-paired-t",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Eşleştirilmiş t — kişi içi ortalama değişim",
       "category": "İstatistik",
       "summary": "Aynı kişilerin önce ve sonra ölçümlerindeki ortalama değişimi inceler.",
       "purpose": "Kişiler birbirinden bağımsızdır; kişi içi sonra−önce farklarının dağılımı ve uç değerleri incelenir. Hedef ortalama değişimdir.",
       "when": "Araştırma sorusu, gözlem birimi, veri kapsamı ve hipotez açıkça belirlendiğinde.",
-      "when_not": "Bağımlı gözlemleri bağımsız saymak, eksik/eşleşmeyen kişileri gizlemek veya sonuçtan sonra hipotez seçmek için.",
+      "when_not": "Gruplar farklı kişilerden oluşuyorsa (bağımsız) veya kişi içi farklar çok çarpıksa.",
       "example": {
-        "before": "Kullanıcı soruyu, ölçümü/grubu/birimi ve hipotezi seçer.",
-        "after": "Önkontrol n ve dışlamaları gösterir; sonuç p, uygun etki ve mevcutsa güven aralığıyla birlikte yorumlanır."
+        "before": "Beş kişinin diyet öncesi ve sonrası kiloları.",
+        "after": "Her kişinin farkı (sonra − önce) hesaplanır; test bu farkların ortalamasının sıfırdan farklı olup olmadığına bakar."
       },
       "interpretation": "Kişiler birbirinden bağımsızdır; kişi içi sonra−önce farklarının dağılımı ve uç değerleri incelenir. Hedef ortalama değişimdir.",
-      "common_mistake": "Küçük p değerini kesinlik veya pratik önem saymak.",
+      "common_mistake": "Önce-sonra ölçümlerini eşleştirmeden iki bağımsız grup gibi analiz etmek: kişi içi fark kaybolur.",
       "guide": [
         {
           "kind": "paragraph",
@@ -3809,20 +3809,20 @@
     },
     {
       "id": "statistics-wilcoxon",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Wilcoxon — simetrik kişi içi farkların merkezi",
       "category": "İstatistik",
       "summary": "Aynı kişilerin önce ve sonra farklarını büyüklüklerine göre sıralayıp karşılaştırır.",
       "purpose": "Kişi içi farkların sıfır etrafında simetrik dağılımı gerekir. Genel medyan farkı testi değildir; sıfır farklar wilcox politikasıyla sıralardan çıkarılır.",
       "when": "Araştırma sorusu, gözlem birimi, veri kapsamı ve hipotez açıkça belirlendiğinde.",
-      "when_not": "Bağımlı gözlemleri bağımsız saymak, eksik/eşleşmeyen kişileri gizlemek veya sonuçtan sonra hipotez seçmek için.",
+      "when_not": "Bağımsız gruplar için veya kişi içi farkların dağılımı simetrik değilken merkez yorumu yapmak için.",
       "example": {
-        "before": "Kullanıcı soruyu, ölçümü/grubu/birimi ve hipotezi seçer.",
-        "after": "Önkontrol n ve dışlamaları gösterir; sonuç p, uygun etki ve mevcutsa güven aralığıyla birlikte yorumlanır."
+        "before": "Beş kişinin önce-sonra puan farkları: +2, +1, −1, +3, +2.",
+        "after": "Farklar mutlak değerlerine göre sıralanır ve işaretleriyle toplanır; çoğu pozitifse merkez sıfırın üstündedir."
       },
       "interpretation": "Kişi içi farkların sıfır etrafında simetrik dağılımı gerekir. Genel medyan farkı testi değildir; sıfır farklar wilcox politikasıyla sıralardan çıkarılır.",
-      "common_mistake": "Küçük p değerini kesinlik veya pratik önem saymak.",
+      "common_mistake": "Sıfır farkların ve eşit değerlerin nasıl ele alındığına bakmadan sonucu yorumlamak.",
       "guide": [
         {
           "kind": "paragraph",
@@ -3860,20 +3860,20 @@
     },
     {
       "id": "statistics-anova",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "ANOVA — eşit varyanslı grup ortalamaları",
       "category": "İstatistik",
       "summary": "Üç veya daha çok bağımsız grubun ortalamalarının aynı olup olmadığını inceler.",
       "purpose": "Bağımsız gruplar, grup içi yaklaşık normal hatalar, eşit popülasyon varyansları. Dağılım, uç değerler ve araştırma tasarımı birlikte değerlendirilir.",
       "when": "Araştırma sorusu, gözlem birimi, veri kapsamı ve hipotez açıkça belirlendiğinde.",
-      "when_not": "Bağımlı gözlemleri bağımsız saymak, eksik/eşleşmeyen kişileri gizlemek veya sonuçtan sonra hipotez seçmek için.",
+      "when_not": "İki grup için (t testi yeter), varyanslar belirgin farklıysa veya eşleşmiş ölçümler için.",
       "example": {
-        "before": "Kullanıcı soruyu, ölçümü/grubu/birimi ve hipotezi seçer.",
-        "after": "Önkontrol n ve dışlamaları gösterir; sonuç p, uygun etki ve mevcutsa güven aralığıyla birlikte yorumlanır."
+        "before": "Üç şubenin ortalama satışı karşılaştırılıyor.",
+        "after": "ANOVA 'en az bir şubenin ortalaması farklı mı?' sorusunu yanıtlar; hangisinin farklı olduğunu tek başına söylemez."
       },
       "interpretation": "Bağımsız gruplar, grup içi yaklaşık normal hatalar, eşit popülasyon varyansları. Dağılım, uç değerler ve araştırma tasarımı birlikte değerlendirilir.",
-      "common_mistake": "Küçük p değerini kesinlik veya pratik önem saymak.",
+      "common_mistake": "Üç grup için ikili t testlerini art arda çalıştırmak: tesadüfen 'anlamlı' bulma olasılığı artar.",
       "guide": [
         {
           "kind": "paragraph",
@@ -3911,20 +3911,20 @@
     },
     {
       "id": "statistics-welch-anova",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Welch ANOVA — farklı varyanslı grup ortalamaları",
       "category": "İstatistik",
       "summary": "Üç veya daha çok grubun ortalamalarını, eşit yayılım varsaymadan karşılaştırır.",
       "purpose": "Bağımsız gruplar ve yaklaşık normal grup içi hatalar; eşit varyans gerekmez. Her grupta pozitif varyans gerekir.",
       "when": "Araştırma sorusu, gözlem birimi, veri kapsamı ve hipotez açıkça belirlendiğinde.",
-      "when_not": "Bağımlı gözlemleri bağımsız saymak, eksik/eşleşmeyen kişileri gizlemek veya sonuçtan sonra hipotez seçmek için.",
+      "when_not": "Eşleşmiş ölçümler veya çok küçük gruplar için.",
       "example": {
-        "before": "Kullanıcı soruyu, ölçümü/grubu/birimi ve hipotezi seçer.",
-        "after": "Önkontrol n ve dışlamaları gösterir; sonuç p, uygun etki ve mevcutsa güven aralığıyla birlikte yorumlanır."
+        "before": "Üç şubenin ortalamaları yakın ama birinin satışları çok daha değişken.",
+        "after": "Varyanslar farklı olduğundan klasik ANOVA yerine Welch ANOVA tercih edilir."
       },
       "interpretation": "Bağımsız gruplar ve yaklaşık normal grup içi hatalar; eşit varyans gerekmez. Her grupta pozitif varyans gerekir.",
-      "common_mistake": "Küçük p değerini kesinlik veya pratik önem saymak.",
+      "common_mistake": "Grup varyansları farklıyken klasik ANOVA kullanmak; bu durumda Welch daha güvenilirdir.",
       "guide": [
         {
           "kind": "paragraph",
@@ -3962,20 +3962,20 @@
     },
     {
       "id": "statistics-kruskal",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Kruskal–Wallis — grup dağılımlarının sıraları",
       "category": "İstatistik",
       "summary": "Üç veya daha çok bağımsız grubun değerlerini sıralara göre karşılaştırır.",
       "purpose": "Bağımsız gözlemler; grup dağılımlarının sıraları karşılaştırılır. Şekiller farklıysa genel medyan farkı iddiası kurulmaz; her grupta en az 5 geçerli gözlem bu uygulamanın asimptotik kabul koşuludur.",
       "when": "Araştırma sorusu, gözlem birimi, veri kapsamı ve hipotez açıkça belirlendiğinde.",
-      "when_not": "Bağımlı gözlemleri bağımsız saymak, eksik/eşleşmeyen kişileri gizlemek veya sonuçtan sonra hipotez seçmek için.",
+      "when_not": "Eşleşmiş ölçümler için veya ortalama farkını doğrudan kanıtlamak için.",
       "example": {
-        "before": "Kullanıcı soruyu, ölçümü/grubu/birimi ve hipotezi seçer.",
-        "after": "Önkontrol n ve dışlamaları gösterir; sonuç p, uygun etki ve mevcutsa güven aralığıyla birlikte yorumlanır."
+        "before": "Üç yöntemin memnuniyet puanları (1–5 arası).",
+        "after": "Puanlar sıralanır; test grupların sıralarının farklı olup olmadığına bakar."
       },
       "interpretation": "Bağımsız gözlemler; grup dağılımlarının sıraları karşılaştırılır. Şekiller farklıysa genel medyan farkı iddiası kurulmaz; her grupta en az 5 geçerli gözlem bu uygulamanın asimptotik kabul koşuludur.",
-      "common_mistake": "Küçük p değerini kesinlik veya pratik önem saymak.",
+      "common_mistake": "Sonucu 'medyanlar farklı' diye yorumlamak: dağılım biçimleri benzer değilse bu doğru olmaz, test sıraları karşılaştırır.",
       "guide": [
         {
           "kind": "paragraph",
@@ -4013,20 +4013,20 @@
     },
     {
       "id": "statistics-chi2",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Ki-kare — kategorilerin bağımsızlığı",
       "category": "İstatistik",
       "summary": "İki kategorik alanın birlikte görülme sayılarında ilişki olup olmadığını inceler.",
       "purpose": "Bağımsız gözlemler ve frekans tablosu gerekir. Her beklenen hücre en az 5 olmalı (bu uygulamanın muhafazakâr önkoşulu).",
       "when": "Araştırma sorusu, gözlem birimi, veri kapsamı ve hipotez açıkça belirlendiğinde.",
-      "when_not": "Bağımlı gözlemleri bağımsız saymak, eksik/eşleşmeyen kişileri gizlemek veya sonuçtan sonra hipotez seçmek için.",
+      "when_not": "Beklenen hücre sayıları küçükken (5'ten az) veya aynı kişiler birden çok sayılmışken; 2×2 küçük tabloda Fisher'a bak.",
       "example": {
-        "before": "Kullanıcı soruyu, ölçümü/grubu/birimi ve hipotezi seçer.",
-        "after": "Önkontrol n ve dışlamaları gösterir; sonuç p, uygun etki ve mevcutsa güven aralığıyla birlikte yorumlanır."
+        "before": "Bilet sınıfı ve hayatta kalma için 3×2 tablo: her hücrede kaç yolcu olduğu.",
+        "after": "Test hayatta kalma oranının sınıfa göre değişip değişmediğine bakar; ilişkinin gücünü etki büyüklüğü gösterir."
       },
       "interpretation": "Bağımsız gözlemler ve frekans tablosu gerekir. Her beklenen hücre en az 5 olmalı (bu uygulamanın muhafazakâr önkoşulu).",
-      "common_mistake": "Küçük p değerini kesinlik veya pratik önem saymak.",
+      "common_mistake": "Teste yüzdeleri vermek: ki-kare kişi sayılarını (frekansları) kullanır.",
       "guide": [
         {
           "kind": "paragraph",
@@ -4064,20 +4064,20 @@
     },
     {
       "id": "statistics-fisher",
-      "content_version": 3,
+      "content_version": 4,
       "locale": "tr",
       "title": "Fisher exact — 2×2 kategorik ilişki",
       "category": "İstatistik",
       "summary": "İki kategorili iki alanın küçük sayımlı tablosundaki ilişkiyi inceler.",
       "purpose": "Bağımsız gözlemler, 2×2 frekans tablosu ve pozitif satır/sütun toplamları gerekir. Küçük hücrelerde exact çıkarım; eşleştirilmiş kategoriler için uygun değildir.",
       "when": "Araştırma sorusu, gözlem birimi, veri kapsamı ve hipotez açıkça belirlendiğinde.",
-      "when_not": "Bağımlı gözlemleri bağımsız saymak, eksik/eşleşmeyen kişileri gizlemek veya sonuçtan sonra hipotez seçmek için.",
+      "when_not": "2×2'den büyük tablolar (ki-kare kullan) veya bağımlı gözlemler için.",
       "example": {
-        "before": "Kullanıcı soruyu, ölçümü/grubu/birimi ve hipotezi seçer.",
-        "after": "Önkontrol n ve dışlamaları gösterir; sonuç p, uygun etki ve mevcutsa güven aralığıyla birlikte yorumlanır."
+        "before": "Yeni ilaç: 8 kişiden 6'sı iyileşti; plasebo: 8 kişiden 2'si.",
+        "after": "Hücre sayıları küçük olduğundan kesin (exact) test uygundur."
       },
       "interpretation": "Bağımsız gözlemler, iki satırlı ve iki sütunlu kayıt sayısı tablosu ve pozitif satır/sütun toplamları gerekir. Küçük hücrelerde olası tablolar üzerinden tam hesap yapılır; aynı kişilerin eşleştirilmiş kategorileri için uygun değildir.",
-      "common_mistake": "Küçük p değerini kesinlik veya pratik önem saymak.",
+      "common_mistake": "Hücre sayıları küçükken ki-kare uygulamak.",
       "guide": [
         {
           "kind": "paragraph",
@@ -4115,20 +4115,20 @@
     },
     {
       "id": "statistics-pearson",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Pearson — doğrusal sayısal ilişki",
       "category": "İstatistik",
       "summary": "İki sayısal ölçümün doğrusal birlikte değişimini inceler.",
       "purpose": "Bağımsız gözlem çiftleri, doğrusal ilişki; analitik p ve Fisher-z CI için iki değişkenli normal popülasyon varsayımı. Uç değerleri inceleyin.",
       "when": "Araştırma sorusu, gözlem birimi, veri kapsamı ve hipotez açıkça belirlendiğinde.",
-      "when_not": "Bağımlı gözlemleri bağımsız saymak, eksik/eşleşmeyen kişileri gizlemek veya sonuçtan sonra hipotez seçmek için.",
+      "when_not": "İlişki eğrisel olduğunda, uç değerler çoksa veya veri sıralı (ordinal) olduğunda; Spearman'ı düşün.",
       "example": {
-        "before": "Kullanıcı soruyu, ölçümü/grubu/birimi ve hipotezi seçer.",
-        "after": "Önkontrol n ve dışlamaları gösterir; sonuç p, uygun etki ve mevcutsa güven aralığıyla birlikte yorumlanır."
+        "before": "Boy ve ağırlık ölçümleri.",
+        "after": "r = 0,8 güçlü pozitif doğrusal ilişkiyi gösterir; neden-sonuç anlamına gelmez."
       },
       "interpretation": "Bağımsız gözlem çiftleri, doğrusal ilişki; analitik p ve Fisher-z CI için iki değişkenli normal popülasyon varsayımı. Uç değerleri inceleyin.",
-      "common_mistake": "Küçük p değerini kesinlik veya pratik önem saymak.",
+      "common_mistake": "Düşük r'yi 'ilişki yok' saymak: eğrisel bir ilişki r≈0 verebilir.",
       "guide": [
         {
           "kind": "paragraph",
@@ -4166,20 +4166,20 @@
     },
     {
       "id": "statistics-spearman",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Spearman — monoton sıra ilişkisi",
       "category": "İstatistik",
       "summary": "İki ölçümün değerleri arttıkça birlikte artma veya azalma eğilimini sıralarla inceler.",
       "purpose": "Bağımsız gözlem çiftleri, monoton ilişki; eşit değerlerin sırası ortalamadır. Asimptotik p küçük örneklemde güvenilir olmayabilir; bu sınırlama açıkça kaydedilir.",
       "when": "Araştırma sorusu, gözlem birimi, veri kapsamı ve hipotez açıkça belirlendiğinde.",
-      "when_not": "Bağımlı gözlemleri bağımsız saymak, eksik/eşleşmeyen kişileri gizlemek veya sonuçtan sonra hipotez seçmek için.",
+      "when_not": "İlişki monoton değilken (önce artıp sonra azalıyor) veya eşit değerler çok fazlayken.",
       "example": {
-        "before": "Kullanıcı soruyu, ölçümü/grubu/birimi ve hipotezi seçer.",
-        "after": "Önkontrol n ve dışlamaları gösterir; sonuç p, uygun etki ve mevcutsa güven aralığıyla birlikte yorumlanır."
+        "before": "Çalışma süresi arttıkça not hep yükseliyor ama artış eğrisel.",
+        "after": "Spearman bu düzenli (monoton) ilişkiyi yakalar; Pearson daha düşük çıkabilir."
       },
       "interpretation": "Bağımsız gözlem çiftleri, monoton ilişki; eşit değerlerin sırası ortalamadır. Asimptotik p küçük örneklemde güvenilir olmayabilir; bu sınırlama açıkça kaydedilir.",
-      "common_mistake": "Küçük p değerini kesinlik veya pratik önem saymak.",
+      "common_mistake": "Spearman'ı Pearson'la aynı şeyi ölçüyor sanmak: değerlere değil sıralara bakar.",
       "guide": [
         {
           "kind": "paragraph",
@@ -4573,7 +4573,7 @@
     },
     {
       "id": "model-validation",
-      "content_version": 3,
+      "content_version": 4,
       "locale": "tr",
       "title": "Ayırma ve baseline",
       "category": "Model hazırlama",
@@ -4586,7 +4586,7 @@
         "after": "Train ortalaması 3; tahminler 3 ve 3. MAE=(7+9)/2=8. Değerlendirme değerleri ortalamayı değiştirmez."
       },
       "interpretation": "Bağımsız kategori kayıtlarında stratified; sayısal hedefte random. Yeni varlıkta grup ayrılığı; gelecekte zaman sınırı ve hedef ufku; ikisinde birleşik plan. Ortalama/medyan veya Dummy prior basit karşılaştırmadır. MAE/RMSE küçük, balanced accuracy/macro F1 büyük oldukça iyidir. Ön işleme/sözlük/ölçek/seçme her fold train içinde fit edilir.",
-      "common_mistake": "Testi tekrar açıp en iyi sonucu veren ayarı bağımsız başarı saymak.",
+      "common_mistake": "Aynı kişinin kayıtlarını hem eğitime hem teste koymak veya zaman serisinde veriyi karıştırıp rastgele bölmek.",
       "guide": [
         {
           "kind": "paragraph",
@@ -4617,17 +4617,17 @@
     },
     {
       "id": "model-test-use",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Final test kullanım defteri",
       "category": "Model hazırlama",
       "summary": "Final test yalnız seçimler tamamlandığında açılır; her kullanım ve sonraki koşu seçimi projede kaydedilir.",
       "purpose": "Final test yalnız seçimler tamamlandığında açılır; her kullanım ve sonraki koşu seçimi projede kaydedilir.",
       "when": "Tahmin amacı ve engelsiz hazırlama planı varken.",
-      "when_not": "Bağımsızlığı veya bilgi zamanını bilmiyorsanız; geçerli grup/zaman ayrımı bulunmuyorsa.",
+      "when_not": "Test sonucuna bakıp modeli değiştirdikten sonra aynı testi bağımsız değerlendirme saymak için.",
       "example": {
-        "before": "Train hedefleri 2 ve 4; ayrılmış değerlendirme hedefleri 10 ve 12.",
-        "after": "Train ortalaması 3; tahminler 3 ve 3. MAE=(7+9)/2=8. Değerlendirme değerleri ortalamayı değiştirmez."
+        "before": "Test sonucu beklenenden kötü çıktı; aynı testle başka bir ayar denendi.",
+        "after": "Test artık ayar seçmek için kullanıldı; bağımsız bir değerlendirme için yeni veri gerekir."
       },
       "interpretation": "Test başlamadan pending kayıt yayınlanır, sonuç kaydedilmeden gösterilmez. İptal/hata/pending başarı değildir. Dataset/split/protokol/run ve değerlendirme zamanı defterdedir. Yeni run, proje içi kopya veya farklı kaydet geçmişi saklar. Özellik zamanı ve hedef ufku kullanıcı beyanıdır; tüm gerçek dünyayı denetlediğimiz anlamına gelmez.",
       "common_mistake": "Testi tekrar açıp en iyi sonucu veren ayarı bağımsız başarı saymak.",
@@ -4710,20 +4710,20 @@
     },
     {
       "id": "data-numeric",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Sayısal veri: kesikli ve sürekli",
       "category": "Temeller",
       "summary": "Sayımla oluşan değerlerle ölçümle oluşan değerleri ayırt et.",
       "purpose": "Sayımla oluşan değerlerle ölçümle oluşan değerleri ayırt et.",
       "when": "Bir listeye ilk kez baktığında.",
-      "when_not": "Kayıtların nasıl toplandığını bilmeden kesin sonuç çıkarmak için.",
+      "when_not": "Sayı gibi görünen kimlik veya kodlara ortalama uygulamak için.",
       "example": {
         "before": "Sipariş adedi: 4; teslim süresi: 2,4 saat.",
         "after": "Adet kesikli sayımdır; süre sürekli ölçümdür."
       },
       "interpretation": "Adet kesikli sayımdır; süre sürekli ölçümdür.",
-      "common_mistake": "Verinin bağlamını ve ölçüm biçimini kontrol etmeden yorum yapmak.",
+      "common_mistake": "Ekranda tam sayı görünen her ölçümü kesikli sanmak: süre ve boy gibi ölçümler sürekli kalır.",
       "guide": [
         {
           "kind": "paragraph",
@@ -4760,25 +4760,25 @@
           "reviewed": "2026-10-09"
         }
       ],
-      "critical": "Kaynağını bilmediğin veriden kesin sonuç çıkarma.",
+      "critical": "Bir sütunun sayı olması, üzerinde her hesabın anlamlı olduğu anlamına gelmez.",
       "try_action": null
     },
     {
       "id": "data-categorical",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Kategorik veri: nominal ve ordinal",
       "category": "Temeller",
       "summary": "Sırası olmayan kategoriler ile sıralı kategorilerin farkını gör.",
       "purpose": "Sırası olmayan kategoriler ile sıralı kategorilerin farkını gör.",
       "when": "Bir listeye ilk kez baktığında.",
-      "when_not": "Kayıtların nasıl toplandığını bilmeden kesin sonuç çıkarmak için.",
+      "when_not": "Sıralı kategorilerin aralarındaki farkın eşit olduğunu varsaymak için.",
       "example": {
         "before": "Şehir: Ankara; memnuniyet: düşük, orta, yüksek.",
         "after": "Şehir nominal, sıralı memnuniyet düzeyleri ordinaldir."
       },
       "interpretation": "Şehir nominal, sıralı memnuniyet düzeyleri ordinaldir.",
-      "common_mistake": "Verinin bağlamını ve ölçüm biçimini kontrol etmeden yorum yapmak.",
+      "common_mistake": "Sıralı kategorileri (düşük, orta, yüksek) 1, 2, 3 sayısı gibi toplayıp ortalamasını almak.",
       "guide": [
         {
           "kind": "paragraph",
@@ -4815,25 +4815,25 @@
           "reviewed": "2026-10-09"
         }
       ],
-      "critical": "Kaynağını bilmediğin veriden kesin sonuç çıkarma.",
+      "critical": "Sayıyla yazılmış her sütun ölçüm değildir; forma numarası gibi kodlar nominaldir.",
       "try_action": null
     },
     {
       "id": "data-scales",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Ölçüm ölçekleri: aralık ve oran",
       "category": "Temeller",
       "summary": "Eşit farkların ve anlamlı sıfırın nasıl yorumlanacağını öğren.",
       "purpose": "Eşit farkların ve anlamlı sıfırın nasıl yorumlanacağını öğren.",
       "when": "Bir listeye ilk kez baktığında.",
-      "when_not": "Kayıtların nasıl toplandığını bilmeden kesin sonuç çıkarmak için.",
+      "when_not": "Aralık ölçeğinde (ör. Celsius) oran kurmak için.",
       "example": {
         "before": "Sıcaklık 15 °C’den 30 °C’ye; uzunluk 1 metreden 2 metreye çıktı.",
         "after": "Celsius için iki kat sıcaklık yorumu kurulmaz; uzunluk için oran anlamlıdır."
       },
       "interpretation": "Celsius için iki kat sıcaklık yorumu kurulmaz; uzunluk için oran anlamlıdır.",
-      "common_mistake": "Verinin bağlamını ve ölçüm biçimini kontrol etmeden yorum yapmak.",
+      "common_mistake": "30 °C'yi 15 °C'nin iki katı sıcak saymak: sıfır noktası yokluk değildir.",
       "guide": [
         {
           "kind": "paragraph",
@@ -4870,25 +4870,25 @@
           "reviewed": "2026-10-09"
         }
       ],
-      "critical": "Kaynağını bilmediğin veriden kesin sonuç çıkarma.",
+      "critical": "Ölçüm ölçeği hangi işlemlerin anlamlı olduğunu belirler; oran yalnız oran ölçeğinde kurulur.",
       "try_action": null
     },
     {
       "id": "data-structured",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Yapılandırılmış veri",
       "category": "Temeller",
       "summary": "Tablo, satır, sütun ve CSV düzenini tanı.",
       "purpose": "Tablo, satır, sütun ve CSV düzenini tanı.",
       "when": "Bir listeye ilk kez baktığında.",
-      "when_not": "Kayıtların nasıl toplandığını bilmeden kesin sonuç çıkarmak için.",
+      "when_not": "Her kaydın aynı sütunlara sahip olduğunu denetlemeden JSON veya serbest metni tablo saymak için.",
       "example": {
         "before": "Gün ve tutar başlıkları olan bir CSV dosyası.",
         "after": "Satırlar kayıtları, sütunlar özellikleri taşır; ayraç doğru seçilmelidir."
       },
       "interpretation": "Satırlar kayıtları, sütunlar özellikleri taşır; ayraç doğru seçilmelidir.",
-      "common_mistake": "Verinin bağlamını ve ölçüm biçimini kontrol etmeden yorum yapmak.",
+      "common_mistake": "CSV'de ayıracın virgül olduğunu varsaymak: noktalı virgül veya sekme de olabilir.",
       "guide": [
         {
           "kind": "paragraph",
@@ -4925,25 +4925,25 @@
           "reviewed": "2026-10-09"
         }
       ],
-      "critical": "Kaynağını bilmediğin veriden kesin sonuç çıkarma.",
+      "critical": "Dosyanın gerçek biçimini (ayraç, başlık, kodlama) kontrol etmeden içe aktarma.",
       "try_action": null
     },
     {
       "id": "data-unstructured",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Yarı yapılandırılmış ve yapılandırılmamış veri",
       "category": "Temeller",
       "summary": "JSON, metin, görüntü ve sesin veri yapısındaki yerini gör.",
       "purpose": "JSON, metin, görüntü ve sesin veri yapısındaki yerini gör.",
       "when": "Bir listeye ilk kez baktığında.",
-      "when_not": "Kayıtların nasıl toplandığını bilmeden kesin sonuç çıkarmak için.",
+      "when_not": "Metin, görüntü ve sesi tablo yöntemleriyle doğrudan çözümleyebileceğini sanmak için.",
       "example": {
         "before": "JSON ürün kaydı, müşteri yorumu ve ürün fotoğrafı.",
         "after": "JSON anahtarlarla düzen taşır; serbest metin ve görüntü farklı hazırlama gerektirir."
       },
       "interpretation": "JSON anahtarlarla düzen taşır; serbest metin ve görüntü farklı hazırlama gerektirir.",
-      "common_mistake": "Verinin bağlamını ve ölçüm biçimini kontrol etmeden yorum yapmak.",
+      "common_mistake": "Yapılandırılmamış veriyi ek özellik çıkarmadan sayısal analize sokmak.",
       "guide": [
         {
           "kind": "paragraph",
@@ -4980,25 +4980,25 @@
           "reviewed": "2026-10-09"
         }
       ],
-      "critical": "Kaynağını bilmediğin veriden kesin sonuç çıkarma.",
+      "critical": "Serbest metin, görüntü ve ses uygun özellik çıkarımı olmadan tablo gibi analiz edilemez.",
       "try_action": null
     },
     {
       "id": "data-access",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Statik, dinamik, açık ve büyük veri",
       "category": "Temeller",
       "summary": "Güncellenme, erişim ve hacim açısından veri çeşitlerini tanı.",
       "purpose": "Güncellenme, erişim ve hacim açısından veri çeşitlerini tanı.",
       "when": "Bir listeye ilk kez baktığında.",
-      "when_not": "Kayıtların nasıl toplandığını bilmeden kesin sonuç çıkarmak için.",
+      "when_not": "Ücretsiz erişimi sınırsız yeniden kullanım hakkı saymak için.",
       "example": {
         "before": "Bir kurum ücretsiz bir veri dosyası yayımladı.",
         "after": "Erişim ücretini, kullanım lisansını ve güncellenme tarihini ayrı kontrol et."
       },
       "interpretation": "Erişim ücretini, kullanım lisansını ve güncellenme tarihini ayrı kontrol et.",
-      "common_mistake": "Verinin bağlamını ve ölçüm biçimini kontrol etmeden yorum yapmak.",
+      "common_mistake": "Açık veriyi lisans ve güncellik koşullarına bakmadan kullanmak.",
       "guide": [
         {
           "kind": "paragraph",
@@ -5035,25 +5035,25 @@
           "reviewed": "2026-10-09"
         }
       ],
-      "critical": "Kaynağını bilmediğin veriden kesin sonuç çıkarma.",
+      "critical": "Verinin lisansını, güncellenme tarihini ve erişim koşullarını ayrıca kontrol et.",
       "try_action": null
     },
     {
       "id": "data-computing",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Bilgisayarda veri ve veritabanı",
       "category": "Temeller",
       "summary": "Bit, veri türü, veri yapısı ve veritabanı kavramlarını ayırt et.",
       "purpose": "Bit, veri türü, veri yapısı ve veritabanı kavramlarını ayırt et.",
       "when": "Bir listeye ilk kez baktığında.",
-      "when_not": "Kayıtların nasıl toplandığını bilmeden kesin sonuç çıkarmak için.",
+      "when_not": "Aynı değerin farklı türlerde aynı anlama geldiğini varsaymak için.",
       "example": {
         "before": "Bir metin alanında “0012”, sayı alanında 12 saklanıyor.",
         "after": "Tür, değerin nasıl yorumlandığını belirler; kimlik kodunun baştaki sıfırları anlam taşıyabilir."
       },
       "interpretation": "Tür, değerin nasıl yorumlandığını belirler; kimlik kodunun baştaki sıfırları anlam taşıyabilir.",
-      "common_mistake": "Verinin bağlamını ve ölçüm biçimini kontrol etmeden yorum yapmak.",
+      "common_mistake": "Başındaki sıfırı anlam taşıyan bir kodu sayı olarak saklayıp sıfırları kaybetmek.",
       "guide": [
         {
           "kind": "paragraph",
@@ -5090,25 +5090,25 @@
           "reviewed": "2026-10-09"
         }
       ],
-      "critical": "Kaynağını bilmediğin veriden kesin sonuç çıkarma.",
+      "critical": "Türü yanlış seçilmiş bir sütunda değerler sessizce bozulabilir.",
       "try_action": null
     },
     {
       "id": "data-statistics",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "İstatistik ve iş dünyasında veri",
       "category": "Temeller",
       "summary": "Verinin istatistikte ve iş dünyasında neyi anlattığını incele.",
       "purpose": "Verinin istatistikte ve iş dünyasında neyi anlattığını incele.",
       "when": "Bir listeye ilk kez baktığında.",
-      "when_not": "Kayıtların nasıl toplandığını bilmeden kesin sonuç çıkarmak için.",
+      "when_not": "Verinin hangi dönemi, hangi mağazayı ve hangi topluluğu temsil ettiğini bilmeden genelleme yapmak için.",
       "example": {
         "before": "Bir mağazanın geçen haftaki satış kayıtları.",
         "after": "Bu verinin hangi dönemi ve mağazayı temsil ettiğini bilerek yorum yap."
       },
       "interpretation": "Bu verinin hangi dönemi ve mağazayı temsil ettiğini bilerek yorum yap.",
-      "common_mistake": "Verinin bağlamını ve ölçüm biçimini kontrol etmeden yorum yapmak.",
+      "common_mistake": "Bir mağazanın tek haftalık verisini tüm şirketin durumu gibi sunmak.",
       "guide": [
         {
           "kind": "paragraph",
@@ -5145,7 +5145,7 @@
           "reviewed": "2026-10-09"
         }
       ],
-      "critical": "Kaynağını bilmediğin veriden kesin sonuç çıkarma.",
+      "critical": "Güvenilirlik, güncellik ve amaca uygunluk, verinin kullanılabilirliğini belirler.",
       "try_action": null
     },
     {
@@ -5545,20 +5545,20 @@
     },
     {
       "id": "cleaning-clean",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Verilerin Temizlenmesi",
       "category": "Ön işleme",
       "summary": "Eksik, hatalı veya tutarsız olabilecek kayıtları belirleyip uygun işlemi seçmektir.",
       "purpose": "Eksik, hatalı veya tutarsız olabilecek kayıtları belirleyip uygun işlemi seçmektir.",
       "when": "Verinin hazırlık ihtiyacını inceleyip hangi ön işlemin uygun olduğuna karar verirken.",
-      "when_not": "Veriyi tanımadan otomatik silme veya dönüşümden sonuç garantisi beklerken.",
+      "when_not": "Eksiklerin nedenini bilmeden otomatik silmek veya doldurmak için.",
       "example": {
         "before": "İki satır aynı tutarı içeriyor; bir ölçüm çok yüksek.",
         "after": "İşlem yapmadan kayıt anahtarlarını ve ölçüm koşullarını kontrol et; ikisi de geçerli olabilir."
       },
       "interpretation": "İşlem yapmadan kayıt anahtarlarını ve ölçüm koşullarını kontrol et; ikisi de geçerli olabilir.",
-      "common_mistake": "Veriyi tanımadan her hazırlık işlemini uygulamak veya test verisinden dönüşüm öğrenmek.",
+      "common_mistake": "Aykırı görünen değerleri otomatik silmek.",
       "guide": [
         {
           "kind": "paragraph",
@@ -5619,20 +5619,20 @@
     },
     {
       "id": "cleaning-merge",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Verilerin Birleştirilmesi",
       "category": "Ön işleme",
       "summary": "Farklı kaynaklardaki ilişkili kayıtları ortak alanlarla bir araya getirmektir.",
       "purpose": "Farklı kaynaklardaki ilişkili kayıtları ortak alanlarla bir araya getirmektir.",
       "when": "Verinin hazırlık ihtiyacını inceleyip hangi ön işlemin uygun olduğuna karar verirken.",
-      "when_not": "Veriyi tanımadan otomatik silme veya dönüşümden sonuç garantisi beklerken.",
+      "when_not": "Anahtarı güvenilir olmayan tabloları birleştirmek için (yanlış eşleşme riski).",
       "example": {
         "before": "Müşteri tablosu ile sipariş tablosunda müşteri kimliği ortak.",
         "after": "Anahtar üzerinden eşleştir; eşleşmeyen kayıtları ve satır çoğalmasını önizle."
       },
       "interpretation": "Anahtar üzerinden eşleştir; eşleşmeyen kayıtları ve satır çoğalmasını önizle.",
-      "common_mistake": "Veriyi tanımadan her hazırlık işlemini uygulamak veya test verisinden dönüşüm öğrenmek.",
+      "common_mistake": "Birleştirmeden sonra satır sayısındaki beklenmedik artışı (bire-çok eşleşme) kontrol etmemek.",
       "guide": [
         {
           "kind": "paragraph",
@@ -5673,20 +5673,20 @@
     },
     {
       "id": "cleaning-transform",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Veri Dönüşümü",
       "category": "Ön işleme",
       "summary": "Verinin biçimini veya temsilini analiz amacına uygun hale getirir.",
       "purpose": "Verinin biçimini veya temsilini analiz amacına uygun hale getirir.",
       "when": "Verinin hazırlık ihtiyacını inceleyip hangi ön işlemin uygun olduğuna karar verirken.",
-      "when_not": "Veriyi tanımadan otomatik silme veya dönüşümden sonuç garantisi beklerken.",
+      "when_not": "Dönüşümün amacını ve etkisini bilmeden verinin türünü veya birimini değiştirmek için.",
       "example": {
         "before": "Günlük kayıtlar ve farklı ölçeklerde ölçümler var.",
         "after": "Amaca göre toplulaştırma, özellik oluşturma veya eğitim katında ölçekleme seçeneklerini değerlendir."
       },
       "interpretation": "Amaca göre toplulaştırma, özellik oluşturma veya eğitim katında ölçekleme seçeneklerini değerlendir.",
-      "common_mistake": "Veriyi tanımadan her hazırlık işlemini uygulamak veya test verisinden dönüşüm öğrenmek.",
+      "common_mistake": "Türü veya birimi değiştirdikten sonra sonucu kontrol etmemek.",
       "guide": [
         {
           "kind": "paragraph",
@@ -5737,20 +5737,20 @@
     },
     {
       "id": "cleaning-reduce",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Veri İndirgeme",
       "category": "Ön işleme",
       "summary": "Soruyu yanıtlamak için daha az kayıt, özellik veya daha özet bir temsille çalışmayı değerlendirmektir.",
       "purpose": "Soruyu yanıtlamak için daha az kayıt, özellik veya daha özet bir temsille çalışmayı değerlendirmektir.",
       "when": "Verinin hazırlık ihtiyacını inceleyip hangi ön işlemin uygun olduğuna karar verirken.",
-      "when_not": "Veriyi tanımadan otomatik silme veya dönüşümden sonuç garantisi beklerken.",
+      "when_not": "Önemli bilgiyi atabileceğini düşünmeden sütun veya kayıt azaltmak için.",
       "example": {
         "before": "Bazı sütunlar soruyla ilgisiz veya hedefin doğrudan türevi.",
         "after": "Özellikleri gerekçeli seç; daha küçük temsilin hangi bilgiyi bıraktığını kaydet."
       },
       "interpretation": "Özellikleri gerekçeli seç; daha küçük temsilin hangi bilgiyi bıraktığını kaydet.",
-      "common_mistake": "Veriyi tanımadan her hazırlık işlemini uygulamak veya test verisinden dönüşüm öğrenmek.",
+      "common_mistake": "Model kurarken özellik seçimini test verisine bakarak yapmak.",
       "guide": [
         {
           "kind": "paragraph",
@@ -5796,20 +5796,20 @@
     },
     {
       "id": "cleaning-minmax",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Min-max Normalizasyon",
       "category": "Ön işleme",
       "summary": "Eğitimdeki alt ve üst değere göre sayısal değerleri seçilen bir aralığa taşır.",
       "purpose": "Eğitimdeki alt ve üst değere göre sayısal değerleri seçilen bir aralığa taşır.",
       "when": "Verinin hazırlık ihtiyacını inceleyip hangi ön işlemin uygun olduğuna karar verirken.",
-      "when_not": "Veriyi tanımadan otomatik silme veya dönüşümden sonuç garantisi beklerken.",
+      "when_not": "Uç değerler çokken: tek bir uç değer ölçeğin geri kalanını sıkıştırır.",
       "example": {
         "before": "Eğitim ölçümleri 10 ile 20 arasında; yeni ölçüm 25.",
         "after": "15 değeri 0,5;25 değeri 1,5 olur. Yeni kaydın mutlaka 0–1 içinde kalması gerekmez."
       },
       "interpretation": "15 değeri 0,5;25 değeri 1,5 olur. Yeni kaydın mutlaka 0–1 içinde kalması gerekmez.",
-      "common_mistake": "Veriyi tanımadan her hazırlık işlemini uygulamak veya test verisinden dönüşüm öğrenmek.",
+      "common_mistake": "En küçük ve en büyük değeri test verisi dahil bütün veriden hesaplamak.",
       "guide": [
         {
           "kind": "paragraph",
@@ -5855,20 +5855,20 @@
     },
     {
       "id": "cleaning-zscore",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Z-score Standardizasyon",
       "category": "Ön işleme",
       "summary": "Bir değerin ortalamadan uzaklığını standart sapma birimiyle ifade eder.",
       "purpose": "Bir değerin ortalamadan uzaklığını standart sapma birimiyle ifade eder.",
       "when": "Verinin hazırlık ihtiyacını inceleyip hangi ön işlemin uygun olduğuna karar verirken.",
-      "when_not": "Veriyi tanımadan otomatik silme veya dönüşümden sonuç garantisi beklerken.",
+      "when_not": "Çok çarpık dağılımlarda z puanını 'normal dağılım' gibi yorumlamak için.",
       "example": {
         "before": "Eğitim ortalaması 100, standart sapması 20; ölçüm 120.",
         "after": "Ölçüm ortalamanın bir standart sapma üzerindedir: z değeri 1."
       },
       "interpretation": "Ölçüm ortalamanın bir standart sapma üzerindedir: z değeri 1.",
-      "common_mistake": "Veriyi tanımadan her hazırlık işlemini uygulamak veya test verisinden dönüşüm öğrenmek.",
+      "common_mistake": "Ortalamayı ve standart sapmayı test verisi dahil bütün veriden hesaplamak.",
       "guide": [
         {
           "kind": "paragraph",
@@ -5914,20 +5914,20 @@
     },
     {
       "id": "cleaning-decimal",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Ondalık Ölçekleme",
       "category": "Ön işleme",
       "summary": "Sayısal değerleri uygun bir on kuvvetine bölerek ölçeği değiştirir.",
       "purpose": "Sayısal değerleri uygun bir on kuvvetine bölerek ölçeği değiştirir.",
       "when": "Verinin hazırlık ihtiyacını inceleyip hangi ön işlemin uygun olduğuna karar verirken.",
-      "when_not": "Veriyi tanımadan otomatik silme veya dönüşümden sonuç garantisi beklerken.",
+      "when_not": "Değer aralığı zamanla değişebiliyorsa: yeni veride ölçek taşabilir.",
       "example": {
         "before": "Eğitimde en büyük mutlak değer 900.",
         "after": "Bölen 1000 seçildiğinde 900 değeri 0,9;90 değeri 0,09 olur."
       },
       "interpretation": "Bölen 1000 seçildiğinde 900 değeri 0,9;90 değeri 0,09 olur.",
-      "common_mistake": "Veriyi tanımadan her hazırlık işlemini uygulamak veya test verisinden dönüşüm öğrenmek.",
+      "common_mistake": "10'un kuvvetini test verisine bakarak seçmek.",
       "guide": [
         {
           "kind": "paragraph",
@@ -7238,20 +7238,20 @@
     },
     {
       "id": "inspection-inventory",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Veri profili · sütunlara genel bakış",
       "category": "Veri profili",
       "summary": "Tüm verinin sütun başlıklarını ve türlerini birlikte görürsün.",
       "purpose": "Tüm verinin sütun başlıklarını ve türlerini birlikte görürsün.",
       "when": "Veri tablosunda sütunları ve hesap kapsamını incelerken.",
-      "when_not": "Sınırlı örneği tüm veri hakkında kesin bulgu saymak için.",
+      "when_not": "Tür bilgisinden alanın iş anlamını çıkarmak için.",
       "example": {
-        "before": "1,2,3,4 ve ayrı sayılan null/NaN/sonsuz değerler.",
-        "after": "Kapsamı ve veri sürümü belli, fiziksel türü koruyan profil."
+        "before": "Üç sütunlu tablo: yaş (Int64), ad (String), ücret (Float64).",
+        "after": "Profil sütun adını, türünü ve dolu/boş sayılarını listeler; sayı türü ölçüm olduğu anlamına gelmez."
       },
       "interpretation": "Veri profili açıldığında uygulama tüm verinin sütun özetini otomatik hesaplar. Tabloda sütun adı, veri türü, dolu, null ve NaN sayıları gösterilir. Türler Int64, String, Float64 veya Decimal gibi teknik adlarıyla yazılır. Tür sütunu gerçek saklama türünü gösterir; sayısal değerler içe aktarımda Int64 veya Decimal olarak saklanır. Bu gösterim veriyi dönüştürmez; sayılar kayıtlı değerleri sayar. Üstte sütun sayısı, her türün sütun sayısı ve o türe ait sütun adları ile çalışma veri kopyasının diskteki boyutu vardır. Diskteki sıkıştırılmış boyut bellek kullanımını göstermez. Bir sütunu seçerek değerlerini inceleyebilirsin. Bu tarama kaynak değerlerini değiştirmez.",
-      "common_mistake": "Rolü fiziksel türle veya tablo görünümünü analiz dataset’iyle karıştırmak.",
+      "common_mistake": "Sayı olarak saklanan bir kodu ölçüm sanmak.",
       "guide": [
         {
           "heading": "Veri profili · sütunlara genel bakış",
@@ -7280,20 +7280,20 @@
     },
     {
       "id": "inspection-values",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Sütun değerlerini inceleme",
       "category": "Veri profili",
       "summary": "Bir sütunun farklı değerlerini ve her değerin kaç kez geçtiğini öğrenirsin.",
       "purpose": "Bir sütunun farklı değerlerini ve her değerin kaç kez geçtiğini öğrenirsin.",
       "when": "Veri tablosunda sütunları ve hesap kapsamını incelerken.",
-      "when_not": "Sınırlı örneği tüm veri hakkında kesin bulgu saymak için.",
+      "when_not": "Değer listesine bakıp bütün sütun hakkında kesin hüküm vermek için; çok sayıda farklı değer varsa liste kısaltılır.",
       "example": {
-        "before": "1,2,3,4 ve ayrı sayılan null/NaN/sonsuz değerler.",
-        "after": "Kapsamı ve veri sürümü belli, fiziksel türü koruyan profil."
+        "before": "Şehir sütunu: Ankara, Ankara, İzmir, boş.",
+        "after": "En sık değerler: Ankara 2, İzmir 1; boş hücre ayrıca sayılır."
       },
       "interpretation": "Önce sütunu seç. Hesap kapsamını belirle. Sayfalar en fazla 200 benzersiz değerdir; tüm sayfaları dolaşabilirsin. Arama görünen ve 256 karakterle sınırlı metne uygulanır. Null benzersiz değer listesine katılmaz; NaN tek değerdir. Örnek içinde görülmeyen kategori tüm veride yok sayılmaz. İlk bakış adımındaki hesaplar tam veri üzerinde çalışır; örnek kapsam seçilmez.",
-      "common_mistake": "Rolü fiziksel türle veya tablo görünümünü analiz dataset’iyle karıştırmak.",
+      "common_mistake": "'Ankara' ve 'ankara' gibi farklı yazımları aynı kategori sanmak.",
       "guide": [
         {
           "heading": "Sütun değerlerini inceleme",
@@ -7301,7 +7301,7 @@
           "kind": "paragraph"
         }
       ],
-      "critical": "Örnek profili tüm veriye genelleme. Veri sürümü, filtre kapsamı ve yöntem sonuçla birlikte görünür.",
+      "critical": "Görünen değer listesi bütün sütunu temsil etmeyebilir; kapsamı kontrol et.",
       "related": [
         "data-types",
         "sample",
@@ -7322,20 +7322,20 @@
     },
     {
       "id": "inspection-describe",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Özet istatistikler",
       "category": "Veri profili",
       "summary": "Sayısal ölçümlerin sayısını, ortalamasını, standart sapmasını ve yüzdeliklerini karşılaştırırsın.",
       "purpose": "Sayısal ölçümlerin sayısını, ortalamasını, standart sapmasını ve yüzdeliklerini karşılaştırırsın.",
       "when": "Veri tablosunda sütunları ve hesap kapsamını incelerken.",
-      "when_not": "Sınırlı örneği tüm veri hakkında kesin bulgu saymak için.",
+      "when_not": "Özet istatistikleri dağılımın biçimini anlatan tek kaynak saymak için.",
       "example": {
-        "before": "1,2,3,4 ve ayrı sayılan null/NaN/sonsuz değerler.",
-        "after": "Kapsamı ve veri sürümü belli, fiziksel türü koruyan profil."
+        "before": "Ölçümler: 1, 2, 3, 4 ve bir boş hücre.",
+        "after": "Dolu 4, eksik 1; ortalama ve medyan 2,5."
       },
       "interpretation": "Count yalnız sonlu sayıları kapsar. Null, NaN ve sonsuzlar dışarıdadır. Standart sapma ddof=1 ve yüzdelik doğrusal ara değer kullanır. Sayısal kimlik ve kategori kodlarında özet bastırılır; rolü ancak anlamını biliyorsan ölçüm olarak onayla. Ortalama tek başına dağılımı açıklamaz. İlk bakış adımındaki hesaplar tam veri üzerinde çalışır; örnek kapsam seçilmez.",
-      "common_mistake": "Rolü fiziksel türle veya tablo görünümünü analiz dataset’iyle karıştırmak.",
+      "common_mistake": "Eksik hücreleri sıfır sanarak ortalamayı yorumlamak.",
       "guide": [
         {
           "heading": "Özet istatistikler",
@@ -7343,7 +7343,7 @@
           "kind": "paragraph"
         }
       ],
-      "critical": "Örnek profili tüm veriye genelleme. Veri sürümü, filtre kapsamı ve yöntem sonuçla birlikte görünür.",
+      "critical": "Özet istatistikler dağılımın tamamını anlatmaz; grafikle birlikte oku.",
       "related": [
         "data-types",
         "sample",
@@ -7364,20 +7364,20 @@
     },
     {
       "id": "inspection-notes",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Sütunların anlamı ve notlar",
       "category": "Veri profili",
       "summary": "Veri profili tablosunun altında bir sütun seçip neyi temsil ettiğini birkaç cümleyle yazarsın.",
       "purpose": "Veri profili tablosunun altında bir sütun seçip neyi temsil ettiğini birkaç cümleyle yazarsın.",
       "when": "Veri tablosunda sütunları ve hesap kapsamını incelerken.",
-      "when_not": "Sınırlı örneği tüm veri hakkında kesin bulgu saymak için.",
+      "when_not": "Notları verinin kendisini değiştiren bir işlem sanmak için.",
       "example": {
-        "before": "1,2,3,4 ve ayrı sayılan null/NaN/sonsuz değerler.",
-        "after": "Kapsamı ve veri sürümü belli, fiziksel türü koruyan profil."
+        "before": "'puan' sütunu 1–5 arası bir memnuniyet derecesi.",
+        "after": "Birimini ve anlamını not edersen aylar sonra da doğru yorumlarsın."
       },
       "interpretation": "Anlam ve notlar alanı veri profili tablosunun altındadır. Sütunu seç, kısa açıklamanı yaz ve Notu kaydet düğmesine bas. Her sütunun notu ayrı saklanır; sütun değiştirirken yazdığın taslak korunur. Not proje dosyasına kaydedilir, kaynak değerlerini veya mevcut rol, birim ve kategori sırasını değiştirmez. Not yazmak rol önerisini onaylamak değildir. Kaydedilen açıklamalar not girişinin üstündeki kompakt Sütun notları listesinde sütun adlarıyla görünür. Boş veya yalnız boşluk içeren notlar bu listede gösterilmez.",
-      "common_mistake": "Rolü fiziksel türle veya tablo görünümünü analiz dataset’iyle karıştırmak.",
+      "common_mistake": "Notu yazmayıp sütunun anlamını hatırlamaya güvenmek.",
       "guide": [
         {
           "heading": "Sütunların anlamı ve notlar",
@@ -7385,7 +7385,7 @@
           "kind": "paragraph"
         }
       ],
-      "critical": "Örnek profili tüm veriye genelleme. Veri sürümü, filtre kapsamı ve yöntem sonuçla birlikte görünür.",
+      "critical": "Not veriyi değiştirmez; yalnızca yorumunu hatırlatır.",
       "related": [
         "data-types",
         "sample",
