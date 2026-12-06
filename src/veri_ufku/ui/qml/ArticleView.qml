@@ -87,7 +87,7 @@ ColumnLayout {
         }
     }
     UiLabel {
-        visible: articleView.readingMode || articleView.library.depth === 2
+        visible: (articleView.readingMode || articleView.library.depth === 2) && articleView.library.articleContexts.length > 0
         text: qsTr("İlgili ekran/işlem: ") + articleView.library.articleContexts
         textFormat: Text.PlainText
         Layout.fillWidth: true

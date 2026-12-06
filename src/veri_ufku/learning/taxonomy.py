@@ -28,6 +28,7 @@ STAGES = (
                 "contract-level contract-schema contract-reference contract-fuzzy contract-merge",
             ),
             ("definition", "Veri Nedir?", "data"),
+            ("journey", "Veri Yolculuğu ve Defterim", "journey notebook"),
             (
                 "arrays",
                 "Çok boyutlu bilimsel veri",

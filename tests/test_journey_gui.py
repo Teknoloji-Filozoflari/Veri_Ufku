@@ -41,11 +41,14 @@ def test_beginner_journey_project_last_shared_learning_and_modes(tmp_path, monke
         assert engine._learning_resources.article["id"] == "data"
         QTest.keyClick(window, Qt.Key_Escape)
         spin(app, lambda: not window.property("readingOpen"))
-        learn = item("learningRoadmap")
+        learn = item("learningJourney")
         assert learn.property("visible")
-        assert evaluate(road, "stageModel.map(s => s.id).join(',')") == evaluate(
-            learn, "stageModel.map(s => s.id).join(',')"
+        # Öğren yolculuğun yedi adımını izler; açılışta bulunulan adım seçilidir.
+        center = item("learningCenter")
+        assert evaluate(center, "steps.map(s => s.key).join(',')") == (
+            "veri,incele,hazirla,gorsellestir,istatistik,model,raporla"
         )
+        assert evaluate(center, "selectedKey") == "veri"
         screenshot(window, "learn-map")
         for section in range(1, 7):
             window.setProperty("selectedSection", section)
