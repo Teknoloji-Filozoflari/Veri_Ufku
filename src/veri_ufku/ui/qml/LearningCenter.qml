@@ -14,6 +14,7 @@ ColumnLayout {
     property string selectedKey: "veri"
     property bool allOpen: false
     property bool labOpen: false
+    property bool playOpen: false
     readonly property var steps: library.journey
     readonly property var step: steps.find(function(s) { return s.key === selectedKey }) || steps[0]
     readonly property bool searching: library.query.trim().length > 0
@@ -203,6 +204,29 @@ ColumnLayout {
                     }
                 }
             }
+        }
+    }
+
+    // Kendin dene: etkileşimli mini laboratuvarlar (yapay veri, proje gerekmez)
+    ColumnLayout {
+        Layout.fillWidth: true
+        visible: !center.searching
+        spacing: Theme.md
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
+        UiButton {
+            objectName: "learningPlayToggle"
+            text: center.playOpen ? "Kendin dene laboratuvarlarını gizle" : "Kendin dene: regresyon, k-means, p değeri"
+            glyph: center.playOpen ? "⌄" : "›"
+            tone: "mint"
+            Layout.fillWidth: true
+            Layout.maximumWidth: 100000
+            onClicked: center.playOpen = !center.playOpen
+        }
+        Loader {
+            objectName: "learningPlayLoader"
+            Layout.fillWidth: true
+            active: center.playOpen
+            sourceComponent: Component { PlayLab {} }
         }
     }
 
