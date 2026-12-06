@@ -13,7 +13,7 @@ Item {
     signal saveRequested()
     signal learnRequested()
     signal helpRequested(var origin, string context)
-    // 0: Projeler, 1: Modüller (aynı sayfada sekme).
+    // 0: Projeler, 1: Modüller, 2: Paylaş (aynı sayfada sekme).
     property int tab: 0
     signal stepRequested(string key)
     // Açık projenin ilerleyişi: tamamlanan adımlar ve sıradaki adım.
@@ -113,6 +113,18 @@ Item {
                 checked: hub.tab === 1
                 onClicked: hub.tab = 1
             }
+            UiButton {
+                objectName: "projectHubShare"
+                text: qsTr("Paylaş")
+                quiet: true
+                checked: hub.tab === 2
+                onClicked: hub.tab = 2
+            }
+        }
+
+        ProjectShare {
+            visible: hub.tab === 2
+            Layout.fillWidth: true
         }
 
         ModuleManagerPanel {

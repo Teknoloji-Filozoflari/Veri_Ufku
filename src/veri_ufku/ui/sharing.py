@@ -3,8 +3,9 @@
 import copy
 import json
 import threading
+from pathlib import Path
 
-from PySide6.QtCore import Property, Signal, Slot
+from PySide6.QtCore import Property, QUrl, Signal, Slot
 
 from veri_ufku.domain.json import parse
 from veri_ufku.exports.share_privacy import LIMITATIONS
@@ -19,6 +20,39 @@ def dump(v):
     return json.dumps(v, ensure_ascii=False, indent=2, default=str)
 
 
+EXTENSION = ".vushare"
+# Kullanıcıya gösterilen sade paylaşım kipleri (ayrıntılı panel üç kipi de açar).
+FRIENDLY_MODES = {
+    "full-copy": "Tam kopya: veri, defter ve sonuçlar",
+    "metadata-only": "Yalnız defter ve yöntemler (veri dosyası yok)",
+}
+FINDING_REASONS = {
+    "secret-key": "gizli anahtar veya parola alanı",
+    "secret-pattern": "gizli anahtar/parola benzeri değer",
+    "sensitive-key": "hassas olarak işaretli alan",
+    "explicit-sensitive-term": "senin belirttiğin hassas terim",
+    "unscannable-binary": "taranamayan ikili içerik",
+    "external-location": "bu bilgisayara özgü dosya yolu",
+    "pii-pattern": "kişisel veri benzeri değer (e-posta, telefon vb.)",
+}
+
+
+def local_path(url):
+    """file:// adresini ya da düz yolu yerel yola çevirir."""
+    text = str(url or "").strip()
+    if text.startswith("file:"):
+        return QUrl(text).toLocalFile()
+    return text
+
+
+def human_size(size):
+    value = float(size)
+    for unit in ("B", "KB", "MB", "GB"):
+        if value < 1024 or unit == "GB":
+            return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+        value /= 1024
+
+
 class SharingController(MonitoringController):
     shareChanged = Signal()
     storage = storage
@@ -31,6 +65,7 @@ class SharingController(MonitoringController):
         self._opened = {}
         self._spec = None
         self._io = False
+        self._archive = ""
         super().__init__(*args)
         self.changed.connect(self.shareChanged.emit)
 
@@ -70,6 +105,131 @@ class SharingController(MonitoringController):
     errorText = Property(
         str, lambda s: s._error.replace("Monitoring", "Paylaşım"), notify=shareChanged
     )
+
+    previewSummary = Property(
+        "QVariantMap", lambda s: s._preview_summary(), notify=shareChanged
+    )
+    openSummary = Property(
+        "QVariantMap", lambda s: s._open_summary(), notify=shareChanged
+    )
+    savedPath = Property(
+        str,
+        lambda s: (
+            (s.result.get("receipt") or {}).get("path", "")
+            if s.result.get("status") == "exported"
+            else ""
+        ),
+        notify=shareChanged,
+    )
+    restoredPath = Property(
+        str,
+        lambda s: (
+            s.result.get("path", "")
+            if s.result.get("status") == "restored-new-fork"
+            else ""
+        ),
+        notify=shareChanged,
+    )
+
+    def _preview_summary(self):
+        preview = self._preview
+        if not preview:
+            return dict(ready=False)
+        mode = preview.get("mode", "")
+        sizes = [v["size"] for v in (preview.get("member_hashes") or {}).values()]
+        reasons = sorted(
+            {FINDING_REASONS.get(f["reason"], f["reason"]) for f in preview["findings"]}
+        )
+        lines = [
+            "Kapsam: " + FRIENDLY_MODES.get(mode, mode),
+            f"{len(sizes)} parça · yaklaşık {human_size(sum(sizes))}",
+        ]
+        if reasons:
+            lines.append(
+                f"Tarama {len(preview['findings'])} bulgu buldu: " + "; ".join(reasons)
+            )
+        else:
+            lines.append(
+                "Tarama: gizli anahtar ya da kişisel veri benzeri değer bulunmadı."
+            )
+        if preview["blocked"]:
+            lines.append(
+                "Bu içerik olduğu gibi paylaşılamaz. Gizli değerleri projeden çıkar "
+                "ya da yalnız defter ve yöntemleri paylaş."
+            )
+        return dict(
+            ready=not preview["blocked"],
+            blocked=bool(preview["blocked"]),
+            pii=bool(preview["pii_found"]),
+            mode=mode,
+            lines=lines,
+        )
+
+    def _open_summary(self):
+        opened = self._opened
+        if not opened:
+            return dict(opened=False)
+        manifest = opened["manifest"]
+        mode = manifest["mode"]
+        lines = [
+            "Kapsam: " + FRIENDLY_MODES.get(mode, mode),
+            f"{len(manifest['members'])} parça · bütünlük (hash) kontrolü geçti",
+        ]
+        if manifest["pii_included"]:
+            lines.append("Dosyada kişisel veri benzeri değerler bilerek paylaşılmış.")
+        return dict(opened=True, restorable=mode == "full-copy", mode=mode, lines=lines)
+
+    @Slot(str, result=str)
+    def folderLabel(self, url):
+        return Path(local_path(url)).name or local_path(url)
+
+    @Slot(str)
+    def prepareShare(self, mode):
+        """Seçilen kapsam için gizli/kişisel veri taramalı önizleme hazırlar."""
+        if mode not in FRIENDLY_MODES:
+            mode = "full-copy"
+        if not self.projects.opened:
+            self.fail(ProjectError("Önce bir proje açın."))
+            return
+        self.inspect(self.template(mode))
+
+    @Slot(str, bool, bool)
+    def exportTo(self, url, reviewed, allow_pii):
+        path = local_path(url)
+        if not path:
+            self.fail(ProjectError("Kaydedilecek dosya seçilmedi."))
+            return
+        if not path.endswith(EXTENSION):
+            path += EXTENSION
+        self.exportBundle(path, reviewed, allow_pii)
+
+    @Slot(str)
+    def openFrom(self, url):
+        path = local_path(url)
+        if not path:
+            self.fail(ProjectError("Açılacak dosya seçilmedi."))
+            return
+        self._archive = path
+        self.openBundle(path)
+
+    @Slot(str, str)
+    def restoreInto(self, folder_url, name):
+        """Açılmış tam kopyayı seçilen klasörde yeni, ayrı bir proje olarak kurar."""
+        folder = local_path(folder_url)
+        clean = str(name or "").strip()
+        if (
+            not folder
+            or not clean
+            or clean in (".", "..")
+            or "/" in clean
+            or "\\" in clean
+        ):
+            self.fail(ProjectError("Klasör seçin ve geçerli bir proje adı yazın."))
+            return
+        if not self._archive:
+            self.fail(ProjectError("Önce paylaşım dosyasını açın."))
+            return
+        self.restoreCopy(self._archive, str(Path(folder) / clean), True)
 
     def projection(self):
         return self._opened.get("projection") or self._preview.get("projection") or {}
