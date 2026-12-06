@@ -126,3 +126,26 @@ def test_stl_detects_seasonality():
     assert len(result["panels"]) == 4
     with pytest.raises(ProjectError):
         advanced.decompose(["v"], values[:10].reshape(-1, 1), {"period": 12})
+
+
+def test_bayes_factor_known_behaviour():
+    rng = np.random.default_rng(6)
+    a = rng.normal(0, 1, 60)
+    strong = advanced.bayes(
+        ["a", "b"], np.column_stack([a, a + 1.0 + rng.normal(0, 0.5, 60)]), {}
+    )
+    assert strong["metrics"]["bf10"] > 100
+    null = advanced.bayes(
+        ["a", "b"], np.column_stack([a, a + rng.normal(0, 1, 60) * 0.5]), {}
+    )
+    assert null["metrics"]["bf10"] < 3
+    # Rouder (2009) örneği: t=2.0, n=20 civarı BF10 ≈ 1.5–2.5 aralığında.
+    assert 1.0 < advanced.jzs_bf10(2.0, 20, 19) < 3.0
+    corr = advanced.bayes(
+        ["a", "b"],
+        np.column_stack([a, 2 * a + rng.normal(0, 1, 60)]),
+        {"mode": "correlation"},
+    )
+    assert corr["metrics"]["bf10"] > 100
+    assert "belirsiz" in advanced.evidence_label(1.5)
+    assert "H0" in advanced.evidence_label(0.05)
