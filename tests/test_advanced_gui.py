@@ -43,6 +43,10 @@ def test_advanced_analyses_in_worker_and_panel(tmp_path, monkeypatch):
         assert fit["metrics"]["r2"] > 0.98 and fit["dataset_version"]
         bayes = run("bayes", ["m0", "m1"], {"mode": "correlation"})
         assert bayes["metrics"]["bf10"] > 1 and "BF" in bayes["summary"][0]
+        confirm = run(
+            "cfa", ["m0", "m1", "m2", "m3"], {"model": "Özellik: m0, m1, m2, m3"}
+        )
+        assert confirm["metrics"]["df"] == 2 and "RMSEA" in confirm["summary"][0]
         # Sayısal olmayan sütun reddedilir, veri değişmez.
         data.computeAdvanced("distribution", [cols["etiket"]], "{}")
         spin(app, lambda: not data.busy, timeout=60000)
