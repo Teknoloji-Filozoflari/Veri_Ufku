@@ -12,6 +12,7 @@ ColumnLayout {
     readonly property var kinds: [
         { key: "reliability", title: qsTr("Ölçek güvenilirliği (Cronbach α)"), multi: true, hint: qsTr("Aynı yapıyı ölçen anket maddelerini (sayısal sütunlar) seç.") },
         { key: "factor", title: qsTr("Faktör analizi (keşfedici)"), multi: true, hint: qsTr("Madde sütunlarını seç; maddelerin hangi gizli yapılarda toplandığına bakılır.") },
+        { key: "cfa", title: qsTr("Doğrulayıcı faktör analizi (CFA)"), multi: true, hint: qsTr("Önce sütunları seç, sonra her faktörü ayrı satıra yaz: 'Kaygı: m1, m2, m3'. Uyum göstergeleri (RMSEA, CFI, SRMR) ve yükler hesaplanır.") },
         { key: "meta", title: qsTr("Meta-analiz (orman ve huni)"), slots: [qsTr("Etki ölçüsü"), qsTr("Standart hata")], hint: qsTr("Her satır bir çalışma: etki sütunu ve standart hata sütunu.") },
         { key: "curve", title: qsTr("Eğri uydurma"), slots: [qsTr("X"), qsTr("Y")], hint: qsTr("Doğrusal, ikinci derece, üstel, kuvvet ve lojistik eğriler denenir.") },
         { key: "distribution", title: qsTr("Dağılım uydurma"), slots: [qsTr("Ölçüm")], hint: qsTr("Normal, log-normal, üstel, gamma ve Weibull karşılaştırılır.") },
@@ -44,6 +45,7 @@ ColumnLayout {
     function options() {
         var o = {}
         if (kind.key === "factor" && factors.currentIndex > 0) o.factors = factors.currentIndex
+        if (kind.key === "cfa") o.model = cfaModel.text
         if (kind.key === "curve" && curveModel.currentIndex > 0) o.model = ["", "linear", "quadratic", "exponential", "power", "logistic"][curveModel.currentIndex]
         if (kind.key === "control") o.chart = chart.currentIndex === 1 ? "run" : "imr"
         if (kind.key === "bayes") o.mode = ["paired", "correlation", "groups"][bayesMode.currentIndex]
@@ -116,6 +118,16 @@ ColumnLayout {
                 onActivated: function(i) { var next = root.slotIndex.slice(); next[index] = i; root.slotIndex = next }
             }
         }
+    }
+    UiTextArea {
+        id: cfaModel
+        objectName: "advancedCfaModel"
+        visible: root.kind.key === "cfa"
+        Accessible.name: qsTr("CFA modeli: her satırda 'Faktör: sütun, sütun'")
+        placeholderText: qsTr("Kaygı: m1, m2, m3\nDepresyon: m4, m5, m6")
+        wrapMode: TextEdit.Wrap
+        Layout.fillWidth: true
+        Layout.preferredHeight: 90
     }
     RowLayout {
         Layout.fillWidth: true

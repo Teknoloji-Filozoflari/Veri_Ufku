@@ -24,6 +24,7 @@ KINDS = (
     "control",
     "decompose",
     "bayes",
+    "cfa",
 )
 MAX_ROWS = 200_000
 MAX_POINTS = 400
@@ -62,6 +63,7 @@ def validate(parameters, columns):
         control=(1, 1),
         decompose=(1, 1),
         bayes=(2, 2),
+        cfa=(4, 64),
     )[kind]
     if not need[0] <= len(chosen) <= need[1]:
         raise ProjectError(f"Bu analiz için {need[0]}–{need[1]} sütun seçin.")
@@ -862,6 +864,172 @@ def bayes(names, data, options):
     )
 
 
+# --- Doğrulayıcı faktör analizi (CFA) ---------------------------------------------
+
+
+def parse_cfa_model(text, names):
+    """'Faktör: sütun, sütun' satırlarını sütun indekslerine çevirir."""
+    lookup = {name: i for i, name in enumerate(names)}
+    factors, seen = [], {}
+    for line in str(text or "").splitlines():
+        if not line.strip():
+            continue
+        if ":" not in line:
+            raise ProjectError(
+                f"Satır 'Ad: sütun, sütun' biçiminde olmalı: {line.strip()[:40]}"
+            )
+        label, members = line.split(":", 1)
+        items = [m.strip() for m in members.replace(";", ",").split(",") if m.strip()]
+        for item in items:
+            if item not in lookup:
+                raise ProjectError(f"'{item}' seçili sütunlar arasında değil.")
+            if item in seen:
+                raise ProjectError(
+                    f"'{item}' birden fazla faktörde; her madde tek faktöre bağlanır."
+                )
+            seen[item] = label.strip()
+        factors.append(
+            (label.strip() or f"F{len(factors) + 1}", [lookup[i] for i in items])
+        )
+    if not factors:
+        raise ProjectError("En az bir faktör tanımlayın (örn. 'Kaygı: m1, m2, m3').")
+    if len(factors) > 8:
+        raise ProjectError("En fazla 8 faktör.")
+    for label, items in factors:
+        minimum = 3 if len(factors) == 1 else 2
+        if len(items) < minimum:
+            raise ProjectError(f"'{label}' faktörü için en az {minimum} madde gerekir.")
+    return factors
+
+
+def cfa(names, data, options):
+    n, p = data.shape
+    factors = parse_cfa_model(options.get("model"), names)
+    in_model = sorted(i for _, items in factors for i in items)
+    if in_model != list(range(p)):
+        missing = [names[i] for i in range(p) if i not in in_model]
+        raise ProjectError("Seçili ama modelde olmayan sütun: " + ", ".join(missing))
+    if n < max(50, 5 * p):
+        raise ProjectError(
+            f"CFA için en az {max(50, 5 * p)} tam gözlem gerekir (şu an {n})."
+        )
+    k = len(factors)
+    s_mat = np.corrcoef(data, rowvar=False)
+    if not np.isfinite(s_mat).all():
+        raise ProjectError("Sabit sütun var; CFA yapılamaz.")
+    owner = np.zeros(p, dtype=int)
+    for f_index, (_, items) in enumerate(factors):
+        owner[items] = f_index
+    pairs = [(i, j) for i in range(k) for j in range(i)]
+    n_params = p + len(pairs) + p
+    df = p * (p + 1) // 2 - n_params
+    if df <= 0:
+        raise ProjectError(
+            "Model tanımsız (serbestlik derecesi ≤ 0); madde ekleyin ya da faktör sayısını azaltın."
+        )
+
+    def build(theta):
+        loads = np.zeros((p, k))
+        loads[np.arange(p), owner] = theta[:p]
+        phi = np.eye(k)
+        for index, (i, j) in enumerate(pairs):
+            phi[i, j] = phi[j, i] = theta[p + index]
+        unique = np.diag(theta[p + len(pairs) :])
+        return loads, phi, loads @ phi @ loads.T + unique
+
+    sign, logdet_s = np.linalg.slogdet(s_mat)
+
+    def discrepancy(theta):
+        _, phi, sigma = build(theta)
+        if np.linalg.eigvalsh(phi).min() <= 1e-6:
+            return 1e6
+        sign_m, logdet = np.linalg.slogdet(sigma)
+        if sign_m <= 0:
+            return 1e6
+        return float(logdet + np.trace(s_mat @ np.linalg.inv(sigma)) - logdet_s - p)
+
+    start = np.concatenate([np.full(p, 0.7), np.full(len(pairs), 0.3), np.full(p, 0.5)])
+    bounds = [(-1.5, 1.5)] * p + [(-0.99, 0.99)] * len(pairs) + [(1e-3, 3.0)] * p
+    fit = optimize.minimize(
+        discrepancy, start, method="L-BFGS-B", bounds=bounds, options=dict(maxiter=2000)
+    )
+    if not fit.success and fit.fun > 1e5:
+        raise ProjectError("CFA yakınsamadı; modeli sadeleştirin.")
+    loads, phi, sigma = build(fit.x)
+    chi2 = float((n - 1) * fit.fun)
+    p_value = float(stats.chi2.sf(chi2, df))
+    chi2_null = float((n - 1) * -logdet_s)
+    df_null = p * (p - 1) / 2
+    rmsea = math.sqrt(max(chi2 - df, 0) / (df * (n - 1)))
+    denominator = max(chi2_null - df_null, chi2 - df, 1e-12)
+    cfi = 1 - max(chi2 - df, 0) / denominator
+    ratio_null = chi2_null / df_null
+    tli = (
+        (ratio_null - chi2 / df) / (ratio_null - 1) if ratio_null > 1 else float("nan")
+    )
+    residual = s_mat - sigma
+    srmr = math.sqrt(float((residual[np.tril_indices(p)] ** 2).mean()))
+    heywood = [names[i] for i in range(p) if fit.x[p + len(pairs) + i] < 0.005]
+    good = rmsea <= 0.06 and cfi >= 0.95 and srmr <= 0.08
+    summary = [
+        f"Uyum: χ²({df}) = {chi2:.1f}, p {'< 0,001' if p_value < 0.001 else f'= {p_value:.3f}'}; RMSEA = {rmsea:.3f}, CFI = {cfi:.3f}, TLI = {tli:.3f}, SRMR = {srmr:.3f}.",
+        "Ölçüt (Hu ve Bentler, 1999): RMSEA ≤ 0,06, CFI/TLI ≥ 0,95, SRMR ≤ 0,08 → "
+        + (
+            "model veriyle uyumlu görünüyor."
+            if good
+            else "uyum yetersiz olabilir; modeli gözden geçirin."
+        ),
+        f"{k} faktör, {p} madde, {n} tam gözlem; faktör varyansları 1'e sabit, maddeler tek faktöre bağlı.",
+    ]
+    if heywood:
+        summary.append(
+            "Uyarı: çok küçük hata varyansı (Heywood durumu): " + ", ".join(heywood)
+        )
+    rows = [
+        [names[i], factors[owner[i]][0], loads[i, owner[i]], fit.x[p + len(pairs) + i]]
+        for i in range(p)
+    ]
+    tables = [
+        _table(
+            "Standartlaştırılmış yükler",
+            ["Madde", "Faktör", "Yük", "Hata varyansı"],
+            rows,
+        )
+    ]
+    if pairs:
+        tables.append(
+            _table(
+                "Faktörler arası korelasyon",
+                ["Faktör çifti", "r"],
+                [[f"{factors[i][0]} – {factors[j][0]}", phi[i, j]] for i, j in pairs],
+            )
+        )
+    return dict(
+        summary=summary,
+        tables=tables,
+        panels=[
+            dict(
+                title="Standartlaştırılmış yükler",
+                kind="bars",
+                labels=[names[i] for i in range(p)],
+                values=[float(loads[i, owner[i]]) for i in range(p)],
+                reference=0.4,
+            )
+        ],
+        metrics=dict(
+            chi2=chi2,
+            df=df,
+            p=p_value,
+            rmsea=rmsea,
+            cfi=cfi,
+            tli=float(tli),
+            srmr=srmr,
+            factors=k,
+        ),
+        caution="Uyum indeksleri modelin 'yanlış olmadığını' kanıtlamaz; aynı veriyle kurulup sınanan model aşırı iyimser olabilir. Ordinal anket maddelerinde (az kategori) normal kuramlı ML yanlı olabilir; bu bir ML tahminidir, SEM yol modelleri kapsam dışıdır.",
+    )
+
+
 RUNNERS = dict(
     reliability=reliability,
     factor=factor,
@@ -871,6 +1039,7 @@ RUNNERS = dict(
     control=control,
     decompose=decompose,
     bayes=bayes,
+    cfa=cfa,
 )
 
 

@@ -151,6 +151,42 @@ def test_bayes_factor_known_behaviour():
     assert "H0" in advanced.evidence_label(0.05)
 
 
+def _two_factor_data(seed=8, n=500):
+    rng = np.random.default_rng(seed)
+    f = rng.multivariate_normal([0, 0], [[1, 0.4], [0.4, 1]], n)
+    cols = [f[:, 0] * 0.8 + rng.normal(0, 0.6, n) for _ in range(3)] + [
+        f[:, 1] * 0.8 + rng.normal(0, 0.6, n) for _ in range(3)
+    ]
+    return np.column_stack(cols), [f"m{i}" for i in range(6)]
+
+
+def test_cfa_fits_true_model_and_rejects_wrong_one():
+    data, names = _two_factor_data()
+    good = advanced.cfa(names, data, {"model": "A: m0, m1, m2\nB: m3, m4, m5"})
+    m = good["metrics"]
+    assert m["df"] == 8 and m["rmsea"] < 0.06 and m["cfi"] > 0.95 and m["srmr"] < 0.05
+    loads = [float(r[2]) for r in good["tables"][0]["rows"]]
+    assert all(0.6 < v < 0.95 for v in loads)
+    assert 0.25 < float(good["tables"][1]["rows"][0][1]) < 0.6
+    wrong = advanced.cfa(names, data, {"model": "A: m0, m3, m1\nB: m2, m4, m5"})
+    assert wrong["metrics"]["cfi"] < m["cfi"] - 0.2 and wrong["metrics"]["rmsea"] > 0.1
+
+
+def test_cfa_validation_messages():
+    data, names = _two_factor_data(n=200)
+    for bad in (
+        "",
+        "A: m0, m1\nB: m1, m2, m3, m4, m5",
+        "A: m0, zz, m1\nB: m2, m3, m4, m5",
+        "A: m0\nB: m1, m2, m3, m4, m5",
+        "A: m0, m1, m2",
+    ):
+        with pytest.raises(ProjectError):
+            advanced.cfa(names, data, {"model": bad})
+    with pytest.raises(ProjectError):
+        advanced.cfa(names, data[:20], {"model": "A: m0, m1, m2\nB: m3, m4, m5"})
+
+
 def test_bayes_independent_groups():
     rng = np.random.default_rng(7)
     values = np.concatenate([rng.normal(0, 1, 40), rng.normal(1.2, 1, 40)])
