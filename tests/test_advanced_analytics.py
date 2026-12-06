@@ -185,3 +185,19 @@ def test_cfa_validation_messages():
             advanced.cfa(names, data, {"model": bad})
     with pytest.raises(ProjectError):
         advanced.cfa(names, data[:20], {"model": "A: m0, m1, m2\nB: m3, m4, m5"})
+
+
+def test_bayes_independent_groups():
+    rng = np.random.default_rng(7)
+    values = np.concatenate([rng.normal(0, 1, 40), rng.normal(1.2, 1, 40)])
+    labels = np.array(["kontrol"] * 40 + ["deney"] * 40)
+    result = advanced.bayes_groups(["y", "g"], values, labels, {})
+    assert result["metrics"]["bf10"] > 10 and result["metrics"]["d"] != 0
+    same = advanced.bayes_groups(["y", "g"], rng.normal(0, 1, 80), labels, {})
+    assert same["metrics"]["bf10"] < 3
+    with pytest.raises(ProjectError):
+        advanced.bayes_groups(
+            ["y", "g"], values, np.array(["a", "b", "c", "d"] * 20), {}
+        )
+    with pytest.raises(ProjectError):
+        advanced.bayes_groups(["y", "g"], values[:6], np.array(["a"] * 5 + ["b"]), {})

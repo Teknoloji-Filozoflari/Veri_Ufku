@@ -15,7 +15,7 @@ def test_advanced_analyses_in_worker_and_panel(tmp_path, monkeypatch):
     frame = {f"m{i}": (trait + rng.normal(0, 0.7, 120)).tolist() for i in range(4)}
     frame["x"] = np.linspace(0, 10, 120).tolist()
     frame["y"] = (2 * np.linspace(0, 10, 120) + rng.normal(0, 0.3, 120)).tolist()
-    frame["etiket"] = ["a"] * 120
+    frame["etiket"] = ["a", "b"] * 60
     source = tmp_path / "advanced.parquet"
     pl.DataFrame(frame).write_parquet(source)
     try:
@@ -47,6 +47,10 @@ def test_advanced_analyses_in_worker_and_panel(tmp_path, monkeypatch):
             "cfa", ["m0", "m1", "m2", "m3"], {"model": "Özellik: m0, m1, m2, m3"}
         )
         assert confirm["metrics"]["df"] == 2 and "RMSEA" in confirm["summary"][0]
+        grouped = run("bayes", ["m0", "etiket"], {"mode": "groups"})
+        assert (
+            grouped["metrics"]["method"].startswith("JZS") and grouped["used_n"] == 120
+        )
         # Sayısal olmayan sütun reddedilir, veri değişmez.
         data.computeAdvanced("distribution", [cols["etiket"]], "{}")
         spin(app, lambda: not data.busy, timeout=60000)
