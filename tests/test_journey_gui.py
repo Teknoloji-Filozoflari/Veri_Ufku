@@ -62,6 +62,10 @@ def test_beginner_journey_project_last_shared_learning_and_modes(tmp_path, monke
         item("expertToolsEntry").clicked.emit()
         spin(app, lambda: window.property("advanced"))
         assert not item("journeyGuide").property("visible")
+        # Araç paneli iki görünümde de kapalı başlar; üst çubuktaki "Araçlar" açar.
+        assert not item("toolDock").property("visible")
+        item("headerToolsToggle").clicked.emit()
+        spin(app, lambda: item("toolDock").property("visible"))
         assert item("deferredEnvironmentPanel").property("visible")
         assert item("environmentExpanded") is not None
         item("environmentExpanded").setProperty("checked", True)

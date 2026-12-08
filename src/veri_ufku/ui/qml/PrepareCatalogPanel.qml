@@ -213,10 +213,8 @@ ColumnLayout {
         }
     }
 
-    ColumnLayout {
+    CatalogGrid {
         objectName: "prepareCatalogChips"
-        Layout.fillWidth: true
-        spacing: Theme.xs
         Repeater {
             model: root.chipDefs
             delegate: CatalogItem {

@@ -23,12 +23,9 @@ def test_workspace_shell_modules_dock_and_narrow_center(tmp_path, monkeypatch):
         spin(app, lambda: window.property("selectedSection") == 1)
         assert window.property("veriEmpty")
         assert item("dataEmptyCard") is not None
-        # Başlangıç görünümünde araç paneli kapalı başlar; "Araçlar" ile açılır.
+        # Aktar boşken tam ekran ana ekran var: sağ panel hiç çıkmaz, "Araçlar" düğmesi de yok.
         assert not item("toolDock").property("visible")
-        item("journeyTools").clicked.emit()
-        spin(app, lambda: item("toolDock").property("visible"))
-        # UX v2: boş Veri'de de import/başlık araç paneli erişilebilir kalır (dockRequested§1).
-        assert item("toolDock").property("visible")
+        assert not item("journeyTools").property("visible")
         assert item("moduleOgren") is None
         for name in (
             "moduleIncele",
@@ -43,6 +40,8 @@ def test_workspace_shell_modules_dock_and_narrow_center(tmp_path, monkeypatch):
         spin(app, lambda: window.property("selectedSection") == 1)
         assert window.property("selectedSection") == 1
         assert window.property("veriEmpty")
+        # Sonraki adımların araç panelleri "Araçlar" ile açılır; açık kalır.
+        window.setProperty("toolsOpen", True)
         item("moduleIstatistik").clicked.emit()
         spin(app, lambda: window.property("selectedSection") == 4)
         assumption = item("statisticsAssumption").property("text")
