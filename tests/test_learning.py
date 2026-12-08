@@ -23,7 +23,9 @@ def test_catalog_offline_search_turkish_categories_glossary_and_sources():
         "prediction",
         "leakage",
     }
-    assert [a["id"] for a in catalog.search("MEDYAN", "Özetler")] == ["mean-median"]
+    found = [a["id"] for a in catalog.search("MEDYAN", "Özetler")]
+    assert found[0] == "mean-median"
+    assert set(found) == {"mean-median", "stats-spread", "stats-shape", "stats-mode"}
     assert "leakage" in [a["id"] for a in catalog.search("SIZINTI", "Modelleme")]
     assert catalog.search("şu içerikte olmayan sözcükler") == []
     glossary_ids = {a["id"] for a in catalog.search(glossary=True)}

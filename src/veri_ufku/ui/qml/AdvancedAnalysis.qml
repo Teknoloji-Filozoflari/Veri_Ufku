@@ -18,6 +18,7 @@ ColumnLayout {
         { key: "distribution", title: qsTr("Dağılım uydurma"), slots: [qsTr("Ölçüm")], hint: qsTr("Normal, log-normal, üstel, gamma ve Weibull karşılaştırılır.") },
         { key: "control", title: qsTr("Kontrol grafiği"), slots: [qsTr("Ölçüm (sıralı)")], hint: qsTr("Satırlar zaman ya da üretim sırasında olmalı.") },
         { key: "bayes", title: qsTr("Bayes bakışı (klasik yanında)"), slots: [qsTr("Ölçüm A"), qsTr("Ölçüm B")], hint: qsTr("İki sütun: eşli karşılaştırma, korelasyon ya da bağımsız iki grup (A ölçüm, B iki düzeyli grup sütunu) için klasik sonucun yanında Bayes faktörü.") },
+        { key: "diagnose", title: qsTr("Teşhis: bu ölçüm neden böyle?"), slots: [qsTr("Sonuç (ölçüm)")], hint: qsTr("Bir ölçümü seç; diğer tüm sütunlardan hangilerinin onunla birlikte değiştiği ve hangi grupların farklı olduğu sıralanır. Neden-sonuç kanıtı değildir.") },
         { key: "decompose", title: qsTr("Mevsimsel ayrıştırma (STL)"), slots: [qsTr("Ölçüm (sıralı)")], hint: qsTr("Eşit aralıklı zaman serisi; eğilim, mevsim ve artık ayrılır.") }
     ]
     property int kindIndex: 0

@@ -25,6 +25,7 @@ KINDS = (
     "decompose",
     "bayes",
     "cfa",
+    "diagnose",
 )
 MAX_ROWS = 200_000
 MAX_POINTS = 400
@@ -64,6 +65,7 @@ def validate(parameters, columns):
         decompose=(1, 1),
         bayes=(2, 2),
         cfa=(4, 64),
+        diagnose=(1, 1),
     )[kind]
     if not need[0] <= len(chosen) <= need[1]:
         raise ProjectError(f"Bu analiz için {need[0]}–{need[1]} sütun seçin.")
@@ -1043,11 +1045,181 @@ RUNNERS = dict(
 )
 
 
+# --- Teşhis analizi: "bu ölçüm neden böyle?" ----------------------------------
+
+DIAGNOSE_MAX_COLUMNS = 60
+DIAGNOSE_MAX_LEVELS = 30
+DIAGNOSE_MIN_GROUP = 5
+
+
+def diagnose(request, view, target_id, control):
+    """Seçilen ölçümün hangi sütunla ve hangi gruplarda birlikte değiştiğini sıralar.
+
+    Nedensellik kanıtı değildir: yalnız birlikte değişmeyi ve grup kırılımını
+    gösterir; aday açıklamaları sıralar, çoklu karşılaştırma için BH düzeltmesi
+    uygular.
+    """
+    query, schema, names = filtered(request, view)
+    target = names[target_id]
+    if not schema[target].is_numeric():
+        raise ProjectError(f"'{target}' sayısal değil; sonuç sütunu sayısal olmalı.")
+    others = [n for n in names.values() if n != target and not schema[n].is_nested()][
+        :DIAGNOSE_MAX_COLUMNS
+    ]
+    population = query.select(pl.len()).collect(engine="streaming").item()
+    frame = query.select([target, *others]).head(MAX_ROWS).collect(engine="streaming")
+    control.check()
+    y_all = frame[target].cast(pl.Float64, strict=False).to_numpy()
+    ok_y = np.isfinite(y_all)
+    rows = []
+    breakdowns = {}
+    for name in others:
+        control.check()
+        dtype = schema[name]
+        col = frame[name]
+        if dtype.is_numeric() and dtype != pl.Boolean:
+            x = col.cast(pl.Float64, strict=False).to_numpy()
+            keep = ok_y & np.isfinite(x)
+            if keep.sum() < 8 or len(np.unique(x[keep])) < 3:
+                continue
+            if np.ptp(x[keep]) == 0 or np.ptp(y_all[keep]) == 0:
+                continue
+            rho, p = stats.spearmanr(x[keep], y_all[keep])
+            if not math.isfinite(rho):
+                continue
+            rows.append(
+                dict(
+                    name=name,
+                    kind="sayısal",
+                    strength=abs(float(rho)),
+                    p=float(p),
+                    n=int(keep.sum()),
+                    detail=f"Spearman ρ={rho:+.2f}"
+                    + (" (arttıkça artar)" if rho > 0 else " (arttıkça azalır)"),
+                )
+            )
+        elif dtype in (pl.String, pl.Categorical, pl.Boolean) or str(dtype).startswith(
+            "Enum"
+        ):
+            labels = col.cast(pl.String, strict=False).to_list()
+            keep_idx = [
+                i for i, lab in enumerate(labels) if lab is not None and ok_y[i]
+            ]
+            if len(keep_idx) < 8:
+                continue
+            lab = np.array([labels[i] for i in keep_idx])
+            y = y_all[keep_idx]
+            levels, counts = np.unique(lab, return_counts=True)
+            usable = [lv for lv, c in zip(levels, counts) if c >= DIAGNOSE_MIN_GROUP]
+            if not 2 <= len(usable) <= DIAGNOSE_MAX_LEVELS or len(levels) == len(lab):
+                continue
+            mask = np.isin(lab, usable)
+            lab, y = lab[mask], y[mask]
+            groups = [y[lab == lv] for lv in usable]
+            total = float(((y - y.mean()) ** 2).sum())
+            if total <= 0:
+                continue
+            between = sum(len(g) * (g.mean() - y.mean()) ** 2 for g in groups)
+            eta = math.sqrt(max(0.0, between / total))
+            try:
+                p = float(stats.kruskal(*groups).pvalue)
+            except ValueError:
+                continue
+            order = sorted(range(len(usable)), key=lambda i: groups[i].mean())
+            low, high = order[0], order[-1]
+            rows.append(
+                dict(
+                    name=name,
+                    kind="grup",
+                    strength=eta,
+                    p=p,
+                    n=int(len(y)),
+                    detail=f"η={eta:.2f}; en yüksek: {usable[high]} "
+                    f"(ort. {groups[high].mean():.3g}), en düşük: {usable[low]} "
+                    f"(ort. {groups[low].mean():.3g})",
+                )
+            )
+            breakdowns[name] = [
+                [
+                    usable[i],
+                    int(len(groups[i])),
+                    f"{groups[i].mean():.4g}",
+                    f"{np.median(groups[i]):.4g}",
+                ]
+                for i in reversed(order)
+            ]
+    if not rows:
+        raise ProjectError(
+            "Karşılaştırılabilir sütun bulunamadı: yeterli dolu değer, "
+            "en az 5 kayıtlı gruplar veya değişen sayısal sütun gerekir."
+        )
+    p_values = np.array([r["p"] for r in rows])
+    q_values = (
+        stats.false_discovery_control(p_values, method="bh")
+        if len(rows) > 1
+        else p_values
+    )
+    for r, q in zip(rows, q_values):
+        r["q"] = float(q)
+    rows.sort(key=lambda r: (-r["strength"], r["name"]))
+    top = rows[:10]
+    tables = [
+        _table(
+            "Hangi sütunlar bu ölçümle birlikte değişiyor? (güçlüden zayıfa)",
+            ["Sütun", "Tür", "Güç (0–1)", "Ayrıntı", "n", "Düzeltilmiş p (BH)"],
+            [
+                [r["name"], r["kind"], r["strength"], r["detail"], r["n"], r["q"]]
+                for r in top
+            ],
+        )
+    ]
+    for r in top:
+        if r["name"] in breakdowns and len(tables) < 4:
+            tables.append(
+                _table(
+                    f"Kırılım: {r['name']} gruplarına göre {target}",
+                    ["Grup", "n", "Ortalama", "Medyan"],
+                    breakdowns[r["name"]],
+                )
+            )
+    best = top[0]
+    summary = [
+        f"{target} ile en güçlü birlikte değişen sütun: {best['name']} "
+        f"({best['detail']}).",
+        f"{len(rows)} sütun karşılaştırıldı; ilk {len(top)} gösteriliyor. "
+        "Bu bir aday açıklama listesidir, neden-sonuç kanıtı değildir.",
+    ]
+    return dict(
+        summary=summary,
+        tables=tables,
+        panels=[],
+        caution=(
+            "Birlikte değişme nedensellik değildir; üçüncü bir etken ikisini birden "
+            "etkiliyor olabilir. Çok sayıda sütun denendiği için tesadüf eşleşmeleri "
+            "çıkabilir; düzeltilmiş p değerine bakın ve bulguyu başka veride veya "
+            "bilgiyle doğrulayın. Gruplar en az "
+            f"{DIAGNOSE_MIN_GROUP} kayıtlıdır; sütunlar {DIAGNOSE_MAX_COLUMNS} ile sınırlıdır."
+        ),
+        population_n=int(population),
+        loaded_n=int(frame.height),
+        used_n=int(ok_y.sum()),
+    )
+
+
 def calculate(request, parameters, workspace, control_handle):
     """Çalışan işlem girişi: seçili sütunları okur ve ilgili analizi yürütür."""
     checked(request, control_handle)
     view = ViewSpec.from_dict(parameters["view"])
     validate(parameters, request["columns"])
+    if parameters["kind"] == "diagnose":
+        result = diagnose(request, view, parameters["columns"][0], control_handle)
+        return dict(
+            result,
+            kind="diagnose",
+            columns=[parameters["columns"][0]],
+            scope="görünüm" if view.filters or view.row_ids else "tam veri",
+            dataset_version=request["version_id"],
+        )
     if (
         parameters["kind"] == "bayes"
         and parameters.get("options", {}).get("mode") == "groups"
