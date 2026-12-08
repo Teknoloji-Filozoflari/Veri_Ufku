@@ -6,6 +6,7 @@ from contextlib import closing
 from dataclasses import replace
 from decimal import Decimal
 
+import numpy as np
 import polars as pl
 import pytest
 
@@ -45,6 +46,33 @@ def prepare(tmp_path, frame):
 
 def column(request, name):
     return next(c["id"] for c in request["columns"] if c["name"] == name)
+
+
+def test_profile_shape_mode_variance_iqr(tmp_path):
+    from scipy import stats
+
+    values = [1.0, 2.0, 2.0, 3.0, 4.0, 9.0, 2.0, 5.0]
+    store, request, work = prepare(
+        tmp_path,
+        pl.DataFrame({"v": values, "u": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]}),
+    )
+    with closing(store):
+        n = profile(request, ProfileSpec(column(request, "v"), sample=False), work)[
+            "numeric"
+        ]
+        assert float(n["variance"]) == pytest.approx(float(np.var(values, ddof=1)))
+        assert float(n["iqr"]) == pytest.approx(
+            float(np.percentile(values, 75) - np.percentile(values, 25))
+        )
+        assert float(n["skewness"]) == pytest.approx(stats.skew(values, bias=False))
+        assert float(n["kurtosis"]) == pytest.approx(
+            stats.kurtosis(values, fisher=True, bias=False)
+        )
+        assert Decimal(n["mode"]) == 2 and n["mode_count"] == 3 and not n["mode_tied"]
+        flat = profile(request, ProfileSpec(column(request, "u"), sample=False), work)[
+            "numeric"
+        ]
+        assert flat["mode"] is None and float(flat["skewness"]) == pytest.approx(0)
 
 
 def test_reference_stats_nonfinite_and_methods(tmp_path):
@@ -404,3 +432,57 @@ def test_view_spec_row_ids_roundtrip_and_limits():
         too_many.validate(columns)
     with pytest.raises(ProjectError):
         ViewSpec(row_ids=(1,)).validate(columns)
+
+
+def test_diagnose_ranks_related_columns(tmp_path):
+    from veri_ufku.analytics import advanced
+
+    rng = np.random.default_rng(3)
+    n = 240
+    region = np.array(["Kuzey", "Güney", "Doğu"])[rng.integers(0, 3, n)]
+    driver = rng.normal(size=n)
+    noise = rng.normal(size=n)
+    sales = (
+        10 + 3 * driver + np.where(region == "Güney", -4.0, 0.0) + rng.normal(0, 0.5, n)
+    )
+    store, request, work = prepare(
+        tmp_path,
+        pl.DataFrame(
+            {
+                "satis": sales,
+                "etken": driver,
+                "gurultu": noise,
+                "bolge": region,
+                "kimlik": [f"k{i}" for i in range(n)],
+            }
+        ),
+    )
+    with closing(store):
+        result = advanced.calculate(
+            request,
+            dict(
+                view=ViewSpec().data(),
+                kind="diagnose",
+                columns=[column(request, "satis")],
+                options={},
+            ),
+            work,
+            Control(),
+        )
+        rows = result["tables"][0]["rows"]
+        assert rows[0][0] == "etken" and rows[0][1] == "sayısal"
+        assert {r[0] for r in rows} == {"etken", "gurultu", "bolge"}  # kimlik elenir
+        assert any(tb["title"].startswith("Kırılım: bolge") for tb in result["tables"])
+        assert "neden-sonuç kanıtı değildir" in " ".join(result["summary"])
+        with pytest.raises(ProjectError):
+            advanced.calculate(
+                request,
+                dict(
+                    view=ViewSpec().data(),
+                    kind="diagnose",
+                    columns=[column(request, "bolge")],
+                    options={},
+                ),
+                work,
+                Control(),
+            )

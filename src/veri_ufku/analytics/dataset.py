@@ -463,6 +463,9 @@ def profile(request, spec, workspace, control=None, unique_offset=0, unique_quer
             median = None
             std = None
             average = None
+            variance = iqr = mode = skewness = kurtosis = None
+            mode_count = 0
+            mode_tied = False
             if numeric and role == "measurement" and n:
                 positions = {q: Decimal(n - 1) * q for q in QUANTILES}
                 needed = {int(p) for p in positions.values()} | {
@@ -489,7 +492,39 @@ def profile(request, spec, workspace, control=None, unique_offset=0, unique_quer
                 median = quantiles["0.5"]
                 average = str(mean)
                 if n > spec.ddof:
-                    std = str(max(Decimal(0), m2 / (n - spec.ddof)).sqrt())
+                    variance_value = max(Decimal(0), m2 / (n - spec.ddof))
+                    variance = str(variance_value)
+                    std = str(variance_value.sqrt())
+                iqr = str(Decimal(quantiles["0.75"]) - Decimal(quantiles["0.25"]))
+                m3 = m4 = Decimal(0)
+                best = 0
+                tied = 0
+                for number, count in db.execute(
+                    "SELECT number,count FROM frequencies WHERE number IS NOT NULL ORDER BY number COLLATE exact_number"
+                ):
+                    control.check()
+                    value = Decimal(number)
+                    delta = value - mean
+                    m3 += count * delta**3
+                    m4 += count * delta**4
+                    if count > best:
+                        best, tied, mode = count, 1, number
+                    elif count == best:
+                        tied += 1
+                mode_count = best
+                mode_tied = tied > 1
+                if best < 2:
+                    mode = None  # her değer bir kez: tekrar eden değer yok
+                if m2 > 0:
+                    spread = m2 / n
+                    if n >= 3:
+                        g1 = (m3 / n) / (spread * spread.sqrt())
+                        skewness = str(Decimal(n * (n - 1)).sqrt() / (n - 2) * g1)
+                    if n >= 4:
+                        g2 = (m4 / n) / (spread * spread) - 3
+                        kurtosis = str(
+                            Decimal(n - 1) / ((n - 2) * (n - 3)) * ((n + 1) * g2 + 6)
+                        )
             date_range = None
             if temporal and stats["valid"]:
                 frame = source.select(
@@ -592,6 +627,13 @@ def profile(request, spec, workspace, control=None, unique_offset=0, unique_quer
                 mean=average,
                 median=median,
                 std=std,
+                variance=variance,
+                iqr=iqr,
+                mode=mode,
+                mode_count=mode_count,
+                mode_tied=mode_tied,
+                skewness=skewness,
+                kurtosis=kurtosis,
                 quantiles=quantiles,
                 finite_n=n,
                 ddof=spec.ddof,

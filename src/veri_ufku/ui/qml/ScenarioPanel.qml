@@ -27,7 +27,7 @@ ColumnLayout {
         for(let warning of r.limitations) rows.push("• "+warning)
         return rows.join("\n")
     }
-    UiCheckBox { id: expanded; objectName: "scenarioExpanded"; text: "Simülasyon, senaryo ve optimizasyon"; Layout.fillWidth: true }
+    UiCheckBox { id: expanded; objectName: "scenarioExpanded"; text: "Kuralcı analiz: ne yapmalıyız? Simülasyon, senaryo ve optimizasyon"; Layout.fillWidth: true }
     ColumnLayout {
         visible: expanded.checked
         Layout.fillWidth: true

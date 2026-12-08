@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "content_version": 95,
+  "content_version": 96,
   "locale": "tr",
   "articles": [
     {
@@ -5203,7 +5203,7 @@
     },
     {
       "id": "analysis-descriptive",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Açıklayıcı Analiz (Descriptive Analysis)",
       "category": "Analiz yaklaşımları",
@@ -5235,7 +5235,11 @@
         }
       ],
       "related": [
-        "analysis-overview"
+        "analysis-overview",
+        "stats-spread",
+        "stats-shape",
+        "stats-mode",
+        "stats-descriptive-inferential"
       ],
       "contexts": [
         "learn"
@@ -5252,7 +5256,7 @@
     },
     {
       "id": "analysis-diagnostic",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Teşhis Analizi (Diagnostic Analysis)",
       "category": "Analiz yaklaşımları",
@@ -5281,10 +5285,16 @@
           "kind": "paragraph",
           "heading": "Neden ile ilişkiyi ayırma",
           "text": "Bu inceleme olası açıklamalar üretir. Birlikte değişen iki özellik bulmak kesin bir neden kanıtı değildir; sağlam bir neden yorumu için çalışma tasarımı ve ek kanıt gerekir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da teşhis",
+          "text": "Analiz adımında İleri analizler altındaki \"Teşhis: bu ölçüm neden böyle?\" aracı bir sonuç sütunu seçer; diğer sütunları onunla birlikte değişme gücüne göre sıralar ve gruplara göre kırılım tablosu verir. Çoklu karşılaştırma için düzeltilmiş p değeri gösterilir. Bu sıralama aday açıklamalar sunar, neden kanıtı değildir."
         }
       ],
       "related": [
-        "analysis-overview"
+        "analysis-overview",
+        "stats-descriptive-inferential"
       ],
       "contexts": [
         "learn"
@@ -5306,7 +5316,7 @@
     },
     {
       "id": "analysis-predictive",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Tahmine Dayalı Analiz (Predictive Analysis)",
       "category": "Analiz yaklaşımları",
@@ -5329,7 +5339,7 @@
         {
           "kind": "paragraph",
           "heading": "Yöntemler ve amaçları",
-          "text": "Doğrusal regresyon sayısal bir hedefe, lojistik regresyon ise sınıflandırma sorularına örnektir. Yapay sinir ağları farklı hedefler için kullanılabilir. Doğal dil işleme bir veri işleme alanıdır; kümeleme ise benzer kayıtları gruplar. Bunlar tek başına gelecek tahmini anlamına gelmez; görev içindeki rolleri açıklanmalıdır."
+          "text": "Doğrusal regresyon sayısal bir hedefe, lojistik regresyon ve karar ağaçları kategorik hedefe (sınıflama) örnektir. Zaman serisi yöntemleri (naive, Holt-Winters, SARIMA) sıralı veriden ileriyi tahmin eder. Kümeleme gözetimsizdir: benzer kayıtları gruplar ve tek başına tahmin üretmez. Doğal dil işleme bir veri işleme alanıdır; tahmin görevinde ancak bir modelin girdisini hazırlayabilir. Her yöntemin görev içindeki rolü açıkça belirtilmelidir."
         },
         {
           "kind": "paragraph",
@@ -5338,7 +5348,8 @@
         }
       ],
       "related": [
-        "analysis-overview"
+        "analysis-overview",
+        "ml-types"
       ],
       "contexts": [
         "learn"
@@ -5360,14 +5371,14 @@
     },
     {
       "id": "analysis-prescriptive",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Kuralcı Analiz (Prescriptive Analysis)",
       "category": "Analiz yaklaşımları",
       "summary": "“Ne yapmalıyız, nasıl yapabiliriz?” sorusuna amaç ve kısıtları dikkate alan seçeneklerle yanıt arar.",
       "purpose": "“Ne yapmalıyız, nasıl yapabiliriz?” sorusuna amaç ve kısıtları dikkate alan seçeneklerle yanıt arar.",
       "when": "Veriyle yanıtlamak istediğin soruya uygun bir analiz yaklaşımı seçerken.",
-      "when_not": "Tek bir analiz adından kesin sonuç veya otomatik işlem garantisi beklerken.",
+      "when_not": "Tek bir analiz adından kesin sonuç veya karar garantisi beklerken; öneri kullandığın varsayımlara bağlıdır.",
       "example": {
         "before": "Gelecek hafta yüksek talep bekleniyor; bütçe ve depo kapasitesi sınırlı.",
         "after": "Farklı stok kararlarını maliyet, kapasite ve olası talep senaryolarıyla karşılaştır."
@@ -5387,17 +5398,19 @@
         },
         {
           "kind": "paragraph",
-          "heading": "Otomasyon zorunlu değildir",
-          "text": "Bu yaklaşım her zaman büyük veri, yapay zekâ veya insan müdahalesi olmadan çalışan bir sistem gerektirmez. Kararların uygulanması ve güncellenmesi ayrıca tasarlanır; önerinin sonuçları ve sınırları değerlendirilmelidir."
+          "heading": "Otomasyon her zaman gerekmez",
+          "text": "Kuralcı analiz çoğu zaman bir kişinin seçenekleri karşılaştırıp karar vermesine yardımcı olur. Bazı sistemlerde kararın uygulanması ve güncellenmesi otomatikleştirilebilir, fakat bu zorunlu değildir. Sonucun sınırlarını ve varsayımlarını değerlendirmek yine insana düşer."
         },
         {
           "kind": "paragraph",
           "heading": "Veri_Ufku’daki kapsam",
-          "text": "Bu bölüm kavramı açıklar. Uygulamada henüz kuralcı optimizasyon veya otomatik eylem çalıştırma özelliği sunulmaz."
+          "text": "Model adımındaki \"Kuralcı analiz: ne yapmalıyız?\" bölümü, girdi varsayımlarını dağılım ve kısıtlarla yazıp Monte Carlo simülasyonu, doğrusal programlama ve kısıtlı optimizasyon çalıştırır. Sonuç, varsayımlara bağlı yerel bir hesaptır; gerçek dünyada uygulanabilirlik garantisi vermez ve hiçbir eylem otomatik çalıştırılmaz."
         }
       ],
       "related": [
-        "analysis-overview"
+        "analysis-overview",
+        "scenario-simulation",
+        "ml-reinforcement"
       ],
       "contexts": [
         "learn"
@@ -5414,7 +5427,7 @@
           "reviewed": "2026-10-09"
         }
       ],
-      "critical": "En uygun karar, seçilen amaç ve kısıtlara bağlıdır; burada otomatik karar aracı çalıştırılmaz.",
+      "critical": "En uygun karar, seçilen amaç, kısıt ve varsayımlara bağlıdır; araç yalnız seçenekleri hesaplar, kararı sen verirsin.",
       "try_action": null
     },
     {
@@ -20730,6 +20743,399 @@
         }
       ],
       "critical": "Defterim'e yazılanlar doğrulanmış sonuç değildir; rapordaki bulgular ayrıca gözden geçirilmelidir.",
+      "try_action": null
+    },
+    {
+      "id": "stats-spread",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Yayılım: varyans, standart sapma ve IQR",
+      "category": "Özetler",
+      "summary": "Yayılım ölçüleri değerlerin ortalama veya ortanın etrafında ne kadar dağıldığını gösterir: varyans ve standart sapma tüm değerleri, IQR ise ortadaki yarıyı kullanır.",
+      "purpose": "Ortalamanın tek başına anlatmadığı şeyi, yani değerlerin ne kadar birbirinden farklı olduğunu görmeni sağlar.",
+      "when": "Bir sayısal sütunun ortalamasına veya medyanına baktıktan sonra, iki grubu ya da iki sütunu karşılaştırırken.",
+      "when_not": "Sütun kimlik, kategori veya metin ise; bunlar için yayılım ölçüsü anlam taşımaz.",
+      "example": {
+        "before": "Beş sipariş süresi: 10, 11, 12, 13 ve 100 dakika.",
+        "after": "Standart sapma yaklaşık 39,6; IQR ise yalnız 2. Tek uç değer standart sapmayı şişirir, IQR ise ortadaki yarıyı anlatır."
+      },
+      "interpretation": "Standart sapma ve varyans büyükse değerler ortalamadan çok uzaklaşıyor demektir; ancak tek bir uç değer de bunu büyütebilir. IQR küçük, std büyükse uç değer şüphesi vardır.",
+      "common_mistake": "Varyansı doğrudan yorumlamak: birimi karelidir (dakika²), bu yüzden anlatımda standart sapma tercih edilir.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Varyans",
+          "text": "Her değerin ortalamadan farkının karesinin ortalamasıdır. Örnek verisinde n yerine n−1 ile bölünür (ddof=1); böylece örneklemden anakütle varyansı daha tarafsız kestirilir. Birimi ölçümün karesidir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Standart sapma",
+          "text": "Varyansın karekökü olduğu için ölçümle aynı birimdedir. Dağılım yaklaşık simetrik ve çan biçimliyse değerlerin büyük kısmı ortalamanın ±2 standart sapması içinde kalır; bu kural çarpık verilerde güvenilir değildir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "IQR (çeyrekler açıklığı)",
+          "text": "Üçüncü çeyrek (%75) eksi birinci çeyrektir (%25). Verinin ortadaki yarısının ne kadar geniş olduğunu söyler. Uç değerlerden etkilenmez; bu yüzden aykırı değer işaretlemede de kullanılır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Uygulamada",
+          "text": "İlk bakış tablosunda \"Standart sapma\", \"Varyans\" ve \"Çeyrekler açıklığı (IQR)\" satırları bulunur. Örneklem (ddof=1) ve anakütle (ddof=0) seçimi sütun ayrıntısındaki yayılım paydası ayarıyla yapılır."
+        }
+      ],
+      "related": [
+        "mean-median",
+        "profile-std",
+        "profile-quantile",
+        "clean-outlier",
+        "stats-shape"
+      ],
+      "contexts": [
+        "explore"
+      ],
+      "sources": [
+        {
+          "title": "NIST/SEMATECH e-Handbook — Measures of scale",
+          "reference": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda356.htm",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Yayılım ölçüsünü tek başına değil, ortalama veya medyanla birlikte ve uç değerleri düşünerek yorumla.",
+      "try_action": null
+    },
+    {
+      "id": "stats-shape",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Dağılımın şekli: çarpıklık ve basıklık",
+      "category": "Özetler",
+      "summary": "Çarpıklık dağılımın hangi yöne uzandığını, basıklık ise uçlarının ne kadar ağır olduğunu gösterir.",
+      "purpose": "Ortalama ve standart sapma aynı olsa bile iki dağılımın birbirinden neden farklı davrandığını anlamanı sağlar.",
+      "when": "Hangi merkezi değerin (ortalama mı medyan mı) uygun olduğuna karar verirken ve normal dağılım varsayan bir test seçmeden önce.",
+      "when_not": "Çok az gözlem varsa; çarpıklık en az 3, basıklık en az 4 gözlem ister ve küçük örneklemlerde çok oynaktır.",
+      "example": {
+        "before": "Gelir verisinde çok az kişi çok yüksek kazanıyor; ortalama medyanın belirgin üstünde.",
+        "after": "Çarpıklık pozitif çıkar: sağ kuyruk uzundur. Bu durumda medyan tipik değeri daha iyi anlatır."
+      },
+      "interpretation": "Çarpıklık 0'a yakınsa dağılım yaklaşık simetriktir. Pozitif değer sağa, negatif değer sola uzun kuyruk demektir. Uygulama |çarpıklık| ≥ 0,5 olduğunda ortalama yerine medyanı önerir. Fazla basıklık 0'dan büyükse uçlar normal dağılımdan ağırdır (uç değer daha olasıdır).",
+      "common_mistake": "Basıklığı \"tepenin sivriliği\" sanmak: asıl anlamı kuyrukların ağırlığıdır. Ayrıca çarpıklık 0 ise dağılımın normal olduğunu varsaymak yanlıştır.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Çarpıklık (skewness)",
+          "text": "Ortalama etrafındaki farkların küpünün standartlaştırılmış ortalamasıdır. Uygulama örneklem için düzeltilmiş Fisher–Pearson katsayısını (G1) kullanır. Ortalama medyanın sağındaysa genellikle pozitiftir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Basıklık (kurtosis)",
+          "text": "Farkların dördüncü kuvvetine dayanır. Uygulama \"fazla basıklık\" gösterir: normal dağılım için 0 olacak şekilde 3 çıkarılmış hâli (G2). Büyük pozitif değer ağır kuyruk, negatif değer hafif kuyruk anlamına gelir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Ne zaman önemli?",
+          "text": "Çok çarpık verilerde ortalama yanıltabilir, parametrik testlerin varsayımı bozulabilir. Bu durumda log dönüşümü, medyan veya sıra tabanlı testler düşünülebilir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Uygulamada",
+          "text": "İlk bakış tablosunda \"Çarpıklık\" ve \"Basıklık (fazla)\" satırları vardır. Normallik denetimi (Analiz adımı) aynı değerleri grup grup gösterir ve öneri üretir."
+        }
+      ],
+      "related": [
+        "mean-median",
+        "stats-spread",
+        "profile-quantile",
+        "outliers"
+      ],
+      "contexts": [
+        "explore"
+      ],
+      "sources": [
+        {
+          "title": "NIST/SEMATECH e-Handbook — Measures of skewness and kurtosis",
+          "reference": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda35b.htm",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Çarpıklık ve basıklık küçük örneklemde çok oynaktır; tek başlarına normal olup olmadığına karar vermez, grafikle birlikte bak.",
+      "try_action": null
+    },
+    {
+      "id": "stats-mode",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Mod: en sık görülen değer",
+      "category": "Özetler",
+      "summary": "Mod, bir sütunda en çok tekrar eden değerdir; kategorik veride \"en yaygın kategori\" olarak, sayısal veride tekrar eden değerleri bulmak için kullanılır.",
+      "purpose": "Ortalama ve medyanın anlatamadığı \"en tipik, en çok görülen\" değeri bulur.",
+      "when": "Kategorik sütunlarda, tam sayı veya az sayıda farklı değeri olan ölçümlerde (ayakkabı numarası gibi).",
+      "when_not": "Her değerin yalnız bir kez geçtiği sürekli ölçümlerde; mod anlamsızdır.",
+      "example": {
+        "before": "Ayakkabı numaraları: 38, 40, 40, 41, 42, 40, 39.",
+        "after": "Mod 40: üç kez geçen tek değerdir. Ortalama 40,0 olsa bile \"en çok satan numara\" sorusuna mod yanıt verir."
+      },
+      "interpretation": "Mod her zaman tek değildir: iki değer aynı sayıda geçiyorsa iki mod vardır. Hiçbir değer tekrar etmiyorsa mod yoktur.",
+      "common_mistake": "Sürekli ve ondalıklı ölçümlerde (ör. 72,431 kg) modu aramak: tekrar nadir olduğundan mod tesadüf olur. Bunun yerine histogramda en yoğun aralığa bak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Nasıl bulunur?",
+          "text": "Değerler sayılır, en yüksek sayıya sahip olan seçilir. Eşitlikte birden fazla mod oluşur."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Ne zaman uygun?",
+          "text": "Kategorik veride tek uygun merkezi ölçüdür (ortalama ve medyan sıralama gerektirir). Sayısalda tam sayılı ya da çok tekrarlı ölçümlerde anlamlıdır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Uygulamada",
+          "text": "İlk bakış tablosunda sayısal sütun için \"Mod (en sık sayı)\" satırı bulunur; hiçbir sayı tekrar etmiyorsa boş kalır, eşitlikte en küçük değer gösterilir. Kategorik sütunlarda en sık üç değer kartlarda yazar."
+        }
+      ],
+      "related": [
+        "mean-median",
+        "stats-spread",
+        "stats-shape",
+        "profile-unique"
+      ],
+      "contexts": [
+        "explore"
+      ],
+      "sources": [
+        {
+          "title": "NIST/SEMATECH e-Handbook — Measures of location",
+          "reference": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda351.htm",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Modu bulmadan önce tekrar eden değer olup olmadığına bak; yoksa mod bilgi vermez.",
+      "try_action": null
+    },
+    {
+      "id": "stats-descriptive-inferential",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Tanımlayıcı ve çıkarımsal istatistik",
+      "category": "İstatistik",
+      "summary": "Tanımlayıcı istatistik eldeki veriyi özetler; çıkarımsal istatistik ise örneklemden yola çıkıp anakütle hakkında genelleme yapar.",
+      "purpose": "Hangi sonucun yalnız eldeki kayıtlar için, hangisinin daha geniş bir topluluk için geçerli olabileceğini ayırt etmeni sağlar.",
+      "when": "Önce tanımlayıcı özetlerle veriyi tanı; bir farkın veya ilişkinin tesadüf olup olmadığını sormak istediğinde çıkarımsal yönteme geç.",
+      "when_not": "Verinin tamamı zaten elindeyse (sayım) ve başka bir topluluğa genelleme yapmayacaksan hipotez testi gerekmeyebilir.",
+      "example": {
+        "before": "200 müşteriyle anket yaptın; ortalama memnuniyet 7,2.",
+        "after": "Tanımlayıcı: bu 200 kişide ortalama 7,2. Çıkarımsal: tüm müşterilerin ortalaması muhtemelen %95 güvenle 6,9 ile 7,5 arasındadır (güven aralığı)."
+      },
+      "interpretation": "Çıkarımsal sonuç, örneklemin anakütleyi temsil etmesine bağlıdır. Yanlı örneklemden büyük örneklemle bile doğru genelleme çıkmaz.",
+      "common_mistake": "Çıkarımsal istatistiği \"tahmin analizi\" ile karıştırmak: çıkarım, anakütle parametresini (ör. ortalama) örneklemden kestirir; tahmine dayalı analiz ise yeni veya gelecekteki tek tek kayıtların değerini öngörür.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Tanımlayıcı istatistik",
+          "text": "Ortalama, medyan, mod, yayılım, dağılım şekli, frekans tabloları ve grafikler gibi yalnız eldeki veriyi anlatan özetlerdir. Sonuç veri değişmedikçe kesindir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Çıkarımsal istatistik",
+          "text": "Güven aralığı ve hipotez testleri gibi yöntemlerle, örneklem sonucunun anakütle için ne kadar güvenilir olduğunu belirsizlikle birlikte söyler. Sonuç, örnekleme ve varsayımlara bağlıdır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Uygulamada",
+          "text": "İlk bakış ve Keşfet adımları ağırlıklı olarak tanımlayıcıdır. Analiz adımındaki testler, güven aralıkları, bootstrap ve Bayes yöntemleri çıkarımsaldır."
+        }
+      ],
+      "related": [
+        "statistics-ci",
+        "analysis-descriptive",
+        "analysis-predictive",
+        "sampling-representation"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "NIST/SEMATECH e-Handbook — Exploratory data analysis",
+          "reference": "https://www.itl.nist.gov/div898/handbook/eda/eda.htm",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Anlamlı çıkan bir test yalnız tesadüf olasılığını azaltır; örneklem yanlıysa genelleme yine de hatalı olur.",
+      "try_action": null
+    },
+    {
+      "id": "ml-types",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Makine öğrenmesi türleri",
+      "category": "Modelleme",
+      "summary": "Makine öğrenmesi, hedef değişkenin (etiketin) olup olmamasına ve öğrenme sinyaline göre gözetimli, gözetimsiz, yarı gözetimli ve takviyeli olarak ayrılır.",
+      "purpose": "Bir soruya hangi tür öğrenmenin uyduğunu seçmeni sağlar.",
+      "when": "Model kurmadan önce hedefin elinde olup olmadığına göre yol ayırırken.",
+      "when_not": "Amaç yalnız özet veya test (ortalama farkı gibi) ise makine öğrenmesi gerekmeyebilir.",
+      "example": {
+        "before": "Müşteri tablonda \"ayrıldı mı?\" sütunu var; bir başka tabloda hiç etiket yok.",
+        "after": "Birinci tablo gözetimli sınıflama, ikincisi gözetimsiz kümeleme konusudur."
+      },
+      "interpretation": "Etiket varsa gözetimli, yoksa gözetimsiz; azı etiketli çoğu etiketsizse yarı gözetimli; ödül ve ceza ile deneme yoluyla öğreniyorsa takviyeli öğrenme söz konusudur.",
+      "common_mistake": "Kümelemeyi tahmin tekniği sanmak: kümeleme gözetimsizdir, hedef bilmez ve tek başına tahmin üretmez.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Gözetimli öğrenme",
+          "text": "Etiketli veriden öğrenir. Hedef sayısal ise regresyon (ev fiyatı), kategorik ise sınıflama (spam mi?) denir. Doğrusal modeller, karar ağaçları ve ormanlar buraya girer."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Gözetimsiz öğrenme",
+          "text": "Hedef yoktur; yapıyı keşfeder: kümeleme (benzer kayıtları gruplar), birliktelik kuralları (birlikte görülenler) ve boyut indirgeme (PCA gibi daha az sütunla özetler)."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Yarı gözetimli öğrenme",
+          "text": "Az sayıda etiketli ve çok sayıda etiketsiz kayıt vardır. Örneğin binlerce metin veya görüntüden yalnız yüzü elle etiketlenmiştir; model etiketsizlerden de yararlanır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Takviyeli öğrenme",
+          "text": "Bir etmen ortamda eylem yapar, ödül veya ceza alır ve ödülü artıran bir politika öğrenir. Etiketli hedef sütunu yoktur. Ayrıntısı ayrı makalededir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Uygulamada",
+          "text": "Model adımında gözetimli aileler, Keşfet ve Model adımlarında kümeleme, birliktelik ve boyut indirgeme, özel hedeflerde yarı gözetimli öğrenme (etiket yayılımı) bulunur. Takviyeli öğrenme için araç yoktur."
+        }
+      ],
+      "related": [
+        "model-regression",
+        "model-classification",
+        "exploration",
+        "dimension-pca",
+        "special-targets",
+        "ml-reinforcement",
+        "pattern-association-rules"
+      ],
+      "contexts": [
+        "learn",
+        "model"
+      ],
+      "sources": [
+        {
+          "title": "scikit-learn — Supervised learning",
+          "reference": "https://scikit-learn.org/stable/supervised_learning.html",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "scikit-learn — Unsupervised learning",
+          "reference": "https://scikit-learn.org/stable/unsupervised_learning.html",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Doğru tür, elindeki etikete ve sorduğun soruya bağlıdır; model türünü veriden önce değil, soru ve hedefe göre seç.",
+      "try_action": null
+    },
+    {
+      "id": "ml-reinforcement",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Takviyeli öğrenme",
+      "category": "Modelleme",
+      "summary": "Takviyeli öğrenmede bir etmen ortamla etkileşerek denemeler yapar ve aldığı ödül veya cezaya göre davranışını iyileştirir.",
+      "purpose": "Etiketli örnekten değil, deneme ve sonuç geri bildiriminden öğrenen yaklaşımı tanımanı sağlar.",
+      "when": "Ardışık kararların ve ödülün tanımlandığı sorunlarda: oyun oynama, robot kontrolü, tekrar eden öneri veya teklif kararları.",
+      "when_not": "Elinde yalnız durağan bir tablo varsa ve ortamla etkileşim yoksa; bu durumda gözetimli ya da gözetimsiz yöntemler daha uygundur.",
+      "example": {
+        "before": "Bir robot, labirentten çıkmayı deniyor.",
+        "after": "Duvara çarpınca ceza, çıkışa varınca ödül alır; zamanla ödülü en çok getiren hareketleri seçer."
+      },
+      "interpretation": "Temel kavramlar: etmen, ortam, durum, eylem, ödül ve politika. Amaç anlık değil, toplam beklenen ödülü artırmaktır.",
+      "common_mistake": "Takviyeli öğrenmede \"hedef değişken\" veya \"sınıflama\" aramak yanlıştır; öğrenme sinyali ödüldür. Ayrıca her optimizasyon sorunu takviyeli öğrenme değildir.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Nasıl çalışır?",
+          "text": "Etmen bir durumu gözler, eylem seçer, ortamdan yeni durum ve ödül alır. Keşfetmek (yeni eylem denemek) ile sömürmek (bilinen iyi eylemi seçmek) arasında denge kurulur."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Örnekler",
+          "text": "Oyun ve robotik klasik örneklerdir. Pazarlamada, bir teklifi tekrar tekrar gösterip tıklama geri bildirimiyle en iyisini bulmak (çok kollu haydut) buna benzer; fakat bu ancak canlı geri bildirim döngüsü varsa geçerlidir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’daki kapsam",
+          "text": "Uygulama yerel ve durağan tablolarla çalıştığı için takviyeli öğrenme aracı sunmaz; bu makale kavramı anlatır. Karar sorularında benzer bir ihtiyaç için senaryo, Monte Carlo ve kısıtlı optimizasyon araçları (kuralcı analiz) kullanılabilir."
+        }
+      ],
+      "related": [
+        "ml-types",
+        "analysis-prescriptive",
+        "scenario-simulation"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "Sutton ve Barto — Reinforcement Learning: An Introduction",
+          "reference": "https://incompleteideas.net/book/the-book-2nd.html",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Ödülün nasıl tanımlandığı sonucu belirler; yanlış tanımlanan ödül istenmeyen davranışı öğretir.",
+      "try_action": null
+    },
+    {
+      "id": "pattern-association-rules",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Birliktelik kuralları",
+      "category": "Modelleme",
+      "summary": "Birliktelik kuralları, birlikte sık görülen öğeleri bulur (ekmek alan süt de alıyor mu?) ve support, confidence ve lift ile ölçer.",
+      "purpose": "Hedef sütun olmadan sepet, olay veya etiket verisinde birlikte görülme örüntülerini keşfetmeni sağlar.",
+      "when": "Alışveriş sepeti, birlikte kullanılan ürünler veya birlikte görülen etiketler gibi \"öğe kümesi\" verisinde.",
+      "when_not": "Birlikte görülmenin nedenini ya da gelecekteki satışı kanıtlamak için; kural yalnız eldeki kayıtlarda gözlenen bir birlikteliktir.",
+      "example": {
+        "before": "100 sepetin 40'ında ekmek, 50'sinde süt, 30'unda ikisi birlikte var.",
+        "after": "Support 0,30; ekmek → süt güveni 30/40 = 0,75; lift 0,75 / 0,50 = 1,5. Ekmek alan, rastgele sepete göre süt almaya 1,5 kat eğilimli."
+      },
+      "interpretation": "Lift 1'e yakınsa öğeler bağımsız gibi birlikte görülür; 1'den büyükse birlikte beklenenden sık, küçükse seyrek görülür. Güven tek başına yanıltabilir: süt zaten her sepette varsa güven yüksek çıkar, lift ise bunu düzeltir.",
+      "common_mistake": "Yüksek güveni \"ekmek süt satışını artırır\" diye okumak: kural gözlemseldir, neden-sonuç değildir.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Support, confidence, lift",
+          "text": "Support: kuralın geçtiği sepetlerin oranı. Confidence: soldaki öğe varken sağdakinin de olma oranı. Lift: confidence ile sağdaki öğenin genel oranının karşılaştırılmasıdır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Algoritmalar",
+          "text": "Apriori ve FP-Growth sık öğe kümelerini bulur; minimum support eşiğinin altındaki kümeler elenir. Eşik çok düşükse çok sayıda tesadüf kural çıkar."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Uygulamada",
+          "text": "Model adımındaki \"Desenleri keşfet\" bölümü Apriori ve FP-Growth çalıştırır. Bu gözetimsiz bir yöntemdir; ayrıntılı ölçü açıklamaları \"Support, confidence ve lift\" makalesindedir."
+        }
+      ],
+      "related": [
+        "pattern-support",
+        "ml-types",
+        "pattern-retention"
+      ],
+      "contexts": [
+        "learn",
+        "model.pattern"
+      ],
+      "sources": [
+        {
+          "title": "Agrawal, Imielinski, Swami — Mining association rules between sets of items",
+          "reference": "https://dl.acm.org/doi/10.1145/170035.170072",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Birliktelik nedensellik değildir; çok sayıda kural arasından tesadüf kurallar da çıkar, eşiği ve lift değerini birlikte değerlendir.",
       "try_action": null
     }
   ],

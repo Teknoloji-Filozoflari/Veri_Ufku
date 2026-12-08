@@ -91,7 +91,7 @@ STAGES = (
             (
                 "descriptive",
                 "Açıklayıcı Analiz (Descriptive Analysis)",
-                "analysis-descriptive dataset-profile profile-unique profile-std profile-quantile mean-median sample",
+                "analysis-descriptive dataset-profile profile-unique profile-std profile-quantile mean-median stats-spread stats-shape stats-mode stats-descriptive-inferential sample",
             ),
             (
                 "diagnostic",
@@ -101,7 +101,7 @@ STAGES = (
             (
                 "predictive",
                 "Tahmine Dayalı Analiz (Predictive Analysis)",
-                "analysis-predictive prediction",
+                "analysis-predictive prediction ml-types ml-reinforcement",
             ),
             (
                 "prescriptive",
@@ -190,7 +190,7 @@ STAGES = (
             (
                 "neural",
                 "CPU tensor eğitimi",
-                "neural-training neural-checkpoint neural-tensor-schema vision-images vision-duplicate vision-augmentation vision-iou audio-files audio-features audio-leakage audio-wer recommendation-feedback recommendation-evaluation recommendation-cold-start pattern-support pattern-retention pattern-trace graph-structure graph-measures graph-leakage stream-window stream-prequential special-targets code-equivalence code-notebook-state code-sql-query",
+                "neural-training neural-checkpoint neural-tensor-schema vision-images vision-duplicate vision-augmentation vision-iou audio-files audio-features audio-leakage audio-wer recommendation-feedback recommendation-evaluation recommendation-cold-start pattern-support pattern-association-rules pattern-retention pattern-trace graph-structure graph-measures graph-leakage stream-window stream-prequential special-targets code-equivalence code-notebook-state code-sql-query",
             ),
             (
                 "text",

@@ -884,6 +884,11 @@ class DatasetController(QObject):
             ("Medyan (%50)", "0.5"),
             ("%75", "0.75"),
             ("En büyük", "maximum"),
+            ("Varyans (ddof=1)", "variance"),
+            ("Çeyrekler açıklığı (IQR)", "iqr"),
+            ("Mod (en sık sayı)", "mode"),
+            ("Çarpıklık", "skewness"),
+            ("Basıklık (fazla)", "kurtosis"),
         ]
         rows = []
         for label, key in keys:
