@@ -80,7 +80,33 @@ COMPOSITION_KINDS = (
     "radial-column",
     "radial-bar",
     "rose",
+    "area",
+    "range",
+    "proportional-area",
+    "pictogram",
+    "tally",
+    "word-cloud",
+    "network",
+    "tree-diagram",
+    "timeline",
+    "kagi",
 )
+
+# Data Viz Catalogue eksiklerinden eklenen türler (hesap: charts/catalogue.py).
+# Her tür için sözleşme: Y gerekli mi, izinli agregasyonlar, hedef/üst düğüm/grup.
+CATALOGUE_RULES = {
+    "area": dict(y=True, aggregations=("sum", "mean", "count")),
+    "range": dict(y=True, aggregations=("mean",)),
+    "proportional-area": dict(y=True, aggregations=("sum", "count")),
+    "pictogram": dict(y=True, aggregations=("sum", "count")),
+    "tally": dict(y=False, aggregations=("count",)),
+    "word-cloud": dict(y=False, aggregations=("count",)),
+    "network": dict(y=True, aggregations=("sum", "count"), target=True),
+    "tree-diagram": dict(y=False, aggregations=("count",), parent=True),
+    "timeline": dict(y=False, aggregations=("count",), group=True),
+    "kagi": dict(y=True, aggregations=("reject",)),
+}
+CATALOGUE_KINDS = tuple(CATALOGUE_RULES)
 
 COMPOSITION_SCHEMAS = {
     "stacked-bar": "X category + group series + Y nonnegative additive value; sum/count; per-X denominator",
@@ -107,6 +133,16 @@ COMPOSITION_SCHEMAS = {
     "radial-column": "X category + Y nonnegative value; equal angular width; radius proportional to the value",
     "radial-bar": "X category + group series + Y nonnegative value; one concentric ring per series; radius proportional to the value",
     "rose": "X category + Y nonnegative value; equal angular width; sector area proportional to the value (radius proportional to its square root)",
+    "area": "X ordered numeric/date + Y numeric value; explicit sum/mean/count per X; fill to zero baseline; single series",
+    "range": "X category + Y numeric value; observed min-max per category with mean marker; not a confidence interval",
+    "proportional-area": "X category + Y nonnegative additive value (or row count); circle area proportional to the value; at most 30 categories",
+    "pictogram": "X category + Y nonnegative additive value (or row count); one icon per unit (1/2/5 x 10^k), fractional icon by width; at most 20 categories",
+    "tally": "X category; row counts per category up to 200; stroke per record, fifth stroke crosses four",
+    "word-cloud": "X text column; word frequencies (length 3+, built-in stopwords removed); top_n words; font size by sqrt(frequency)",
+    "network": "X source string + target string + optional nonnegative weight; undirected, at most 60 nodes and 200 edges",
+    "tree-diagram": "X unique node ID string + parent nullable node ID; exactly one root; at most 200 nodes and 8 levels",
+    "timeline": "X ordered numeric/date event time; optional group lane (at most 8) and optional event label column; at most 100 events",
+    "kagi": "X ordered numeric/date unique + Y numeric value; reversal threshold 4 percent of the data range; thick/thin by shoulder and waist",
 }
 
 TREE_KINDS = ("treemap", "sunburst", "circle-packing")
@@ -142,6 +178,7 @@ PHASE_H_KINDS = (
     "chord",
     "map-connection",
     "map-flow",
+    *CATALOGUE_KINDS,
 )
 
 
@@ -237,6 +274,49 @@ class ChartSpec:
     def auto_path(self):
         """Kategori sütunlarından kurulan hiyerarşi: sütun yolu var, X/üst düğüm yok."""
         return bool(self.columns) and not self.x and not self.parent
+
+    def validate_catalogue(self):
+        """Katalog türlerinin giriş sözleşmesi (tek panel, linear, ağırlıksız)."""
+        rule = CATALOGUE_RULES[self.kind]
+        if (
+            self.facet
+            or self.weight
+            or self.size
+            or self.xscale != "linear"
+            or self.yscale != "linear"
+            or self.bounds
+        ):
+            raise ProjectError(
+                "Katalog grafiği linear ve tek panel; facet/ağırlık/zoom desteklenmez."
+            )
+        if self.group and not rule.get("group"):
+            raise ProjectError(
+                "Bu input şeması grup/seri desteklemiyor; açık filtre seçin."
+            )
+        if not self.x:
+            raise ProjectError(
+                "Grafik input şeması X ister: " + COMPOSITION_SCHEMAS[self.kind]
+            )
+        if rule["y"] and not self.y and self.aggregation != "count":
+            raise ProjectError(
+                "Grafik input şeması Y ölçümü ister: " + COMPOSITION_SCHEMAS[self.kind]
+            )
+        if not rule["y"] and self.y:
+            raise ProjectError(
+                "Bu grafik Y ölçümü almaz: " + COMPOSITION_SCHEMAS[self.kind]
+            )
+        if rule.get("target") and not self.target:
+            raise ProjectError("Grafik alanı gerekli: target")
+        if rule.get("parent") and not self.parent:
+            raise ProjectError("Grafik alanı gerekli: parent")
+        if self.parent and not rule.get("parent"):
+            raise ProjectError("Bu grafik üst düğüm almaz.")
+        if self.target and not rule.get("target") and self.kind != "timeline":
+            raise ProjectError("Bu grafik hedef sütunu almaz.")
+        if self.aggregation not in rule["aggregations"]:
+            raise ProjectError(
+                "Input şeması için agregasyon: " + " / ".join(rule["aggregations"])
+            )
 
     def validate(self, columns):
         ids = {c["id"] for c in columns}
@@ -476,7 +556,9 @@ class ChartSpec:
             or self.cluster_method not in ("average", "complete", "ward")
         ):
             raise ProjectError("Boyut/facet/heatmap yöntemi geçersiz.")
-        if self.kind in COMPOSITION_KINDS:
+        if self.kind in CATALOGUE_KINDS:
+            self.validate_catalogue()
+        if self.kind in COMPOSITION_KINDS and self.kind not in CATALOGUE_KINDS:
             if (
                 self.facet
                 or self.weight

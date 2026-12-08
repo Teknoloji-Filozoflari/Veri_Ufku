@@ -14,7 +14,7 @@ ColumnLayout {
     property bool liveArmed: false
     property int purposeIndex: purpose.currentIndex
     readonly property string kindName: panel.kindValues[kind.currentIndex] || ""
-    property var kindValues: ["histogram","box","bar","line","scatter","correlation","missing","array-heatmap","array-profile","step","violin","kde","ecdf","rug","strip","swarm","qq","pp","error-bar","ci-band","missing-pattern","stem-leaf","dot-matrix","pair","hexbin","density-2d","bubble","grouped-heatmap","clustered-heatmap","parallel","facets","conditional","joint","candlestick","ohlc","kama","gantt","spiral","stream","dot-shape","parallel-sets","venn","arc","chord","stacked-bar","percent-bar","stacked-area","percent-area","dot","lollipop","waterfall","pareto","treemap","sunburst","sankey","alluvial","funnel","calendar","pie","donut","radar","marimekko","target","circle-packing","pyramid","radial-column","radial-bar","rose","map-point","map-choropleth","map-density","map-raster","map-connection","map-flow"]
+    property var kindValues: ["histogram","box","bar","line","scatter","correlation","missing","array-heatmap","array-profile","step","violin","kde","ecdf","rug","strip","swarm","qq","pp","error-bar","ci-band","missing-pattern","stem-leaf","dot-matrix","pair","hexbin","density-2d","bubble","grouped-heatmap","clustered-heatmap","parallel","facets","conditional","joint","candlestick","ohlc","kama","gantt","spiral","stream","dot-shape","parallel-sets","venn","arc","chord","stacked-bar","percent-bar","stacked-area","percent-area","dot","lollipop","waterfall","pareto","treemap","sunburst","sankey","alluvial","funnel","calendar","pie","donut","radar","marimekko","target","circle-packing","pyramid","radial-column","radial-bar","rose","map-point","map-choropleth","map-density","map-raster","map-connection","map-flow","area","range","proportional-area","pictogram","tally","word-cloud","network","tree-diagram","timeline","kagi"]
     signal helpRequested(var origin, string context)
     spacing: Theme.md
     onLiveEnabledChanged: if (!liveEnabled) liveTimer.stop()
@@ -40,11 +40,11 @@ ColumnLayout {
 
     readonly property var distributionKinds: ["violin","kde","ecdf","rug","strip","swarm","qq","pp","error-bar","ci-band","missing-pattern","stem-leaf","dot-matrix"]
     readonly property var multivariateKinds: ["pair","hexbin","density-2d","bubble","grouped-heatmap","clustered-heatmap","parallel","facets","conditional","joint","candlestick","ohlc","kama","gantt","spiral","stream","dot-shape","parallel-sets","venn","arc","chord"]
-    readonly property var compositionKinds: ["stacked-bar","percent-bar","stacked-area","percent-area","dot","lollipop","waterfall","pareto","treemap","sunburst","sankey","alluvial","funnel","calendar","pie","donut","radar","marimekko","target","circle-packing","pyramid","radial-column","radial-bar","rose"]
+    readonly property var compositionKinds: ["stacked-bar","percent-bar","stacked-area","percent-area","dot","lollipop","waterfall","pareto","treemap","sunburst","sankey","alluvial","funnel","calendar","pie","donut","radar","marimekko","target","circle-packing","pyramid","radial-column","radial-bar","rose","area","range","proportional-area","pictogram","tally","word-cloud","network","tree-diagram","timeline","kagi"]
     readonly property var geoKinds: ["map-point","map-choropleth","map-density","map-raster","map-connection","map-flow"]
     readonly property var noXKinds: ["correlation","missing","array-heatmap","missing-pattern","pair","grouped-heatmap","clustered-heatmap","parallel","radar","candlestick","ohlc","kama","parallel-sets","venn"]
     readonly property var columnKinds: ["correlation","missing","array-heatmap","missing-pattern","pair","grouped-heatmap","clustered-heatmap","parallel","radar","candlestick","ohlc","kama","gantt","parallel-sets","venn"]
-    readonly property var groupKinds: ["histogram","box","bar","line","scatter","step","violin","kde","ecdf","rug","strip","swarm","qq","pp","error-bar","ci-band","dot-matrix","pair","bubble","grouped-heatmap","clustered-heatmap","parallel","facets","conditional","joint","stream","dot-shape","stacked-bar","percent-bar","stacked-area","percent-area","radar","marimekko","radial-bar","pyramid"]
+    readonly property var groupKinds: ["histogram","box","bar","line","scatter","step","violin","kde","ecdf","rug","strip","swarm","qq","pp","error-bar","ci-band","dot-matrix","pair","bubble","grouped-heatmap","clustered-heatmap","parallel","facets","conditional","joint","stream","dot-shape","stacked-bar","percent-bar","stacked-area","percent-area","radar","marimekko","radial-bar","pyramid","timeline"]
     readonly property string family: {
         let name = panel.kindName
         if (panel.distributionKinds.indexOf(name) >= 0) return "distribution"
@@ -62,9 +62,13 @@ ColumnLayout {
         if (panel.pathActive)
             return aggregate.currentIndex !== 0
         if (panel.family === "composition")
-            return name !== "funnel" && name !== "radar" && name !== "pie" && name !== "donut" && name !== "percent-bar" && name !== "stacked-bar"
+            return name !== "funnel" && name !== "radar" && name !== "pie" && name !== "donut" && name !== "percent-bar" && name !== "stacked-bar" && panel.noYCatalogue.indexOf(name) < 0
         return name === "bar" && aggregate.currentIndex !== 0
     }
+    // Katalog türleri: Y almayanlar ve sabit agregasyonlu olanlar (sözleşme charts/contracts.py).
+    readonly property var noYCatalogue: ["tally","word-cloud","tree-diagram","timeline"]
+    readonly property var fixedAggregation: ({ "range": "mean", "tally": "count", "word-cloud": "count", "tree-diagram": "count", "timeline": "count", "kagi": "reject" })
+    readonly property var allowedAggregation: ({ "area": ["sum","mean","count"], "proportional-area": ["sum","count"], "pictogram": ["sum","count"], "network": ["sum","count"] })
     readonly property bool wantsGroup: panel.groupKinds.indexOf(panel.kindName) >= 0
     readonly property bool usesColumns: panel.columnKinds.indexOf(panel.kindName) >= 0 || panel.pathActive
     readonly property bool wantsFacet: kindName === "facets" || kindName === "conditional"
@@ -132,7 +136,7 @@ ColumnLayout {
         // Kompozisyon ve harita türlerinde Y ölçümü gizli yuvadan da gönderilir;
         // gizli slot yalnız görsel bir kolaylık, sözleşme değişmez.
         let needsYLocal = panel.needsY
-            || (panel.family === "composition" && name !== "funnel" && name !== "radar" && !panel.pathActive)
+            || (panel.family === "composition" && name !== "funnel" && name !== "radar" && !panel.pathActive && panel.noYCatalogue.indexOf(name) < 0)
             || (panel.pathActive && aggregate.currentIndex !== 0)
             || panel.family === "geo"
         let spec = {
@@ -161,6 +165,9 @@ ColumnLayout {
             Object.assign(spec, composition.values())
             spec.weight = ""; spec.weight_type = "none"; spec.size = ""; spec.xscale = "linear"; spec.yscale = "linear"
             spec.category_order = composition.order()
+            if (panel.fixedAggregation[name]) spec.aggregation = panel.fixedAggregation[name]
+            if (panel.allowedAggregation[name] && panel.allowedAggregation[name].indexOf(spec.aggregation) < 0) spec.aggregation = panel.allowedAggregation[name][0]
+            if (panel.noYCatalogue.indexOf(name) >= 0) spec.y = ""
             if (panel.pathActive) {
                 spec.x = ""; spec.parent = ""
                 spec.aggregation = aggregate.currentIndex === 0 ? "count" : "sum"
@@ -382,7 +389,7 @@ ColumnLayout {
             accessibleLabel: qsTr("Grafik türü")
             id: kind
             objectName: "chartKind"
-            model: ["Histogram — dağılım","Kutu — medyan ve yayılım","Sütun — kategori karşılaştırması","Çizgi — sıralı zaman/ölçüm","Dağılım — iki ölçüm","Korelasyon ısı haritası","Eksik oranı","Array 2D ısı haritası · iki eksen + ölçüm","Array profil çizgisi","Çizelge (basamaklı) — adım değişimi","Violin — yoğunluk","KDE — yoğunluk","ECDF — birikimli olasılık","Rug — tekil değerler","Strip — kategoride gözlemler","Swarm — limitli çakışma yerleşimi","QQ — normal referans","PP — normal referans","Hata çubuğu — SD / SE / CI","Noktasal CI bandı","Eksiklik desenleri","Dalga-yaprak — gövde ve yaprak","Nokta matrisi — kategori satırları","Pair / scatter matrix","Hexbin — CPU sayım","2D yoğunluk — hücre histogramı","Bubble — boyut kodlama","Gruplu heatmap","Kümelenmiş heatmap","Parallel coordinates — sayısal","Facet / small multiples","Koşullu ilişki / pooled","Joint plot — saçılım ve kenar dağılımları","Mum — açılış/yüksek/düşük/kapalış","OHLC — çubuk gövdesiz okuma","Kama (mum) — boş gövde + fitil","Gantt — görev başlangıç/bitiş","Sarmal çizim — sıralı seri","Akım — merkezlenmiş yığılmış alan","Nokta ve şekil — çoklu kodlama","Paralel setler — kategorik akış","Venn — küme örtüşmesi","Ark diyagramı — düğüm ve yay","Akor diyagramı — çember ve şerit","Stacked bar","100% stacked bar","Stacked area","100% stacked area","Dot — kategori karşılaştırması","Lollipop","Waterfall — başlangıç/değişim/bitiş","Pareto","Treemap — yaprak toplamı","Sunburst — hiyerarşi","Sankey — dengeli akış","Alluvial — aşamalı akış","Funnel — kişi/olay","Takvim heatmap","Pie — en fazla6 kategori","Donut — en fazla6 kategori","Radar — gelişmiş/normalize","Marimekko — değişken genişlikli sütun","Hedef (bullet) — gerçekleşme ve hedef","Daire paketleme — iç içe alan","Nüfus piramidi — aynalı yaş bandı","Radyal sütun — eşit açılı dilim","Radyal çubuk — halka halka seri","Gül (rose) — alan oranlı dilim","Nokta haritası · offline","Choropleth · sayım/oran","Yoğunluk haritası · grid","GeoTIFF raster kesit","Bağlantı haritası · offline","Akış haritası · offline"]
+            model: ["Histogram — dağılım","Kutu — medyan ve yayılım","Sütun — kategori karşılaştırması","Çizgi — sıralı zaman/ölçüm","Dağılım — iki ölçüm","Korelasyon ısı haritası","Eksik oranı","Array 2D ısı haritası · iki eksen + ölçüm","Array profil çizgisi","Çizelge (basamaklı) — adım değişimi","Violin — yoğunluk","KDE — yoğunluk","ECDF — birikimli olasılık","Rug — tekil değerler","Strip — kategoride gözlemler","Swarm — limitli çakışma yerleşimi","QQ — normal referans","PP — normal referans","Hata çubuğu — SD / SE / CI","Noktasal CI bandı","Eksiklik desenleri","Dalga-yaprak — gövde ve yaprak","Nokta matrisi — kategori satırları","Pair / scatter matrix","Hexbin — CPU sayım","2D yoğunluk — hücre histogramı","Bubble — boyut kodlama","Gruplu heatmap","Kümelenmiş heatmap","Parallel coordinates — sayısal","Facet / small multiples","Koşullu ilişki / pooled","Joint plot — saçılım ve kenar dağılımları","Mum — açılış/yüksek/düşük/kapalış","OHLC — çubuk gövdesiz okuma","Kama (mum) — boş gövde + fitil","Gantt — görev başlangıç/bitiş","Sarmal çizim — sıralı seri","Akım — merkezlenmiş yığılmış alan","Nokta ve şekil — çoklu kodlama","Paralel setler — kategorik akış","Venn — küme örtüşmesi","Ark diyagramı — düğüm ve yay","Akor diyagramı — çember ve şerit","Stacked bar","100% stacked bar","Stacked area","100% stacked area","Dot — kategori karşılaştırması","Lollipop","Waterfall — başlangıç/değişim/bitiş","Pareto","Treemap — yaprak toplamı","Sunburst — hiyerarşi","Sankey — dengeli akış","Alluvial — aşamalı akış","Funnel — kişi/olay","Takvim heatmap","Pie — en fazla6 kategori","Donut — en fazla6 kategori","Radar — gelişmiş/normalize","Marimekko — değişken genişlikli sütun","Hedef (bullet) — gerçekleşme ve hedef","Daire paketleme — iç içe alan","Nüfus piramidi — aynalı yaş bandı","Radyal sütun — eşit açılı dilim","Radyal çubuk — halka halka seri","Gül (rose) — alan oranlı dilim","Nokta haritası · offline","Choropleth · sayım/oran","Yoğunluk haritası · grid","GeoTIFF raster kesit","Bağlantı haritası · offline","Akış haritası · offline","Alan grafiği — çizgi altı dolu","Aralık — en küçük ve en büyük","Orantılı alan — daire alanı = değer","Piktogram — simge sayısı","Tally — çetele","Kelime bulutu — metin sıklığı","Ağ diyagramı — düğüm ve bağlantı","Ağaç diyagramı — üst/alt ilişkisi","Zaman çizelgesi — olay sırası","Kagi — dönüş çizgisi"]
             Layout.fillWidth: true
             onCurrentIndexChanged: panel.helpContext = "chart." + panel.kindValues[currentIndex].replace("_", "-")
             onActivated: { panel.armLive(); charts.invalidate(); panel.scheduleCreate() }

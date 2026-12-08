@@ -36,6 +36,16 @@ PHASE_H_KINDS = frozenset(
         "chord",
         "map-connection",
         "map-flow",
+        "area",
+        "range",
+        "proportional-area",
+        "pictogram",
+        "tally",
+        "word-cloud",
+        "network",
+        "tree-diagram",
+        "timeline",
+        "kagi",
     }
 )
 
@@ -760,6 +770,191 @@ def _map_flow(result, points, used, details):
     }
 
 
+def _peak_label(points, key="y"):
+    usable = [p for p in points if isinstance(p.get(key), (int, float))]
+    if not usable:
+        return None, None
+    best = max(usable, key=lambda p: p[key])
+    return best.get("label"), best[key]
+
+
+def _area_chart(result, points, used, details):
+    ys = _values(points)
+    return {
+        "see": f"Ne görüyorum? {len(points)} X değeri, en büyük {_fmt(max(ys))}, en küçük {_fmt(min(ys))}.",
+        "read": (
+            "Nasıl yorumlamalıyım? Çizginin yüksekliği değeri gösterir; "
+            f"altı sıfır tabanına kadar doldurulur. Kayıt {used}."
+        ),
+        "caution": (
+            "Neye dikkat etmeliyim? Dolu alan toplamı değil yalnız çizgiyi vurgular; "
+            f"taban sıfırdır. İlk değer {_fmt(ys[0])}, son değer {_fmt(ys[-1])}."
+        ),
+        "next": f"Sonraki adım: {_fmt(max(ys))} zirvesinin tarihine bakıp nedenini notlayın.",
+    }
+
+
+def _range_chart(result, points, used, details):
+    spans = _values(points, "span")
+    widest = max(points, key=lambda p: p.get("span") or 0)
+    return {
+        "see": (
+            f"Ne görüyorum? {len(points)} kategori; en geniş aralık {_label(widest.get('label'))} "
+            f"({_fmt(widest.get('span'))})."
+        ),
+        "read": (
+            "Nasıl yorumlamalıyım? Çubuk en küçük ile en büyük gözlemi, elmas ortalamayı gösterir. "
+            f"En dar aralık {_fmt(min(spans))}."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? Aralık yalnız iki uç değere bağlıdır; kayıt {used}. "
+            "Güven aralığı değildir."
+        ),
+        "next": f"Sonraki adım: {_label(widest.get('label'))} kategorisindeki {_fmt(widest.get('low'))} ve {_fmt(widest.get('high'))} uç değerlerini kontrol edin.",
+    }
+
+
+def _proportional_chart(result, points, used, details):
+    name, peak = _peak_label(points)
+    total = details.get("denominator")
+    return {
+        "see": f"Ne görüyorum? {len(points)} daire; en büyüğü {_label(name)} ({_fmt(peak)}).",
+        "read": (
+            "Nasıl yorumlamalıyım? Daire alanı değerle orantılıdır; "
+            f"toplam {_fmt(total)}, kayıt {used}."
+        ),
+        "caution": (
+            "Neye dikkat etmeliyim? İnsan gözü alanı uzunluktan zayıf kıyaslar; "
+            f"küçük farklar için çubuk daha güvenlidir. {len(points)} kategori var."
+        ),
+        "next": f"Sonraki adım: {_label(name)} değerini ({_fmt(peak)}) diğerleriyle çubukta da karşılaştırın.",
+    }
+
+
+def _pictogram_chart(result, points, used, details):
+    unit = (details.get("pictogram") or {}).get("unit")
+    name, peak = _peak_label(points)
+    return {
+        "see": f"Ne görüyorum? {len(points)} satır; en uzunu {_label(name)} ({_fmt(peak)}).",
+        "read": (
+            f"Nasıl yorumlamalıyım? Her simge {_fmt(unit)} birimdir; "
+            f"kesirli simge genişlikle orantılıdır. Kayıt {used}."
+        ),
+        "caution": (
+            "Neye dikkat etmeliyim? Simge sayısı yuvarlanmış görünür; "
+            f"kesin değerler {len(points)} satırın sağında yazılıdır."
+        ),
+        "next": f"Sonraki adım: birimi {_fmt(unit)} olarak raporunuza yazın.",
+    }
+
+
+def _tally_chart(result, points, used, details):
+    name, peak = _peak_label(points)
+    return {
+        "see": f"Ne görüyorum? {len(points)} kategori, toplam {used} kayıt; en çok {_label(name)} ({_fmt(peak)}).",
+        "read": "Nasıl yorumlamalıyım? Her çizgi bir kayıttır; dört çizgiyi beşincisi çaprazlayarak 5'li gruplar oluşturur.",
+        "caution": (
+            f"Neye dikkat etmeliyim? Çetele yalnız küçük sayımlar içindir; en çok {_fmt(peak)} çizgi okunabilir. "
+            "Büyük sayımlarda çubuk kullanın."
+        ),
+        "next": f"Sonraki adım: {_label(name)} sayısını ({_fmt(peak)}) beklediğiniz değerle karşılaştırın.",
+    }
+
+
+def _word_cloud_chart(result, points, used, details):
+    cloud = details.get("word_cloud") or {}
+    name, peak = _peak_label(points)
+    return {
+        "see": (
+            f"Ne görüyorum? {len(points)} kelime; en sık '{_label(name)}' ({_fmt(peak)} kez), "
+            f"toplam {cloud.get('tokens')} kelime."
+        ),
+        "read": (
+            "Nasıl yorumlamalıyım? Yazı boyutu sıklığın karekökü ile büyür; "
+            f"konum ve renk anlam taşımaz. Kayıt {used}."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? {cloud.get('distinct')} farklı kelimeden yalnız {len(points)} tanesi gösterilir; "
+            "çekim ekleri ayrı kelime sayılır."
+        ),
+        "next": f"Sonraki adım: '{_label(name)}' kelimesinin geçtiği {_fmt(peak)} yeri seçip okuyun.",
+    }
+
+
+def _network_chart(result, points, used, details):
+    net = details.get("network") or {}
+    name, peak = _peak_label(points)
+    return {
+        "see": (
+            f"Ne görüyorum? {len(net.get('nodes') or [])} düğüm, {net.get('edges')} bağlantı, "
+            f"{net.get('components')} bağlı parça."
+        ),
+        "read": (
+            "Nasıl yorumlamalıyım? Çizgi kalınlığı ağırlığı, düğüm boyutu ağırlıklı dereceyi gösterir. "
+            f"En ağır bağlantı {_label(name)} ({_fmt(peak)})."
+        ),
+        "caution": (
+            "Neye dikkat etmeliyim? Düğüm konumları yerleşim algoritmasından gelir; yakınlık ilişki gücü değildir. "
+            f"Kayıt {used}."
+        ),
+        "next": f"Sonraki adım: en ağır {_fmt(peak)} bağlantının iki ucunu inceleyin.",
+    }
+
+
+def _tree_chart(result, points, used, details):
+    tree = details.get("tree") or {}
+    return {
+        "see": (
+            f"Ne görüyorum? {tree.get('nodes')} düğüm, {tree.get('leaves')} yaprak, "
+            f"{tree.get('depth')} düzey derinlik; kök {_label(tree.get('root'))}."
+        ),
+        "read": (
+            f"Nasıl yorumlamalıyım? {max((tree.get('nodes') or 1) - 1, 0)} çizginin her biri bir "
+            "üst-alt ilişkisidir; yatay sıra yalnız çizim düzenidir."
+        ),
+        "caution": (
+            "Neye dikkat etmeliyim? Ağaç miktar göstermez; boyut için treemap veya sunburst kullanın. "
+            f"Kayıt {used}."
+        ),
+        "next": f"Sonraki adım: en derin {tree.get('depth')}. düzeydeki düğümleri kontrol edin.",
+    }
+
+
+def _timeline_chart(result, points, used, details):
+    line = details.get("timeline") or {}
+    return {
+        "see": f"Ne görüyorum? {line.get('events')} olay, {len(line.get('lanes') or [])} şerit.",
+        "read": (
+            "Nasıl yorumlamalıyım? Yatay konum zamanı gösterir, aralıklar ölçekle orantılıdır. "
+            f"Toplam aralık {_fmt(line.get('span'))} birim."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? Çok sıkışık olaylarda etiketler üst üste biner; kayıt {used}. "
+            "Süreli işler için gantt kullanın."
+        ),
+        "next": f"Sonraki adım: {line.get('events')} olay arasındaki en uzun boşluğu notlayın.",
+    }
+
+
+def _kagi_chart(result, points, used, details):
+    kagi = details.get("kagi") or {}
+    thick = sum(1 for p in points if p.get("thick"))
+    return {
+        "see": (
+            f"Ne görüyorum? {kagi.get('segments')} çizgi parçası; {thick} tanesi kalın, "
+            f"{len(points) - thick} tanesi ince."
+        ),
+        "read": (
+            f"Nasıl yorumlamalıyım? Yön yalnız değer {_fmt(kagi.get('reversal'))} kadar geri dönünce değişir; "
+            "kalın çizgi güçlü, ince çizgi zayıf dönemdir."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? X zaman değil dönüş sırasıdır; eşik veri aralığının %4'üdür. Kayıt {used}."
+        ),
+        "next": f"Sonraki adım: kalın/ince geçişlerinin {kagi.get('segments')} dönüş içindeki yerini notlayın.",
+    }
+
+
 _PHASE_H_HANDLERS = {
     "step": _step,
     "stem-leaf": _stem_leaf,
@@ -785,4 +980,14 @@ _PHASE_H_HANDLERS = {
     "chord": _chord,
     "map-connection": _map_connection,
     "map-flow": _map_flow,
+    "area": _area_chart,
+    "range": _range_chart,
+    "proportional-area": _proportional_chart,
+    "pictogram": _pictogram_chart,
+    "tally": _tally_chart,
+    "word-cloud": _word_cloud_chart,
+    "network": _network_chart,
+    "tree-diagram": _tree_chart,
+    "timeline": _timeline_chart,
+    "kagi": _kagi_chart,
 }

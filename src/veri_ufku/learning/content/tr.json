@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "content_version": 97,
+  "content_version": 98,
   "locale": "tr",
   "articles": [
     {
@@ -20743,6 +20743,575 @@
       "try_action": null
     },
     {
+      "id": "chart-area",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Alan grafiği: çizginin altı dolu",
+      "category": "Grafikler",
+      "summary": "Çizgi grafiğinin altı sıfır tabanına kadar doldurulur; tek bir ölçümün zamanla büyüklüğünü ve genel şeklini öne çıkarır.",
+      "purpose": "Çizgi grafiğinin altı sıfır tabanına kadar doldurulur; tek bir ölçümün zamanla büyüklüğünü ve genel şeklini öne çıkarır.",
+      "when": "Tek bir ölçümün zaman veya sıralı sayı boyunca nasıl büyüyüp küçüldüğünü vurgulamak istediğinizde.",
+      "when_not": "Birden çok seriyi üst üste bindirmek (yığılı alan veya akım) ya da kategorik X için çubuk kullanın; taban sıfırdan kesilmişse alan yanıltır.",
+      "example": {
+        "before": "Aylık satış: Ocak 2, Şubat 3, Mart 6, Nisan 5.",
+        "after": "Çizgi 2 → 3 → 6 → 5 gider, altı sıfıra kadar dolar; zirve Mart (6)."
+      },
+      "interpretation": "Yükseklik değeri gösterir. Aynı X değerinde birden fazla satır varsa seçtiğiniz toplam, ortalama veya sayımla tek noktaya indirilir; noktalar arası çizgi doğrusal ara değerdir.",
+      "common_mistake": "Dolu alanı birikmiş toplam sanmak, ya da tabanı sıfırdan kesip farkları olduğundan büyük göstermek.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Alan grafiği çizgi grafiğiyle aynı veriyi gösterir; dolgu yalnız büyüklük hissini güçlendirir. Bilgi çizginin yüksekliğindedir."
+        },
+        {
+          "kind": "paragraph",
+          "text": "X ekseni sıralı olmalıdır: sayı ya da tarih. Metin kategorileri sürekli bir eksenmiş gibi birleştirmek anlamsızdır, bunun için çubuk grafiği kullanın."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Uygulamada taban her zaman sıfırdır ve negatif değerler tabanın altına iner; eksik X değerleri uydurulmaz."
+        },
+        {
+          "kind": "note",
+          "text": "Alan, çizgiden fazla bilgi taşımaz; dolgu büyüklük hissi verir, sayıyı çizginin yüksekliğinden okuyun."
+        }
+      ],
+      "related": [
+        "chart-line",
+        "chart-stacked-area",
+        "chart-stream"
+      ],
+      "contexts": [
+        "chart.area"
+      ],
+      "sources": [
+        {
+          "title": "Data Viz Catalogue (Türkçe grafik arama)",
+          "reference": "https://datavizcatalogue.com/TR/arama.html",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.fill_between.html",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Alan, çizgiden fazla bilgi taşımaz; dolgu büyüklük hissi verir, sayıyı çizginin yüksekliğinden okuyun.",
+      "try_action": null
+    },
+    {
+      "id": "chart-range",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Aralık grafiği: en küçük ve en büyük",
+      "category": "Grafikler",
+      "summary": "Her kategoride gözlenen en küçük ve en büyük değer bir çubukla, ortalama bir işaretle gösterilir.",
+      "purpose": "Her kategoride gözlenen en küçük ve en büyük değer bir çubukla, ortalama bir işaretle gösterilir.",
+      "when": "Gruplar arasında değerlerin ne kadar yayıldığını ve uçların nerede durduğunu tek bakışta karşılaştırmak istediğinizde.",
+      "when_not": "Dağılımın şeklini görmek ya da belirsizliği göstermek istiyorsanız kutu grafiği, violin veya hata çubuğu kullanın; aralık güven aralığı değildir.",
+      "example": {
+        "before": "A grubu: 1 ve 5. B grubu: 2, 3 ve 9.",
+        "after": "A için çubuk 1–5, işaret ortalama 3; B için çubuk 2–9, işaret yaklaşık 4,7."
+      },
+      "interpretation": "Çubuğun iki ucu gözlenen en küçük ve en büyük değerdir; elmas ortalamadır. Çubuk uzunluğu yayılımı gösterir ama ortadaki değerlerin nasıl dağıldığını söylemez.",
+      "common_mistake": "Aralığı güven aralığı ya da tipik değer sanmak; tek bir aykırı değerin çubuğu uzattığını fark etmemek.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Aralık yalnızca iki sayıya dayanır: en küçük ve en büyük gözlem. Gözlem sayısı arttıkça aralık genellikle genişler, çünkü yeni bir uç değer görme şansı artar."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Gruplar çok farklı sayıda gözleme sahipse aralıkları kıyaslamak adil değildir; kategori başına n değerine veri tablosundan bakın."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Aykırı değerlere dayanıklı bir özet gerekiyorsa kutu grafiği çeyrekler arası genişlik kullanır ve uçları ayrı işaretler."
+        },
+        {
+          "kind": "note",
+          "text": "Aralık tek bir uç değere bağlıdır; güven aralığı veya ‘normal’ değer aralığı olarak okunmamalı."
+        }
+      ],
+      "related": [
+        "chart-box",
+        "chart-error-bar",
+        "chart-violin"
+      ],
+      "contexts": [
+        "chart.range"
+      ],
+      "sources": [
+        {
+          "title": "Data Viz Catalogue (Türkçe grafik arama)",
+          "reference": "https://datavizcatalogue.com/TR/arama.html",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.vlines.html",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Aralık tek bir uç değere bağlıdır; güven aralığı veya ‘normal’ değer aralığı olarak okunmamalı.",
+      "try_action": null
+    },
+    {
+      "id": "chart-proportional-area",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Orantılı alan: daire alanı değeri gösterir",
+      "category": "Grafikler",
+      "summary": "Her kategori bir daire olur ve dairenin alanı değerle orantılıdır; yarıçap değerin karekökü ile büyür.",
+      "purpose": "Her kategori bir daire olur ve dairenin alanı değerle orantılıdır; yarıçap değerin karekökü ile büyür.",
+      "when": "Birkaç kategorinin büyüklüğünü kabaca, görsel bir sezgiyle karşılaştırmak ve değerler arasında büyük farklar olduğunda hepsini aynı sayfaya sığdırmak istediğinizde.",
+      "when_not": "Küçük farkları doğru okumak gerekiyorsa çubuk veya dot grafiği kullanın; insan gözü alanları uzunluklardan daha zayıf kıyaslar.",
+      "example": {
+        "before": "Üç kategori: A 7, B 1, C 2.",
+        "after": "A en büyük dairedir (yarıçap 1); B'nin yarıçapı karekök(1/7) ≈ 0,38, alanı A'nın yedide biridir."
+      },
+      "interpretation": "Alan değerle orantılı olduğundan iki kat büyük değer iki kat büyük alan demektir, iki kat büyük çap değil. Daire altında kategori adı ve gerçek değer yazılıdır.",
+      "common_mistake": "Çapı ya da yarıçapı değerle orantılı sanmak; bu yüzden büyük daire olduğundan çok daha büyük değer gibi okunur.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Yarıçapı değerle doğru orantılı çizerseniz alan karesiyle büyür ve fark abartılır. Bu grafikte yarıçap karekök ile ölçeklenir, böylece alan değerle doğru orantılıdır."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Daireler okunabilirlik için sabit bir ızgarada sıralanır; konumun anlamı yoktur. En fazla 30 kategori çizilir."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Negatif değer çizilemez, bu tür veride dot veya lollipop grafiğini seçin."
+        },
+        {
+          "kind": "note",
+          "text": "Alan algısı hatalıdır: gözle okunan oran gerçek orandan sapabilir, kesin değerler dairelerin altında yazılıdır."
+        }
+      ],
+      "related": [
+        "chart-area-perception",
+        "chart-rose",
+        "chart-dot"
+      ],
+      "contexts": [
+        "chart.proportional-area"
+      ],
+      "sources": [
+        {
+          "title": "Data Viz Catalogue (Türkçe grafik arama)",
+          "reference": "https://datavizcatalogue.com/TR/arama.html",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.patches.Circle.html",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Alan algısı hatalıdır: gözle okunan oran gerçek orandan sapabilir, kesin değerler dairelerin altında yazılıdır.",
+      "try_action": null
+    },
+    {
+      "id": "chart-pictogram",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Piktogram: değeri simge sayısıyla anlatma",
+      "category": "Grafikler",
+      "summary": "Her satırda değer kadar simge dizilir; bir simge sabit bir birimi temsil eder, kesirli kısım yarım simgeyle gösterilir.",
+      "purpose": "Her satırda değer kadar simge dizilir; bir simge sabit bir birimi temsil eder, kesirli kısım yarım simgeyle gösterilir.",
+      "when": "Sayıları teknik olmayan okuyucuya anlatırken, değerler küçük ve kategori sayısı azken.",
+      "when_not": "Kesin değer gerekiyorsa ya da çok büyük sayılar varsa çubuk grafiği kullanın; simge sayısı yuvarlanmış görünür.",
+      "example": {
+        "before": "A 70, B 12, C 27.",
+        "after": "Birim 5 seçilir: A için 14 tam simge, B için 2 tam ve yarıdan az bir simge, C için 5 tam ve bir kesirli simge."
+      },
+      "interpretation": "Bir simge sabit bir birimdir; birim başlıkta ‘1 simge = …’ olarak yazılır. Kesirli simge genişliğiyle orantılıdır.",
+      "common_mistake": "Simgeleri sayarken birimi unutmak, ya da kesirli simgeyi tam simge gibi okumak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Birim 1, 2 veya 5 çarpı 10'un kuvveti olarak seçilir ve en uzun satır en fazla 20 simgeyi geçmez. Bu seçim her seferinde aynı veriden aynı sonucu verir."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Aynı birim tüm satırlarda geçerlidir; simgelerin büyüklüğü satırdan satıra değişmez. Değişirse karşılaştırma bozulur."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Her satırın sağında gerçek değer yazılıdır, böylece yuvarlanan kesir bilgi kaybına yol açmaz."
+        },
+        {
+          "kind": "note",
+          "text": "Simge sayısı değeri yaklaşık gösterir; birim her zaman başlıkta yazılı olmalı, kesin değer sağdaki sayıdır."
+        }
+      ],
+      "related": [
+        "chart-bar",
+        "chart-dot-matrix",
+        "chart-tally"
+      ],
+      "contexts": [
+        "chart.pictogram"
+      ],
+      "sources": [
+        {
+          "title": "Data Viz Catalogue (Türkçe grafik arama)",
+          "reference": "https://datavizcatalogue.com/TR/arama.html",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.patches.Circle.html",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Simge sayısı değeri yaklaşık gösterir; birim her zaman başlıkta yazılı olmalı, kesin değer sağdaki sayıdır.",
+      "try_action": null
+    },
+    {
+      "id": "chart-tally",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Tally: çetele ile sayma",
+      "category": "Grafikler",
+      "summary": "Her kayıt bir çizgidir; dört çizgiyi beşinci çizgi çaprazlayarak beşli gruplar kurulur.",
+      "purpose": "Her kayıt bir çizgidir; dört çizgiyi beşinci çizgi çaprazlayarak beşli gruplar kurulur.",
+      "when": "Az sayıda kaydın kategori başına sayımını, elle sayma duygusuyla ve hızlıca okunur biçimde göstermek istediğinizde.",
+      "when_not": "Sayılar büyükse (kategori başına 200'den fazla) çubuk veya histogram kullanın; çizgi yığını okunmaz olur.",
+      "example": {
+        "before": "A kategorisinde 7 kayıt, B kategorisinde 3 kayıt.",
+        "after": "A için bir beşli grup (dört çizgi ve çapraz) ve iki ek çizgi, B için üç çizgi."
+      },
+      "interpretation": "Beşli grupları sayıp kalan çizgileri ekleyin: A = 5 + 2 = 7. Çizginin yüksekliğinin bir anlamı yoktur, yalnız sayısı önemlidir.",
+      "common_mistake": "Çapraz çizgiyi tek bir kayıt saymak; beşli grubu dört sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Çetele, insanlığın en eski sayma yöntemlerinden biridir ve verinin küçük, elle doğrulanabilir olduğu durumlarda anlaşılırdır."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Uygulama kategori başına yalnız kayıt sayısını gösterir; ölçüm toplamı için orantılı alan, piktogram veya çubuk seçin."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Kategorilerin sırası veride ilk görüldüğü sıradır; sıra seçeneğiyle elle değiştirilebilir."
+        },
+        {
+          "kind": "note",
+          "text": "Çetele sayımı gösterir, ölçümü değil; beşli grup çapraz çizgi ile kapanır ve bir kayıt eder."
+        }
+      ],
+      "related": [
+        "chart-bar",
+        "chart-pictogram",
+        "chart-dot-matrix"
+      ],
+      "contexts": [
+        "chart.tally"
+      ],
+      "sources": [
+        {
+          "title": "Data Viz Catalogue (Türkçe grafik arama)",
+          "reference": "https://datavizcatalogue.com/TR/arama.html",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.plot.html",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Çetele sayımı gösterir, ölçümü değil; beşli grup çapraz çizgi ile kapanır ve bir kayıt eder.",
+      "try_action": null
+    },
+    {
+      "id": "chart-word-cloud",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Kelime bulutu: metindeki sık kelimeler",
+      "category": "Grafikler",
+      "summary": "Metin sütunundaki kelimeler sayılır ve en sık geçenler, sıklığın karekökü ile büyüyen yazı boyutunda gösterilir.",
+      "purpose": "Metin sütunundaki kelimeler sayılır ve en sık geçenler, sıklığın karekökü ile büyüyen yazı boyutunda gösterilir.",
+      "when": "Serbest metin yanıtlarında (anket yorumları, başlıklar) hangi kelimelerin öne çıktığına hızlıca göz atmak istediğinizde.",
+      "when_not": "Karşılaştırma ya da kesin sıklık gerekiyorsa kelime sıklıkları tablosu ve çubuk grafiği kullanın; bulutta yalnız boyut bilgi taşır.",
+      "example": {
+        "before": "Dört kısa yorum: ‘veri bilimi güzel veri’, ‘grafik veri analiz’, ‘analiz grafik grafik’, ‘İstanbul veri’.",
+        "after": "‘veri’ 4 kez, ‘grafik’ 3, ‘analiz’ 2 geçtiği için en büyük yazı ‘veri’dir."
+      },
+      "interpretation": "Yazı boyutu büyüdükçe kelime daha sık geçmiştir. Konum ve renk anlam taşımaz; yerleşim yalnız sığdırma içindir.",
+      "common_mistake": "Kelimenin yeri ya da rengini anlamlı sanmak; kökleri aynı olan ekli biçimleri (‘ürün’, ‘ürünler’) tek kelime sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Kelimeler küçük harfe çevrilir; Türkçe İ ve I harfleri doğru eşlenir (İ → i, I → ı). Üç harften kısa kelimeler, rakamlar ve yerleşik kısa bir durak sözcük listesi çıkarılır."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Uygulama kök bulma yapmaz: ‘kitap’ ile ‘kitaplar’ ayrı kelimedir. Bu, sıklıkları bölebilir."
+        },
+        {
+          "kind": "paragraph",
+          "text": "En çok ‘üst sınır’ ayarı kadar kelime çizilir; sığmayanlar uyarıyla bildirilir."
+        },
+        {
+          "kind": "note",
+          "text": "Yalnız yazı boyutu bilgi taşır; çekim ekleri ayrı sayıldığı için sıklıklar bölünmüş olabilir."
+        }
+      ],
+      "related": [
+        "chart-bar",
+        "chart-treemap"
+      ],
+      "contexts": [
+        "chart.word-cloud"
+      ],
+      "sources": [
+        {
+          "title": "Data Viz Catalogue (Türkçe grafik arama)",
+          "reference": "https://datavizcatalogue.com/TR/arama.html",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.text.html",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Yalnız yazı boyutu bilgi taşır; çekim ekleri ayrı sayıldığı için sıklıklar bölünmüş olabilir.",
+      "try_action": null
+    },
+    {
+      "id": "chart-network",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Ağ diyagramı: düğümler ve bağlantılar",
+      "category": "Grafikler",
+      "summary": "Kaynak ve hedef çiftleri düğüm ve çizgi olarak çizilir; çizgi kalınlığı bağlantı ağırlığını, düğüm boyutu ağırlıklı dereceyi gösterir.",
+      "purpose": "Kaynak ve hedef çiftleri düğüm ve çizgi olarak çizilir; çizgi kalınlığı bağlantı ağırlığını, düğüm boyutu ağırlıklı dereceyi gösterir.",
+      "when": "Kimin kiminle bağlı olduğunu (mesajlaşma, işbirliği, ortak satın alma) ve hangi düğümlerin merkezde durduğunu görmek istediğinizde.",
+      "when_not": "Yönlü ve dengeli akışlarda sankey, çemberde kıyaslamada akor diyagramı, hiyerarşide ağaç diyagramı daha uygundur; çok büyük ağlar (60 düğümden fazla) okunmaz.",
+      "example": {
+        "before": "Beş kayıt: x–y 1, y–z 2, x–z 3, z–w 1, y–x 2.",
+        "after": "x–y ve y–x tek bağlantıda toplanır (3); 4 düğüm, 4 bağlantı, tek bağlı parça."
+      },
+      "interpretation": "Kalın çizgi ağır bağlantıdır; büyük düğümün toplam bağlantı ağırlığı yüksektir. Konumlar yerleşim algoritmasından gelir ve anlam taşımaz.",
+      "common_mistake": "Birbirine yakın çizilen düğümlerin ilişkisinin güçlü olduğunu sanmak; yönsüz çizimde A→B ile B→A farkını aramak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Bağlantılar yönsüz çizilir: A–B ve B–A aynı bağlantıdır ve ağırlıkları toplanır. Kendine dönen bağlantı (A–A) desteklenmez."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Yerleşim sabit yineleme sayısıyla çalışan itme–çekme algoritmasıdır; başlangıç konumları belirlidir, aynı veri her seferinde aynı çizimi verir."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Ağırlık sütunu seçilmezse her kayıt bir bağlantı sayılır; bağlı parça sayısı ağın kaç ayrı grup içerdiğini söyler."
+        },
+        {
+          "kind": "note",
+          "text": "Düğüm konumları algoritmanın ürünüdür; yakınlık ilişki gücü sayılmaz, anlamlı olan çizgi kalınlığı ve düğüm boyutudur."
+        }
+      ],
+      "related": [
+        "chart-sankey",
+        "chart-chord",
+        "chart-arc"
+      ],
+      "contexts": [
+        "chart.network"
+      ],
+      "sources": [
+        {
+          "title": "Data Viz Catalogue (Türkçe grafik arama)",
+          "reference": "https://datavizcatalogue.com/TR/arama.html",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.annotate.html",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Düğüm konumları algoritmanın ürünüdür; yakınlık ilişki gücü sayılmaz, anlamlı olan çizgi kalınlığı ve düğüm boyutudur.",
+      "try_action": null
+    },
+    {
+      "id": "chart-tree-diagram",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Ağaç diyagramı: üst ve alt ilişkisi",
+      "category": "Grafikler",
+      "summary": "Her düğüm bir üst düğüme çizgiyle bağlanır; kökten yapraklara kadar hiyerarşi düzeyler halinde görülür.",
+      "purpose": "Her düğüm bir üst düğüme çizgiyle bağlanır; kökten yapraklara kadar hiyerarşi düzeyler halinde görülür.",
+      "when": "Organizasyon şeması, kategori ağacı, klasör yapısı gibi üst-alt ilişkilerini ve derinliği görmek istediğinizde.",
+      "when_not": "Düğümlerin büyüklüğünü kıyaslamak istiyorsanız treemap, sunburst veya daire paketleme kullanın; ağaç diyagramı miktar göstermez.",
+      "example": {
+        "before": "Beş düğüm: kök; a ve b kökün altında; a1 ve a2 a'nın altında.",
+        "after": "Kök üstte, a ve b ikinci düzeyde, a1 ve a2 üçüncü düzeyde: 5 düğüm, 3 yaprak, derinlik 2."
+      },
+      "interpretation": "Her çizgi bir üst-alt ilişkisidir. Yapraklar eşit aralıklı dizilir, üst düğüm çocuklarının ortasında durur; yatay sıranın anlamı yoktur.",
+      "common_mistake": "Yatay konumu sıralama ya da büyüklük sanmak; tek kök olmayan veriyi çizmeye çalışmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Veride her düğümün benzersiz bir kimliği ve boş olmayan bir üst düğümü olmalıdır; yalnız kökün üst düğümü boştur. Aynı kimlikten iki satır, kendi üstü olan düğüm ya da döngü hata verir."
+        },
+        {
+          "kind": "paragraph",
+          "text": "En fazla 200 düğüm ve 8 düzey çizilir; daha büyük ağaçlarda önce filtreleyin."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Miktar da göstermek istiyorsanız aynı kimlik ve üst düğüm sütunlarını treemap veya sunburst grafiğinde yaprak değerleriyle kullanabilirsiniz."
+        },
+        {
+          "kind": "note",
+          "text": "Ağaç yapıyı gösterir, miktarı değil; tek kök ve benzersiz kimlik şarttır."
+        }
+      ],
+      "related": [
+        "chart-treemap",
+        "chart-sunburst",
+        "chart-circle-packing"
+      ],
+      "contexts": [
+        "chart.tree-diagram"
+      ],
+      "sources": [
+        {
+          "title": "Data Viz Catalogue (Türkçe grafik arama)",
+          "reference": "https://datavizcatalogue.com/TR/arama.html",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.plot.html",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Ağaç yapıyı gösterir, miktarı değil; tek kök ve benzersiz kimlik şarttır.",
+      "try_action": null
+    },
+    {
+      "id": "chart-timeline",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Zaman çizelgesi: olayların sırası",
+      "category": "Grafikler",
+      "summary": "Olaylar zaman ekseninde noktalarla gösterilir; gruplar ayrı şeritlere yerleşir ve aralıklar zamanla orantılıdır.",
+      "purpose": "Olaylar zaman ekseninde noktalarla gösterilir; gruplar ayrı şeritlere yerleşir ve aralıklar zamanla orantılıdır.",
+      "when": "Proje kilometre taşları, tarihsel olaylar veya kayıtların ne zaman olduğunu ve aralarındaki boşlukları görmek istediğinizde.",
+      "when_not": "Süresi olan işler (başlangıç ve bitiş) için gantt, değer değişimi için çizgi grafiği kullanın; çok sıkışık olaylarda etiketler üst üste biner.",
+      "example": {
+        "before": "Üç olay: 5 Ocak ‘Başlangıç’ (Ürün), 10 Şubat ‘Kampanya’ (Pazar), 1 Mart ‘Yayın’ (Ürün).",
+        "after": "Olaylar zamana göre sıralanır: Başlangıç, Kampanya, Yayın; iki şerit, aralıklar tarih farklarıyla orantılıdır."
+      },
+      "interpretation": "Yatay konum zamanı gösterir; olaylar arasındaki mesafe geçen süreyle orantılıdır. Dikey konum yalnız şeridi seçer.",
+      "common_mistake": "Olayları eşit aralıklı sanmak; tarih verisini metin olarak vermek (sessizce çevrilmez).",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Olay zamanı tarih, tarih-saat ya da sıralı sayı (örneğin yıl) olabilir; eksik zaman kabul edilmez. Etiket sütunu seçilmezse etiket olarak zamanın kendisi yazılır."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Grup sütunu seçerseniz her farklı değer ayrı bir şerit olur (en fazla 8). Şeritler yalnız ayırma içindir, sıralama anlamı taşımaz."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Takvim ısı haritası günlere göre yoğunluğu gösterir; zaman çizelgesi ise tek tek olayı ve aralarındaki süreyi gösterir."
+        },
+        {
+          "kind": "note",
+          "text": "Zaman çizelgesinde aralıklar ölçeklidir; sıkışık olaylarda etiketlerin üst üste binebileceğini unutmayın."
+        }
+      ],
+      "related": [
+        "chart-gantt",
+        "chart-calendar",
+        "chart-line"
+      ],
+      "contexts": [
+        "chart.timeline"
+      ],
+      "sources": [
+        {
+          "title": "Data Viz Catalogue (Türkçe grafik arama)",
+          "reference": "https://datavizcatalogue.com/TR/arama.html",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.annotate.html",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Zaman çizelgesinde aralıklar ölçeklidir; sıkışık olaylarda etiketlerin üst üste binebileceğini unutmayın.",
+      "try_action": null
+    },
+    {
+      "id": "chart-kagi",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Kagi grafiği: yalnız yön değişimi",
+      "category": "Grafikler",
+      "summary": "Zamanı yok sayar; değer belirli bir eşik kadar ters yöne dönünce çizgi yatayda kayar ve yön değiştirir.",
+      "purpose": "Zamanı yok sayar; değer belirli bir eşik kadar ters yöne dönünce çizgi yatayda kayar ve yön değiştirir.",
+      "when": "Küçük dalgalanmaları eleyip değerin gerçekten yön değiştirdiği dönemleri görmek istediğinizde, özellikle fiyat benzeri serilerde.",
+      "when_not": "Zamana bağlı yorum ya da aralıkların süresi önemliyse çizgi, mum veya OHLC grafiği kullanın; kagi X ekseninde zaman göstermez.",
+      "example": {
+        "before": "Değerler 10, 11, 13, 12, 9, 8, 12, 15, 14, 10 ve eşik 0,28 (veri aralığı 7 × %4).",
+        "after": "Yukarı, aşağı ve tekrar yukarı giden ardışık çizgiler çıkar; önceki omzu aşan çizgi kalın, önceki dibi kıran çizgi ince çizilir."
+      },
+      "interpretation": "Çizgi, değer eşik kadar karşı yöne dönmedikçe uzar. Kalın çizgi güçlenen, ince çizgi zayıflayan bir dönemi gösterir.",
+      "common_mistake": "X eksenini zaman sanmak; eşiği kullanıcı seçimi sanmak (uygulamada veri aralığının %4'ü sabittir).",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Kagi yöntemi Japonya kökenlidir. Değer eşikten küçük oynadığı sürece çizgi aynı yönde devam eder; eşiği aşan ters hareket yatayda bir adım kaydırır."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Kalınlık kuralı: yukarı giden çizgi önceki zirveyi (omuz) aşarsa kalın, aşağı giden çizgi önceki dibi (bel) kırarsa ince olur."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Her X değeri benzersiz olmalıdır; yinelenen zamanlar sessizce birleştirilmez ve eşiğe ulaşan hiç hareket yoksa grafik çizilmez."
+        },
+        {
+          "kind": "note",
+          "text": "X ekseni zaman değil dönüş sırasıdır; eşik veri aralığının %4'ü olarak sabittir ve gösterilir."
+        }
+      ],
+      "related": [
+        "chart-candlestick",
+        "chart-ohlc",
+        "chart-line"
+      ],
+      "contexts": [
+        "chart.kagi"
+      ],
+      "sources": [
+        {
+          "title": "Data Viz Catalogue (Türkçe grafik arama)",
+          "reference": "https://datavizcatalogue.com/TR/arama.html",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Matplotlib API",
+          "reference": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.plot.html",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "X ekseni zaman değil dönüş sırasıdır; eşik veri aralığının %4'ü olarak sabittir ve gösterilir.",
+      "try_action": null
+    },
+    {
       "id": "journey",
       "content_version": 1,
       "locale": "tr",
@@ -23087,7 +23656,17 @@
     "chart.chord": "chart-chord",
     "chart.map-connection": "chart-map-connection",
     "chart.map-flow": "chart-map-flow",
-    "transform.country-iso": "transform-country-iso"
+    "transform.country-iso": "transform-country-iso",
+    "chart.area": "chart-area",
+    "chart.range": "chart-range",
+    "chart.proportional-area": "chart-proportional-area",
+    "chart.pictogram": "chart-pictogram",
+    "chart.tally": "chart-tally",
+    "chart.word-cloud": "chart-word-cloud",
+    "chart.network": "chart-network",
+    "chart.tree-diagram": "chart-tree-diagram",
+    "chart.timeline": "chart-timeline",
+    "chart.kagi": "chart-kagi"
   },
   "actions": {
     "learn.example": {
