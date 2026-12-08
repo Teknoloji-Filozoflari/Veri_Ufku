@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "content_version": 96,
+  "content_version": 97,
   "locale": "tr",
   "articles": [
     {
       "id": "data",
-      "content_version": 3,
+      "content_version": 4,
       "locale": "tr",
       "title": "Veri nedir?",
       "category": "Temeller",
@@ -74,7 +74,8 @@
       "related": [
         "data-numeric",
         "data-categorical",
-        "data-structured"
+        "data-structured",
+        "data-collection"
       ],
       "contexts": [
         "data",
@@ -348,7 +349,7 @@
     },
     {
       "id": "sample",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Örneklem",
       "category": "Özetler",
@@ -382,7 +383,8 @@
       "related": [
         "data",
         "mean-median",
-        "statistics"
+        "statistics",
+        "stats-sample-variance"
       ],
       "contexts": [
         "explore",
@@ -4702,7 +4704,7 @@
     },
     {
       "id": "model-regression",
-      "content_version": 20,
+      "content_version": 21,
       "locale": "tr",
       "title": "Regresyon: bir sayıyı tahmin etmek",
       "category": "Model hazırlama",
@@ -4734,7 +4736,8 @@
       "related": [
         "model-validation",
         "model-test-use",
-        "model-scaling"
+        "model-scaling",
+        "family-linear-regression"
       ],
       "contexts": [
         "model.regression"
@@ -5026,7 +5029,7 @@
     },
     {
       "id": "data-access",
-      "content_version": 3,
+      "content_version": 4,
       "locale": "tr",
       "title": "Statik, dinamik, açık ve büyük veri",
       "category": "Temeller",
@@ -5048,7 +5051,9 @@
         }
       ],
       "related": [
-        "data"
+        "data",
+        "data-collection",
+        "data-scraping"
       ],
       "contexts": [
         "data",
@@ -5357,7 +5362,7 @@
     },
     {
       "id": "analysis-predictive",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Tahmine Dayalı Analiz (Predictive Analysis)",
       "category": "Analiz yaklaşımları",
@@ -5390,7 +5395,8 @@
       ],
       "related": [
         "analysis-overview",
-        "ml-types"
+        "ml-types",
+        "ml-learning-psychology"
       ],
       "contexts": [
         "learn"
@@ -5968,7 +5974,7 @@
     },
     {
       "id": "cleaning-decimal",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Ondalık Ölçekleme",
       "category": "Ön işleme",
@@ -5990,12 +5996,20 @@
         },
         {
           "kind": "paragraph",
+          "heading": "Formül",
+          "text": "x′ = x ÷ 10ʲ. Burada j, dönüştürülmüş değerlerin en büyük mutlak değerini 1’in altında tutan en küçük tam sayıdır. En büyük mutlak değer 900 ise j = 3 olur ve 900 değeri 0,9’a dönüşür. En büyük mutlak değer tam 1000 ise 1000 ÷ 1000 = 1 olduğundan j = 4 gerekir (çıkış 1’den küçük kalmalıdır). Min-max ve z-score’dan farkı: yalnız ondalık noktayı kaydırır, dağılımın biçimini ve değerler arasındaki oranları değiştirmez."
+        },
+        {
+          "kind": "paragraph",
           "heading": "Eğitim ve kapsam sınırı",
           "text": "Bölen veriye göre belirleniyorsa modelleme için yalnız eğitimden belirlenmelidir. Validation/teste aynı bölen uygulanır. Bu yaklaşım burada öğrenme konusu olarak açıklanır; uygulamaya yeni bir ondalık ölçekleme aracı eklenmez."
         }
       ],
       "related": [
-        "cleaning-overview"
+        "cleaning-overview",
+        "cleaning-minmax",
+        "cleaning-zscore",
+        "model-scaling"
       ],
       "contexts": [
         "learn"
@@ -6017,7 +6031,7 @@
     },
     {
       "id": "model-classification",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Kategori tahmini ve başlangıç modelleri",
       "category": "Modelleme",
@@ -6050,7 +6064,8 @@
       ],
       "related": [
         "model-validation",
-        "model-test-use"
+        "model-test-use",
+        "family-logistic-regression"
       ],
       "contexts": [
         "model"
@@ -14726,7 +14741,7 @@
     },
     {
       "id": "family-regularization",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Regularization: L1 ve L2",
       "category": "İstatistik",
@@ -14753,7 +14768,8 @@
         "family-boosting",
         "family-kernel",
         "family-bias-variance",
-        "family-ensemble"
+        "family-ensemble",
+        "dl-regularization"
       ],
       "contexts": [
         "family-regularization"
@@ -16057,7 +16073,7 @@
     },
     {
       "id": "search-hyperparameter",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Hyperparameter",
       "category": "Model araması",
@@ -16085,7 +16101,8 @@
       "related": [
         "model-search",
         "search-nested",
-        "search-budget"
+        "search-budget",
+        "dl-hyperparameters"
       ],
       "contexts": [
         "model.search.hyperparameter"
@@ -17557,7 +17574,7 @@
     },
     {
       "id": "neural-training",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Tensor, epoch ve gradient",
       "category": "Modelleme",
@@ -17585,7 +17602,9 @@
       ],
       "related": [
         "neural-checkpoint",
-        "neural-tensor-schema"
+        "neural-tensor-schema",
+        "dl-forward-backward",
+        "dl-hyperparameters"
       ],
       "contexts": [
         "model.neural",
@@ -17649,7 +17668,7 @@
     },
     {
       "id": "neural-tensor-schema",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Tablo MLP ve görüntü CNN şeması",
       "category": "Modelleme",
@@ -17677,7 +17696,9 @@
       ],
       "related": [
         "neural-training",
-        "neural-checkpoint"
+        "neural-checkpoint",
+        "dl-ann",
+        "dl-cnn"
       ],
       "contexts": [
         "neural.schema"
@@ -17787,7 +17808,7 @@
     },
     {
       "id": "vision-augmentation",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Augmentation ve transfer",
       "category": "Modelleme",
@@ -17816,7 +17837,8 @@
       "related": [
         "vision-images",
         "vision-duplicate",
-        "vision-iou"
+        "vision-iou",
+        "dl-regularization"
       ],
       "contexts": [
         "vision.augmentation"
@@ -20839,7 +20861,7 @@
     },
     {
       "id": "stats-spread",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Yayılım: varyans, standart sapma ve IQR",
       "category": "Özetler",
@@ -20880,7 +20902,9 @@
         "profile-std",
         "profile-quantile",
         "clean-outlier",
-        "stats-shape"
+        "stats-shape",
+        "stats-mad",
+        "stats-sample-variance"
       ],
       "contexts": [
         "explore"
@@ -21058,7 +21082,7 @@
     },
     {
       "id": "ml-types",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Makine öğrenmesi türleri",
       "category": "Modelleme",
@@ -21106,7 +21130,9 @@
         "dimension-pca",
         "special-targets",
         "ml-reinforcement",
-        "pattern-association-rules"
+        "pattern-association-rules",
+        "ml-learning-psychology",
+        "dl-overview"
       ],
       "contexts": [
         "learn",
@@ -21228,6 +21254,1067 @@
         }
       ],
       "critical": "Birliktelik nedensellik değildir; çok sayıda kural arasından tesadüf kurallar da çıkar, eşiği ve lift değerini birlikte değerlendir.",
+      "try_action": null
+    },
+    {
+      "id": "data-collection",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Veri toplama: kendin topla ya da hazır veri bul",
+      "category": "Temeller",
+      "summary": "Ölçülebilen ve gözlenebilen her şey veri olabilir. Veriyi kendin toplayabilir, hazır bir kaynaktan alabilir ya da kendin üretebilirsin; her yolun maliyeti, kalitesi ve izin koşulları farklıdır.",
+      "purpose": "Çalışmanın sorusuna uygun veriyi nereden ve nasıl edineceğini seçmeni, edindiğin verinin sınırlarını baştan görmeni sağlar.",
+      "when": "Soruyu belirledikten sonra, ilk dosyayı Aktar adımına getirmeden önce.",
+      "when_not": "Elinde zaten amaca uygun ve kullanım izni belli bir dosya varsa; yeni veri toplamak gereksiz emek ve maliyet getirir.",
+      "example": {
+        "before": "Ürün memnuniyetini incelemek istiyorsun ama elinde veri yok.",
+        "after": "Üç ayrı yol vardır: kendi anketini yapmak, kurumun satış kayıtlarını istemek ya da açık bir veri portalında benzer bir veri kümesi bulmak. Her birinde örnekleme, izin ve güncellik sorusu farklıdır."
+      },
+      "interpretation": "Hazır veri hızlıdır ama senin sorunun tam sütunlarını içermeyebilir. Kendi topladığın veri soruya tam uyar ama emek ve örneklem tasarımı ister. Hangisini seçersen seç, verinin kaynağını ve toplanma biçimini not et.",
+      "common_mistake": "\"İnternette var\" diye veriyi kaynağına, lisansına ve nasıl toplandığına bakmadan kullanmak; kolay ulaşılan veriyi sorunun gerektirdiği veri sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Önce problem, sonra veri",
+          "text": "Bir veri bilimi çalışması genellikle ekip işidir. Başlamadan önce hangi soruya cevap aradığını, bunun hangi kararı iyileştireceğini, kimin hangi rolü üstleneceğini, hangi araç ve kaynakların kullanılacağını ve bir zaman çizelgesini belirlemek gerekir. Veri toplama bu sorunun gerektirdiği sütunları ve kayıtları belirler; tersi doğru değildir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri nereden gelir?",
+          "text": "Ölçülebilen, gözlenebilen, kaydedilebilen her şey veridir. Başlıca kaynaklar: web formları ve anketler; alışveriş, site ziyareti ve sosyal medya hareketleri gibi dijital izler; mobil uygulamalar; IoT sensörleri ve kameralar; ölçüm ve gözleme dayalı araştırmalar; şirketlerin, kamu kurumlarının, sağlık, finans ve akademi alanının tuttuğu kayıtlar. Bunların bir kısmı herkese açık, bir kısmı özeldir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Üç yol",
+          "text": "1) Kendin topla: anket, ölçüm, deney. Sütunları sen belirlersin; ama emek ister ve örneklemi doğru kurmak gerekir. 2) Hazır kaynak kullan: ücretli ticari veri sağlayıcıları ya da ücretsiz açık veri portalları (Kaggle veri kümeleri, Dünya Bankası, data.gov, awesome-public-datasets listesi, Google Dataset Search gibi). Hızlıdır ama amacına tam uymayabilir. 3) Kendin üret: simülasyon veya sentetik veri. Öğrenmek ve yöntem denemek için çok iyidir; ancak gerçek dünya hakkında kanıt sayılmaz."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Kullanmadan önce kontrol listesi",
+          "text": "Lisans ve kullanım izni (ücretsiz erişim, serbest kullanım demek değildir). Kişisel veri içeriyor mu; varsa anonimleştirme ve KVKK. Güncellik: veri ne zaman, hangi kapsamda toplandı. Toplanma biçimi: örneklem tüm hedef kitleyi temsil ediyor mu (örneklem yanlılığı). Sütun açıklamaları, birimler, kodlamalar belgelenmiş mi."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Aktar adımı yerel dosyaları (CSV, Excel, Parquet, JSON gibi) getirir ve özgün dosyaya dokunmadan çalışma verisi oluşturur. Uygulamada web sayfalarından otomatik veri kazıma aracı yoktur; tarayıcıdan indirdiğin dosyayı Aktar ile getirirsin. Veri ölçeklerini ve veri türlerini ilgili Temeller makalelerinde bulabilirsin."
+        }
+      ],
+      "related": [
+        "data",
+        "data-access",
+        "data-scraping",
+        "sampling-bias",
+        "sample",
+        "source-working",
+        "import-csv"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "Awesome Public Datasets (açık veri kümeleri listesi)",
+          "reference": "https://github.com/awesomedata/awesome-public-datasets",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Dünya Bankası açık veri portalı",
+          "reference": "https://data.worldbank.org/",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Kişisel Verileri Koruma Kurumu",
+          "reference": "https://www.kvkk.gov.tr/",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Verinin nereden, ne zaman ve nasıl toplandığını yaz; sonuçların güvenilirliği buna bağlıdır.",
+      "try_action": null
+    },
+    {
+      "id": "data-scraping",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Web scraping ve veri madenciliği araçları",
+      "category": "Temeller",
+      "summary": "Web scraping, web sayfalarından veriyi otomatik toplamaktır. Veri madenciliği ise büyük veri kümelerinden anlamlı örüntü çıkarmaktır. İkisi de araç ve yöntem sorusudur; izin ve etik sorusu her zaman önce gelir.",
+      "purpose": "Veriyi sayfadan ya da büyük bir kümeden nasıl çıkaracağını, hangi aracın ne işe yaradığını ve nelere dikkat edeceğini bilmeni sağlar.",
+      "when": "Sana gereken veri bir web sayfasında duruyor ve indirilebilir bir dosya ya da programlama arayüzü (API) yoksa; ya da hangi veri madenciliği aracını seçeceğini düşünürken.",
+      "when_not": "Site bir API veya indirilebilir dosya sunuyorsa, ya da kullanım koşulları otomatik toplamayı yasaklıyorsa kazıma yapma.",
+      "example": {
+        "before": "Bir sitedeki fiyat tablosunu her gün elle kopyalıyorsun.",
+        "after": "Önce sitenin API veya indirme seçeneğine bakarsın. Yoksa ve koşullar izin veriyorsa, tabloyu bir betikle düzenli çekip temizlersin; çekilme tarihini ve adresi kaydedersin."
+      },
+      "interpretation": "Kazıma son çaredir: önce resmî kaynağı, indirilebilir dosyayı ve API’yi ara. Kazıdığın veri ham ve düzensizdir; temizlemeden analize sokma.",
+      "common_mistake": "\"Sayfada görünüyor, o halde toplayabilirim\" varsaymak. Görünür olmak, kullanım ve yeniden dağıtım izni anlamına gelmez.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Web scraping adımları",
+          "text": "1) Hangi sitelerden ne toplanacağını belirle. 2) Sayfa yapısını incele: veri hangi etiketlerde, sayfalar nasıl bağlı. 3) Yazılımı yaz ya da hazır bir aracı kullan. 4) Veriyi topla. 5) Temizle: eksikleri doldur veya ele, biçimleri düzelt, gereksiz satırları ayıkla. Python’da Scrapy, BeautifulSoup ve Selenium (betikle tarayıcıyı süren, dinamik sayfalar için), R’da rvest gibi kütüphaneler kullanılır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "İzin ve etik",
+          "text": "Sitenin kullanım koşullarını ve telif durumunu oku. robots.txt dosyası sitenin tarayıcılara koyduğu tercihleri bildirir (RFC 9309); erişim denetimi değildir ama saygı göstermek iyi uygulamadır. Kişisel veri içeren sayfalarda KVKK ve benzeri mevzuat geçerlidir. Sunucuyu yormamak için istekleri yavaş gönder. Bu metin hukuki danışmanlık değildir; kuşku varsa veri sahibinden izin iste."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri madenciliği ne demektir?",
+          "text": "Büyük veri kümelerini taramak, özetlemek, kategorilere ayırmak, kümelemek, birliktelik bulmak veya tahmin modeli kurmak yoluyla anlamlı bilgi çıkarmaktır. Öğrenmeye uygun, arayüzlü araçlardan bazıları: WEKA (Java), Orange (Python), KNIME (Java), RapidMiner. Programlama dilleri: R, Python. Kurumsal çözümlerden örnekler: SAS, Alteryx, SQL Server. Tableau esas olarak görselleştirme ve raporlama aracıdır; veri madenciliği algoritmalarından çok görsel analiz sunar."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Araç seçimi",
+          "text": "Seçim projeye, veri hacmine, ekibin becerisine ve bütçeye bağlıdır; tek doğru araç yoktur. Veri_Ufku bu ailenin yerel çalışan, öğrenme odaklı bir üyesidir: verin bilgisayarında kalır, her adımın açıklaması Öğren bölümündedir."
+        }
+      ],
+      "related": [
+        "data-collection",
+        "data-access",
+        "cleaning-overview",
+        "sampling-bias"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "Scrapy belgeleri",
+          "reference": "https://docs.scrapy.org/",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "RFC 9309 — Robots Exclusion Protocol",
+          "reference": "https://www.rfc-editor.org/rfc/rfc9309",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Kişisel Verileri Koruma Kurumu",
+          "reference": "https://www.kvkk.gov.tr/",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Toplamadan önce kullanım koşullarını oku; topladıktan sonra kaynağı, adresi ve tarihi kaydet.",
+      "try_action": null
+    },
+    {
+      "id": "stats-mad",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Ortalama mutlak sapma",
+      "category": "Özetler",
+      "summary": "Ortalama mutlak sapma, her değerin ortalamadan uzaklığının (işaretsiz) ortalamasıdır. Yayılımı, standart sapmaya göre daha kolay anlaşılır bir birimle gösterir.",
+      "purpose": "Değerlerin ortalamadan tipik olarak ne kadar uzaklaştığını, karesini almadan, ölçümle aynı birimde görmeni sağlar.",
+      "when": "Yayılımı sezgisel bir dille anlatmak istediğinde; varyans ve standart sapmanın neden karelerle çalıştığını kavramak için basamak olarak.",
+      "when_not": "Uç değerler varsa ve dayanıklı bir ölçü istiyorsan: ortalama mutlak sapma da ortalamayı kullandığı için uç değerden etkilenir. O durumda IQR veya medyan mutlak sapma daha uygundur.",
+      "example": {
+        "before": "Değerler 2, 4, 6, 8, 10. Ortalama 6.",
+        "after": "Ortalamadan uzaklıklar 4, 2, 0, 2, 4; toplamı 12, ortalaması 12 ÷ 5 = 2,4. Aynı veride anakütle standart sapması 2,83, örnek standart sapması 3,16’dır."
+      },
+      "interpretation": "Ortalama mutlak sapma hiçbir zaman anakütle standart sapmasından büyük olmaz. Yüksek değer geniş yayılım, düşük değer sıkışık veri demektir. İki sınıfın ortalaması aynı olsa bile bu değer farkı gösterir.",
+      "common_mistake": "Ortalama mutlak sapma ile medyan mutlak sapmayı (MAD) karıştırmak. İkisi de \"MAD\" diye kısaltılır ama farklı şeylerdir.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Nasıl hesaplanır?",
+          "text": "1) Ortalamayı bul. 2) Her değerin ortalamadan farkının mutlak değerini al; böylece eksi ve artı sapmalar birbirini götürmez. 3) Bu mutlak farkların ortalamasını al. Formül: (1/n) · Σ |xᵢ − ortalama|."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Varyans ve standart sapmadan farkı",
+          "text": "Varyansta mutlak değer yerine farkın karesi alınır; standart sapma da bu varyansın kareköküdür. Kare, büyük sapmaları daha çok cezalandırır, bu yüzden standart sapma genelde ortalama mutlak sapmadan büyüktür. Örnek: 10, 11, 12, 13, 100 için ortalama mutlak sapma 28,4; anakütle standart sapması 35,4’tür. Matematiksel çözümlemelerde kare türevlenebilir olduğu için standart sapma tercih edilir; yorumlamada ortalama mutlak sapma daha sezgiseldir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "İki farklı \"MAD\"",
+          "text": "Ortalama mutlak sapma, ortalamadan sapmaların ortalamasıdır. Medyan mutlak sapma ise medyandan sapmaların medyanıdır ve uç değerlere karşı dayanıklıdır. Veri_Ufku’nun aykırı değer işaretlemede kullandığı MAD, ikincisidir. Bir kaynakta \"MAD\" gördüğünde hangisinin kastedildiğine bak."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "İlk bakış tablosunda standart sapma, varyans ve IQR yer alır; ortalama mutlak sapma ayrı bir satır olarak gösterilmez. Bu makale yayılım ölçülerinin birbiriyle ilişkisini anlamak içindir."
+        }
+      ],
+      "related": [
+        "stats-spread",
+        "stats-sample-variance",
+        "mean-median",
+        "clean-outlier",
+        "profile-std"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "NIST/SEMATECH e-Handbook — Measures of scale",
+          "reference": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda356.htm",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Wikipedia — Average absolute deviation",
+          "reference": "https://en.wikipedia.org/wiki/Average_absolute_deviation",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Ölçünün adını ve neyin merkez alındığını (ortalama mı, medyan mı) her zaman belirt.",
+      "try_action": null
+    },
+    {
+      "id": "stats-sample-variance",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Örneklem varyansı: neden n−1 ile bölünür?",
+      "category": "Özetler",
+      "summary": "Anakütlenin tamamı elindeyse varyans n’e bölünür. Elindeki yalnızca bir örneklemse, anakütle varyansını daha doğru tahmin etmek için n−1’e bölünür (Bessel düzeltmesi).",
+      "purpose": "İstatistik yazılımlarında iki farklı standart sapmanın neden çıktığını ve hangisini ne zaman kullanacağını bilmeni sağlar.",
+      "when": "Verin bir anakütleden alınmış örneklemse ve varyans veya standart sapma ile anakütle hakkında konuşmak istiyorsan.",
+      "when_not": "Elindeki veri anakütlenin kendisiyse (örneğin sınıftaki bütün öğrencilerin notları ve yalnız o sınıf hakkında konuşuyorsan): bu durumda n ile bölmek doğrudur.",
+      "example": {
+        "before": "Değerler 2, 4, 6, 8, 10. Ortalama 6. Sapmaların kareleri toplamı 40.",
+        "after": "Anakütle varyansı 40 ÷ 5 = 8 (standart sapma 2,83). Örneklem varyansı 40 ÷ 4 = 10 (standart sapma 3,16). Örneklem formülü daha büyük çıkar."
+      },
+      "interpretation": "Örnek küçükken fark büyüktür (n = 5’te %25), örnek büyüdükçe önemsizleşir (n = 100’de %1). Sonuç yorumlanırken hangi paydanın kullanıldığı not edilmelidir.",
+      "common_mistake": "n−1’i, \"örneklem küçük olduğu için bölenin biraz küçültülmesi\" gibi bir kural sanmak. Gerekçe bir yuvarlama alışkanlığı değil, ortalamanın da veriden tahmin edilmesidir.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Gerekçe",
+          "text": "Anakütle ortalamasını (μ) bilmiyoruz; yerine örnek ortalamasını (x̄) kullanıyoruz. Ancak x̄, örneğin değerlerine en yakın noktadır: sapmaların kareleri toplamı x̄ etrafında her zaman, gerçek μ etrafındakinden küçüktür. Bu yüzden n’e bölmek, varyansı ortalamada olduğundan küçük tahmin eder. n−1 ile bölmek bu eksikliği tam telafi eder; böylece örneklem varyansı yansız bir tahmindir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Serbestlik derecesi",
+          "text": "Sapmaların toplamı her zaman sıfırdır. n sapmadan n−1’i belli olunca sonuncusu da belli olur; yani yalnız n−1 sapma serbesttir. Bu sayıya serbestlik derecesi denir; payda onu kullanır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Standart sapma için",
+          "text": "n−1 düzeltmesi varyansı yansız yapar. Karekökü alınan standart sapma ise hâlâ hafifçe aşağı yönlü yanlıdır; küçük örneklerde kullanılan başka düzeltmeler vardır ama pratikte s yaygın kullanılır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Hangisini ne zaman?",
+          "text": "Tüm anakütle elindeyse: n ile böl (ddof=0). Örneklemden anakütleyi tahmin ediyorsan: n−1 ile böl (ddof=1). Çoğu veri çalışmasında veri bir örneklemdir, bu yüzden n−1 varsayılandır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "İlk bakış tablosu örneklem (ddof=1) paydasını varsayılan kullanır; sütun ayrıntısındaki yayılım paydası ayarıyla anakütle (ddof=0) seçilebilir."
+        }
+      ],
+      "related": [
+        "stats-spread",
+        "stats-mad",
+        "sample",
+        "profile-std",
+        "stats-descriptive-inferential"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "NIST/SEMATECH e-Handbook — Measures of scale",
+          "reference": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda356.htm",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Wikipedia — Bessel's correction",
+          "reference": "https://en.wikipedia.org/wiki/Bessel%27s_correction",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Raporda varyans ve standart sapmanın hangi paydayla (n ya da n−1) hesaplandığını belirt.",
+      "try_action": null
+    },
+    {
+      "id": "ml-learning-psychology",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Öğrenme nedir? Psikolojiden makine öğrenmesine",
+      "category": "Modelleme",
+      "summary": "Psikolojide öğrenme, deneyimin davranışta göreli kalıcı bir değişiklik bırakmasıdır. Makine öğrenmesi de aynı fikri taşır: deneyimden (veriden) görev başarımını artırır.",
+      "purpose": "Makine öğrenmesi türlerini insan öğrenmesiyle ilişkilendirerek akılda tutmanı ve bu benzetmenin sınırını bilmeni sağlar.",
+      "when": "Makine öğrenmesine yeni başlarken; gözetimli, gözetimsiz ve takviyeli öğrenmenin neden ayrı türler olduğunu sezgiyle kavramak istediğinde.",
+      "when_not": "Benzetmeyi birebir eşleşme gibi kullanma: bilgisayar bir insan gibi anlamaz; veride istatistiksel örüntü bulur ve bir ölçütü iyileştirir.",
+      "example": {
+        "before": "Bir e-posta filtresi, işaretlenmiş örnekler gördükçe daha az hata yapıyor.",
+        "after": "Deneyim: etiketli e-postalar. Görev: spam ayırmak. Performans: yeni e-postalarda doğru ayırma oranı. Deneyim arttıkça performans artıyorsa sistem \"öğreniyor\" sayılır."
+      },
+      "interpretation": "Makine öğrenmesinde üç bileşen vardır: deneyim (veri), görev ve performans ölçütü. Performans, öğrenmede kullanılmamış veride ölçülmelidir.",
+      "common_mistake": "Denetimsiz öğrenmede veri olmadığını sanmak. Veri vardır; yalnızca doğru cevap (etiket, hedef) yoktur. Bir de, algoritmanın insan müdahalesi olmadan çalıştığını sanmak: problemi tanımlayan, veriyi hazırlayan ve sonucu denetleyen insandır.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Psikolojide öğrenme",
+          "text": "Öğrenme, deneyim sonucunda davranışta ortaya çıkan göreli kalıcı değişikliktir. Kabaca beş yaklaşımla anlatılır: klasik koşullanma (iki uyaran zamanca eşleşir ve organizma birinden diğerini bekler; Pavlov), edimsel koşullanma (davranışın sonucu öğrenmeyi belirler), sosyal öğrenme (başkasını gözleyip taklit etme), bilişsel öğrenme (düşünme ve bilgi işleme yoluyla, pekiştireç olmadan da öğrenme) ve sosyal bilişsel öğrenme (sosyal ve bilişsel süreçlerin birleşimi)."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Edimsel koşullanma: ödül ve ceza",
+          "text": "Hoşa giden sonuç doğuran davranış artar. Pozitif pekiştireç hoş bir şey ekler (ödev yapan öğrenciye ödül). Negatif pekiştireç hoş olmayan bir durumu kaldırır ve davranışı yine artırır (emniyet kemeri takınca uyarı sesinin kesilmesi). Negatif pekiştireç ceza değildir: ceza davranışı azaltmayı hedefler."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Makine öğrenmesi tanımı",
+          "text": "Tom Mitchell’in yaygın tanımı: bir program, T görevinde P ölçütüyle ölçülen performansı E deneyimiyle artıyorsa öğreniyor sayılır. E deneyim (veri), T görev, P performanstır. Görev az deneyimle düşük başarımla yapılabilir; deneyim arttıkça başarım artabilir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Benzetmeler ve sınırı",
+          "text": "Gözetimli öğrenme, doğru cevabın gösterildiği öğretmenli öğrenmeye benzer. Gözetimsiz öğrenme, kimse söylemeden benzerlik ve örüntü keşfetmeye benzer. Takviyeli öğrenme, ödül ve cezayla davranışı şekillendirmeye benzer ve edimsel koşullanmayla en yakın ilişkiyi taşır. Sinir ağları beyindeki nöronlardan gevşek biçimde esinlenmiştir. Bunlar benzetmedir: makine hedefi olan bir kaybı en aza indirir, anlamaz ya da niyet taşımaz."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Makine öğrenmesiyle neler yapılır?",
+          "text": "Dört temel iş: değer tahmini (regresyon), kategori tahmini (sınıflama), benzer kayıtları gruplama (kümeleme) ve alışılmadık kaydı bulma (anormallik tespiti). Hangi öğrenme türünün hangi işe yaradığı için makine öğrenmesi türleri makalesine bak."
+        }
+      ],
+      "related": [
+        "ml-types",
+        "ml-reinforcement",
+        "analysis-predictive",
+        "model-classification",
+        "model-regression"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "Tom Mitchell — Machine Learning (1997)",
+          "reference": "https://www.cs.cmu.edu/~tom/mlbook.html",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Sutton ve Barto — Reinforcement Learning, Bölüm 14: Psikoloji",
+          "reference": "https://incompleteideas.net/book/the-book-2nd.html",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Benzetme sezgi kazandırır, kanıt değildir; her türün ne zaman uygun olduğunu veri ve görev belirler.",
+      "try_action": null
+    },
+    {
+      "id": "family-linear-regression",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Doğrusal regresyon: tek, çoklu ve polinom",
+      "category": "İstatistik",
+      "summary": "Doğrusal regresyon bir sayısal hedefi, girdilerin ağırlıklı toplamı ile tahmin eder. Girdi bir tane ise basit, birden çok ise çoklu regresyondur; terimlere x² gibi ekler yapılırsa polinom regresyon olur.",
+      "purpose": "En yaygın ve yorumlanabilir regresyon modelini, katsayıların ne anlama geldiğini ve ne zaman yetersiz kaldığını görmeni sağlar.",
+      "when": "Hedef sayısal olduğunda ve girdilerle hedef arasında yaklaşık doğrusal bir eğilim varsa; ilk karşılaştırma (baseline) modeli olarak.",
+      "when_not": "İlişki açıkça eğriselse ve eğrilik modellenmediyse, ya da hedef kategori ise (o durumda sınıflama modeli gerekir).",
+      "example": {
+        "before": "Aylara göre satış rakamları var; her ay yaklaşık aynı miktarda artıyor.",
+        "after": "Basit doğrusal regresyon bir doğru çizer: satış = başlangıç + eğim × ay. Mevsim ve fiyat gibi sütunlar eklenirse model çoklu regresyona geçer."
+      },
+      "interpretation": "Eğim, diğer girdiler sabitken girdi bir birim artınca hedefin ortalama değişimini söyler; nedensellik kanıtı değildir. Kalıntılar (gerçek − tahmin) rastgele dağılmıyorsa model bir şeyi kaçırıyordur.",
+      "common_mistake": "Doğrunun veri aralığı dışına taşınması (ekstrapolasyon) ya da yüksek dereceli polinomun eğitim verisini mükemmel tutmasını başarı saymak: polinom derecesi arttıkça aşırı uydurma riski büyür.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Basit ve çoklu doğrusal regresyon",
+          "text": "Model, eğitim verisinde kalıntıların karelerinin toplamını en aza indiren doğruyu (çoklu girdide düzlemi veya hiperdüzlemi) bulur. Bu doğru modelin kendisidir; yeni kayıtta tahmin bu doğrudan okunur. Tek girdi varsa basit, birden çok girdi varsa çoklu doğrusal regresyondur; hedef her ikisinde de tektir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Polinom regresyon",
+          "text": "İlişki eğriselse x’in kareleri ve küpleri gibi terimler eklenerek eğri uydurulur. İkinci derece bir bükülme, üçüncü derece iki bükülme verebilir. Model katsayılarında hâlâ doğrusaldır; yalnız girdi sütunları türetilmiştir. Derece arttıkça eğitim hatası düşer ama uçlarda salınım ve aşırı uydurma artar: dereceyi çapraz doğrulamayla seç."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Varsayımlar ve tuzaklar",
+          "text": "Yaklaşık doğrusal ilişki, bağımsız kalıntılar ve her düzeyde benzer kalıntı yayılımı beklenir; güven aralıkları ve p değerleri için kalıntıların yaklaşık normalliği de aranır. Birbiriyle çok ilişkili girdiler (çoklu doğrusallık) katsayıları kararsızlaştırır. Düzenleme (Ridge, Lasso) bu durumda yardımcıdır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Model adımında doğrusal aile ve düzenlemeli türevleri (Ridge, Lasso, ElasticNet) bulunur. Ayrı bir polinom aracı yoktur; Hazırla adımında hesaplanmış sütunla (örneğin x * x) kare terimi türetip girdiye ekleyebilirsin."
+        }
+      ],
+      "related": [
+        "model-regression",
+        "family-regularization",
+        "family-bias-variance",
+        "family-logistic-regression",
+        "model-scaling"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "scikit-learn — Linear models",
+          "reference": "https://scikit-learn.org/stable/modules/linear_model.html",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "scikit-learn — Polynomial regression",
+          "reference": "https://scikit-learn.org/stable/modules/linear_model.html#polynomial-regression-extending-linear-models-with-basis-functions",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Katsayıyı neden olarak okuma; eğrisel ilişki varsa polinom derecesini doğrulama verisiyle seç.",
+      "try_action": null
+    },
+    {
+      "id": "family-logistic-regression",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Lojistik regresyon: adı regresyon, işi sınıflama",
+      "category": "İstatistik",
+      "summary": "Lojistik regresyon girdilerin ağırlıklı toplamını sigmoid fonksiyonuyla 0 ile 1 arasında bir olasılığa çevirir ve bir eşikle sınıf seçer. Adına rağmen sınıflama içindir.",
+      "purpose": "Sınıflamada hızlı, yorumlanabilir bir başlangıç modeli kurmanı ve olasılık çıktısını doğru okumanı sağlar.",
+      "when": "Hedef iki sınıflıysa (evet/hayır) ya da az sayıda sınıf varsa; ilk karşılaştırma modeli olarak.",
+      "when_not": "Sınıflar doğrusal bir sınırla ayrılamıyorsa ve türetilmiş özellik de eklemediysen; ya da hedef sürekli bir sayıysa.",
+      "example": {
+        "before": "Haftalık çalışma saatine göre sınavı geçip geçmediği tahmin edilecek.",
+        "after": "Model z = −4 + 1,0 × saat hesaplar. 4 saatte z = 0 ve olasılık 0,50; 6 saatte z = 2 ve olasılık yaklaşık 0,88. Eşik 0,5 ise 6 saat çalışan \"geçer\" sınıfına girer."
+      },
+      "interpretation": "Çıktı bir olasılıktır, kesin karar değil: eşik değiştirilebilir. Katsayı, girdi bir birim artınca log-olasılık oranındaki (log-odds) değişimdir; exp(katsayı) odds oranını verir.",
+      "common_mistake": "Sınıf dengesizken doğruluk (accuracy) ile başarıyı ölçmek ya da olasılıkların kalibre olduğunu varsaymak. Ayrıca lojistik regresyonu \"derin öğrenme\" saymak yanlıştır: tek nöronlu, gizli katmansız bir modeldir.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Nasıl çalışır?",
+          "text": "Önce doğrusal bir skor hesaplanır: z = b + w₁x₁ + w₂x₂ + … . Sonra sigmoid, σ(z) = 1 / (1 + e^−z), bu skoru 0–1 aralığına sıkıştırır. Olasılık eşiği (varsayılan 0,5) aşıyorsa pozitif sınıf seçilir. Çok sınıflı hedefte softmax ya da bire karşı hepsi yaklaşımı kullanılır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Eğitim ve düzenleme",
+          "text": "Katsayılar, log-kaybı (çapraz entropi) en aza indirecek şekilde iteratif bir çözücüyle bulunur. Katsayıları küçülten L2 cezası varsayılandır; L1 bazı katsayıları sıfıra çeker (seyrek model). C, düzenleme gücünün tersidir: küçük C daha güçlü ceza demektir. Düzenleme katsayı büyüklüğüne duyarlı olduğundan özellikleri ölçeklemek gerekir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Sinir ağıyla ilişkisi",
+          "text": "Aynı model, tek nöronlu ve sigmoid çıkışlı bir sinir ağı olarak da yazılır ve gradyan inişiyle eğitilebilir; derin öğrenmeye giriş için sık kullanılan ilk örnektir. Gizli katman eklenince çok katmanlı ağa geçilir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Model adımının sınıflama ailelerinde lojistik regresyon vardır; ceza türü (L2, L1, yok) ve C seçilebilir. Test sonucu güven aralığıyla raporlanabilir."
+        }
+      ],
+      "related": [
+        "model-classification",
+        "dl-forward-backward",
+        "family-linear-regression",
+        "family-regularization",
+        "family-lasso"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "scikit-learn — Logistic regression",
+          "reference": "https://scikit-learn.org/stable/modules/linear_model.html#logistic-regression",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Nielsen — Neural Networks and Deep Learning, Bölüm 1",
+          "reference": "https://neuralnetworksanddeeplearning.com/chap1.html",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Olasılık ile karar eşiğini ayrı düşün; eşiği iş maliyetlerine göre doğrulama verisinde seç.",
+      "try_action": null
+    },
+    {
+      "id": "dl-overview",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Derin öğrenme nedir?",
+      "category": "Modelleme",
+      "summary": "Derin öğrenme, çok katmanlı yapay sinir ağlarıyla öğrenmedir. Klasik makine öğrenmesinde özellikleri çoğunlukla sen çıkarırsın; derin öğrenmede ağ özellikleri ham veriden katman katman kendisi öğrenir.",
+      "purpose": "Derin öğrenmenin yapay zekâ ve makine öğrenmesi içindeki yerini, ne zaman anlamlı olduğunu ve hangi kavramları sırayla öğreneceğini görmeni sağlar.",
+      "when": "Sinir ağı, CNN, RNN, aktivasyon veya dropout gibi terimlerle ilk kez karşılaştığında; küçük tablo mu yoksa görüntü ve metin mi çalıştığını düşünürken.",
+      "when_not": "Küçük ve düzenli bir tabloda yorumlanabilir sonuç gerekiyorsa: ağaç tabanlı ve doğrusal modeller çoğunlukla eşit ya da daha iyi ve daha açıklanabilirdir.",
+      "example": {
+        "before": "Bir fotoğrafın kedi mi köpek mi olduğunu bulmak istiyorsun.",
+        "after": "Klasik yöntemde kenar, renk histogramı gibi özellikleri sen çıkarıp bir modele verirsin. Derin öğrenmede pikselleri doğrudan verirsin; ağ kenarları, sonra dokuları, sonra parçaları kendi öğrenir."
+      },
+      "interpretation": "Kapsama sırası: yapay zekâ ⊃ makine öğrenmesi ⊃ derin öğrenme. Derin öğrenme veri ve hesap gücü arttıkça öne çıkmıştır, çünkü ağın çok sayıda parametresini besleyecek veri gerekir.",
+      "common_mistake": "Her sinir ağını \"derin öğrenme\" saymak ya da derin öğrenmeyi her sorunda en iyi yöntem sanmak. Derin demek birden çok gizli katman demektir; küçük tablo verisinde derin model çoğu zaman klasik modellerin önüne geçmez.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Makine öğrenmesinden farkı",
+          "text": "Makine öğrenmesi derin öğrenmeyi kapsar. Klasik yöntemlerde özellik çıkarımını (feature extraction) çoğunlukla sen yaparsın; derin öğrenmede ağ özellikleri doğrudan veriden öğrenir. Bu yüzden görüntü, ses ve metin gibi yapısız verilerde güçlüdür. Veri ve hesap gücü arttıkça derin modellerin başarımı, klasik modellerden daha uzun süre artmaya devam eder."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Ne zaman, ne zaman değil?",
+          "text": "Derin öğrenme görüntü sınıflama, konuşma tanıma, doğal dil işleme ve öneri sistemlerinde yaygındır. Satır ve sütunlardan oluşan küçük-orta boyutlu tablolarda ise ağaç tabanlı yöntemler ve doğrusal modeller çoğu karşılaştırmada ya eşit ya daha iyidir; üstelik daha hızlı eğitilir ve yorumlanması kolaydır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Sinir ağı = derin öğrenme mi?",
+          "text": "Hayır. Sinir ağı, nöron adı verilen birimlerin katmanlar halinde bağlandığı bir model ailesidir. Derin öğrenme, birden çok gizli katmanı olan sinir ağlarıyla öğrenmeyi anlatır. Lojistik regresyon tek nöronlu en basit sinir ağı gibi yazılabilir ama derin değildir. CNN ve RNN de özel yapılı sinir ağlarıdır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Öğrenme yolu",
+          "text": "1) Tek nöron ve ileri/geri yayılım. 2) Aktivasyon fonksiyonları. 3) Gizli katmanlı yapay sinir ağı. 4) Görüntü için CNN, dizi için RNN. 5) Hiperparametreler. 6) Aşırı uydurmaya karşı düzenleme."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Model adımında isteğe bağlı bir nöral modül vardır (PyTorch kurulumu gerektirir): tablo için bir gizli katmanlı MLP ve küçük görüntü kümeleri için basit bir CNN. Eğitim CPU’da yapılır, kayıt sayısı sınırlıdır. Derin öğrenme için GPU kullanımı bu sürümde doğrulanmamıştır."
+        }
+      ],
+      "related": [
+        "dl-forward-backward",
+        "dl-activation",
+        "dl-ann",
+        "dl-cnn",
+        "dl-rnn",
+        "ml-types",
+        "neural-tensor-schema"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "Goodfellow, Bengio, Courville — Deep Learning",
+          "reference": "https://www.deeplearningbook.org/",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Grinsztajn ve ark. — Why do tree-based models still outperform deep learning on tabular data?",
+          "reference": "https://arxiv.org/abs/2207.08815",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Önce basit bir modelle (doğrusal ya da ağaç) başla; derin modelin getirdiği kazancı aynı doğrulama düzeninde ölç.",
+      "try_action": null
+    },
+    {
+      "id": "dl-forward-backward",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "İleri ve geri yayılım: bir nöron nasıl öğrenir?",
+      "category": "Modelleme",
+      "summary": "Bir nöron girdiyi ağırlıklarla çarpıp toplar, bir aktivasyon uygular ve tahmin üretir (ileri yayılım). Tahmin hatasından ağırlıklar için bir düzeltme hesaplanır (geri yayılım) ve ağırlıklar bu yönde küçük bir adım güncellenir.",
+      "purpose": "Sinir ağlarının öğrenmesinin temelindeki döngüyü, kayıp, maliyet, gradyan ve öğrenme oranı kavramlarıyla görmeni sağlar.",
+      "when": "Epoch, öğrenme oranı veya kayıp eğrisi gibi terimleri anlamadan eğitim ayarı yapmamak için.",
+      "when_not": "Bu makale kavramı tek nöron üzerinden anlatır; çok katmanlı ağların ayrıntılı gradyan türevlerini içermez.",
+      "example": {
+        "before": "Tek özellikli bir örnek: x = 2, gerçek sınıf y = 1; başlangıçta w = 0 ve b = 0.",
+        "after": "z = 0, tahmin σ(0) = 0,5, kayıp = −ln 0,5 = 0,693. Gradyan ile w ve b, öğrenme oranı 0,1 için w = 0,1 ve b = 0,05 olur. Yeni z = 0,25, tahmin 0,562, kayıp 0,576. Kayıp bir adımda düştü."
+      },
+      "interpretation": "Maliyet düşüyorsa öğrenme sürüyordur. Maliyet düşmüyor, dalgalanıyor ya da büyüyorsa öğrenme oranı çok yüksek olabilir. Eğitim maliyeti düşerken doğrulama maliyeti yükseliyorsa aşırı uydurma başlamıştır.",
+      "common_mistake": "\"Kayıp yanlış tahminde sonsuz, doğru tahminde sıfırdır\" diye düşünmek. Kayıp sürekli bir değerdir: emin olduğu yanlış tahminde çok büyür, emin olduğu doğru tahminde sıfıra yaklaşır.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "İleri yayılım",
+          "text": "Girdiden tahmine kadar olan hesaptır. Örneğin 64×64 piksellik bir görüntü, 4096 piksel değerinin tek bir vektöre düzleştirilmesiyle girdi olur. Nöron z = w₁x₁ + … + w₄₀₉₆x₄₀₉₆ + b hesaplar (vektör olarak wᵀx + b) ve sigmoid ile 0–1 arasında bir tahmin ŷ üretir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Kayıp ve maliyet",
+          "text": "Kayıp (loss) tek bir örnekteki hatadır; ikili sınıflamada çapraz entropi: −[y·ln ŷ + (1−y)·ln(1−ŷ)]. Maliyet (cost) kayıpların bütün eğitim örnekleri üzerindeki ortalamasıdır; modelin genel kötülüğünü tek sayıda toplar. Eğitimin amacı maliyeti azaltmaktır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Geri yayılım ve gradyan inişi",
+          "text": "Maliyetin ağırlıklara ve bias’a göre türevi (gradyan), hangi yönde ve ne kadar değiştirilirse maliyetin arttığını gösterir. Maliyeti azaltmak için ters yöne küçük adım atılır: w ← w − α · ∂maliyet/∂w ve aynısı b için. Çok katmanlı ağlarda bu türevler zincir kuralıyla sondan başa doğru katman katman hesaplanır; bu işleme geri yayılım denir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Öğrenme oranı ve döngü",
+          "text": "α öğrenme oranıdır ve bir hiperparametredir: çok büyükse adımlar minimumu aşar ve maliyet salınır ya da büyür; çok küçükse eğitim çok yavaştır. Döngü şöyledir: ağırlıkları başlat, ileri yayılım, kayıp ve maliyet, geri yayılım, güncelleme; bu bütün eğitim kümesi bitene dek sürer (bir epoch) ve birçok epoch tekrarlanır. Her güncellemeden sonra maliyetin düşüp düşmediği izlenir. Sonunda öğrenilen w ve b ile yeni örnek tahmin edilir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Nöral şablonda batch, epoch, öğrenme oranı ve optimizer (varsayılan Adam) ayarlanır; doğrulama kaybı early stopping için izlenir. Aynı döngünün ayrıntılı hâlini Tensor, epoch ve gradient makalesinde bulabilirsin."
+        }
+      ],
+      "related": [
+        "dl-overview",
+        "dl-activation",
+        "dl-ann",
+        "dl-hyperparameters",
+        "neural-training",
+        "family-logistic-regression"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "Nielsen — Neural Networks and Deep Learning, Bölüm 2: Geri yayılım",
+          "reference": "https://neuralnetworksanddeeplearning.com/chap2.html",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "CS231n — Optimization",
+          "reference": "https://cs231n.github.io/optimization-1/",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Eğitim ve doğrulama maliyetini birlikte izle; yalnız eğitim maliyetine bakmak aşırı uydurmayı gizler.",
+      "try_action": null
+    },
+    {
+      "id": "dl-activation",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Aktivasyon fonksiyonları",
+      "category": "Modelleme",
+      "summary": "Aktivasyon fonksiyonu bir nöronun toplam girdisini çıktıya çevirir: y = f(Σ wᵢxᵢ + b). Doğrusal olmayan aktivasyonlar ağın karmaşık ilişkileri öğrenebilmesini sağlar.",
+      "purpose": "Hangi aktivasyonun neyi ürettiğini, hangi katmanda hangisini seçeceğini ve neden hepsinin doğrusal olmaması gerektiğini görmeni sağlar.",
+      "when": "Bir sinir ağının gizli ve çıkış katmanı için aktivasyon seçerken.",
+      "when_not": "Doğrusal modelle yetinebilecek bir problem için ağ kuruyorsan aktivasyon seçimi sorun olmaz; ağın kendisi gereksizdir.",
+      "example": {
+        "before": "Girdiler −2 ve 3.",
+        "after": "ReLU: 0 ve 3. Sigmoid: yaklaşık 0,12 ve 0,95. Tanh: yaklaşık −0,96 ve 0,995."
+      },
+      "interpretation": "Gizli katmanda ReLU ile başla. Çıkış katmanı görevi izler: ikili sınıflamada sigmoid, çok sınıflı sınıflamada softmax, sayısal hedefte genellikle aktivasyon yok (doğrusal çıkış).",
+      "common_mistake": "Bias’ı her girdi için ayrı eklemek (yanlış: Σ(w·x + b)). Doğrusu tek bias’tır: f(Σ w·x + b). Ayrıca sigmoid’i \"hâlâ varsayılan\" saymak: gizli katmanlarda uzun süredir ReLU ailesi yaygındır.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Neden doğrusal olmayan?",
+          "text": "Her katmanın çıkışı yalnızca doğrusal bir dönüşüm olsaydı, kaç katman olursa olsun bütün ağ tek bir doğrusal dönüşüme çökerdi. Aktivasyon fonksiyonu araya doğrusal olmayanlık koyar; derinliğin anlam kazanmasının sebebi budur."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Eşik ve S biçimli fonksiyonlar",
+          "text": "Step (basamak): eşiği aşınca 1, aşmayınca 0 verir; türevi sıfır olduğundan gradyan inişiyle eğitilemez, daha çok tarihsel perceptron’da kullanılır. Sigmoid: (0, 1) aralığında olasılık benzeri çıktı verir; ikili sınıflamanın çıkış katmanında yaygındır. Tanh: (−1, 1) aralığında, sıfır merkezlidir. Sigmoid ve tanh uçlarda doygunlaşır; gradyan çok küçülür (kaybolan gradyan), bu yüzden derin ağlarda gizli katman için pek seçilmez."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Softmax",
+          "text": "Çok sınıflı çıkışta kullanılır. Her sınıf için 0 ile 1 arasında bir değer üretir ve değerlerin toplamı 1’dir; yani bir olasılık dağılımıdır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "ReLU ailesi",
+          "text": "ReLU max(0, x): negatifte 0, pozitifte x. Basit, hızlı ve gizli katmanlarda varsayılandır; sürekli sıfır çıkan nöronlar (\"ölü ReLU\") sorun olabilir. Leaky ReLU negatif tarafta sabit küçük bir eğim bırakır; PReLU bu eğimi ek bir parametre olarak öğrenir. ELU negatifte α(eˣ − 1) verir, yumuşaktır. Softplus ln(1 + eˣ) ReLU’nun yumuşatılmış hâlidir ve (0, +∞) aralığında türevlenebilirdir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Swish",
+          "text": "x · sigmoid(x). Google araştırmacılarının 2017’de önerdiği bu fonksiyon bazı derin ağlarda ReLU’dan biraz daha iyi sonuç verebilir; ancak seçim veriye ve ağa göre denenir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Nöral MLP ve CNN şablonları gizli katmanda ReLU kullanır; çıkış sınıflamada olasılıkla, regresyonda doğrusal okunur."
+        }
+      ],
+      "related": [
+        "dl-ann",
+        "dl-forward-backward",
+        "dl-overview",
+        "family-logistic-regression"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "CS231n — Neural Networks Part 1: Activation functions",
+          "reference": "https://cs231n.github.io/neural-networks-1/",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Ramachandran ve ark. — Searching for Activation Functions (Swish)",
+          "reference": "https://arxiv.org/abs/1710.05941",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Clevert ve ark. — Fast and Accurate Deep Network Learning by ELUs",
+          "reference": "https://arxiv.org/abs/1511.07289",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Gizli katmanda ReLU ile başla; çıkış aktivasyonunu hedefin türü belirler.",
+      "try_action": null
+    },
+    {
+      "id": "dl-ann",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Yapay sinir ağı (ANN): gizli katmanlar ve derinlik",
+      "category": "Modelleme",
+      "summary": "Yapay sinir ağı, nöronların giriş, gizli ve çıkış katmanları halinde bağlanmasıdır. Gizli katmanlar ham girdiden ara temsiller öğrenir; gizli katman sayısı ağın derinliğidir.",
+      "purpose": "Bir sinir ağının yapısını, katman sayma kuralını ve gizli katmanın neden gerektiğini görmeni sağlar.",
+      "when": "Lojistik regresyonun ötesine geçerek doğrusal olmayan bir sınır öğrenmek gerektiğinde.",
+      "when_not": "Veri küçük ve ilişki doğrusala yakınsa gizli katman karmaşıklık ekler ama kazanç getirmez.",
+      "example": {
+        "before": "İç içe iki halka biçiminde dağılmış iki sınıf var.",
+        "after": "Tek nöron (lojistik regresyon) yalnız düz bir çizgi çizebilir ve sınıfları ayıramaz. Birkaç nöronlu bir gizli katman eğri bir sınır öğrenebilir."
+      },
+      "interpretation": "Katman sayımında giriş katmanı sayılmaz: bir gizli katmanlı ağ iki katmanlıdır (gizli + çıkış). Gizli katmandaki nöron sayısı ve gizli katman sayısı hiperparametredir.",
+      "common_mistake": "\"Gizli katman girdileri görmez\" ve \"ANN derin öğrenmenin bir türü, CNN ve RNN başka\" demek. İkisi de yanlıştır: gizli katman girdiyi ağırlıklarla alır; CNN ve RNN de yapay sinir ağlarıdır.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Yapı",
+          "text": "Giriş katmanı veriyi alır. Gizli katmanlar her nöronda girdileri ağırlıklarla çarpıp bias ekler ve aktivasyondan geçirir. Çıkış katmanı tahmini üretir. Lojistik regresyon gizli katmansız tek bir nörondur; \"çok katmanlı ağ\" demeyi mümkün kılan, en az bir gizli katmanın bulunmasıdır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "İleri yayılım",
+          "text": "z¹ = W¹x + b¹, A¹ = tanh(z¹) (ya da ReLU); z² = W²A¹ + b², ŷ = A² = sigmoid(z²). Kayıp ve maliyet lojistik regresyondaki gibi hesaplanır; geri yayılım sonu başa doğru zincir kuralıyla bütün W ve b’leri günceller. Ağın gerçek performansı eğitimde görülmemiş veriyle ölçülür."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Neden gizli denir?",
+          "text": "Gizli katmanın değerleri veride gözlenmez ve hedef olarak verilmez; ağ tarafından öğrenilen ara temsillerdir. Girdileri görür ama değerleri dışarıdan ne verilir ne de doğrudan ölçülür."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Derinlik",
+          "text": "Derinlik gizli katman sayısıdır ve göreceli bir kavramdır. Birkaç gizli katmanlı ağa bugün derin denir; ResNet-152 gibi yüzlerce hatta binlerce katmanlı ağlar da vardır. Daha derin olması her zaman daha iyi demek değildir: veri, hesap ve düzenleme gerekir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Neden gizli katman?",
+          "text": "Tek nöron yalnız doğrusal sınır çizebilir. Doğrusal olmayan aktivasyonlu en az bir yeterince geniş gizli katman, kuramsal olarak çok geniş bir fonksiyon sınıfını yaklaşık temsil edebilir (evrensel yaklaşım). Bu, ağın pratikte kolay eğitileceği anlamına gelmez."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Denemek için",
+          "text": "TensorFlow Playground’da (playground.tensorflow.org) gizli katman ve nöron sayısını değiştirip sınırın nasıl şekillendiğini canlı görebilirsin."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Tablo MLP şablonu bir gizli katmanlıdır (nöron sayısı ayarlanır) ve ReLU kullanır; yalnızca sayısal özellikleri alır."
+        }
+      ],
+      "related": [
+        "dl-overview",
+        "dl-activation",
+        "dl-forward-backward",
+        "dl-hyperparameters",
+        "dl-cnn",
+        "neural-tensor-schema"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "Nielsen — Neural Networks and Deep Learning, Bölüm 1",
+          "reference": "https://neuralnetworksanddeeplearning.com/chap1.html",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Goodfellow, Bengio, Courville — Deep Learning, Bölüm 6",
+          "reference": "https://www.deeplearningbook.org/contents/mlp.html",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "TensorFlow Playground",
+          "reference": "https://playground.tensorflow.org/",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Katman ve nöron sayısını doğrulama verisinde seç; derinlik tek başına başarı getirmez.",
+      "try_action": null
+    },
+    {
+      "id": "dl-cnn",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Evrişimli sinir ağı (CNN): evrişim, dolgu, adım ve havuzlama",
+      "category": "Modelleme",
+      "summary": "CNN, görüntü gibi ızgara yapılı veriyi küçük filtreleri kaydırarak işler. Aynı filtre her konumda kullanıldığı için parametre sayısı azalır ve desenler konumdan bağımsız yakalanır.",
+      "purpose": "Evrişim, dolgu, adım ve havuzlama işlemlerinin çıkış boyutunu nasıl değiştirdiğini hesaplayabilmeni sağlar.",
+      "when": "Veri yakın değerlerin birbiriyle ilişkili olduğu görüntü, ses spektrogramı gibi ızgara yapılı veriyse.",
+      "when_not": "Tablo sütunlarını piksel gibi yorumlamak için kullanma: sütun sırası komşuluk anlamı taşımaz.",
+      "example": {
+        "before": "6×6 bir görüntüye 3×3 bir filtre uygulanıyor.",
+        "after": "Dolgu yoksa çıkış 6 − 3 + 1 = 4×4’tür. Boyutu 6×6 korumak için çevreye 1 piksellik dolgu (p = 1) gerekir."
+      },
+      "interpretation": "Çıkış boyutu (n + 2p − f) ÷ s aşağı yuvarlanıp 1 eklenerek bulunur: n giriş, f filtre, p dolgu, s adım. Aynı filtre görüntünün her yerinde kullanılır; filtrenin değerleri eğitimle öğrenilir.",
+      "common_mistake": "Evrişimi matris çarpımı sanmak: filtre, görüntünün üzerine yerleştirilir, eleman eleman çarpılıp toplanır ve sonuç bir hücreye yazılır. Ayrıca formülde bölmeyi yanlış gruplamak: (n + 2p − f) bir bütün olarak s’ye bölünür.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Neden CNN?",
+          "text": "Tam bağlı ağda 64×64 bir görüntü 4096 girdi demektir ve ilk katmanda bile milyonlarca ağırlık gerekebilir; ayrıca komşuluk bilgisi kullanılmaz. CNN küçük bir filtreyi görüntü üzerinde kaydırır: az parametre, konumdan bağımsız desen. İlk katmanlar kenar gibi basit desenleri, sonrakiler daha karmaşık biçimleri yakalar."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Evrişim ve kenar bulma",
+          "text": "Filtre (çekirdek) görüntünün bir bölgesine yerleştirilir, aynı konumdaki sayılar çarpılıp toplanır ve çıkış haritasına tek bir değer yazılır; sonra filtre kaydırılır. Dikey kenar için klasik bir filtre soldaki ve sağdaki piksel farkını ölçer. CNN’de bu filtre değerlerini elle seçmeyiz, eğitim öğrenir. Renkli görüntüde kanal sayısı kadar derinliği olan filtreler kullanılır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Dolgu (padding)",
+          "text": "Dolgusuz evrişim çıkışı küçültür ve kenar piksellerini az kullanır. Dolguyla girişin çevresine sıfır (ya da kenarı kopyalayan) pikseller eklenir. Adım 1 iken boyutu korumak için p = (f − 1) ÷ 2 gerekir: 3×3 filtre için p = 1."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Adım (stride)",
+          "text": "Filtrenin her seferinde kaç piksel kayacağıdır. Adım büyüdükçe çıkış küçülür, hesap azalır ama ayrıntı kaybı artar. Örnek: 9×9 giriş, 3×3 filtre, p = 1, s = 2 için (9 + 2 − 3) ÷ 2 + 1 = 5; çıkış 5×5. Dolgusuz (p = 0) olsaydı ⌊(9 − 3) ÷ 2⌋ + 1 = 4 olurdu."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Havuzlama (pooling)",
+          "text": "Bölgeleri özetleyerek boyutu küçültür. Maks havuzlama pencerenin en büyük değerini, ortalama havuzlama ortalamasını alır. Öğrenilen parametresi yoktur ve küçük kaymalara dayanıklılık sağlar. 4×4 bir haritaya 2×2 pencere ve adım 2 uygulanınca çıkış 2×2 olur."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Tipik mimari ve donanım",
+          "text": "Evrişim → ReLU → havuzlama blokları tekrarlanır; sonra düzleştirilir ve tam bağlı katman ile çıkış (softmax) gelir. Evrişim çok sayıda paralel çarpma-toplama demektir; bu yüzden büyük görüntü modellerinde GPU eğitimi hızlandırır. Küçük örneklerde CPU de yeterli olur."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Görüntü şablonu 3×3 filtreli (4 filtre, dolgu 1) bir evrişim, ReLU, 2×2’ye ortalama havuzlama ve doğrusal çıkıştan oluşur. Görüntülerin gerçek piksel sırası korunmalıdır; ayrıntılar Tablo MLP ve görüntü CNN şeması makalesindedir."
+        }
+      ],
+      "related": [
+        "dl-ann",
+        "dl-activation",
+        "dl-hyperparameters",
+        "dl-regularization",
+        "neural-tensor-schema",
+        "vision-augmentation"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "CS231n — Convolutional Neural Networks",
+          "reference": "https://cs231n.github.io/convolutional-networks/",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Goodfellow, Bengio, Courville — Deep Learning, Bölüm 9",
+          "reference": "https://www.deeplearningbook.org/contents/convnets.html",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Boyutu elle hesaplayıp kodla karşılaştır; dolgu ve adım ayarı çıktı boyutunu sessizce değiştirir.",
+      "try_action": null
+    },
+    {
+      "id": "dl-rnn",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Yinelemeli sinir ağı (RNN)",
+      "category": "Modelleme",
+      "summary": "RNN, sıranın önemli olduğu verilerde (metin, ses, zaman serisi) her adımda hem yeni girdiyi hem de önceki adımlardan taşınan bir gizli durumu (hafızayı) kullanır.",
+      "purpose": "Sıralı veride neden ayrı bir ağ türü gerektiğini ve kapılı yapıların (LSTM, GRU) neden doğduğunu görmeni sağlar.",
+      "when": "Girdilerin sırası anlamı değiştiriyorsa: cümleler, sensör akışları, ardışık ölçümler.",
+      "when_not": "Sıra anlam taşımıyorsa ya da ilişki sabit bir pencereyle özetlenebiliyorsa; zaman serisinde klasik tahmin yöntemleri ve ağaç modelleri de güçlü bir seçenektir.",
+      "example": {
+        "before": "\"Film harika değildi\" cümlesi.",
+        "after": "Kelime torbası yaklaşımı \"harika\" sözcüğünü olumlu sayabilir. RNN sözcükleri sırayla okuyup \"değildi\"nin önceki ifadeyi değiştirdiğini hafızasında taşıyabilir."
+      },
+      "interpretation": "Her adımda hₜ = f(W·xₜ + U·hₜ₋₁ + b) hesaplanır; aynı ağırlıklar bütün adımlarda paylaşılır. Gizli durum, o ana kadar görülenin özetidir.",
+      "common_mistake": "RNN’in uzun dizilerde de başka bir güçlük çekmeden bağlam taşıdığını sanmak. Basit RNN uzun mesafeli bağımlılıkları öğrenmekte zorlanır.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Ana fikir",
+          "text": "Normal bir ağ her girdiyi bağımsız işler. RNN ise sıradaki her elemanı okurken önceki adımın gizli durumunu da girdi olarak kullanır. Böylece sıra ve bağlam bilgisini taşıyabilir. Ağırlıklar adımlar boyunca paylaşıldığı için farklı uzunlukta dizilerle çalışabilir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Eğitim ve güçlük",
+          "text": "Eğitim, ağı zaman içinde açıp geri yayılımı zamanda geriye doğru uygulamakla yapılır (BPTT). Uzun dizilerde gradyanlar adım adım çarpıldığından ya çok küçülür ya da patlar. Patlamaya karşı gradyan kırpma (gradient clipping) kullanılır; kaybolmaya karşı LSTM ve GRU gibi kapılarla hafızayı denetleyen yapılar geliştirilmiştir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Kullanım ve bugün",
+          "text": "Dil modelleme, çeviri, konuşma tanıma, zaman serisi tahmini. Metin ve dil alanında bugün çoğunlukla dikkat (attention) tabanlı Transformer modelleri RNN’lerin yerini almıştır; kavramsal temel olarak RNN hâlâ önemlidir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "RNN şablonu yoktur. Zaman serisi için Model adımında naive, Holt-Winters ve SARIMA/SARIMAX tahmin yöntemleri bulunur."
+        }
+      ],
+      "related": [
+        "dl-ann",
+        "dl-overview",
+        "dl-hyperparameters",
+        "analysis-predictive"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "Colah — Understanding LSTM Networks",
+          "reference": "https://colah.github.io/posts/2015-08-Understanding-LSTMs/",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Goodfellow, Bengio, Courville — Deep Learning, Bölüm 10",
+          "reference": "https://www.deeplearningbook.org/contents/rnn.html",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Sıra anlam taşımıyorsa RNN gereksiz karmaşıklıktır; önce basit bir temel modelle karşılaştır.",
+      "try_action": null
+    },
+    {
+      "id": "dl-hyperparameters",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Derin öğrenmede hiperparametreler",
+      "category": "Modelleme",
+      "summary": "Hiperparametreler, eğitim başlamadan önce senin seçtiğin ayarlardır. Ağırlıklar veriden öğrenilir; hiperparametreler probleme, veriye ve donanıma göre kişi tarafından belirlenir.",
+      "purpose": "Hangi ayarın neyi etkilediğini ve onları doğru veriyle nasıl seçeceğini bilmeni sağlar.",
+      "when": "Bir sinir ağını eğitmeden önce ve eğitim eğrisi beklediğin gibi gitmediğinde.",
+      "when_not": "Test kümesine bakarak ayar seçmek için kullanma: bu sızıntıdır ve başarıyı olduğundan iyi gösterir.",
+      "example": {
+        "before": "Öğrenme oranını 0,5 seçtin; maliyet iniş yerine sıçrıyor.",
+        "after": "Oranı 0,01’e indirince maliyet düzgün düşer. Burada ağırlıklar değil öğrenme oranı değişti: yani bir hiperparametre."
+      },
+      "interpretation": "Doğrulama kümesi hiperparametre seçimi içindir; test kümesi yalnız en sonda, seçilmiş modelin son kontrolü içindir.",
+      "common_mistake": "Bütün gizli katman ağırlıklarını sıfırla başlatmak, ya da epoch sayısını eğitim hatası düşüyor diye artırmaya devam etmek.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Ana hiperparametreler",
+          "text": "Öğrenme oranı: gradyan adımının büyüklüğü. Epoch: eğitim kümesinin kaç kez baştan sona görüleceği. Batch (küme) boyutu: bir güncellemede kaç örnek kullanılacağı. Gizli katman sayısı ve katmandaki nöron sayısı. Aktivasyon fonksiyonu. Optimizer. Düzenleme gücü (dropout oranı, L2 katsayısı). Eğitimi durdurma sabrı."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Epoch ve batch",
+          "text": "Epoch arttıkça eğitim hatası düşmeye devam eder; doğrulama hatası ise belli bir noktadan sonra yükselmeye başlar. Doğru epoch sayısını doğrulama eğrisi belirler (early stopping). Küçük batch daha gürültülü ama sık güncelleme yapar; büyük batch daha kararlıdır ama daha çok bellek ister."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Başlangıç ağırlıkları",
+          "text": "Çok katmanlı ağda gizli katman ağırlıklarını hep sıfır başlatmak nöronları birbirinin aynı yapar: hepsi aynı gradyanı alır ve aynı şeyi öğrenir. Bu simetriyi kırmak için küçük rastgele sayılarla başlanır (Xavier, He gibi ölçekleme kuralları vardır). Bias sıfır başlatılabilir. Tek nöronlu lojistik regresyonda sıfır başlangıç sorun olmaz."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Nasıl seçilir?",
+          "text": "Önce makul varsayılanlarla başla; sonra doğrulama verisiyle ızgara ya da rastgele aramayla dene ve tek tek değiştir. Model araması makaleleri bu düzeni (iç içe doğrulama dahil) ayrıntılı anlatır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Nöral şablonda epoch, batch, gizli nöron sayısı, öğrenme oranı, optimizer ve early stopping sabrı seçilir; ayrıca gradyan kırpma sınırı vardır. Eğitim sırasında doğrulama kaybı izlenir."
+        }
+      ],
+      "related": [
+        "dl-forward-backward",
+        "dl-regularization",
+        "search-hyperparameter",
+        "model-search",
+        "search-early-prune",
+        "neural-training"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "CS231n — Neural Networks Part 2: Weight initialization",
+          "reference": "https://cs231n.github.io/neural-networks-2/",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Goodfellow, Bengio, Courville — Deep Learning, Bölüm 11",
+          "reference": "https://www.deeplearningbook.org/contents/guidelines.html",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Hiperparametreyi doğrulama verisiyle seç, seçtiğin ayarları ve rastgelelik tohumunu kaydet.",
+      "try_action": null
+    },
+    {
+      "id": "dl-regularization",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Derin öğrenmede düzenleme: dropout, gürültü, erken durdurma ve diğerleri",
+      "category": "Modelleme",
+      "summary": "Düzenleme, ağın eğitim verisini ezberlemesini (aşırı uydurma) önleyen ve yeni veride daha iyi çalışmasını sağlayan tekniklerin genel adıdır.",
+      "purpose": "Aşırı uydurmaya karşı hangi aracın ne yaptığını doğru anlamanı, özellikle dropout, L1 ve L2 gibi sık yanlış anlaşılan araçları ayırt etmeni sağlar.",
+      "when": "Eğitim hatası düşerken doğrulama hatası yükseliyorsa; küçük veriyle büyük bir ağ eğitirken.",
+      "when_not": "Model zaten az uydurma (underfitting) yapıyorsa: ek düzenleme sorunu büyütür. Önce kapasiteyi ya da eğitim süresini artır.",
+      "example": {
+        "before": "Eğitim doğruluğu %99, doğrulama doğruluğu %78.",
+        "after": "Dropout, erken durdurma ya da veri artırma eklenince eğitim doğruluğu biraz düşer ama doğrulama doğruluğu yükselebilir: açık kapanır."
+      },
+      "interpretation": "Düzenlemenin gücü bir hiperparametredir ve doğrulama verisinde seçilir. Test kümesi, düzenleme seçimi için kullanılmaz.",
+      "common_mistake": "Dropout’u \"eşik altı ağırlıklı nöronları silmek\" saymak ve L1’in ağırlıkları büyük tuttuğunu sanmak. Dropout rastgele ve geçicidir; L1 ağırlıkları sıfıra çeker.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Veri tabanlı yöntemler",
+          "text": "Veri artırma (augmentation): görüntüyü çevirmek, döndürmek, ölçeklemek, rengini değiştirmek gibi etiketi koruyan dönüşümlerle eğitim verisini çeşitlendirmek. Yalnız eğitim bölümünde uygulanır. Sentetik veri: simülasyon ya da üretici modellerle yapay örnekler eklemek; gerçek dağılımdan sapabilir, bu yüzden doğrulama gerçek veriyle yapılır. Gürültü ekleme: girdilere, gizli katmanlara, ağırlıklara ya da hedefe küçük bozulmalar eklemek; ağı küçük değişimlere karşı dayanıklı kılar."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Dropout",
+          "text": "Eğitimde her adımda nöronların bir kısmı rastgele (örneğin %20–50) geçici olarak kapatılır. Ağ hiçbir nörona fazla güvenemez ve her seferinde farklı bir alt ağ eğitilir, bu bir tür topluluk (ensemble) etkisi verir. Tahmin sırasında bütün nöronlar açıktır ve çıktılar ölçeklenir. Dropout eğitimi genellikle yavaşlatır; hesap yükünü azaltmaz. Ağırlığı küçük nöronları kalıcı olarak kaldırmak ise budama (pruning) denen başka bir tekniktir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "L1 ve L2 cezası",
+          "text": "Kayıp fonksiyonuna ağırlıkların büyüklüğüne bağlı bir ceza eklenir. L1 (mutlak değerlerin toplamı) bazı ağırlıkları tam sıfıra iter, seyrek bir model üretir. L2 (karelerin toplamı, \"weight decay\") bütün ağırlıkları küçültür, büyük ağırlıkları daha çok cezalandırır ve birbirine benzer girdiler arasında ağırlığı paylaştırır. İkisi de modeli daha az esnek yapar ve örnekleme gürültüsüne uymayı azaltır. Ayrıntı için Regularization makalesine bak."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Erken durdurma",
+          "text": "Doğrulama kaybı belirli sayıda epoch boyunca iyileşmezse (sabır) eğitim durdurulur ve en iyi epoch’un ağırlıkları geri yüklenir. Bunun için ayrı bir doğrulama kümesi şarttır; test kümesi eğitim sırasında izlenmez."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Transfer ve çoklu görev öğrenme",
+          "text": "Transfer öğrenme: başka bir benzer problemde eğitilmiş modelin ağırlıkları yeni problemin başlangıcı olarak kullanılır; özellikle az veriyle derin modellerde etkilidir. Klasik anlamda bir düzenleme tekniği olmasa da genellemeyi güçlendirir. Çoklu görev öğrenme: aynı ağ birden fazla görevi öğrenir; ortak katmanlar bütün görevlerin işine yarayan özellikleri öğrenmek zorunda kalır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Yoğun-seyrek-yoğun eğitim (DSD)",
+          "text": "Üç aşamalıdır. 1) Ağ yoğun eğitilir; hangi ağırlıkların önemli olduğu ortaya çıkar. 2) Küçük büyüklüklü ağırlıklar budanıp ağ seyrek olarak yeniden eğitilir. 3) Budanan bağlantılar sıfırdan başlayarak tekrar açılır ve ağ düşük öğrenme oranıyla yeniden eğitilir. Yayınlanan çalışmalarda doğruluğu artırdığı görülmüştür."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Nöral şablonda doğrulama kaybıyla erken durdurma ve görüntüler için eğitim bölümünde çevirme (flip) vardır. Dropout ve L1/L2 sinir ağı şablonunda yoktur; L1 ve L2 klasik modellerde (lojistik regresyon, Ridge, Lasso, ElasticNet) kullanılır."
+        }
+      ],
+      "related": [
+        "dl-hyperparameters",
+        "family-regularization",
+        "family-bias-variance",
+        "search-validation-overfit",
+        "search-early-prune",
+        "vision-augmentation"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "Srivastava ve ark. — Dropout (JMLR 2014)",
+          "reference": "https://jmlr.org/papers/v15/srivastava14a.html",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Han ve ark. — DSD: Dense-Sparse-Dense Training",
+          "reference": "https://arxiv.org/abs/1607.04381",
+          "reviewed": "2026-12-08"
+        },
+        {
+          "title": "Goodfellow, Bengio, Courville — Deep Learning, Bölüm 7: Regularization",
+          "reference": "https://www.deeplearningbook.org/contents/regularization.html",
+          "reviewed": "2026-12-08"
+        }
+      ],
+      "critical": "Önce aşırı uydurmayı doğrulama eğrisiyle doğrula, sonra tek bir düzenleme ekleyip etkisini ölç.",
       "try_action": null
     }
   ],
