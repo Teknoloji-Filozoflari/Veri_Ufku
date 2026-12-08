@@ -2,6 +2,7 @@
 
 import math
 from collections import defaultdict
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 
 import numpy as np
@@ -49,11 +50,26 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
     )
     included = set()
     if spec.kind in ("treemap", "sunburst", "circle-packing"):
+        t_spec, t_values, t_numbers, t_add, t_used, rows = (
+            spec,
+            values,
+            numbers,
+            add,
+            used,
+            None,
+        )
+        if spec.auto_path():
+            t_spec, t_values, t_numbers, t_add, t_used, rows = path_tree(
+                spec, values, numbers, add, used, details, control
+            )
         if spec.kind == "circle-packing":
-            circle_packing(spec, values, numbers, add, used, details, control)
+            circle_packing(t_spec, t_values, t_numbers, t_add, t_used, details, control)
         else:
-            hierarchy(spec, values, numbers, add, used, details, control)
-        included.update(details.pop("included_indices"))
+            hierarchy(t_spec, t_values, t_numbers, t_add, t_used, details, control)
+        indices = details.pop("included_indices")
+        if rows is not None:
+            indices = {r for n in indices for r in rows[n]}
+        included.update(indices)
     elif spec.kind in ("sankey", "alluvial"):
         flow(spec, values, numbers, add, used, details, control)
         included.update(details.pop("included_indices"))
@@ -459,6 +475,77 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
         )
     details.update(included_n=len(included), excluded_rows=used - len(included))
     control.check()
+
+
+def path_tree(spec, values, numbers, add, used, details, control):
+    """Kategori sütunlarından düğüm/üst düğüm tablosunu kurar; kaynak satırlar yaprağa bağlanır.
+
+    Her satır sütun sırasıyla bir yol izler (ör. ülke > şirket > durum). Yaprak değeri satırların
+    toplamı (veya sayısı) olur; iç düğümler 0 kalır, çifte sayım olmaz. Satır üyeliği yapraklarda tutulur.
+    """
+    columns = list(spec.columns)
+    counting = spec.aggregation == "count"
+    measure = [1.0] * used if counting else numbers(spec.y)
+    exclude_missing = spec.missing_category == "exclude"
+    leaf_rows, skipped_missing, skipped_measure = {}, 0, 0
+    for i in range(used):
+        control.check()
+        parts = [values[c][i] for c in columns]
+        if any(v is None for v in parts):
+            if exclude_missing:
+                skipped_missing += 1
+                continue
+            parts = ["(eksik)" if v is None else v for v in parts]
+        if measure[i] is None:
+            skipped_measure += 1
+            continue
+        path = tuple(str(v) if str(v) else "(boş)" for v in parts)
+        leaf_rows.setdefault(path, []).append(i)
+    if not leaf_rows:
+        raise ProjectError("Hiyerarşi için uygun satır yok.")
+    prefixes = {(): []}
+    for path in leaf_rows:
+        for depth in range(1, len(path)):
+            prefixes.setdefault(path[:depth], [])
+    keys = [()] + [k for k in prefixes if k] + list(leaf_rows)
+    if len(keys) > 200:
+        raise ProjectError(
+            f"Hiyerarşi {len(keys)} düğüm üretir (en fazla 200). Daha az kategorili sütun seçin veya veriyi filtreleyin."
+        )
+    ids, used_ids = {}, set()
+    for key in keys:
+        text = "Tümü" if not key else " › ".join(key)
+        base, k = text, 1
+        while text in used_ids:
+            k += 1
+            text = f"{base} [{k}]"
+        used_ids.add(text)
+        ids[key] = text
+    nodes = [ids[k] for k in keys]
+    parents = [None if not k else ids[k[:-1]] for k in keys]
+    rows = [leaf_rows.get(k, []) for k in keys]
+    values_out = [total(measure[i] for i in r) if r else 0.0 for r in rows]
+    short = {ids[k]: (k[-1] if k else "Tümü") for k in keys}
+    cols = {"__vu_node": nodes, "__vu_parent": parents}
+    t_values = {**values, **cols}
+    t_spec = replace(spec, x="__vu_node", parent="__vu_parent", y="__vu_value")
+
+    def t_numbers(c):
+        return values_out if c == "__vu_value" else numbers(c)
+
+    def t_add(x, y, members, label="", **extras):
+        flat = sorted({r for n in members for r in rows[n]})
+        return add(x, y, flat, label=short.get(label, label), **extras)
+
+    details["path_hierarchy"] = dict(
+        columns=columns,
+        measure="count" if counting else "sum",
+        nodes=len(nodes),
+        excluded_missing_category=skipped_missing,
+        excluded_missing_measure=skipped_measure,
+        double_counting="satırlar yalnız yaprağa bağlanır; iç düğüm değeri 0, toplamlar görüntüdür",
+    )
+    return t_spec, t_values, t_numbers, t_add, len(nodes), rows
 
 
 def tree(spec, values, numbers, used, control):
@@ -956,7 +1043,11 @@ def flow(spec, values, numbers, add, used, details, control):
 
 def preflight(spec, used, control):
     """Reject exact node/step explosions before materializing selected data."""
-    if spec.kind in ("treemap", "sunburst", "circle-packing") and used > 200:
+    if (
+        spec.kind in ("treemap", "sunburst", "circle-packing")
+        and not spec.auto_path()
+        and used > 200
+    ):
         raise ProjectError(
             "Hiyerarşi önkontrolü: en fazla200 kaynak node; açık filtre seçin."
         )

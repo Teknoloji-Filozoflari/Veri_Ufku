@@ -138,8 +138,10 @@ def validate_parameters(request, kind, column_ids, p):
                 "Metin işlemleri String sütunları gerektirir; önce açık tür dönüşümü seçin."
             )
         if kind == "text_split":
-            require(p, ["delimiter", "outputs"])
+            require(p, ["delimiter", "outputs"], ["from_end"])
             text(p["delimiter"], 100)
+            if not isinstance(p.get("from_end", False), bool):
+                raise ProjectError("Sondan bölme seçimi açık/kapalı olmalı.")
             if (
                 len(column_ids) != 1
                 or not p["delimiter"]

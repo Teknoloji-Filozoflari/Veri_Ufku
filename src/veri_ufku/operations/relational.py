@@ -657,11 +657,21 @@ def execute(request, spec, workspace, control):
                             values[out_names[0]].append(value)
                         elif spec.kind == "text_split":
                             value = row[cols[spec.column_ids[0]]]
+                            cut = (
+                                value.rsplit
+                                if p.get("from_end") and value is not None
+                                else None
+                            )
                             pieces = (
-                                value.split(p["delimiter"], len(out_names) - 1)
+                                (cut or value.split)(p["delimiter"], len(out_names) - 1)
                                 if value is not None
                                 else []
                             )
+                            if cut and len(pieces) < len(out_names):
+                                # Sondan bölmede eksik parçalar baştan değil sondan dolar.
+                                pieces = [None] * (
+                                    len(out_names) - len(pieces)
+                                ) + pieces
                             for i, n in enumerate(out_names):
                                 value = pieces[i] if i < len(pieces) else None
                                 values[n].append(value)

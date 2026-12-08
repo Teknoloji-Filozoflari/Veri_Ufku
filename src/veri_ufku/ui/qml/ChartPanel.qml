@@ -53,17 +53,20 @@ ColumnLayout {
         if (panel.geoKinds.indexOf(name) >= 0) return "geo"
         return "core"
     }
-    readonly property bool needsX: panel.noXKinds.indexOf(panel.kindName) < 0
+    readonly property bool pathActive: pathBox.checked && ["treemap","sunburst","circle-packing"].indexOf(panel.kindName) >= 0
+    readonly property bool needsX: panel.noXKinds.indexOf(panel.kindName) < 0 && !panel.pathActive
     readonly property bool needsY: {
         let name = panel.kindName
         if (["line","scatter","array-profile","step","error-bar","ci-band","hexbin","density-2d","bubble","facets","conditional","joint","spiral","stream","dot-shape"].indexOf(name) >= 0)
             return true
+        if (panel.pathActive)
+            return aggregate.currentIndex !== 0
         if (panel.family === "composition")
             return name !== "funnel" && name !== "radar" && name !== "pie" && name !== "donut" && name !== "percent-bar" && name !== "stacked-bar"
         return name === "bar" && aggregate.currentIndex !== 0
     }
     readonly property bool wantsGroup: panel.groupKinds.indexOf(panel.kindName) >= 0
-    readonly property bool usesColumns: panel.columnKinds.indexOf(panel.kindName) >= 0
+    readonly property bool usesColumns: panel.columnKinds.indexOf(panel.kindName) >= 0 || panel.pathActive
     readonly property bool wantsFacet: kindName === "facets" || kindName === "conditional"
     readonly property string slotWarning: {
         if (!needsX)
@@ -105,6 +108,7 @@ ColumnLayout {
         for (let i = 0; i < group.model.length; i++) if (group.model[i].id === s.group) group.currentIndex = i
         facet.currentIndex = 0
         for (let i = 0; i < facet.model.length; i++) if (facet.model[i].id === s.facet) facet.currentIndex = i
+        pathBox.checked = ["treemap","sunburst","circle-packing"].indexOf(s.kind) >= 0 && s.columns.length > 0 && !s.x
         panel.selected = s.columns; title.text = s.title; xlabel.text = s.xlabel; ylabel.text = s.ylabel; xunit.text = s.xunit; yunit.text = s.yunit
         legend.checked = s.legend; bins.value = s.bins; topn.value = s.top_n
         aggregate.currentIndex = ["count","sum","mean","median","min","max","reject"].indexOf(s.aggregation)
@@ -127,7 +131,8 @@ ColumnLayout {
         // Kompozisyon ve harita türlerinde Y ölçümü gizli yuvadan da gönderilir;
         // gizli slot yalnız görsel bir kolaylık, sözleşme değişmez.
         let needsYLocal = panel.needsY
-            || (panel.family === "composition" && name !== "funnel" && name !== "radar")
+            || (panel.family === "composition" && name !== "funnel" && name !== "radar" && !panel.pathActive)
+            || (panel.pathActive && aggregate.currentIndex !== 0)
             || panel.family === "geo"
         let spec = {
             kind: name,
@@ -154,12 +159,18 @@ ColumnLayout {
             Object.assign(spec, composition.values())
             spec.weight = ""; spec.weight_type = "none"; spec.size = ""; spec.xscale = "linear"; spec.yscale = "linear"
             spec.category_order = composition.order()
+            if (panel.pathActive) {
+                spec.x = ""; spec.parent = ""
+                spec.aggregation = aggregate.currentIndex === 0 ? "count" : "sum"
+                if (spec.aggregation === "count") spec.y = ""
+            }
         }
         if (panel.family === "geo") {
             Object.assign(spec, geo.values())
             spec.group = ""; spec.facet = ""; spec.weight = ""; spec.weight_type = "none"; spec.size = ""
             spec.xscale = "linear"; spec.yscale = "linear"
             if (spec.geometry) { spec.x = ""; spec.y = "" }
+            if (spec.geo_world) { spec.geometry = ""; spec.y = ""; spec.geo_measure_mode = "count"; spec.geo_denominator = "" }
         }
         if (panel.wantsFacet && facet.currentIndex > 0)
             spec.facet = facet.currentValue
@@ -374,8 +385,17 @@ ColumnLayout {
             onCurrentIndexChanged: panel.helpContext = "chart." + panel.kindValues[currentIndex].replace("_", "-")
             onActivated: { panel.armLive(); charts.invalidate(); panel.scheduleCreate() }
         }
+        UiCheckBox {
+            id: pathBox
+            objectName: "chartPathMode"
+            text: qsTr("Hiyerarşiyi kategori sütunlarından kur")
+            visible: ["treemap","sunburst","circle-packing"].indexOf(panel.kindName) >= 0
+            Layout.fillWidth: true
+            onToggled: { panel.armLive(); charts.invalidate(); panel.scheduleCreate() }
+        }
         UiLabel {
-            text: panel.kindName === "array-heatmap" ? qsTr("Sırayla iki boyut koordinatı/indeksi, sonra value ölçümünü seçin.")
+            text: panel.pathActive ? qsTr("Üst düzeyden alt düzeye sırayla 2–4 kategori sütunu seçin (ör. ülke, şirket, durum). Ölçüm için Özetleme: Kayıt sayısı veya Toplam.")
+                : panel.kindName === "array-heatmap" ? qsTr("Sırayla iki boyut koordinatı/indeksi, sonra value ölçümünü seçin.")
                 : ["candlestick","ohlc","kama"].indexOf(panel.kindName) >= 0 ? qsTr("Sırayla açılış, yüksek, düşük, kapanış sütunlarını seçin.")
                 : panel.kindName === "gantt" ? qsTr("Sırayla başlangıç ve bitiş sütununu seçin; görev etiketi X'te.")
                 : panel.kindName === "parallel-sets" ? qsTr("Sırayla eksen sütunlarını seçin (2–6).")
@@ -508,6 +528,7 @@ ColumnLayout {
         }
         CompositionOptions {
             id: composition
+            pathMode: panel.pathActive
             visible: panel.family === "composition"
             columns: charts.columns
             chartKind: panel.kindValues[kind.currentIndex]
