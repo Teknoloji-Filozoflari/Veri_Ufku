@@ -49,19 +49,18 @@ ApplicationWindow {
             return true
         if (selectedSection >= 2 && selectedSection <= 6)
             return true
-        // Veri bölümünde araç paneli (başlıklar/import) boş durumda da erişilebilir kalır.
+        // Aktar boşken tam ekran içe aktarma ana ekranı var; sağda panel çıkmaz.
         if (selectedSection === 1)
-            return true
+            return !veriEmpty
         return false
     }
-    // Başlangıç görünümü ferah: adım ekranlarında araç paneli kapalı başlar,
-    // adım başlığındaki "Araçlar" düğmesiyle açılır ve adımlar arasında açık
-    // kalır. Uzman görünümünde hep açık.
+    // Her iki görünümde de adım ekranlarında araç paneli kapalı başlar;
+    // "Araçlar" düğmesiyle açılır ve adımlar arasında açık kalır.
     property bool toolsOpen: false
     // İlk bakış görünümü: "cards" (sütun kartları) ya da "rows" (tablo).
     property string inspectView: "cards"
     readonly property bool hubOpen: selectedSection === 0
-    readonly property bool dockOpen: dockRequested && !dockDismissed && (advanced || !centerOpen || toolsOpen)
+    readonly property bool dockOpen: dockRequested && !dockDismissed && (!centerOpen || toolsOpen)
     readonly property bool inceleOpen: {
         if (selectedSection !== 1 || dataPane !== "quality")
             return false
@@ -165,7 +164,11 @@ ApplicationWindow {
     readonly property bool stepWorkspaceOpen: showTable || window.veriEmpty || window.inceleOpen || window.gorsellestirOpen || window.hazirlaOpen || window.istatistikOpen || window.modelStageOpen || window.raporlaOpen
     // Başlangıç görünümünde her adım ortada kendi başlığını gösterir; adımın
     // çalışma alanı henüz açılamıyorsa (veri yok) "önce veri getir" kartı çıkar.
-    readonly property bool journeyWaiting: !advanced && selectedSection > 0 && selectedSection < 7 && !stepWorkspaceOpen
+    readonly property bool primaryToolSelected: selectedSection === 2 ? prepareTool === 0
+        : selectedSection === 3 ? chartTool === 0
+        : selectedSection === 4 ? examineTool === 0
+        : selectedSection === 6 ? reportTool === 0 : true
+    readonly property bool journeyWaiting: selectedSection > 0 && selectedSection < 7 && !stepWorkspaceOpen && (!advanced || primaryToolSelected)
     readonly property bool centerOpen: stepWorkspaceOpen || journeyWaiting
     // Tamamlanan adımlar (şeritte ve Projelerim'de ✓): veri geldi, temizlik
     // uygulandı, ilk bakış taraması yapıldı ya da o adımda deftere bir şey yazıldı.
@@ -650,7 +653,7 @@ ApplicationWindow {
                         onClicked: preferences.setView("advanced")
                     }
                     UiButton {
-                        // Uzman görünümünde araç paneli açık başlar; kapatılınca buradan geri gelir.
+                        // Araç paneli kapalı başlar; buradan açılır ve kapatılır.
                         objectName: "headerToolsToggle"
                         visible: window.advanced && window.dockRequested && window.centerOpen
                         text: window.dockOpen ? qsTr("Araçları gizle") : qsTr("Araçlar")
@@ -970,7 +973,7 @@ ApplicationWindow {
                         steps: [
                             qsTr("Aktar adımında dosyanı seç ya da örnek veriyle başla."),
                             qsTr("İlk bakışta neye sahip olduğunu gör, not al."),
-                            qsTr("Sonra bu adıma dön; araçlar sağda hazır olacak.")
+                            qsTr("Sonra bu adıma dön; araçlar burada hazır olacak.")
                         ]
                     }
                     UiButton {
@@ -1149,7 +1152,7 @@ ApplicationWindow {
                     Layout.rightMargin: Theme.xl
                     onClicked: { window.dockDismissed = true; window.toolsOpen = false }
                 }
-                UiCombo {
+                ToolTabs {
                     objectName: "chartToolPicker"
                     visible: window.selectedSection === 3 && !window.slimToolDock
                     accessibleLabel: qsTr("Grafik aracı")
@@ -1160,7 +1163,7 @@ ApplicationWindow {
                     Layout.rightMargin: Theme.xl
                     onActivated: window.chartTool = currentIndex
                 }
-                UiCombo {
+                ToolTabs {
                     objectName: "chartToolPickerSlim"
                     visible: window.gorsellestirOpen
                     accessibleLabel: qsTr("Grafik aracı")
@@ -1171,7 +1174,7 @@ ApplicationWindow {
                     Layout.rightMargin: Theme.xl
                     onActivated: window.chartTool = currentIndex
                 }
-                UiCombo {
+                ToolTabs {
                     objectName: "examineToolPicker"
                     visible: window.selectedSection === 4
                     accessibleLabel: qsTr("İnceleme aracı")
@@ -1182,7 +1185,7 @@ ApplicationWindow {
                     Layout.rightMargin: Theme.xl
                     onActivated: window.examineTool = currentIndex
                 }
-                UiCombo {
+                ToolTabs {
                     objectName: "prepareToolPicker"
                     visible: window.selectedSection === 2
                     accessibleLabel: qsTr("Hazırlık aracı")
@@ -1193,7 +1196,7 @@ ApplicationWindow {
                     Layout.rightMargin: Theme.xl
                     onActivated: window.prepareTool = currentIndex
                 }
-                UiCombo {
+                ToolTabs {
                     objectName: "reportToolPicker"
                     visible: window.selectedSection === 6
                     accessibleLabel: qsTr("Rapor aracı")

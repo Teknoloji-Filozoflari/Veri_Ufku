@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Katalog satırı: numara rozeti, başlık ve durum. Hap düğmeler yerine tam
-// genişlikte, okunaklı liste (Temizle ve Analiz katalogları).
+// Katalog kartı: numara rozeti, başlık ve durum. Katalog ızgarada dizilir
+// (CatalogGrid); kartlar satırı boydan boya kaplamaz.
 UiButton {
     id: control
     property string number: ""
@@ -12,10 +12,11 @@ UiButton {
     property bool selected: false
     tone: "violet"
     quiet: true
-    implicitWidth: 260
-    implicitHeight: Math.max(48, row.implicitHeight + 16)
+    implicitWidth: 230
+    implicitHeight: Math.max(52, row.implicitHeight + 20)
     Layout.maximumWidth: -1
     Layout.fillWidth: true
+    Layout.alignment: Qt.AlignTop
     horizontalPadding: 10
     Accessible.name: title + (statusText ? " · " + statusText : "")
     contentItem: RowLayout {

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 import "FocusScroll.js" as FocusScroll
 
 ComboBox {
@@ -9,6 +10,9 @@ ComboBox {
     Accessible.description: currentText
     property string tone: ""
     implicitHeight: Theme.controlHeight
+    // Açılır kutular satırı boydan boya kaplamaz.
+    Layout.maximumWidth: 420 * Theme.scale
+    Layout.alignment: Qt.AlignLeft | Qt.AlignVCenter
     font.pixelSize: Theme.body
     focusPolicy: Qt.StrongFocus
     leftPadding: Theme.md

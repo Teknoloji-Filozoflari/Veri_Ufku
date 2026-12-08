@@ -98,58 +98,79 @@ Item {
         }
     }
 
-    Rectangle {
+    // Aktar ana ekranı: tüm genişlik, sağda panel yok. İçerik sola yaslı,
+    // okunaklı bir sütunda; kaynaklar kart ızgarası.
+    Item {
         id: card
-        anchors.centerIn: parent
-        width: Math.max(280, parent.width - 48)
-        height: Math.min(parent.height - 48, column.implicitHeight + 48)
-        radius: Theme.radius
-        color: Theme.surface
-        border.color: Theme.border
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: Theme.lg
+        width: Math.min(parent.width - 2 * Theme.xl, 1040)
+        height: parent.height - 2 * Theme.lg
 
         ScrollView {
             anchors.fill: parent
-            anchors.margins: Theme.xl
             clip: true
             contentWidth: availableWidth
             ColumnLayout {
                 id: column
                 width: parent.width
-                spacing: Theme.md
+                spacing: Theme.lg
 
-                UiLabel {
-                    text: qsTr("Verinle çalışmaya başla")
-                    font.pixelSize: Theme.heading
-                    font.bold: true
+                ColumnLayout {
                     Layout.fillWidth: true
-                    wrapMode: Text.Wrap
+                    spacing: Theme.xs
+                    UiLabel {
+                        text: qsTr("Verinle çalışmaya başla")
+                        font.pixelSize: Theme.heading
+                        font.bold: true
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                    }
+                    UiLabel {
+                        text: qsTr("Kaynağı seç; önizlemeyi gör, sonra içe aktar. Kaynak dosya hiç değişmez.")
+                        color: Theme.secondary
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                    }
                 }
 
-                Flow {
+                GridLayout {
+                    id: sources
+                    objectName: "dataEmptySources"
                     Layout.fillWidth: true
-                    spacing: Theme.sm
-                    UiButton {
+                    columns: Math.max(1, Math.min(4, Math.floor((width + columnSpacing) / (220 + columnSpacing))))
+                    columnSpacing: Theme.sm
+                    rowSpacing: Theme.sm
+                    uniformCellWidths: true
+                    SourceTile {
                         objectName: "chooseCsvButton"
                         text: qsTr("Dosya seç")
+                        description: qsTr("CSV, Excel, JSON ya da Parquet")
                         primary: true
                         enabled: !imports.busy && !projects.busy
                         onClicked: picker.open()
                     }
-                    UiButton {
+                    SourceTile {
                         objectName: "dataEmptyLibrary"
                         text: qsTr("Verilerim")
+                        description: qsTr("Daha önce eklediğin veri setleri")
                         enabled: !imports.busy
+                        checkable: true
+                        checked: root.libraryOpen
                         onClicked: root.libraryOpen = !root.libraryOpen
                     }
-                    UiButton {
+                    SourceTile {
                         objectName: "dataEmptySample"
                         text: qsTr("Örnek")
+                        description: qsTr("Hazır örnek veriyle dene")
                         enabled: !imports.busy
                         onClicked: root.libraryOpen = true
                     }
-                    UiButton {
+                    SourceTile {
                         objectName: "dataEmptyRemote"
                         text: qsTr("Adresten / bağlantıdan")
+                        description: qsTr("Açık veri, adres, veritabanı, API")
                         checkable: true
                         checked: root.remoteOpen
                         enabled: !imports.busy
@@ -235,6 +256,7 @@ Item {
                             property bool nameTouched: false
                             text: projects.opened ? projects.name : root.draftName
                             Layout.fillWidth: true
+                            Layout.maximumWidth: 360 * Theme.scale
                             Accessible.name: qsTr("Proje adı")
                             onTextEdited: nameTouched = true
                             onEditingFinished: {

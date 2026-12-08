@@ -80,10 +80,8 @@ ColumnLayout {
         wrapMode: Text.WordWrap
     }
 
-    ColumnLayout {
+    CatalogGrid {
         objectName: "statisticsCatalogChips"
-        Layout.fillWidth: true
-        spacing: Theme.xs
         Repeater {
             model: root.chipDefs
             delegate: CatalogItem {
