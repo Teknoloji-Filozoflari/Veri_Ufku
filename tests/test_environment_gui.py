@@ -23,7 +23,6 @@ def test_real_environment_gui(tmp_path, monkeypatch):
         spin(app, lambda: not c.busy, timeout=60000)
         assert not c.errorText, c.errorText
 
-    window.findChild(QObject, "advancedButton").clicked.emit()
     try:
         before = projects.store.commit_id
         engine._workspace_resources.activate("environment.inspect")

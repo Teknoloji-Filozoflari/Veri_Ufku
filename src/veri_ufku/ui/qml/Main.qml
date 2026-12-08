@@ -60,7 +60,7 @@ ApplicationWindow {
     // İlk bakış görünümü: "cards" (sütun kartları) ya da "rows" (tablo).
     property string inspectView: "cards"
     readonly property bool hubOpen: selectedSection === 0
-    readonly property bool dockOpen: dockRequested && !dockDismissed && (!centerOpen || toolsOpen)
+    readonly property bool dockOpen: dockRequested && !dockDismissed && (!journeyWaiting || selectedSection === 1)
     readonly property bool inceleOpen: {
         if (selectedSection !== 1 || dataPane !== "quality")
             return false
@@ -196,15 +196,14 @@ ApplicationWindow {
         return "raporla"
     }
     // Başlangıç görünümünde "Kayıt d4acd7d2" gibi teknik kimlikler gösterilmez.
-    readonly property string projectLine: advanced ? projects.context
-        : String(projects.context || "").split(" · ").filter(part => part.indexOf("Kayıt ") !== 0).join(" · ")
+    readonly property string projectLine: String(projects.context || "").split(" · ").filter(part => part.indexOf("Kayıt ") !== 0).join(" · ")
     readonly property string veriContextLine: {
         if (selectedSection !== 1 && !gorsellestirOpen && !hazirlaOpen && !istatistikOpen && !modelOpen && !raporlaOpen)
             return projectLine
         if (!projects.opened)
             return qsTr("Proje açık değil")
         let content = dataView && dataView.dataContent ? dataView.dataContent : ({})
-        let ver = (content.version && window.advanced) ? (qsTr("sürüm ") + String(content.version).slice(-8)) : ""
+        let ver = (false) ? (qsTr("sürüm ") + String(content.version).slice(-8)) : ""
         let src = content.source ? (qsTr("kaynak ") + content.source) : ""
         let parts = [projects.name]
         if (ver)
@@ -221,7 +220,7 @@ ApplicationWindow {
         let cols = content.columns || 0
         let start = total === 0 ? 0 : dataView.pageOffset + 1
         let end = Math.min(total, dataView.pageOffset + dataView.pageRowCount)
-        let ver = (content.version && window.advanced) ? (qsTr("sürüm ") + String(content.version).slice(-8)) : ""
+        let ver = (false) ? (qsTr("sürüm ") + String(content.version).slice(-8)) : ""
         let line = total + qsTr(" satır · ") + cols + qsTr(" sütun")
               + (ver ? (" · " + ver) : "")
         // Veri tablosu: mockup sakin satır (sayfa aralığı yok). Diğer modüller sayfa penceresini korur.
@@ -235,7 +234,7 @@ ApplicationWindow {
                 let scope = ({ full: qsTr("tam veri"), filtered: qsTr("filtreli"), sample: qsTr("örneklem") })[q.scope] || q.scope
                 line += " · " + qsTr("tarama ") + scope + " " + q.used_n + "/" + q.population_n
             } else {
-                if (window.advanced) line += " · " + qsTr("tarama yok")
+                if (false) line += " · " + qsTr("tarama yok")
             }
         }
         if (window.gorsellestirOpen) {
@@ -247,7 +246,7 @@ ApplicationWindow {
                 else
                     line += " · " + qsTr("grafik ") + scope + " " + c.used_n + "/" + c.population_n
             } else {
-                if (window.advanced) line += " · " + qsTr("grafik yok")
+                if (false) line += " · " + qsTr("grafik yok")
             }
         }
         if (window.hazirlaOpen) {
@@ -256,7 +255,7 @@ ApplicationWindow {
                 let scope = ({ full: qsTr("tam veri"), view: qsTr("görünüm"), sample: qsTr("örneklem") })[impact.scope] || impact.scope || qsTr("tam veri")
                 line += " · " + qsTr("önizleme ") + scope + " · " + qsTr("etkilenen ") + (impact.changed_rows || 0)
             } else {
-                if (window.advanced) line += " · " + qsTr("önizleme yok")
+                if (false) line += " · " + qsTr("önizleme yok")
             }
         }
         if (window.istatistikOpen) {
@@ -267,7 +266,7 @@ ApplicationWindow {
                 let p = statistics.preflightResult || ({})
                 line += " · " + qsTr("önkontrol ") + (p.used_rows || 0) + "/" + (p.population_n || 0)
             } else {
-                if (window.advanced) line += " · " + qsTr("analiz yok")
+                if (false) line += " · " + qsTr("analiz yok")
             }
         }
         return line
@@ -312,8 +311,8 @@ ApplicationWindow {
         if (stage.section === 1) openDataPane(stage.pane || "profile")
         else dataPane = ""
         if (origin) origin.forceActiveFocus()
-        if (workspace.contentItem)
-            workspace.contentItem.contentY = 0
+        if (pageScroll.contentItem)
+            pageScroll.contentItem.contentY = 0
     }
     readonly property var sectionTones: ["warm", "cyan", "violet", "cyan", "violet", "violet", "warm", "mint"]
     readonly property color sectionAccent: Theme.toneColor(sectionTones[selectedSection])
@@ -321,7 +320,8 @@ ApplicationWindow {
     property bool infoOpen: false
     property bool readingOpen: false
     readonly property bool dockInfo: width >= 1100 * Theme.scale
-    readonly property bool advanced: preferences && preferences.view === "advanced"
+    // Tek seviye: başlangıç/uzman ayrımı yok, her şey ekranda.
+    readonly property bool advanced: true
     readonly property bool darkTheme: Theme.dark
     property var helpOrigin: null
     property string helpOriginName: ""
@@ -350,8 +350,8 @@ ApplicationWindow {
         window.syncUxStageFromSection()
         if (infoOpen) learning.openContext(learning.screenContexts[index])
         if (origin) origin.forceActiveFocus()
-        if (workspace.contentItem)
-            workspace.contentItem.contentY = 0
+        if (pageScroll.contentItem)
+            pageScroll.contentItem.contentY = 0
     }
     onSelectedSectionChanged: {
         if (selectedSection === 5 && !modelInstalled) {
@@ -359,8 +359,8 @@ ApplicationWindow {
             return
         }
         dockDismissed = false
-        if (workspace.contentItem)
-            workspace.contentItem.contentY = 0
+        if (pageScroll.contentItem)
+            pageScroll.contentItem.contentY = 0
         window.syncUxStageFromSection()
     }
     onDataPaneChanged: {
@@ -634,35 +634,6 @@ ApplicationWindow {
                         accessibleLabel: qsTr("Yöntem ve amaç ara (Ctrl+K)")
                         onClicked: { expertWorkspace.search(""); commandPalette.open() }
                     }
-                    UiIconButton {
-                        id: headerBeginner
-                        objectName: "beginnerButton"
-                        visible: true
-                        symbol: "sprout"
-                        accessibleLabel: qsTranslate("Shell", "Beginner")
-                        checked: !window.advanced
-                        onClicked: preferences.setView("beginner")
-                    }
-                    UiIconButton {
-                        objectName: "advancedButton"
-                        visible: true
-                        tone: "violet"
-                        symbol: "sliders"
-                        accessibleLabel: qsTranslate("Shell", "Advanced")
-                        checked: window.advanced
-                        onClicked: preferences.setView("advanced")
-                    }
-                    UiButton {
-                        // Araç paneli kapalı başlar; buradan açılır ve kapatılır.
-                        objectName: "headerToolsToggle"
-                        visible: window.advanced && window.dockRequested && window.centerOpen
-                        text: window.dockOpen ? qsTr("Araçları gizle") : qsTr("Araçlar")
-                        quiet: true
-                        onClicked: {
-                            if (window.dockOpen) { window.dockDismissed = true; window.toolsOpen = false }
-                            else { window.dockDismissed = false; window.toolsOpen = true }
-                        }
-                    }
                     UiButton {
                         objectName: "headerBack"
                         text: qsTr("Geri")
@@ -802,13 +773,6 @@ ApplicationWindow {
                 font.pixelSize: Theme.small
                 color: Theme.secondary
             }
-            UiButton {
-                objectName: "statusResources"
-                quiet: true
-                text: qsTr("Kaynaklar") + " · " + Math.round((computeResources.report.rss_bytes || 0) / 1048576) + " MiB"
-                helpContext: "compute.resources"
-                onClicked: computeDialog.open()
-            }
         }
     }
 
@@ -901,49 +865,34 @@ ApplicationWindow {
                             else preferences.setNotebookVisible(true)
                         }
                     }
-                    UiNavigationButton {
-                        objectName: "expertToolsEntry"
-                        visible: !window.advanced && window.selectedSection > 0 && window.selectedSection < 7
-                        compact: window.compactNavigation
-                        Layout.fillWidth: true
-                        symbol: "settings"
-                        tone: "warm"
-                        text: qsTr("Uzman araçları")
-                        hint: window.compactNavigation ? "" : qsTr("Tüm gelişmiş paneller")
-                        onClicked: preferences.setView("advanced")
-                    }
                 }
             }
         }
-        SplitView {
+        ScrollView {
+            id: pageScroll
+            objectName: "pageScroll"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            orientation: Qt.Horizontal
-            handle: Rectangle {
-                implicitWidth: 8
-                color: Theme.border
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 2
-                    height: 28
-                    radius: 1
-                    color: Theme.controlBorder
-                }
-            }
+            clip: true
+            contentWidth: availableWidth
+        ColumnLayout {
+            id: pageColumn
+            width: pageScroll.availableWidth
+            spacing: 0
         Item {
             id: centerPane
             objectName: "workspace"
             visible: window.centerOpen
-            SplitView.fillWidth: window.centerOpen
-            SplitView.minimumWidth: window.centerOpen ? 280 : 0
-            SplitView.preferredWidth: window.centerOpen ? 640 : 0
-            SplitView.maximumWidth: window.centerOpen ? 100000 : 0
+            Layout.fillWidth: true
+            Layout.preferredHeight: window.centerOpen ? centerBody.implicitHeight + Theme.lg : 0
             ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: Theme.lg
+                id: centerBody
+                x: Theme.xl
+                y: Theme.lg
+                width: parent.width - 2 * Theme.xl
                 spacing: Theme.lg
                 JourneyGuide {
-                    visible: !window.advanced && window.selectedSection > 0 && window.selectedSection < 7
+                    visible: window.selectedSection > 0 && window.selectedSection < 7
                     section: window.selectedSection
                     stepKey: window.moduleKey === "ogren" ? "" : window.moduleKey
                     modelAvailable: window.modelInstalled
@@ -997,23 +946,29 @@ ApplicationWindow {
                     visible: window.veriEmpty
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    Layout.preferredHeight: Math.max(420, pageScroll.height - 40)
                 }
                 ColumnLayout {
                     id: tableHost
                     visible: window.showTable || window.inceleOpen
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    Layout.preferredHeight: Math.max(420, pageScroll.height - 140)
                     spacing: Theme.sm
                     InspectScanStrip {
                         id: inspectScanStrip
                         visible: window.inceleOpen
                         Layout.fillWidth: true
                         selectedBlock: inspectWorkspacePanel.selectedBlock
-                        onCardChosen: function(block) { inspectWorkspacePanel.selectedBlock = block }
+                        onCardChosen: function(block) {
+                            inspectWorkspacePanel.selectedBlock = block
+                            // "Satır × sütun" kartı satırları açar; diğer kartlar sütun kartlarına döner.
+                            window.inspectView = block === 1 ? "rows" : "cards"
+                        }
                     }
                     RowLayout {
                         objectName: "inspectViewSwitch"
-                        visible: window.inceleOpen
+                        visible: false
                         spacing: Theme.sm
                         UiButton {
                             objectName: "inspectViewCards"
@@ -1094,18 +1049,27 @@ ApplicationWindow {
                 }
             }
         }
-        ScrollView {
+        RowLayout {
+            objectName: "toolsDivider"
+            visible: window.dockOpen && window.centerOpen
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.xl
+            Layout.rightMargin: Theme.xl
+            Layout.topMargin: Theme.lg
+            spacing: Theme.md
+            UiLabel { text: qsTr("ARAÇLAR"); font.pixelSize: Theme.small; font.bold: true; font.letterSpacing: 1.4; color: Theme.muted }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
+        }
+        Item {
             id: workspace
             objectName: "toolDock"
             enabled: !startupError || window.selectedSection === 7
             visible: window.dockOpen
-            SplitView.fillWidth: window.dockOpen && !window.centerOpen
-            SplitView.preferredWidth: !window.dockOpen ? 0 : window.centerOpen ? Math.min(420, Math.round(window.width * 0.34)) : Math.max(280, window.width)
-            SplitView.minimumWidth: window.dockOpen ? 280 : 0
-            SplitView.maximumWidth: !window.dockOpen ? 0 : window.centerOpen ? Math.max(280, Math.round(window.width * 0.5)) : 100000
-            clip: true
-            contentWidth: availableWidth
+            Layout.fillWidth: true
+            Layout.preferredHeight: window.dockOpen ? dockBody.implicitHeight : 0
+            readonly property real availableWidth: width
             ColumnLayout {
+                id: dockBody
                 width: workspace.availableWidth
                 spacing: Theme.xl
                 Item { Layout.preferredHeight: Theme.xs }
@@ -1144,7 +1108,7 @@ ApplicationWindow {
                 }
                 UiButton {
                     objectName: "dockClose"
-                    visible: !window.slimToolDock && !window.hubOpen && window.selectedSection !== 7
+                    visible: false
                     text: qsTr("Kapat")
                     quiet: true
                     Layout.fillWidth: true
@@ -1447,13 +1411,6 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     visible: false
                     onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                }
-                WorkspacePanel {
-                    objectName: "deferredModuleManagerPanel"
-                    requested: window.selectedSection === 1 && window.advanced
-                    sourceComponent: ModuleManagerPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                    }
                 }
                 WorkspacePanel {
                     id: deferredChartPanel
@@ -1763,7 +1720,7 @@ ApplicationWindow {
                     UiButton { objectName: "cancelButton"; helpContext: "demo.cpu"; text: qsTranslate("Main", "Cancel task"); glyph: "×"; visible: bridge && bridge.active; enabled: bridge && bridge.active && !bridge.closing; onClicked: bridge.cancel() }
                     UiButton {
                         objectName: "demoToggle"
-                        visible: (window.advanced && window.selectedSection === 0) || window.showDemo
+                        visible: window.showDemo
                         text: qsTranslate("Shell", "Infrastructure trials")
                         glyph: window.showDemo ? "−" : "+"
                         checkable: true
@@ -1799,7 +1756,7 @@ ApplicationWindow {
                     Frame {
                         objectName: "technicalSettings"
                         Layout.fillWidth: true
-                        visible: window.advanced
+                        visible: window.showDemo
                         padding: Theme.lg
                         background: Rectangle { color: Theme.surface; border.color: Theme.border; radius: Theme.radius }
                         ColumnLayout {
@@ -1821,6 +1778,7 @@ ApplicationWindow {
                 }
                 Item { Layout.preferredHeight: Theme.xl }
             }
+        }
         }
         }
         ContextSidePanel {

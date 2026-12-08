@@ -237,13 +237,11 @@ def test_bad_configuration_is_visible_and_never_logged_verbatim(tmp_path):
 
 
 def test_phase02_keyboard_preferences_and_view_preserve_session(tmp_path, monkeypatch):
-    from PySide6.QtCore import Qt
     from PySide6.QtQuick import QQuickItem
 
     for name in ("CONFIG", "STATE", "CACHE"):
         monkeypatch.setenv(f"XDG_{name}_HOME", str(tmp_path / name.lower()))
     app, window, bridge = create_application()
-    preferences = app._veri_ufku_resources[-2]
     try:
         spin(app, lambda: not window.grabWindow().isNull())
         binding = bridge.session.binding
@@ -252,24 +250,12 @@ def test_phase02_keyboard_preferences_and_view_preserve_session(tmp_path, monkey
         assert window.findChild(QQuickItem, "themeButton") is None
         assert window.findChild(QQuickItem, "scalePicker") is None
         assert window.property("darkTheme")
-        assert window.findChild(QQuickItem, "beginnerButton").property("checked")
-        view = window.findChild(QQuickItem, "advancedButton")
-        view.forceActiveFocus()
-        QTest.keyClick(window, Qt.Key.Key_Space)
-        spin(app, lambda: preferences.view == "advanced")
         assert window.property("advanced")
-        assert view.property("checked")
-        assert not window.findChild(QQuickItem, "beginnerButton").property("checked")
-        assert window.findChild(QQuickItem, "technicalSettings").isVisible()
+        assert not window.findChild(QQuickItem, "technicalSettings").isVisible()
         assert bridge.session.binding == binding
         assert bridge.job_id == job_id
         spin(app, lambda: not bridge.active)
         result = bridge.resultText
-        beginner = window.findChild(QQuickItem, "beginnerButton")
-        beginner.forceActiveFocus()
-        QTest.keyClick(window, Qt.Key.Key_Space)
-        app.processEvents()
-        assert not window.findChild(QQuickItem, "technicalSettings").isVisible()
         assert bridge.resultText == result
         # Başlangıç görünümünde araç paneli "Araçlar" ile açılır; sonuç orada kalır.
         window.setProperty("toolsOpen", True)
@@ -281,7 +267,7 @@ def test_phase02_keyboard_preferences_and_view_preserve_session(tmp_path, monkey
         source = (
             "from veri_ufku.app import create_application; "
             "app,w,b=create_application(); "
-            "assert w.property('darkTheme'); assert not w.property('advanced'); "
+            "assert w.property('darkTheme'); assert w.property('advanced'); "
             "b.session.manager.shutdown();app._veri_ufku_resources[-1]()"
         )
         completed = subprocess.run(
@@ -336,7 +322,7 @@ def test_phase02_resize_help_navigation_and_fixed_dark_theme(tmp_path, monkeypat
             window.setProperty("selectedSection", 1)
             app.processEvents()
             assert not help_button.isVisible()
-            origin = window.findChild(QQuickItem, "beginnerButton")
+            origin = window.findChild(QQuickItem, "moduleVeri")
             origin.forceActiveFocus()
             QTest.keyClick(window, Qt.Key.Key_F1)
             spin(app, lambda: window.property("infoOpen"))

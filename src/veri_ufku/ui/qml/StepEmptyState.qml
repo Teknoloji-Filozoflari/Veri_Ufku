@@ -9,7 +9,7 @@ Rectangle {
     property var steps: []
     property string tone: "violet"
     readonly property color toneColor: Theme.toneColor(tone)
-    implicitHeight: body.implicitHeight + 2 * Theme.xl
+    implicitHeight: body.implicitHeight + 2 * Theme.lg
     radius: 12
     color: Theme.surface
     border.color: Theme.border
@@ -17,14 +17,14 @@ Rectangle {
 
     ColumnLayout {
         id: body
-        x: Theme.xl
-        y: Theme.xl
-        width: parent.width - 2 * Theme.xl
-        spacing: Theme.md
+        x: Theme.lg
+        y: Theme.lg
+        width: parent.width - 2 * Theme.lg
+        spacing: Theme.sm
         UiLabel {
             Layout.fillWidth: true
             text: card.title
-            font.pixelSize: Theme.subheading
+            font.pixelSize: Theme.body + 1
             font.bold: true
             wrapMode: Text.Wrap
         }

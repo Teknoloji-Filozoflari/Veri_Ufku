@@ -166,9 +166,7 @@ ColumnLayout {
     }
 
     // Birincil işlev listesi
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: 2
+    CatalogGrid {
         Repeater {
             model: root.functionDefs
             Rectangle {
@@ -178,7 +176,7 @@ ColumnLayout {
                 signal clicked()
                 onClicked: root.currentFunction = modelData.index
                 Layout.fillWidth: true
-                implicitHeight: 34 * Theme.scale
+                implicitHeight: 44 * Theme.scale
                 radius: Theme.radius
                 color: root.currentFunction === modelData.index ? Theme.cyanSurface : "transparent"
                 border.color: root.currentFunction === modelData.index ? Theme.dataTone : Theme.border

@@ -167,7 +167,7 @@ def test_article_markup_is_rendered_as_plain_text(tmp_path, monkeypatch):
         # UX v2 varsayılan bölüm Veri(1); home makalesi için Ana sayfaya geç.
         window.setProperty("selectedSection", 0)
         app.processEvents()
-        window.findChild(QQuickItem, "beginnerButton").forceActiveFocus()
+        window.findChild(QQuickItem, "projectHubNew").forceActiveFocus()
         QTest.keyClick(window, Qt.Key_F1)
         spin(app, lambda: window.property("infoOpen"))
         label = visual_item(window.contentItem(), "articleSummary")

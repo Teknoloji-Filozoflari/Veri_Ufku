@@ -172,7 +172,7 @@ ColumnLayout {
         tone: "violet"
         title: qsTr("Bir sorun seç, önce önizle, sonra uygula")
         steps: [
-            qsTr("Aşağıdaki önerilerden birini seç; başka bir düzeltme için Araçlar'ı aç."),
+            qsTr("Aşağıdaki önerilerden birini seç; başka bir düzeltme için aşağıdaki araçları kullan."),
             qsTr("Ayarları yap ve Önizle'ye bas. Önce ve sonra tabloları burada yan yana görünür."),
             qsTr("Beğendiysen Uygula ve kaydet. Yeni bir veri sürümü oluşur; kaynak dosyan değişmez.")
         ]

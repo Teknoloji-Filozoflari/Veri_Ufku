@@ -1,4 +1,4 @@
-"""Beginner journey: real routes/help, explicit expert tools, no data mutation."""
+"""Journey: real routes/help, single level, no data mutation."""
 
 import copy
 
@@ -21,8 +21,6 @@ def test_beginner_journey_project_last_shared_learning_and_modes(tmp_path, monke
         )
 
     try:
-        assert preferences.view == "beginner"
-        assert not window.property("advanced")
         road, hub = item("scienceRoadmap"), item("projectHub")
         window.setProperty("selectedSection", 0)
         app.processEvents()
@@ -57,32 +55,13 @@ def test_beginner_journey_project_last_shared_learning_and_modes(tmp_path, monke
             article = evaluate(item("journeyGuide"), "step.article")
             engine._learning_resources.openArticle(article)
             assert engine._learning_resources.article["id"] == article
-        window.setProperty("selectedSection", 6)
-        assert item("environmentExpanded") is None
-        item("expertToolsEntry").clicked.emit()
-        spin(app, lambda: window.property("advanced"))
-        assert not item("journeyGuide").property("visible")
-        # Araç paneli iki görünümde de kapalı başlar; üst çubuktaki "Araçlar" açar.
-        assert not item("toolDock").property("visible")
-        item("headerToolsToggle").clicked.emit()
-        spin(app, lambda: item("toolDock").property("visible"))
-        assert item("deferredEnvironmentPanel").property("visible")
-        assert item("environmentExpanded") is not None
-        item("environmentExpanded").setProperty("checked", True)
-        screenshot(window, "advanced-report")
-        item("beginnerButton").clicked.emit()
-        assert not item("deferredEnvironmentPanel").property("visible")
-        item("advancedButton").clicked.emit()
-        assert item("environmentExpanded").property("checked")
+        # Seviye ayrımı yok: her şey tek ekranda; araçlar ana ekranın altındadır.
         window.setProperty("selectedSection", 0)
         app.processEvents()
         assert not road.property("visible")
-        # Uzman görünümde de açılış Projelerim merkezidir; eski proje paneli tekrar etmez.
         assert hub.property("visible")
         assert not item("projectPanel").property("visible")
-        screenshot(window, "advanced-home")
-        item("beginnerButton").clicked.emit()
-        assert hub.property("visible")
+        screenshot(window, "home")
         for width, scale in ((720, 1.0), (720, 2.0), (1366, 1.0)):
             preferences.setTextScale(scale)
             window.setWidth(width)
