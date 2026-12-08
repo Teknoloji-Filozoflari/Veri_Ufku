@@ -154,6 +154,12 @@ class ChartController(QObject):
             lines.append(
                 "CRS / geometry / extent / nodata / classification: " + str(summary)
             )
+        if details.get("world"):
+            world = details["world"]
+            lines.append(
+                f"Dünya sınırları: {world['matched_countries']} ülke / {world['matched_rows']} satır eşleşti · "
+                f"eşleşmeyen {world['unmatched_rows']} satır: {world['unmatched'] or 'yok'} · {world['zero_policy']}"
+            )
         if spec["kind"] == "histogram":
             lines.append(
                 f"Bin: {spec['bins']} · sınırlar: {details.get('bin_edges')} · grup/facet içinde normalizasyon"

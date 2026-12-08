@@ -18,8 +18,96 @@ KINDS = (
 )
 
 
+def world_choropleth(spec, values, numbers, add, used, details, control):
+    """Ülke adı sütunundan paketli dünya sınırlarıyla koropleti kurar (sayım veya toplam)."""
+    from veri_ufku.geo import world
+
+    items, source = world.countries()
+    iso3, unmatched = world.match(values[spec.x])
+    measure = numbers(spec.geo_measure) if spec.geo_measure else None
+    rows = {}
+    skipped = 0
+    for i, code in enumerate(iso3):
+        control.check()
+        if code is None:
+            continue
+        if measure is not None and measure[i] is None:
+            skipped += 1
+            continue
+        if measure is not None and measure[i] < 0:
+            raise ProjectError("Choropleth sonlu/nonnegative ölçüm ister.")
+        rows.setdefault(code, []).append(i)
+    if not rows:
+        raise ProjectError(
+            "Hiçbir ülke adı eşleşmedi; ülke sütununu veya yazımı (Kategori eşle) gözden geçirin."
+        )
+    vals = [
+        float(sum(measure[i] for i in rows.get(c["iso3"], [])))
+        if measure is not None
+        else float(len(rows.get(c["iso3"], [])))
+        for c in items
+    ]
+    if spec.geo_classification == "manual":
+        edges = list(spec.geo_thresholds)
+    elif spec.geo_classification == "quantile":
+        positive = [v for v in vals if v > 0]
+        edges = np.unique(
+            np.quantile(positive, np.linspace(0, 1, spec.bins + 1)[1:-1])
+        ).tolist()
+    else:
+        edges = (
+            np.linspace(min(vals), max(vals), spec.bins + 1)[1:-1].tolist()
+            if min(vals) != max(vals)
+            else []
+        )
+    for c, v in zip(items, vals):
+        g = shapely.from_wkt(c["wkt"])
+        center = g.representative_point()
+        add(
+            center.x,
+            center.y,
+            rows.get(c["iso3"], []),
+            z=v,
+            geometry=c["wkt"],
+            category=int(np.searchsorted(edges, v, side="right")),
+            label=c["name"],
+            iso3=c["iso3"],
+        )
+    matched_rows = sum(len(r) for r in rows.values())
+    details["world"] = dict(
+        source=source["source"],
+        scale=source["scale"],
+        matched_countries=len(rows),
+        matched_rows=matched_rows,
+        unmatched=dict(sorted(unmatched.items(), key=lambda kv: -kv[1])[:50]),
+        unmatched_rows=sum(unmatched.values()),
+        excluded_missing_measure=skipped,
+        zero_policy="Verisi olmayan ülkeler 0 sayılır ve ayrı çizilir; eşleşmeyen değerler haritaya girmez, burada listelenir.",
+    )
+    return edges
+
+
 def calculate(request, spec, values, numbers, add, used, details, control):
     meta = metadata(request)
+    if spec.geo_world:
+        edges = world_choropleth(spec, values, numbers, add, used, details, control)
+        details["geospatial"] = dict(
+            mode="choropleth",
+            crs="OGC:CRS84",
+            classification=spec.geo_classification,
+            thresholds=edges,
+            threshold_policy="left inclusive, value == threshold enters next class; quantile ties collapse classes",
+            value_semantics="count" if not spec.geo_measure else "sum",
+            normalization="raw count/sum; nüfus veya alan etkisi düzeltilmedi",
+            MAUP="Ülke sınırları ve sınıf eşikleri yorumu değiştirir.",
+            input_schema=SCHEMAS[spec.kind],
+            offline=True,
+            basemap="none; paketli ülke sınırları",
+            tiles="disabled; no network on calculate/reopen",
+            included_n=used,
+            attribution=details["world"]["source"],
+        )
+        return
     system = spec.geo_crs or meta.get("crs")
     if not system:
         raise ProjectError("Harita CRS ister; koordinat kolonlarında açık CRS seçin.")

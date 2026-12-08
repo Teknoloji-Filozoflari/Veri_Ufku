@@ -170,6 +170,17 @@ def test_formula_text_date_and_security(tmp_path):
             ("d", None),
             (None, None),
         ]
+        back = dict(
+            delimiter="-",
+            from_end=True,
+            outputs=[out("front", pl.String), out("last", pl.String)],
+        )
+        a = calculate(r, build(r, "text_split", [column(r, "text")], back), work)
+        assert pl.read_parquet(a["path"]).select("front", "last").rows() == [
+            ("a-b", "c"),
+            (None, "d"),
+            (None, None),
+        ]
         parts = dict(
             timezone="preserve", parts=[dict(part="month", output=out("month"))]
         )

@@ -109,6 +109,8 @@ COMPOSITION_SCHEMAS = {
     "rose": "X category + Y nonnegative value; equal angular width; sector area proportional to the value (radius proportional to its square root)",
 }
 
+TREE_KINDS = ("treemap", "sunburst", "circle-packing")
+
 WEIGHT_KINDS = ("histogram", "box", "violin", "kde", "ecdf")
 
 KINDS = ("histogram", "box", "bar", "line", "scatter", "correlation", "missing", "step")
@@ -147,6 +149,7 @@ PHASE_H_KINDS = (
 class ChartSpec:
     kind: str
     geometry: str = ""
+    geo_world: bool = False
     geo_crs: str = ""
     geo_measure: str = ""
     geo_denominator: str = ""
@@ -229,6 +232,10 @@ class ChartSpec:
         value["bounds"] = list(self.bounds)
         return value
 
+    def auto_path(self):
+        """Kategori sütunlarından kurulan hiyerarşi: sütun yolu var, X/üst düğüm yok."""
+        return bool(self.columns) and not self.x and not self.parent
+
     def validate(self, columns):
         ids = {c["id"] for c in columns}
         if (
@@ -261,7 +268,20 @@ class ChartSpec:
                 or self.geo_classification not in ("equal", "quantile", "manual")
             ):
                 raise ProjectError("Harita CRS/ölçüm/classification seçimi geçersiz.")
-            if not self.geometry and (not self.x or not self.y):
+            if type(self.geo_world) is not bool:
+                raise ProjectError("Dünya sınırı seçimi açık/kapalı olmalı.")
+            if self.geo_world and (
+                self.kind != "map-choropleth"
+                or self.geometry
+                or not self.x
+                or self.y
+                or self.geo_measure_mode != "count"
+                or self.geo_denominator
+            ):
+                raise ProjectError(
+                    "Dünya sınırlı choropleth yalnız ülke adı sütunu (X) ister; geometri, Y ve payda boş, ölçüm sayım olmalı."
+                )
+            if not self.geo_world and not self.geometry and (not self.x or not self.y):
                 raise ProjectError("Harita geometri veya x/y koordinatları ister.")
             if self.kind in ("map-connection", "map-flow"):
                 if self.geometry:
@@ -277,10 +297,14 @@ class ChartSpec:
                     raise ProjectError(
                         "Bağlantı/akış haritası ayrı ölçüm alanı istemez; büyüklük sütununu seçin."
                     )
-            if self.kind in ("map-choropleth", "map-raster") and not self.geo_measure:
+            if (
+                self.kind in ("map-choropleth", "map-raster")
+                and not self.geo_measure
+                and not self.geo_world
+            ):
                 raise ProjectError("Harita ölçüm alanı seçin.")
             if self.kind == "map-choropleth" and (
-                not self.geometry
+                not (self.geometry or self.geo_world)
                 or self.geo_measure_mode == "rate"
                 and not self.geo_denominator
             ):
@@ -468,6 +492,7 @@ class ChartSpec:
                 raise ProjectError(
                     "Bu input şeması grup/seri desteklemiyor; açık filtre seçin."
                 )
+            auto_path = self.kind in TREE_KINDS and self.auto_path()
             required_aggregation = (
                 "mean"
                 if self.kind == "radar"
@@ -483,8 +508,13 @@ class ChartSpec:
                     "waterfall",
                     "circle-packing",
                 )
+                and not auto_path
                 else None
             )
+            if auto_path and self.aggregation not in ("sum", "count"):
+                raise ProjectError(
+                    "Sütunlardan kurulan hiyerarşi yalnız toplam veya sayım ister."
+                )
             if required_aggregation and self.aggregation != required_aggregation:
                 raise ProjectError(
                     "Input şeması için agregasyon gerekli: " + required_aggregation
@@ -497,6 +527,17 @@ class ChartSpec:
                 ):
                     raise ProjectError(
                         "Radar advanced onayı ve3–6 sayısal sütun/minmax ister; dot/parallel alternatifini inceleyin."
+                    )
+            elif auto_path:
+                if (
+                    not 2 <= len(self.columns) <= 4
+                    or self.x
+                    or self.parent
+                    or (self.aggregation == "sum" and not self.y)
+                    or (self.aggregation == "count" and self.y)
+                ):
+                    raise ProjectError(
+                        "Sütunlardan hiyerarşi için 2–4 kategori sütunu seçin; X/üst düğüm boş kalır; toplam için Y ölçümü, sayım için Y yok."
                     )
             elif not self.x or (self.kind != "funnel" and not self.y):
                 raise ProjectError(
@@ -523,7 +564,7 @@ class ChartSpec:
                 (("target",), "target"),
                 (("waterfall",), "waterfall_role"),
             ):
-                if self.kind in kinds and not getattr(self, name):
+                if self.kind in kinds and not auto_path and not getattr(self, name):
                     raise ProjectError("Grafik alanı gerekli: " + name)
             if self.kind == "funnel" and (
                 not self.category_order

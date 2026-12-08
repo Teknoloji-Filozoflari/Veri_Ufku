@@ -361,3 +361,75 @@ def test_hierarchy_source_preflight_rejects_before_calculation(tmp_path):
     )
     with closing(store), pytest.raises(ProjectError, match="önkontrol"):
         calculate(r, ChartSpec.from_dict(options("treemap", r["columns"])), work)
+
+
+@pytest.mark.parametrize("kind", ["sunburst", "treemap", "circle-packing"])
+def test_hierarchy_built_from_category_columns(tmp_path, kind):
+    store, r, work = prepare(
+        tmp_path,
+        pl.DataFrame(
+            dict(
+                ulke=["A", "A", "A", "B", "B", None],
+                firma=["x", "x", "y", "x", "z", "x"],
+                durum=["ok", "ok", "ok", "fail", "ok", "ok"],
+                maliyet=[1.0, 2.0, 3.0, 4.0, None, 6.0],
+            )
+        ),
+    )
+    cols = [column(r, n) for n in ("ulke", "firma", "durum")]
+    with closing(store):
+        count = ChartSpec.from_dict(
+            dict(kind=kind, columns=cols, aggregation="count", x="", y="")
+        )
+        result = calculate(r, count, work)
+        details = result["details"]
+        assert details["denominator"] == 6
+        assert details["path_hierarchy"]["measure"] == "count"
+        assert details["excluded_rows"] == 0
+        members = pl.read_parquet(result["paths"]["members"])
+        assert members["row_id"].n_unique() == 6
+        total = ChartSpec.from_dict(
+            dict(
+                kind=kind,
+                columns=cols,
+                aggregation="sum",
+                x="",
+                y=column(r, "maliyet"),
+                missing_category="exclude",
+            )
+        )
+        result = calculate(r, total, work)
+        # null ülke satırı dışlanır, null maliyetli satır toplama girmez.
+        assert result["details"]["denominator"] == 10
+        assert result["details"]["path_hierarchy"]["excluded_missing_category"] == 1
+        assert result["details"]["path_hierarchy"]["excluded_missing_measure"] == 1
+        assert result["details"]["excluded_rows"] == 2
+        for bad in (
+            dict(columns=cols[:1]),
+            dict(columns=cols, x=column(r, "ulke")),
+            dict(columns=cols, aggregation="sum", y=""),
+            dict(columns=cols, aggregation="mean", y=column(r, "maliyet")),
+        ):
+            spec = dict(kind=kind, aggregation="count", x="", y="") | bad
+            with pytest.raises(ProjectError):
+                ChartSpec.from_dict(spec).validate(r["columns"])
+
+
+def test_hierarchy_from_columns_renders_sunburst(tmp_path):
+    store, r, work = prepare(
+        tmp_path,
+        pl.DataFrame(dict(a=["p", "p", "q"], b=["u", "v", "u"])),
+    )
+    with closing(store):
+        spec = ChartSpec.from_dict(
+            dict(
+                kind="sunburst",
+                columns=[column(r, "a"), column(r, "b")],
+                aggregation="count",
+                x="",
+                y="",
+            )
+        )
+        result = render(calculate(r, spec, work), work)
+        assert Path(result["paths"]["png"]).stat().st_size > 1000
+        assert {p["label"] for p in result["points"]} >= {"p", "q", "u", "v"}
