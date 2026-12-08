@@ -486,3 +486,13 @@ def test_diagnose_ranks_related_columns(tmp_path):
                 work,
                 Control(),
             )
+
+
+def test_few_valued_integer_columns_suggest_category():
+    from veri_ufku.analytics.dataset import suggest_role
+
+    codes = [i % 4 for i in range(60)]
+    assert suggest_role("cp", pl.Int64, codes)[0] == "category"
+    assert suggest_role("age", pl.Int64, list(range(30, 90)))[0] == "measurement"
+    assert suggest_role("cp", pl.Int64, codes[:10])[0] == "measurement"
+    assert suggest_role("x", pl.Float64, [0.0, 1.0] * 30)[0] == "measurement"

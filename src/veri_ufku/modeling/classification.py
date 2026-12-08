@@ -24,6 +24,7 @@ def settings(value):
     out = dict(
         candidates=list(CATALOG[:3]),
         C=1.0,
+        penalty="l2",
         trees=50,
         depth=8,
         averaging="macro",
@@ -47,6 +48,8 @@ def settings(value):
         raise ProjectError("Baseline ve desteklenen en fazla üç aday seçin.")
     if type(out["C"]) not in (int, float) or out["C"] not in (0.1, 1.0, 10.0):
         raise ProjectError("LogisticRegression C yalnız 0.1, 1 veya 10 olabilir.")
+    if out["penalty"] not in ("l2", "l1", "none"):
+        raise ProjectError("LogisticRegression cezası l2, l1 veya none olmalı.")
     if type(out["trees"]) is not int or out["trees"] not in (25, 50, 100):
         raise ProjectError("Forest ağaç sayısı 25/50/100 olmalı.")
     if type(out["depth"]) is not int or out["depth"] not in (4, 8, 12):
@@ -112,6 +115,17 @@ def estimator(candidate, config, strategy, seed):
     if candidate == "baseline":
         return DummyClassifier(strategy=strategy, random_state=seed)
     if candidate == "logistic":
+        penalty = config.get("penalty", "l2")
+        if penalty == "l1":
+            return LogisticRegression(
+                C=config["C"],
+                l1_ratio=1.0,
+                solver="saga",
+                max_iter=2000,
+                random_state=seed,
+            )
+        if penalty == "none":
+            return LogisticRegression(C=np.inf, max_iter=500, random_state=seed)
         return LogisticRegression(C=config["C"], max_iter=500, random_state=seed)
     return RandomForestClassifier(
         n_estimators=config["trees"],
@@ -154,6 +168,20 @@ def distribution(y, labels):
         dict(label=c, n=int(np.count_nonzero(y == c)), fraction=float(np.mean(y == c)))
         for c in labels
     ]
+
+
+SMALL_EVALUATION_N = 100
+
+
+def wilson_interval(successes, n, z=1.959964):
+    """Two-sided 95% Wilson score interval for a proportion; None when n is 0."""
+    if n <= 0:
+        return None
+    p = successes / n
+    denom = 1 + z * z / n
+    center = (p + z * z / (2 * n)) / denom
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
+    return [max(0.0, center - half), min(1.0, center + half)]
 
 
 def metrics(y, pred, probability, labels, config, scope):
@@ -209,6 +237,13 @@ def metrics(y, pred, probability, labels, config, scope):
             ("f1", aggregate(f1), avg),
         ]
     ]
+    interval = wilson_interval(float(tp.sum()), len(y))
+    scores[0].update(
+        ci_low=interval[0],
+        ci_high=interval[1],
+        ci_method="wilson_95",
+        ci_note="Yalnız bu değerlendirme kümesinin örnekleme belirsizliği; tek bölme.",
+    )
     per_class = [
         dict(
             label=c,
@@ -219,6 +254,8 @@ def metrics(y, pred, probability, labels, config, scope):
             f1=float(f1[i]),
             precision_status="valid" if predicted[i] else "undefined_no_predictions",
             recall_status="valid" if support[i] else "undefined_absent_class",
+            recall_ci=wilson_interval(float(tp[i]), int(support[i])),
+            precision_ci=wilson_interval(float(tp[i]), int(predicted[i])),
             f1_status="valid"
             if support[i] + predicted[i]
             else "undefined_no_support_or_predictions",
@@ -311,7 +348,17 @@ def metrics(y, pred, probability, labels, config, scope):
         class_distribution=distribution(y, labels),
         curves=curves,
         zero_division_policy="0 with explicit per-class undefined status; macro includes all declared labels",
-        warnings=[
+        warnings=(
+            [
+                f"Değerlendirme kümesi küçük ({len(y)} kayıt): doğruluk %"
+                f"{interval[0] * 100:.0f}–%{interval[1] * 100:.0f} aralığında "
+                "olabilir (95% Wilson). Farklı bir bölmede sonuç belirgin değişebilir; "
+                "çapraz doğrulama ve güven aralığına bakın."
+            ]
+            if len(y) < SMALL_EVALUATION_N
+            else []
+        )
+        + [
             "Bu bölümde bulunmayan sınıf: " + c
             for i, c in enumerate(labels)
             if not support[i]
@@ -380,9 +427,17 @@ def validate_evaluation(e, labels, config):
             actual.extend([labels[i]] * n)
             predicted.extend([labels[j]] * n)
     expected = metrics(actual, predicted, None, labels, config, e["scope"])
-    if (
-        e["metrics"][:4] != expected["metrics"][:4]
-        or e["per_class"] != expected["per_class"]
+    # Interval fields are derived extras; older stored runs predate them.
+    interval_keys = ("ci_low", "ci_high", "ci_method", "ci_note")
+    per_class_keys = ("recall_ci", "precision_ci")
+
+    def core(items, drop):
+        return [{k: v for k, v in item.items() if k not in drop} for item in items]
+
+    if core(e["metrics"][:4], interval_keys) != core(
+        expected["metrics"][:4], interval_keys
+    ) or core(e["per_class"], per_class_keys) != core(
+        expected["per_class"], per_class_keys
     ):
         raise ProjectError("Sınıf bazlı metrikler karışıklık matrisiyle uyuşmuyor.")
     if e["class_distribution"] != expected["class_distribution"]:

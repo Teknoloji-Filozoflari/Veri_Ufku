@@ -387,3 +387,38 @@ def test_imbalanced_macro_weighted_and_micro_reference():
         )
         assert out["confusion_matrix"] == [[2, 1, 0], [1, 0, 0], [1, 0, 1]]
         assert out["metrics"][3]["value"] == pytest.approx(f1)
+
+
+def test_metrics_wilson_interval_and_small_set_warning():
+    from veri_ufku.modeling.classification import wilson_interval
+
+    low, high = wilson_interval(27, 30)
+    assert 0.74 < low < 0.75 and 0.96 < high < 0.97
+    assert wilson_interval(0, 0) is None
+    y = np.array(["a"] * 15 + ["b"] * 15)
+    pred = y.copy()
+    pred[:3] = "b"
+    config = settings({"positive_class": "a", "averaging": "binary"})
+    out = metrics(y, pred, None, ["a", "b"], config, "final_test")
+    accuracy = out["metrics"][0]
+    assert accuracy["metric"] == "accuracy" and accuracy["value"] == 27 / 30
+    assert accuracy["ci_method"] == "wilson_95"
+    assert accuracy["ci_low"] < 27 / 30 < accuracy["ci_high"]
+    assert any("küçük" in w for w in out["warnings"])
+    big = metrics(
+        np.tile(y, 4), np.tile(pred, 4), None, ["a", "b"], config, "final_test"
+    )
+    assert not any("küçük" in w for w in big["warnings"])
+
+
+def test_logistic_penalty_choices():
+    from veri_ufku.modeling.classification import estimator
+
+    assert settings({})["penalty"] == "l2"
+    with pytest.raises(ProjectError):
+        settings({"penalty": "elastic"})
+    X = np.array([[0.0], [1.0], [2.0], [3.0]] * 5)
+    y = np.array([0, 0, 1, 1] * 5)
+    for penalty in ("l2", "l1", "none"):
+        config = settings({"penalty": penalty})
+        estimator("logistic", config, "prior", 1).fit(X, y)
