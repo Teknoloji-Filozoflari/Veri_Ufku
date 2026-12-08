@@ -986,6 +986,16 @@
     "chart.map-connection": "visualization",
     "chart.map-flow": "visualization",
     "model.family.classification.random-forest": "ml",
-    "model.family.regression.random-forest": "ml"
+    "model.family.regression.random-forest": "ml",
+    "chart.area": "visualization",
+    "chart.range": "visualization",
+    "chart.proportional-area": "visualization",
+    "chart.pictogram": "visualization",
+    "chart.tally": "visualization",
+    "chart.word-cloud": "visualization",
+    "chart.network": "visualization",
+    "chart.tree-diagram": "visualization",
+    "chart.timeline": "visualization",
+    "chart.kagi": "visualization"
   }
 }

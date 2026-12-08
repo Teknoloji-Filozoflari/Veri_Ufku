@@ -848,6 +848,26 @@ for _kind in COMPOSITION_KINDS:
         if _kind == "calendar"
         else "Hangi nedenler en büyük katkıyı yapıyor? öncelik sıralama"
         if _kind == "pareto"
+        else "Değer zaman içinde nasıl değişiyor? alan grafiği dolu çizgi"
+        if _kind == "area"
+        else "Her kategoride en küçük ve en büyük değer nerede? aralık uç değer"
+        if _kind == "range"
+        else "Kategorilerin büyüklüğünü alanla nasıl kıyaslarım? daire orantılı"
+        if _kind == "proportional-area"
+        else "Sayıları simgelerle nasıl anlatırım? piktogram simge birim"
+        if _kind == "pictogram"
+        else "Küçük sayımları çetele ile nasıl gösteririm? tally çizgi"
+        if _kind == "tally"
+        else "Metinde hangi kelimeler sık geçiyor? kelime bulutu sıklık"
+        if _kind == "word-cloud"
+        else "Kim kiminle bağlı? ağ düğüm bağlantı ilişki"
+        if _kind == "network"
+        else "Üst ve alt öğeler nasıl bağlı? ağaç diyagramı hiyerarşi kök"
+        if _kind == "tree-diagram"
+        else "Olaylar zamanda hangi sırayla oldu? zaman çizelgesi takvim olay"
+        if _kind == "timeline"
+        else "Değer ne zaman gerçekten yön değiştirdi? kagi dönüş eşik"
+        if _kind == "kagi"
         else "Ölçümleri kategorilere göre nasıl karşılaştırırım?"
     )
     CAPABILITIES["chart." + _kind] = Capability(
@@ -873,6 +893,7 @@ for _kind in COMPOSITION_KINDS:
                     "stacked-area",
                     "percent-area",
                     "radar",
+                    "timeline",
                 ),
             ),
         ),

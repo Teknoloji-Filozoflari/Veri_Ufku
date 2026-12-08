@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 
 import numpy as np
 
-from veri_ufku.charts.contracts import COMPOSITION_SCHEMAS
+from veri_ufku.charts.contracts import CATALOGUE_KINDS, COMPOSITION_SCHEMAS
 from veri_ufku.charts.distributions import labels
 from veri_ufku.storage.project_model import ProjectError
 
@@ -73,6 +73,14 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
     elif spec.kind in ("sankey", "alluvial"):
         flow(spec, values, numbers, add, used, details, control)
         included.update(details.pop("included_indices"))
+    elif spec.kind in CATALOGUE_KINDS:
+        from veri_ufku.charts.catalogue import calculate as catalogue_calculate
+
+        included.update(
+            catalogue_calculate(
+                spec, values, numbers, add, used, details, warnings, control
+            )
+        )
     elif spec.kind == "target":
         target_bullet(spec, values, numbers, add, used, details, warnings)
         included.update(details.pop("included_indices"))

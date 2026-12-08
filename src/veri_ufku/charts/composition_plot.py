@@ -5,6 +5,8 @@ import math
 from matplotlib.patches import Circle, Patch, PathPatch, Rectangle, Wedge
 from matplotlib.path import Path
 
+from veri_ufku.charts.contracts import CATALOGUE_KINDS
+
 TITLES = {
     "marimekko": "Marimekko · değişken genişlikli sütun",
     "target": "Hedef (bullet) grafiği",
@@ -17,6 +19,10 @@ TITLES = {
 
 
 def draw(result, spec, fig, palette):
+    if spec.kind in CATALOGUE_KINDS:
+        from veri_ufku.charts.catalogue_plot import draw as catalogue_draw
+
+        return catalogue_draw(result, spec, fig, palette, fig.add_subplot(111))
     ax = fig.add_subplot(
         111,
         projection="polar"
@@ -479,6 +485,11 @@ def draw(result, spec, fig, palette):
 
 
 def finish(result, spec, axes, fig):
+    if spec.kind in CATALOGUE_KINDS:
+        from veri_ufku.charts.catalogue_plot import finish as catalogue_finish
+
+        catalogue_finish(result, spec, axes, fig)
+        return
     ax = axes[0]
     ax.set_title(
         ""
