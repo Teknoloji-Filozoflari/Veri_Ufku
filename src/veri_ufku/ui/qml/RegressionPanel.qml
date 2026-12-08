@@ -30,6 +30,7 @@ ColumnLayout {
         UiLabel { text:"Seçilen aday: "+(panel.report.selected_model||"")+" · "+(panel.report.regression?panel.report.regression.unit:"")+"\n"+(panel.report.interpretation==="exploratory"?"KEŞİFSEL: önceki test kullanımı var. Bu sonuç bağımsız final değerlendirme olarak yorumlanamaz.":"Yalnız bu projede kayıtlı test kullanımı bilinir; proje dışı kullanım bilinmez.");color:Theme.warning;Layout.fillWidth:true;wrapMode:Text.Wrap }
         UiLabel { text:panel.report.regression?"Kayıtlı ayarlar: Ridge alpha="+panel.report.regression.alpha+" · Forest ağaç="+panel.report.regression.trees+" · derinlik="+panel.report.regression.depth:"";Layout.fillWidth:true;wrapMode:Text.Wrap }
         ModelComparison { Layout.fillWidth:true }
+        TreeView { Layout.fillWidth:true }
         UiLabel { text:"MAE, ortalama mutlak hatayı hedefin biriminde anlatır; ör. MAE 5 TL, ortalama mutlak sapma 5 TL. RMSE büyük hatalara daha duyarlıdır. R² negatif olabilir; sabit değerlendirme hedefinde tanımsız gösterilir. Bu metrikler bir doğruluk yüzdesi değildir.";Layout.fillWidth:true;wrapMode:Text.Wrap }
         Repeater { model:(panel.report.evaluations||[]).filter(e=>e.scope==="validation"||e.scope==="final_test");ColumnLayout { required property var modelData;Layout.fillWidth:true;spacing:Theme.sm
             UiLabel { text:modelData.scope+" · grafik: "+modelData.prediction_coverage.displayed+" / "+modelData.prediction_coverage.total+" kayıt; metrikler bölümün tamamını kapsar. Artık = gerçek − tahmin.";Layout.fillWidth:true;wrapMode:Text.Wrap }

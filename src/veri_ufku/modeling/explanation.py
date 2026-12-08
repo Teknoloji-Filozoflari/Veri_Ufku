@@ -240,6 +240,7 @@ def feature_mapping(model, card, sample):
             "impute_numeric",
             "impute_category",
             "standard_scale",
+            "minmax_scale",
             "no_scaling",
             "select_variance",
         ):

@@ -48,6 +48,12 @@ class ValidationController(PreparationController):
 
         return comparison_card(self.ui_report())
 
+    treeView = Property(
+        "QVariantMap",
+        lambda self: (self.result or {}).get("tree_view") or {},
+        notify=validationChanged,
+    )
+
     summaryReport = Property(
         "QVariantMap", lambda self: self.ui_report(), notify=validationChanged
     )
@@ -76,6 +82,7 @@ class ValidationController(PreparationController):
                 "selected_model",
                 "interpretation",
                 "selection_rule",
+                "tree_view",
             )
         }
         if self.result.get("regression"):

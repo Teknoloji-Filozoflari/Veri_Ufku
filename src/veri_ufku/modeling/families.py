@@ -18,6 +18,8 @@ from sklearn.ensemble import (
     GradientBoostingRegressor,
     HistGradientBoostingClassifier,
     HistGradientBoostingRegressor,
+    RandomForestClassifier,
+    RandomForestRegressor,
 )
 from sklearn.feature_selection import VarianceThreshold
 from sklearn.impute import SimpleImputer
@@ -32,7 +34,12 @@ from sklearn.linear_model import (
 from sklearn.model_selection import GroupKFold, KFold, StratifiedKFold
 from sklearn.naive_bayes import GaussianNB, MultinomialNB
 from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
-from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
+from sklearn.preprocessing import (
+    MinMaxScaler,
+    OneHotEncoder,
+    OrdinalEncoder,
+    StandardScaler,
+)
 from sklearn.svm import SVC, SVR
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 from sklearn.utils.class_weight import compute_sample_weight
@@ -127,6 +134,7 @@ class FamilyPreparation(BaseEstimator, TransformerMixin):
             "encode_onehot",
             "encode_ordinal",
             "standard_scale",
+            "minmax_scale",
             "no_scaling",
             "select_variance",
         }
@@ -300,6 +308,7 @@ class FamilyPreparation(BaseEstimator, TransformerMixin):
                             raise ProjectError(
                                 "Eksik ölçüm: explicit imputation gerekli."
                             )
+                        minmax = options.scaling == "minmax"
                         scale = (
                             options.scaling == "standard"
                             or options.scaling == "auto"
@@ -308,9 +317,11 @@ class FamilyPreparation(BaseEstimator, TransformerMixin):
                         if self.method == "multinomial_nb":
                             scale = False
                         scaler = (
-                            StandardScaler(with_mean=options.matrix != "sparse").fit(
-                                filled
-                            )
+                            MinMaxScaler().fit(filled)
+                            if minmax
+                            else StandardScaler(
+                                with_mean=options.matrix != "sparse"
+                            ).fit(filled)
                             if scale
                             else None
                         )
@@ -320,9 +331,14 @@ class FamilyPreparation(BaseEstimator, TransformerMixin):
                             imputation=imputer.statistics_.tolist()
                             if imputer
                             else None,
-                            mean=scaler.mean_.tolist() if scaler else None,
+                            mean=scaler.mean_.tolist()
+                            if hasattr(scaler, "mean_")
+                            else None,
                             scale=scaler.scale_.tolist() if scaler else None,
-                            center=bool(scaler and scaler.with_mean),
+                            center=bool(getattr(scaler, "with_mean", False)),
+                            minmax=bool(minmax),
+                            data_min=scaler.data_min_.tolist() if minmax else None,
+                            data_max=scaler.data_max_.tolist() if minmax else None,
                             fit_n=len(X),
                             fit_scope="training_only",
                         )
@@ -428,6 +444,15 @@ def native_estimator(method, purpose, options, seed, categorical_mask):
     if method == "decision_tree":
         return (DecisionTreeClassifier if classification else DecisionTreeRegressor)(
             max_depth=o.depth, min_samples_leaf=2, random_state=seed
+        )
+    if method == "random_forest":
+        return (RandomForestClassifier if classification else RandomForestRegressor)(
+            n_estimators=o.trees,
+            max_depth=o.depth,
+            max_features=None if o.max_features == "all" else o.max_features,
+            min_samples_leaf=2,
+            random_state=seed,
+            n_jobs=1,
         )
     if method == "extra_trees":
         return (ExtraTreesClassifier if classification else ExtraTreesRegressor)(
@@ -965,6 +990,7 @@ def validate_estimator(model, card):
                             str,
                             SimpleImputer,
                             StandardScaler,
+                            MinMaxScaler,
                             OneHotEncoder,
                             OrdinalEncoder,
                         )

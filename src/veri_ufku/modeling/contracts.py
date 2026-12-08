@@ -121,7 +121,7 @@ class PreparationSpec:
             "numeric_imputation": ("median", "mean", "none", "knn", "iterative"),
             "categorical_imputation": ("most_frequent", "none"),
             "encoding": ("onehot", "ordinal"),
-            "scaling": ("auto", "none", "standard"),
+            "scaling": ("auto", "none", "standard", "minmax"),
             "selection": ("none", "variance"),
             "invalid_numeric": ("reject", "as_missing"),
             "precision": ("reject", "approximate"),

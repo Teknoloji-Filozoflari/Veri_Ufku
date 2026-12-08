@@ -15128,6 +15128,57 @@
       "try_action": null
     },
     {
+      "id": "family-random-forest",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Random Forest",
+      "category": "İstatistik",
+      "summary": "Random Forest, bootstrap örneklemleriyle eğitilmiş çok sayıda karar ağacının ortalamasıdır. Ağaç sayısı, derinlik, her bölünmede bakılan özellik sayısı (max_features) ve seed kayıtlıdır; CPU-only. Ayarlar arama panelinde discrete değerlerle denenebilir.",
+      "purpose": "Model ailesinin varsayımını, eğitim kapsamını ve destek sınırını anlamak.",
+      "when": "Hedef/özellikler ve tahmin anı seçilmiş; aynı validation planı ve baseline mevcutsa.",
+      "when_not": "Tek en iyi algoritma veya açıklanan önemi nedensellik saymak; testte ayar seçmek için.",
+      "example": {
+        "before": "90 kayıttaki ölçüm/kategori ile sayısal veya iki sınıflı hedef; test satırları ayrıldı.",
+        "after": "Seçili model ve baseline aynı dış foldlarda, her modelin preprocessing yalnız training; saklı test seçimi yönlendirmez."
+      },
+      "interpretation": "Random Forest, bootstrap örneklemleriyle eğitilmiş çok sayıda karar ağacının ortalamasıdır. Ağaç sayısı, derinlik, her bölünmede bakılan özellik sayısı (max_features) ve seed kayıtlıdır; CPU-only. Ayarlar arama panelinde discrete değerlerle denenebilir.",
+      "common_mistake": "Scaling/vocabı tüm veride öğrenmek veya stacking meta-modeline in-sample predictions vermek.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Aile ve kapsam",
+          "text": "Random Forest, bootstrap örneklemleriyle eğitilmiş çok sayıda karar ağacının ortalamasıdır. Ağaç sayısı, derinlik, her bölünmede bakılan özellik sayısı (max_features) ve seed kayıtlıdır; CPU-only. Ayarlar arama panelinde discrete değerlerle denenebilir."
+        }
+      ],
+      "critical": "CPU-only/single-target destek tablosunu incele; weight türleri birbirinin yerine geçmez. Optional ortam yoksa compute test edilmiş sayılmaz; safe save ve yeni veri desteği açık belirtilir.",
+      "related": [
+        "model-families",
+        "family-regularization",
+        "family-boosting",
+        "family-kernel",
+        "family-bias-variance",
+        "family-ensemble"
+      ],
+      "contexts": [
+        "family-random-forest",
+        "model.family.regression.random-forest",
+        "model.family.classification.random-forest"
+      ],
+      "sources": [
+        {
+          "title": "Scikit-learn model families",
+          "reference": "https://scikit-learn.org/stable/supervised_learning.html",
+          "reviewed": "2026-10-12"
+        },
+        {
+          "title": "Scikit-learn preprocessing leakage",
+          "reference": "https://scikit-learn.org/stable/common_pitfalls.html",
+          "reviewed": "2026-10-12"
+        }
+      ],
+      "try_action": null
+    },
+    {
       "id": "family-extra-trees",
       "content_version": 1,
       "locale": "tr",
@@ -21614,6 +21665,7 @@
     "family-lasso": "family-lasso",
     "family-sgd": "family-sgd",
     "family-decision-tree": "family-decision-tree",
+    "family-random-forest": "family-random-forest",
     "family-extra-trees": "family-extra-trees",
     "family-gradient-boosting": "family-gradient-boosting",
     "family-hist-gradient": "family-hist-gradient",
@@ -21631,6 +21683,7 @@
     "model.family.regression.lasso": "family-lasso",
     "model.family.regression.sgd": "family-sgd",
     "model.family.regression.decision-tree": "family-decision-tree",
+    "model.family.regression.random-forest": "family-random-forest",
     "model.family.regression.extra-trees": "family-extra-trees",
     "model.family.regression.gradient-boosting": "family-gradient-boosting",
     "model.family.regression.hist-gradient": "family-hist-gradient",
@@ -21646,6 +21699,7 @@
     "model.family.classification.lasso": "family-lasso",
     "model.family.classification.sgd": "family-sgd",
     "model.family.classification.decision-tree": "family-decision-tree",
+    "model.family.classification.random-forest": "family-random-forest",
     "model.family.classification.extra-trees": "family-extra-trees",
     "model.family.classification.gradient-boosting": "family-gradient-boosting",
     "model.family.classification.hist-gradient": "family-hist-gradient",
