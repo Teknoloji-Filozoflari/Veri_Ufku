@@ -627,7 +627,12 @@ def execute(request, spec, workspace, control):
             for frame in batches(query, control, workspace):
                 outids = []
                 edge = []
-                if spec.kind in ("computed", "text_split", "text_combine"):
+                if spec.kind in (
+                    "computed",
+                    "text_split",
+                    "text_combine",
+                    "country_iso",
+                ):
                     out_names = (
                         [i["name"] for i in p["outputs"]]
                         if spec.kind == "text_split"
@@ -676,6 +681,18 @@ def execute(request, spec, workspace, control):
                                 value = pieces[i] if i < len(pieces) else None
                                 values[n].append(value)
                                 d["new_nulls"] += value is None
+                        elif spec.kind == "country_iso":
+                            from veri_ufku.geo import world
+
+                            code, unmatched = world.match(
+                                [row[cols[spec.column_ids[0]]]]
+                            )
+                            value = code[0]
+                            d["new_nulls"] += value is None
+                            for name, count in unmatched.items():
+                                seen = d.setdefault("unmatched_countries", {})
+                                seen[name] = seen.get(name, 0) + count
+                            values[out_names[0]].append(value)
                         else:
                             v = [row[cols[i]] for i in spec.column_ids]
                             value = (
@@ -818,6 +835,14 @@ def execute(request, spec, workspace, control):
         finally:
             for part in parts + edges:
                 part.unlink(missing_ok=True)
+    if d.get("unmatched_countries"):
+        unmatched = d.pop("unmatched_countries")
+        top = sorted(unmatched.items(), key=lambda kv: -kv[1])[:10]
+        d["warnings"].append(
+            f"{len(unmatched)} ülke adı ISO3'e eşlenemedi (boş bırakıldı): "
+            + ", ".join(f"{n} ({c})" for n, c in top)
+            + ". Kategori eşle ile yazımı düzeltip işlemi yeniden çalıştırın."
+        )
     source_ids = {c["id"] for c in request["columns"]}
     output_ids = {c["id"] for c in spec.output_schema}
     d["changed_columns"] = len(source_ids ^ output_ids)

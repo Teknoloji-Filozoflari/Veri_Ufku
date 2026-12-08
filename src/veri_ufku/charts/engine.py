@@ -694,18 +694,48 @@ def calculate(request, spec, workspace, control=None):
             )
     elif spec.kind == "correlation":
         nums = {c: numbers(c) for c in spec.columns}
-        for a, c in enumerate(spec.columns):
-            for b, d in enumerate(spec.columns):
-                members = [
-                    i
-                    for i in range(used)
-                    if nums[c][i] is not None and nums[d][i] is not None
-                ]
-                value, error = correlation(
-                    [nums[c][i] for i in members],
-                    [nums[d][i] for i in members],
-                    spec.correlation,
+
+        def coefficient(c, d):
+            members = [
+                i
+                for i in range(used)
+                if nums[c][i] is not None and nums[d][i] is not None
+            ]
+            value, error = correlation(
+                [nums[c][i] for i in members],
+                [nums[d][i] for i in members],
+                spec.correlation,
+            )
+            return members, value, error
+
+        cols = list(spec.columns)
+        if spec.correlation_cluster and len(cols) > 2:
+            import numpy as np
+            from scipy.cluster.hierarchy import leaves_list, linkage
+            from scipy.spatial.distance import squareform
+
+            dist = np.ones((len(cols), len(cols)))
+            for a, c in enumerate(cols):
+                for b, d in enumerate(cols):
+                    r = coefficient(c, d)[1] if a != b else 1.0
+                    dist[a, b] = 1.0 if r is None else 1.0 - abs(r)
+            dist = (dist + dist.T) / 2
+            np.fill_diagonal(dist, 0.0)
+            order = leaves_list(
+                linkage(
+                    squareform(dist, checks=False),
+                    method="complete"
+                    if spec.cluster_method == "complete"
+                    else "average",
                 )
+            )
+            cols = [cols[i] for i in order]
+            warnings.append(
+                "Sütunlar 1−|r| uzaklığıyla kümelenip yan yana dizildi; yalnız sıra değişti, değerler aynı."
+            )
+        for a, c in enumerate(cols):
+            for b, d in enumerate(cols):
+                members, value, error = coefficient(c, d)
                 add(
                     b,
                     a,
@@ -716,12 +746,28 @@ def calculate(request, spec, workspace, control=None):
                 )
         details.update(
             method=spec.correlation,
-            labels=[names[c] for c in spec.columns],
+            labels=[names[c] for c in cols],
+            clustered=cols != list(spec.columns),
             pairwise_finite=True,
         )
         warnings.append(
             "Her hücre kendi ortak sonlu gözlem n'sini kullanır. Korelasyon nedensellik değildir; sabit/n<2 hücre tanımsızdır."
         )
+        import re
+
+        idlike = [
+            names[c]
+            for c in cols
+            if re.fullmatch(
+                r"(?i)(year|yıl|yil|id|no|index|sıra|sira|row)\w*", names[c].strip()
+            )
+        ]
+        if idlike:
+            warnings.append(
+                "Yıl/kimlik benzeri sütun seçili ("
+                + ", ".join(idlike)
+                + "): bu sütunlar ölçüm değil etikettir; korelasyonları anlamsız olabilir. Aynı ülke/hasta gibi birimin birden çok satırı (panel veri) varsa satırlar bağımsız değildir; birim ortalamasına indirip (Grupla / toplulaştır) ya da yıl süzgeciyle tek yılı alıp bakın."
+            )
     else:
         for c in spec.columns:
             m = [i for i, v in enumerate(values[c]) if v is None]

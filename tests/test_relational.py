@@ -682,3 +682,27 @@ def test_csv_timezone_aggregate_never_erases_zone(tmp_path):
         p["metrics"][0]["output"] = out("lost", pl.Datetime("us"))
         with pytest.raises(ProjectError):
             build(r, "aggregate", [g, c], p)
+
+
+def test_country_iso_standardizes_names_and_reports_unmatched(tmp_path):
+    store, r, work = prepare(
+        tmp_path,
+        pl.DataFrame(
+            {"ulke": ["Russia", "Russian Federation", "Atlantis", None, "Iran"]}
+        ),
+    )
+    with closing(store):
+        spec = build(
+            r, "country_iso", [column(r, "ulke")], dict(output=out("iso3", pl.String))
+        )
+        a = calculate(r, spec, work)
+        assert pl.read_parquet(a["path"])["iso3"].to_list() == [
+            "RUS",
+            "RUS",
+            None,
+            None,
+            "IRN",
+        ]
+        assert "Atlantis" in str(a)
+        with pytest.raises(ProjectError):
+            build(r, "country_iso", [], dict(output=out("iso3", pl.String)))

@@ -14,6 +14,7 @@ KINDS = {
     "computed",
     "text_split",
     "text_combine",
+    "country_iso",
     "date_parts",
     "aggregate",
     "pivot",
@@ -132,6 +133,13 @@ def validate_parameters(request, kind, column_ids, p):
         if p["zero_policy"] not in ("reject", "null"):
             raise ProjectError("Sıfıra bölme reject/null politikası gerektirir.")
         columns.append(add(p["output"], target(p["target"])))
+    elif kind == "country_iso":
+        if len(column_ids) != 1 or types[column_ids[0]] != pl.String:
+            raise ProjectError(
+                "Ülke kodu işlemi tek String ülke adı sütunu ister; önce açık tür dönüşümü seçin."
+            )
+        require(p, ["output"])
+        columns.append(add(p["output"], pl.String))
     elif kind in ("text_split", "text_combine"):
         if not column_ids or any(types[i] != pl.String for i in column_ids):
             raise ProjectError(

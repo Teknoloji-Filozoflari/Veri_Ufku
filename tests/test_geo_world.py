@@ -98,3 +98,55 @@ def test_world_choropleth_without_any_match_fails_clearly(tmp_path):
             ),
             work,
         )
+
+
+def test_world_choropleth_mean_median_and_negative_values(tmp_path):
+    store, r, work = prepare(
+        tmp_path,
+        pl.DataFrame(
+            dict(
+                ulke=["USA", "USA", "USA", "France", "Atlantis"],
+                deger=[-0.2, 0.4, 0.1, -0.3, 9.0],
+            )
+        ),
+    )
+
+    def run(**extra):
+        spec = ChartSpec.from_dict(
+            dict(
+                kind="map-choropleth",
+                geo_world=True,
+                x=column(r, "ulke"),
+                geo_measure=column(r, "deger"),
+                bins=3,
+            )
+            | extra
+        )
+        return calculate(r, spec, work)
+
+    with closing(store):
+        result = run(geo_aggregate="mean")
+        by = {p["iso3"]: p for p in result["points"]}
+        assert by["USA"]["z"] == pytest.approx(0.1)
+        assert by["FRA"]["z"] == pytest.approx(-0.3)
+        assert by["DEU"]["z"] is None and by["DEU"]["category"] == -1
+        assert result["details"]["world"]["aggregate"] == "mean"
+        assert Path(render(result, work)["paths"]["png"]).stat().st_size > 1000
+        by = {p["iso3"]: p["z"] for p in run(geo_aggregate="median")["points"]}
+        assert by["USA"] == pytest.approx(0.1)
+        by = {p["iso3"]: p["z"] for p in run(geo_aggregate="max")["points"]}
+        assert by["USA"] == pytest.approx(0.4)
+        with pytest.raises(ProjectError, match="negatif"):
+            run(geo_aggregate="sum")
+        with pytest.raises(ProjectError):
+            ChartSpec.from_dict(
+                dict(
+                    kind="map-choropleth",
+                    geo_world=True,
+                    x=column(r, "ulke"),
+                    geo_aggregate="mean",
+                    bins=3,
+                )
+            ).validate(r["columns"])
+        with pytest.raises(ProjectError):
+            run(geo_aggregate="mode")

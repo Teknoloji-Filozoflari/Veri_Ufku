@@ -842,6 +842,7 @@
     "operation.schema-contract": "cleaning",
     "operation.text-combine": "cleaning",
     "operation.text-split": "cleaning",
+    "operation.country-iso": "cleaning",
     "operation.trim": "cleaning",
     "operation.unpivot": "cleaning",
     "repro.bundle": "expert",
