@@ -41,6 +41,11 @@ STAGES = (
                 "Kullanım ve Bağlam",
                 "data-access data-computing data-statistics",
             ),
+            (
+                "collection",
+                "Veri toplama ve kaynaklar",
+                "data-collection data-scraping",
+            ),
         ),
     ),
     (
@@ -91,7 +96,7 @@ STAGES = (
             (
                 "descriptive",
                 "Açıklayıcı Analiz (Descriptive Analysis)",
-                "analysis-descriptive dataset-profile profile-unique profile-std profile-quantile mean-median stats-spread stats-shape stats-mode stats-descriptive-inferential sample",
+                "analysis-descriptive dataset-profile profile-unique profile-std profile-quantile mean-median stats-spread stats-mad stats-sample-variance stats-shape stats-mode stats-descriptive-inferential sample",
             ),
             (
                 "diagnostic",
@@ -101,7 +106,7 @@ STAGES = (
             (
                 "predictive",
                 "Tahmine Dayalı Analiz (Predictive Analysis)",
-                "analysis-predictive prediction ml-types ml-reinforcement",
+                "analysis-predictive prediction ml-types ml-learning-psychology ml-reinforcement",
             ),
             (
                 "prescriptive",
@@ -133,7 +138,7 @@ STAGES = (
             (
                 "transform",
                 "Dönüştürme",
-                "cleaning-transform cleaning-minmax cleaning-zscore cleaning-decimal transform-computed transform-text-split transform-date-parts transform-aggregate transform-pivot transform-unpivot",
+                "cleaning-transform cleaning-minmax cleaning-zscore cleaning-decimal transform-computed transform-country-iso transform-text-split transform-date-parts transform-aggregate transform-pivot transform-unpivot",
             ),
             ("reduce", "İndirgeme", "cleaning-reduce model-features"),
         ),
@@ -187,6 +192,16 @@ STAGES = (
                 "model-preparation model-encoding model-scaling model-imputation",
             ),
             ("regression", "Bir sayıyı tahmin etme", "model-regression"),
+            (
+                "classic-linear",
+                "Doğrusal ve lojistik modeller",
+                "family-linear-regression family-logistic-regression",
+            ),
+            (
+                "deep-learning",
+                "Derin öğrenme temelleri",
+                "dl-overview dl-forward-backward dl-activation dl-ann dl-cnn dl-rnn dl-hyperparameters dl-regularization",
+            ),
             (
                 "neural",
                 "CPU tensor eğitimi",
