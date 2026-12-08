@@ -187,6 +187,16 @@ def suggest_role(name, dtype, values):
         )
     if dtype == pl.Boolean:
         return "category", "İki fiziksel değer taşıyan boolean sütunu."
+    if dtype.is_integer():
+        codes = {v for v in values if isinstance(v, int) and not isinstance(v, bool)}
+        seen = sum(1 for v in values if v is not None)
+        if seen >= 20 and 0 < len(codes) <= 6:
+            return (
+                "category",
+                f"Tamsayı sütunda yalnız {len(codes)} farklı değer var; kodlanmış "
+                "kategori (ör. 0/1/2) olabilir. Sayım ise (çocuk sayısı gibi) "
+                "rolü ölçüm yapın.",
+            )
     if dtype.is_numeric():
         return (
             "measurement",
