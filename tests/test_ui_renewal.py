@@ -174,6 +174,7 @@ def test_report_form_edits_preserve_bindings_and_reject_invalid_recipe(
     app, window, _, projects, _ = setup(tmp_path, monkeypatch)
     try:
         # Beginner Raporla → ReportCatalogPanel; ReportBuilderPanel yalnız advanced/activate.
+        window.setProperty("toolsOpen", True)  # araç paneli artık "Araçlar" ile açılır
         app._veri_ufku_resources[0]._workspace_resources.activate("report.builder")
         spin(
             app,

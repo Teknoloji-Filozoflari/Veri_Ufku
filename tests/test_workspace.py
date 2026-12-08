@@ -98,6 +98,7 @@ def test_registry_real_gui_run_preset_tabs_compare_reopen(
         stats = engine._statistics_resources
         preferences = app._veri_ufku_resources[-2]
         preferences.setView("advanced")
+        window.setProperty("toolsOpen", True)  # araç paneli artık "Araçlar" ile açılır
         registry.search(method)
         assert any(m["id"] == "statistics." + method for m in registry.modules)
         app.processEvents()
