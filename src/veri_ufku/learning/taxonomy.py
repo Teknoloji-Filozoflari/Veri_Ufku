@@ -70,7 +70,7 @@ STAGES = (
             (
                 "model-families",
                 "Regularization, boosting ve ensemble",
-                "model-families family-regularization family-boosting family-kernel family-bias-variance family-ensemble family-elasticnet family-lasso family-sgd family-decision-tree family-extra-trees family-gradient-boosting family-hist-gradient family-svm family-knn family-gaussian-nb family-multinomial-nb family-bagging family-voting family-stacking family-xgboost family-lightgbm family-catboost",
+                "model-families family-regularization family-boosting family-kernel family-bias-variance family-ensemble family-elasticnet family-lasso family-sgd family-decision-tree family-random-forest family-extra-trees family-gradient-boosting family-hist-gradient family-svm family-knn family-gaussian-nb family-multinomial-nb family-bagging family-voting family-stacking family-xgboost family-lightgbm family-catboost",
             ),
             (
                 "model-search",

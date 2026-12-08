@@ -54,6 +54,7 @@ ColumnLayout {
         UiLabel { text:"Seçilen: "+(panel.report.selected_model||"")+" · averaging: "+((panel.report.classification||{}).averaging||"")+" · pozitif: "+((panel.report.decision||{}).positive_class||"çok sınıflı OvR")+((panel.report.classes||[]).length===2?" · eşik: "+((panel.report.decision||{}).threshold||0.5):" · çok sınıfta argmax; ikili eşik uygulanmaz")+"\nMaliyet tercihi: "+((panel.report.classification||{}).cost_note||"belirtilmedi");Layout.fillWidth:true;wrapMode:Text.Wrap }
         UiLabel { text:panel.report.interpretation==="exploratory"?"KEŞİFSEL: önceki final test kullanımı var. Sonraki model/sınıf/eşik seçimleri bağımsız test gerektirir.":"Yalnız bu projedeki test kullanımı bilinir. Testin proje dışında daha önce görülmediği garanti edilemez.";color:Theme.warning;Layout.fillWidth:true;wrapMode:Text.Wrap }
         ModelComparison { Layout.fillWidth:true }
+        TreeView { Layout.fillWidth:true }
         Repeater { model:panel.report.classification?(panel.report.mode==="final"?panel.report.evaluations||[]:(panel.report.decision_validation&&panel.report.decision_validation.metrics?[panel.report.decision_validation]:[])):[]
             ColumnLayout { required property var modelData;Layout.fillWidth:true;spacing:Theme.sm
                 UiLabel { text:modelData.scope+" · "+modelData.evaluation_n+" kayıt · metrikler bu bölümün tamamında";Layout.fillWidth:true;wrapMode:Text.Wrap }

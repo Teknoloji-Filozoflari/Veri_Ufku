@@ -23,6 +23,7 @@ SEARCH_METHODS = ("grid", "random", "bayesian")
 TUNABLE = {
     "depth": (
         "decision_tree",
+        "random_forest",
         "extra_trees",
         "gradient_boosting",
         "hist_gradient",
@@ -30,7 +31,8 @@ TUNABLE = {
         "voting",
         "stacking",
     ),
-    "trees": ("extra_trees", "gradient_boosting", "hist_gradient"),
+    "trees": ("random_forest", "extra_trees", "gradient_boosting", "hist_gradient"),
+    "max_features": ("random_forest",),
     "alpha": ("elasticnet", "lasso", "sgd", "multinomial_nb", "voting", "stacking"),
     "l1_ratio": ("elasticnet", "sgd", "voting", "stacking"),
     "C": ("elasticnet", "lasso", "svm", "voting", "stacking"),

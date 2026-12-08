@@ -983,6 +983,8 @@
     "chart.arc": "visualization",
     "chart.chord": "visualization",
     "chart.map-connection": "visualization",
-    "chart.map-flow": "visualization"
+    "chart.map-flow": "visualization",
+    "model.family.classification.random-forest": "ml",
+    "model.family.regression.random-forest": "ml"
   }
 }

@@ -11,6 +11,7 @@ FAMILY_METHODS = (
     "lasso",
     "sgd",
     "decision_tree",
+    "random_forest",
     "extra_trees",
     "gradient_boosting",
     "hist_gradient",
@@ -50,6 +51,7 @@ class FamilyOptions:
     C: float = 1.0
     trees: int = 25
     depth: int = 4
+    max_features: str = "sqrt"
     learning_rate: float = 0.1
     neighbors: int = 5
     max_iter: int = 5000
@@ -79,8 +81,9 @@ class FamilyOptions:
     def validate(self):
         choices = dict(
             matrix=("dense", "sparse"),
-            scaling=("auto", "none", "standard"),
+            scaling=("auto", "none", "standard", "minmax"),
             kernel=("linear", "rbf"),
+            max_features=("sqrt", "log2", "all"),
             gamma=("scale", "auto"),
             class_balance=("none", "balanced"),
             weight_kind=("sample_weight",),
@@ -177,14 +180,14 @@ def validate_family(method, purpose, options, preparation, protocol):
     table = support(method, purpose)
     if options.matrix == "sparse" and not table["sparse"]:
         raise ProjectError("Seçili model sparse desteklemiyor; açık dense seçin.")
-    if (
-        method in ("hist_gradient", *OPTIONAL_FAMILIES)
-        and options.scaling == "standard"
+    if method in ("hist_gradient", *OPTIONAL_FAMILIES) and options.scaling in (
+        "standard",
+        "minmax",
     ):
         raise ProjectError(
-            "Native categorical adapter standard scaling desteklemiyor; auto/none seçin."
+            "Native categorical adapter standard/min-max scaling desteklemiyor; auto/none seçin."
         )
-    if method == "multinomial_nb" and options.scaling == "standard":
+    if method == "multinomial_nb" and options.scaling in ("standard", "minmax"):
         raise ProjectError(
             "MultinomialNB non-negative ölçü ister; centering desteklenmiyor."
         )

@@ -387,10 +387,10 @@ def calculate(request, parameters, workspace, control=None):
             "Seçim/filtre/dedup/sıralı doldurma gibi bazı geçmiş adımlar otomatik fold adımına taşınmıyor. Temiz kaynaktan yeni plan kurun veya kararları ayrıca inceleyin.",
             blocking=True,
         )
-    if spec.family == "tree" and spec.scaling == "standard":
+    if spec.family == "tree" and spec.scaling in ("standard", "minmax"):
         risk(
             "unnecessary_scaling",
-            "Ağaç ailesinde standardizasyon genellikle gerekli değildir; açık kullanıcı seçimi kaydedildi.",
+            "Ağaç ailesinde standardizasyon/min-max genellikle gerekli değildir; açık kullanıcı seçimi kaydedildi.",
         )
     if spec.family != "tree" and spec.scaling == "none":
         risk(

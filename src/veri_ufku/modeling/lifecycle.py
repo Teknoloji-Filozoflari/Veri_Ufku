@@ -26,7 +26,12 @@ from sklearn.linear_model import (
     Ridge,
 )
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
+from sklearn.preprocessing import (
+    MinMaxScaler,
+    OneHotEncoder,
+    OrdinalEncoder,
+    StandardScaler,
+)
 
 from veri_ufku.domain.json import parse, raw_json, sha
 from veri_ufku.modeling.baseline import FoldPreparation
@@ -106,6 +111,7 @@ TRANSFORMS = (
     OneHotEncoder,
     OrdinalEncoder,
     StandardScaler,
+    MinMaxScaler,
 )
 # This list is code reviewed, NEVER populated from an incoming file.
 TRUSTED = [

@@ -178,20 +178,29 @@ def blueprint(spec, columns, semantics, history, mod2_plans=()):
                     strategy=spec.numeric_imputation,
                     all_missing="error",
                 )
+            minmax = spec.scaling == "minmax"
             scaling = (
                 spec.scaling == "standard"
+                or minmax
                 or spec.scaling == "auto"
                 and spec.family != "tree"
             )
             step(
-                "standard_scale" if scaling else "no_scaling",
+                "minmax_scale"
+                if minmax
+                else "standard_scale"
+                if scaling
+                else "no_scaling",
                 [ident],
                 outputs,
                 scaling,
-                "Uzaklıklar ve düzenlileştirilmiş doğrusal modeller ölçüm ölçeğine duyarlıdır; eğitim katında standardizasyon planlandı."
+                "Değerler yalnız eğitim katının en küçük/en büyük değerine göre 0–1 aralığına çekilir (min-max); test/validation değerleri bu aralığın dışına taşabilir."
+                if minmax
+                else "Uzaklıklar ve düzenlileştirilmiş doğrusal modeller ölçüm ölçeğine duyarlıdır; eğitim katında standardizasyon planlandı."
                 if scaling
                 else "Ağaç ailesine scaling otomatik önerilmez; açık none seçiminde diğer ailelerde ölçek duyarlılığını inceleyin.",
-                explicit_override=spec.scaling == "standard" and spec.family == "tree",
+                explicit_override=spec.scaling in ("standard", "minmax")
+                and spec.family == "tree",
             )
         lineage.append(
             dict(
@@ -260,7 +269,8 @@ def blueprint(spec, columns, semantics, history, mod2_plans=()):
                             if ident in s["input_column_ids"]
                             and (
                                 s["kind"].startswith("encode_")
-                                or s["kind"] in ("standard_scale", "no_scaling")
+                                or s["kind"]
+                                in ("standard_scale", "minmax_scale", "no_scaling")
                             )
                         ),
                         len(steps),
@@ -355,7 +365,8 @@ def blueprint(spec, columns, semantics, history, mod2_plans=()):
                         if ident in s["input_column_ids"]
                         and (
                             s["kind"].startswith("encode_")
-                            or s["kind"] in ("standard_scale", "no_scaling")
+                            or s["kind"]
+                            in ("standard_scale", "minmax_scale", "no_scaling")
                         )
                     ),
                     len(steps),

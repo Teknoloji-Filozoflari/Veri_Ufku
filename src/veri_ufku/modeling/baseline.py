@@ -22,7 +22,12 @@ from sklearn.metrics import (
     mean_squared_error,
 )
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
+from sklearn.preprocessing import (
+    MinMaxScaler,
+    OneHotEncoder,
+    OrdinalEncoder,
+    StandardScaler,
+)
 
 from veri_ufku.analytics.dataset import checked
 from veri_ufku.importers.delimited import Control
@@ -231,6 +236,8 @@ class FoldPreparation(BaseEstimator, TransformerMixin):
                         )
                     elif kind == "standard_scale":
                         op = StandardScaler()
+                    elif kind == "minmax_scale":
+                        op = MinMaxScaler()
                     else:
                         raise ProjectError(
                             "Hazırlama adımı bu baseline protokolünde desteklenmiyor: "
@@ -252,6 +259,14 @@ class FoldPreparation(BaseEstimator, TransformerMixin):
                         **(
                             {"mean": op.mean_.tolist(), "scale": op.scale_.tolist()}
                             if hasattr(op, "mean_")
+                            else {}
+                        ),
+                        **(
+                            {
+                                "data_min": op.data_min_.tolist(),
+                                "data_max": op.data_max_.tolist(),
+                            }
+                            if hasattr(op, "data_min_")
                             else {}
                         ),
                     )
@@ -923,6 +938,11 @@ def calculate(request, parameters, workspace, control=None):
             card["importance"] = permutation(
                 model, frame[val.tolist()], y[val], card, control
             )
+        from veri_ufku.modeling.tree_view import tree_view
+
+        shown = tree_view(model)
+        if shown:
+            result["tree_view"] = shown
         package_path = Path(workspace) / ("model-" + uid() + ".vumodel")
         save_package(package_path, model, card)
         result["model_card"] = card
