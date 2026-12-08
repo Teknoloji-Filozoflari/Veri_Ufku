@@ -34,30 +34,46 @@ def world_choropleth(spec, values, numbers, add, used, details, control):
         if measure is not None and measure[i] is None:
             skipped += 1
             continue
-        if measure is not None and measure[i] < 0:
-            raise ProjectError("Choropleth sonlu/nonnegative ölçüm ister.")
+        if measure is not None and not np.isfinite(measure[i]):
+            raise ProjectError("Choropleth sonlu ölçüm ister.")
+        if measure is not None and spec.geo_aggregate == "sum" and measure[i] < 0:
+            raise ProjectError(
+                "Toplam negatif değerlerde anlamsızdır; ortalama/medyan/en küçük/en büyük seçin."
+            )
         rows.setdefault(code, []).append(i)
     if not rows:
         raise ProjectError(
             "Hiçbir ülke adı eşleşmedi; ülke sütununu veya yazımı (Kategori eşle) gözden geçirin."
         )
-    vals = [
-        float(sum(measure[i] for i in rows.get(c["iso3"], [])))
-        if measure is not None
-        else float(len(rows.get(c["iso3"], [])))
-        for c in items
-    ]
+    reducers = dict(
+        sum=lambda a: float(sum(a)),
+        mean=lambda a: float(np.mean(a)),
+        median=lambda a: float(np.median(a)),
+        min=lambda a: float(min(a)),
+        max=lambda a: float(max(a)),
+    )
+    empty = 0.0 if spec.geo_aggregate == "sum" or measure is None else None
+    vals = []
+    for c in items:
+        idx = rows.get(c["iso3"], [])
+        if measure is None:
+            vals.append(float(len(idx)))
+        elif idx:
+            vals.append(reducers[spec.geo_aggregate]([measure[i] for i in idx]))
+        else:
+            vals.append(empty)
+    present = [v for v in vals if v is not None]
     if spec.geo_classification == "manual":
         edges = list(spec.geo_thresholds)
     elif spec.geo_classification == "quantile":
-        positive = [v for v in vals if v > 0]
+        positive = [v for v in present if v > 0] if empty == 0.0 else present
         edges = np.unique(
             np.quantile(positive, np.linspace(0, 1, spec.bins + 1)[1:-1])
         ).tolist()
     else:
         edges = (
-            np.linspace(min(vals), max(vals), spec.bins + 1)[1:-1].tolist()
-            if min(vals) != max(vals)
+            np.linspace(min(present), max(present), spec.bins + 1)[1:-1].tolist()
+            if min(present) != max(present)
             else []
         )
     for c, v in zip(items, vals):
@@ -69,7 +85,7 @@ def world_choropleth(spec, values, numbers, add, used, details, control):
             rows.get(c["iso3"], []),
             z=v,
             geometry=c["wkt"],
-            category=int(np.searchsorted(edges, v, side="right")),
+            category=-1 if v is None else int(np.searchsorted(edges, v, side="right")),
             label=c["name"],
             iso3=c["iso3"],
         )
@@ -82,7 +98,8 @@ def world_choropleth(spec, values, numbers, add, used, details, control):
         unmatched=dict(sorted(unmatched.items(), key=lambda kv: -kv[1])[:50]),
         unmatched_rows=sum(unmatched.values()),
         excluded_missing_measure=skipped,
-        zero_policy="Verisi olmayan ülkeler 0 sayılır ve ayrı çizilir; eşleşmeyen değerler haritaya girmez, burada listelenir.",
+        aggregate=spec.geo_aggregate if measure is not None else "count",
+        zero_policy="Sayım/toplamda verisi olmayan ülkeler 0 sayılır; ortalama, medyan, en küçük, en büyük seçilirse gri 'veri yok' çizilir; eşleşmeyen değerler haritaya girmez, burada listelenir.",
     )
     return edges
 
@@ -97,8 +114,8 @@ def calculate(request, spec, values, numbers, add, used, details, control):
             classification=spec.geo_classification,
             thresholds=edges,
             threshold_policy="left inclusive, value == threshold enters next class; quantile ties collapse classes",
-            value_semantics="count" if not spec.geo_measure else "sum",
-            normalization="raw count/sum; nüfus veya alan etkisi düzeltilmedi",
+            value_semantics="count" if not spec.geo_measure else spec.geo_aggregate,
+            normalization="ham sayım/özet; nüfus veya alan etkisi düzeltilmedi. Çok yıllı veride yıl süzgeci ya da yıl başına özet seçin.",
             MAUP="Ülke sınırları ve sınıf eşikleri yorumu değiştirir.",
             input_schema=SCHEMAS[spec.kind],
             offline=True,
@@ -245,7 +262,9 @@ def calculate(request, spec, values, numbers, add, used, details, control):
                 [i],
                 z=float(v),
                 geometry=g.wkt,
-                category=int(np.searchsorted(edges, v, side="right")),
+                category=-1
+                if v is None
+                else int(np.searchsorted(edges, v, side="right")),
                 label=str(i),
             )
         info.update(
@@ -291,7 +310,7 @@ def draw(result, spec, fig, palette):
     points = result["points"]
     geo = result["details"]["geospatial"]
     cmap = colormaps["Greys" if spec.palette == "grayscale" else "viridis"]
-    z = [p["z"] for p in points if "z" in p]
+    z = [p["z"] for p in points if p.get("z") is not None]
     norm = (
         colors.Normalize(min(z), max(z) if max(z) != min(z) else min(z) + 1)
         if z
@@ -317,7 +336,9 @@ def draw(result, spec, fig, palette):
                 ax.add_patch(
                     PathPatch(
                         Path(verts, codes),
-                        facecolor=cmap((p["category"] + 0.5) / n),
+                        facecolor="#D9D9D9"
+                        if p["category"] < 0
+                        else cmap((p["category"] + 0.5) / n),
                         edgecolor="black",
                         linewidth=0.5,
                     )
@@ -331,11 +352,14 @@ def draw(result, spec, fig, palette):
             + [f"[{edges[i]:g}, {edges[i + 1]:g})" for i in range(len(edges) - 1)]
             + ([f"≥ {edges[-1]:g}"] if edges else [])
         )
+        handles = [
+            Patch(facecolor=cmap((i + 0.5) / n), label=label)
+            for i, label in enumerate(labels)
+        ]
+        if any(p["category"] < 0 for p in points):
+            handles.append(Patch(facecolor="#D9D9D9", label="veri yok"))
         ax.legend(
-            handles=[
-                Patch(facecolor=cmap((i + 0.5) / n), label=label)
-                for i, label in enumerate(labels)
-            ],
+            handles=handles,
             title=geo["value_semantics"],
         )
     elif geo["mode"] == "density":

@@ -2555,6 +2555,47 @@
       "try_action": null
     },
     {
+      "id": "transform-country-iso",
+      "content_version": 10,
+      "locale": "tr",
+      "title": "Ülke adından ISO3 kodu",
+      "category": "Uygulama",
+      "summary": "Ülke adı sütunundan 3 harfli ISO kodu sütunu ekler; ad farkından doğan kayıpları önler.",
+      "purpose": "Farklı tablolardaki ülke adlarını (Russia / Russian Federation, Türkiye / Turkey) tek koda çevirip birleştirmenize yardım eder.",
+      "when": "İki tabloyu ülke adıyla birleştirecekseniz ya da dünya haritasında ad yazımı tutmuyorsa.",
+      "when_not": "Sütun ülke değil il, şehir ya da bölge adı içeriyorsa; bunlar eşleşmez ve boş kalır.",
+      "example": {
+        "before": "Russia; Russian Federation; Atlantis; null.",
+        "after": "RUS; RUS; null; null. Eşleşmeyenler uyarıda listelenir."
+      },
+      "interpretation": "Boş kalan satırlar eşleşmeyen adlardır. Sessizce satır atmak yerine uyarıdaki listeyi okuyup yazımı Kategori eşle ile düzeltin.",
+      "common_mistake": "Ad uyuşmazlığı yüzünden birleşmeyen ülkeleri silip analize devam etmek; bu seçim yanlılığı yaratır.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Giriş İngilizce ya da Türkçe ülke adı, yaygın takma ad (Russia, Ivory Coast) veya ISO kodu olabilir. Paketli çevrimdışı ülke listesi kullanılır; Kosova, Tayvan gibi adlar listede yoksa boş kalabilir. Çıktı sütununu iki tablonun birleştirme anahtarı yapın."
+        }
+      ],
+      "related": [
+        "transform-join",
+        "transform-text-split",
+        "operation-preview"
+      ],
+      "contexts": [
+        "transform.country-iso",
+        "operation.country-iso"
+      ],
+      "sources": [
+        {
+          "title": "Veri_Ufku dönüşüm sözleşmesi",
+          "reference": "docs/adr/014-transformations-phase11.md",
+          "reviewed": "2026-10-07"
+        }
+      ],
+      "critical": "Önizleme sonrası Uygula yeni sürüm yayımlar; undo/redo kimlikleri korur, eski analizler yeni sürüme taşınmaz.",
+      "try_action": null
+    },
+    {
       "id": "transform-text-combine",
       "content_version": 10,
       "locale": "tr",
@@ -21269,6 +21310,7 @@
     "operation.computed": "transform-computed",
     "transform.text-split": "transform-text-split",
     "operation.text-split": "transform-text-split",
+    "operation.country-iso": "transform-country-iso",
     "transform.text-combine": "transform-text-combine",
     "operation.text-combine": "transform-text-combine",
     "transform.date-parts": "transform-date-parts",
@@ -21957,7 +21999,8 @@
     "chart.arc": "chart-arc",
     "chart.chord": "chart-chord",
     "chart.map-connection": "chart-map-connection",
-    "chart.map-flow": "chart-map-flow"
+    "chart.map-flow": "chart-map-flow",
+    "transform.country-iso": "transform-country-iso"
   },
   "actions": {
     "learn.example": {

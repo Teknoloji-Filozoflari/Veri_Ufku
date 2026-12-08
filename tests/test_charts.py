@@ -437,3 +437,28 @@ store.close()
             child.stderr
         )
         assert store.state == before
+
+
+def test_correlation_cluster_order_and_year_warning(tmp_path):
+    base = [float(i) for i in range(12)]
+    store, r, work = prepare(
+        tmp_path,
+        pl.DataFrame(
+            {
+                "a": base,
+                "noise": [3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0, 5.0, 3.0, 5.0, 8.0],
+                "a2": [v * 2 + 1 for v in base],
+                "year": [2000.0 + v for v in base],
+            }
+        ),
+    )
+    with closing(store):
+        cols = tuple(column(r, n) for n in ("a", "noise", "a2", "year"))
+        plain = run(r, work, "correlation", columns=cols)
+        clustered = run(r, work, "correlation", columns=cols, correlation_cluster=True)
+        assert plain["details"]["labels"] == ["a", "noise", "a2", "year"]
+        labels = clustered["details"]["labels"]
+        assert sorted(labels) == ["a", "a2", "noise", "year"]
+        assert clustered["details"]["clustered"] is True
+        assert "noise" not in labels[1:3] or labels.index("noise") in (0, 3)
+        assert any("Yıl/kimlik" in w for w in clustered["warnings"])

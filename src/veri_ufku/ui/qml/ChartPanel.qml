@@ -113,6 +113,7 @@ ColumnLayout {
         legend.checked = s.legend; bins.value = s.bins; topn.value = s.top_n
         aggregate.currentIndex = ["count","sum","mean","median","min","max","reject"].indexOf(s.aggregation)
         correlation.currentIndex = s.correlation === "pearson" ? 0 : 1
+        correlationCluster.checked = !!s.correlation_cluster
         scatter.currentIndex = ["systematic","grid","full"].indexOf(s.scatter_mode)
         limit.value = s.point_limit; grid.value = s.grid_bins; scope.currentIndex = ["view","full","sample"].indexOf(s.scope)
         sample.value = s.sample_rows; approx.checked = s.precision === "approximate"
@@ -145,6 +146,7 @@ ColumnLayout {
             legend: legend.checked, bins: bins.value, top_n: topn.value,
             aggregation: ["count","sum","mean","median","min","max","reject"][aggregate.currentIndex],
             correlation: correlation.currentIndex === 0 ? "pearson" : "spearman",
+            correlation_cluster: correlationCluster.checked && kind.currentIndex === 5,
             scatter_mode: ["systematic","grid","full"][scatter.currentIndex],
             point_limit: limit.value, grid_bins: grid.value,
             scope: ["view","full","sample"][scope.currentIndex],
@@ -456,6 +458,14 @@ ColumnLayout {
                 visible: kind.currentIndex === 5
                 Layout.fillWidth: true
                 onActivated: { charts.invalidate(); panel.scheduleCreate() }
+            }
+            UiCheckBox {
+                id: correlationCluster
+                objectName: "chartCorrelationCluster"
+                text: qsTr("Benzer sütunları yan yana diz (kümelenmiş sıra)")
+                visible: kind.currentIndex === 5
+                Layout.fillWidth: true
+                onToggled: { charts.invalidate(); panel.scheduleCreate() }
             }
             UiCombo {
                 accessibleLabel: qsTr("Nokta örnekleme yöntemi")

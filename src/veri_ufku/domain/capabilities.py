@@ -318,6 +318,7 @@ for action in (
     "computed",
     "text_split",
     "text_combine",
+    "country_iso",
     "date_parts",
     "aggregate",
     "pivot",

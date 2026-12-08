@@ -154,6 +154,7 @@ class ChartSpec:
     geo_measure: str = ""
     geo_denominator: str = ""
     geo_measure_mode: str = "count"
+    geo_aggregate: str = "sum"
     geo_classification: str = "equal"
     geo_thresholds: tuple = ()
     x: str = ""
@@ -170,6 +171,7 @@ class ChartSpec:
     top_n: int = 20
     aggregation: str = "count"
     correlation: str = "pearson"
+    correlation_cluster: bool = False
     scatter_mode: str = "systematic"
     point_limit: int = 10000
     grid_bins: int = 40
@@ -265,9 +267,16 @@ class ChartSpec:
                 not isinstance(self.geo_crs, str)
                 or len(self.geo_crs) > 4096
                 or self.geo_measure_mode not in ("count", "rate")
+                or self.geo_aggregate not in ("sum", "mean", "median", "min", "max")
                 or self.geo_classification not in ("equal", "quantile", "manual")
             ):
                 raise ProjectError("Harita CRS/ölçüm/classification seçimi geçersiz.")
+            if self.geo_aggregate != "sum" and not (
+                self.geo_world and self.geo_measure
+            ):
+                raise ProjectError(
+                    "Ortalama/medyan/en küçük/en büyük yalnız dünya koroplette ve ölçüm seçiliyken kullanılır."
+                )
             if type(self.geo_world) is not bool:
                 raise ProjectError("Dünya sınırı seçimi açık/kapalı olmalı.")
             if self.geo_world and (
@@ -669,6 +678,7 @@ class ChartSpec:
             self.aggregation
             not in ("count", "sum", "mean", "median", "min", "max", "reject")
             or self.correlation not in ("pearson", "spearman")
+            or type(self.correlation_cluster) is not bool
             or self.scatter_mode not in ("systematic", "grid", "full")
             or self.scope not in ("full", "view", "sample")
             or self.precision not in ("reject", "approximate")
