@@ -2,27 +2,32 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
+import "Format.js" as Format
 
-ColumnLayout {
+// Aktar adımının ikinci hâli (veri geldikten sonra): tablo ana kartta, veriyi gözden
+// geçirme araçları yanda liste olarak, seçilen aracın kartı tablonun altındadır.
+StepLayout {
     id: panel
     objectName: "dataWorkspacePanel"
-    property int selectedBlock: 2
+    // 0: araç kartı kapalı; yalnız tablo görünür.
+    property int selectedBlock: 0
     property bool firstLookApproved: false
-    spacing: Theme.md
+    property alias tableSlot: tableSlotItem
+    signal notebookRequested(string stage)
     Layout.fillWidth: true
 
     // Şema sırası ve şema adıyla birebir (V-01 … V-10).
     readonly property var chipDefs: [
-        { index: 1, box: "V-01", title: qsTr("Proje") },
-        { index: 2, box: "V-02", title: qsTr("Kaynak seçimi") },
-        { index: 3, box: "V-03", title: qsTr("Okuma ayarları ve önizleme") },
-        { index: 4, box: "V-04", title: qsTr("Tür ve rol atama") },
-        { index: 5, box: "V-05", title: qsTr("Eksik değer eşleştirme") },
-        { index: 6, box: "V-06", title: qsTr("İçe aktarma kontrolü") },
-        { index: 7, box: "V-07", title: qsTr("Veri sürümü") },
-        { index: 8, box: "V-08", title: qsTr("İlk bakış") },
-        { index: 9, box: "V-09", title: qsTr("Kaynak adaptörleri"), module: "source_adapters" },
-        { index: 10, box: "V-10", title: qsTr("Özel kaynaklar"), module: "type_modules" }
+        { index: 1, icon: "folder", title: qsTr("Proje") },
+        { index: 2, icon: "file-input", title: qsTr("Kaynak") },
+        { index: 3, icon: "sliders-horizontal", title: qsTr("Okuma ayarları") },
+        { index: 4, icon: "tag", title: qsTr("Sütun türleri ve rolleri") },
+        { index: 5, icon: "circle-dashed", title: qsTr("Eksik değerler") },
+        { index: 6, icon: "clipboard-check", title: qsTr("İçe aktarma kontrolü") },
+        { index: 7, icon: "git-branch", title: qsTr("Veri sürümü") },
+        { index: 8, icon: "telescope", title: qsTr("İlk bakış özeti") },
+        { index: 9, icon: "plug", title: qsTr("Kaynak bağlayıcıları"), module: "source_adapters" },
+        { index: 10, icon: "puzzle", title: qsTr("Özel veri türleri"), module: "type_modules" }
     ]
     // Çekirdek/modül rozeti: kurulu olmayan modül "Modül: indir" der.
     readonly property var moduleState: {
@@ -37,10 +42,10 @@ ColumnLayout {
         if (!def || !def.module)
             return ""
         return panel.moduleState[def.module] === "installed"
-            ? qsTr("Modül kurulu")
+            ? qsTr("Kurulu")
             : panel.moduleState[def.module] === "bundled"
-              ? qsTr("Modül · çekirdekle gelir")
-              : qsTr("Modül: indir")
+              ? qsTr("Hazır")
+              : qsTr("İndirilebilir")
     }
 
     function chipStatus(index) {
@@ -76,8 +81,8 @@ ColumnLayout {
         return warnings + qsTr(" uyarı · ") + pending + qsTr(" karar bekliyor")
     }
     readonly property string primaryLabel: {
-        if (selectedBlock === 2 || selectedBlock === 6) return qsTr("İçe aktar")
-        if (selectedBlock === 5) return qsTr("Önizlemeyi yenile")
+        if (selectedBlock === 2 || selectedBlock === 6) return qsTr("Yeniden içe aktar")
+        if (selectedBlock === 5) return qsTr("Etkiyi göster")
         if (selectedBlock === 8) return panel.firstLookApproved ? qsTr("İlk bakışı göster") : qsTr("İlk bakışı onayla")
         if (selectedBlock === 1) return qsTr("Kaydet")
         if (selectedBlock === 4) return qsTr("Kaydet")
@@ -99,13 +104,13 @@ ColumnLayout {
         if ((selectedBlock === 2 || selectedBlock === 6) && imports.busy)
             return qsTr("Dosya işleniyor…")
         if ((selectedBlock === 2 || selectedBlock === 6) && !projects.opened)
-            return qsTr("İçe aktarma açık bir proje ister")
+            return qsTr("İçe aktarmak için bir proje açık olmalı")
         if ((selectedBlock === 2 || selectedBlock === 6) && !imports.sourcePath)
             return qsTr("Önce kaynak seçin")
         if ((selectedBlock === 2 || selectedBlock === 6) && !imports.ready)
-            return qsTr("Kaynak önizlemesi hazır değil; okuma ayarlarını kontrol edin")
+            return qsTr("Önizleme hazır değil; okuma ayarlarına bak")
         if (selectedBlock === 5)
-            return qsTr("Önce etki önizlemesi alın; kalıcı doldurma Hazırla’dadır")
+            return qsTr("Bir sütun seç; doldurma Temizle adımındadır")
         if (!projects.opened) return qsTr("Önce proje açın")
         return qsTr("Bu adımda birincil eylem yok")
     }
@@ -134,6 +139,25 @@ ColumnLayout {
         return d + " · " + qsTr("ondalık ") + decimal + " · " + enc
     }
 
+
+    readonly property var currentDef: {
+        for (let i = 0; i < chipDefs.length; i++)
+            if (chipDefs[i].index === selectedBlock)
+                return chipDefs[i]
+        return null
+    }
+    readonly property var content: dataView.dataContent || ({})
+    readonly property string scopeText: Format.integer(dataView.totalRows || content.rows || 0) + qsTr(" satır · ")
+                                        + Format.integer(content.columns || 0) + qsTr(" sütun")
+    readonly property string sourceName: {
+        let path = String(content.source || imports.sourcePath || "")
+        let cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"))
+        return cut >= 0 ? path.slice(cut + 1) : path
+    }
+    function blockStatusTone(status) {
+        return status === "done" ? "success" : status === "pending" ? "warning" : "neutral"
+    }
+
     FileDialog {
         id: sourcePicker
         objectName: "dataWorkspaceFileDialog"
@@ -142,96 +166,38 @@ ColumnLayout {
         onAccepted: imports.choose(selectedFile.toString())
     }
 
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: Theme.sm
-        UiLabel {
-            objectName: "dataWorkspaceTitle"
-            text: qsTr("Veri")
-            font.pixelSize: Theme.heading
-            font.bold: true
-        }
-        Item { Layout.fillWidth: true }
-        UiLabel {
-            objectName: "dataHealthSummary"
-            text: panel.healthText
-            color: Theme.secondary
-            font.pixelSize: Theme.small
-            elide: Text.ElideRight
-            horizontalAlignment: Text.AlignRight
-            Layout.maximumWidth: 280 * Theme.scale
+    // Ana sütun: tablo, seçilen aracın kartı, not
+    Card {
+        objectName: "dataTableCard"
+        title: qsTr("Veri tablosu")
+        icon: "table-2"
+        flush: true
+        headerRight: Chip { objectName: "dataHealthSummary"; text: panel.scopeText; mono: true }
+        Item {
+            id: tableSlotItem
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.round(460 * Theme.scale)
         }
     }
 
-    GridLayout {
-        id: chipGrid
-        Layout.fillWidth: true
-        columns: 2
-        columnSpacing: Theme.sm
-        rowSpacing: Theme.sm
-        Repeater {
-            model: panel.chipDefs
-            Rectangle {
-                id: chip
-                required property var modelData
-                objectName: "dataBlockChip_" + modelData.index
-                signal clicked()
-                onClicked: panel.selectedBlock = modelData.index
-                Layout.fillWidth: true
-                implicitHeight: 36 * Theme.scale
-                radius: Theme.radius
-                color: panel.selectedBlock === modelData.index ? Theme.cyanSurface : Theme.raised
-                border.color: panel.selectedBlock === modelData.index ? Theme.dataTone : Theme.border
-                border.width: 1
-                RowLayout {
-                    id: chipRow
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.sm
-                    anchors.rightMargin: Theme.sm
-                    spacing: Theme.sm
-                    Rectangle {
-                        width: 8
-                        height: 8
-                        radius: 4
-                        color: panel.statusColor(panel.chipStatus(modelData.index))
-                        Layout.alignment: Qt.AlignVCenter
-                    }
-                    UiLabel {
-                        Layout.fillWidth: true
-                        text: modelData.title
-                              + (panel.moduleBadge(modelData.index) ? " · " + panel.moduleBadge(modelData.index) : "")
-                        elide: Text.ElideRight
-                        wrapMode: Text.NoWrap
-                        maximumLineCount: 1
-                        font.pixelSize: Theme.small
-                        font.bold: panel.selectedBlock === modelData.index
-                    }
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: chip.clicked()
-                }
-                Accessible.name: modelData.box + " " + modelData.title + " · " + panel.statusLabel(panel.chipStatus(modelData.index))
-                Accessible.role: Accessible.Button
-                Accessible.onPressAction: chip.clicked()
-            }
+    Card {
+        objectName: "dataBlockCard"
+        visible: panel.selectedBlock > 0
+        title: panel.currentDef ? panel.currentDef.title : ""
+        icon: panel.currentDef ? panel.currentDef.icon : ""
+        headerRight: Chip {
+            visible: panel.selectedBlock > 0
+            text: panel.statusLabel(panel.chipStatus(panel.selectedBlock))
+            tone: panel.blockStatusTone(panel.chipStatus(panel.selectedBlock))
         }
-    }
 
-    ScrollView {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        clip: true
-        contentWidth: availableWidth
+        // 1 Proje
         ColumnLayout {
-            width: parent.width
-            spacing: Theme.sm
-
-            // 1 Proje
-            ColumnLayout {
-                visible: panel.selectedBlock === 1
-                Layout.fillWidth: true
+            visible: panel.selectedBlock === 1
+            Layout.fillWidth: true
+            spacing: Theme.md
+            LabeledField {
+                label: qsTr("Proje adı")
                 UiTextField {
                     objectName: "dataBlockProjectName"
                     text: projects.name
@@ -239,390 +205,439 @@ ColumnLayout {
                     Accessible.name: qsTr("Proje adı")
                     onEditingFinished: projects.setName(text)
                 }
+            }
+            LabeledField {
+                label: qsTr("Klasör")
                 UiLabel {
                     text: projects.path || qsTr("Klasör yok")
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     elide: Text.ElideMiddle
-                }
-                UiLabel {
-                    text: projects.dirty ? qsTr("Kaydedilmedi") : qsTr("Kaydedildi")
-                    color: Theme.secondary
-                    Layout.fillWidth: true
+                    font.family: Theme.monoFont
+                    font.pixelSize: Theme.small + 1
                 }
             }
+            InfoLine {
+                text: projects.dirty ? qsTr("Değişiklikler henüz kaydedilmedi.") : qsTr("Proje kaydedildi.")
+                icon: projects.dirty ? "circle-alert" : "circle-check"
+                tone: projects.dirty ? "warning" : "success"
+            }
+        }
 
-            // 2 Kaynak
-            ColumnLayout {
-                visible: panel.selectedBlock === 2
+        // 2 Kaynak
+        ColumnLayout {
+            visible: panel.selectedBlock === 2
+            Layout.fillWidth: true
+            spacing: Theme.md
+            RowLayout {
                 Layout.fillWidth: true
-                RowLayout {
+                spacing: Theme.md
+                UiLabel {
+                    text: imports.sourcePath || qsTr("henüz seçilmedi")
                     Layout.fillWidth: true
-                    UiLabel {
-                        text: imports.sourcePath || qsTr("henüz seçilmedi")
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        elide: Text.ElideMiddle
-                    }
-                    UiButton {
-                        objectName: "dataBlockChooseFile"
-                        text: imports.sourcePath ? qsTr("Değiştir") : qsTr("Dosya seç")
-                        onClicked: sourcePicker.open()
-                    }
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideMiddle
+                    font.family: Theme.monoFont
+                    font.pixelSize: Theme.small + 1
                 }
+                UiButton {
+                    objectName: "dataBlockChooseFile"
+                    text: imports.sourcePath ? qsTr("Değiştir") : qsTr("Dosya seç")
+                    onClicked: sourcePicker.open()
+                }
+            }
+            LabeledField {
+                label: qsTr("Biçim")
                 UiCombo {
                     objectName: "dataBlockFormat"
+                    labelInside: false
                     accessibleLabel: qsTr("Biçim")
                     model: imports.formats
                     currentIndex: model.indexOf(imports.formatId)
                     Layout.fillWidth: true
                     onActivated: if (activeFocus) imports.setFormat(currentText)
                 }
-                UiLabel {
-                    visible: imports.columns.length > 0
-                    text: qsTr("İlk 3 satır")
-                    Layout.fillWidth: true
-                    font.bold: true
-                }
-                TableView {
-                    visible: imports.columns.length > 0
-                    objectName: "dataBlockPreviewTable"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 72
-                    clip: true
-                    model: imports.previewModel
-                    columnWidthProvider: function(c) { return 96 }
-                    rowHeightProvider: function(r) { return r < 3 ? 24 : 0 }
-                    delegate: Rectangle {
-                        required property string display
-                        required property int row
-                        implicitWidth: 96
-                        implicitHeight: row < 3 ? 24 : 0
-                        visible: row < 3
-                        color: Theme.surface
-                        UiLabel { anchors.fill: parent; anchors.margins: 2; text: parent.display; elide: Text.ElideRight; font.pixelSize: Theme.small }
+            }
+            UiLabel {
+                visible: imports.columns.length > 0
+                text: qsTr("İlk 3 satır")
+                Layout.fillWidth: true
+                font.weight: Font.DemiBold
+            }
+            TableView {
+                visible: imports.columns.length > 0
+                objectName: "dataBlockPreviewTable"
+                Layout.fillWidth: true
+                Layout.preferredHeight: 78
+                clip: true
+                model: imports.previewModel
+                columnWidthProvider: function(c) { return 110 }
+                rowHeightProvider: function(r) { return r < 3 ? 26 : 0 }
+                delegate: Rectangle {
+                    required property string display
+                    required property int row
+                    implicitWidth: 110
+                    implicitHeight: row < 3 ? 26 : 0
+                    visible: row < 3
+                    color: row % 2 ? Theme.alternateRow : Theme.surface
+                    UiLabel {
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 4
+                        text: parent.display
+                        elide: Text.ElideRight
+                        verticalAlignment: Text.AlignVCenter
+                        font.family: Theme.monoFont
+                        font.pixelSize: Theme.small
                     }
                 }
-                UiButton {
-                    objectName: "dataBlockRefreshPreview"
-                    text: qsTr("Önizlemeyi yenile")
-                    enabled: imports.sourcePath.length > 0 && !imports.busy
-                    Layout.fillWidth: true
-                    onClicked: imports.refreshPreview()
-                }
             }
-
-            // 3 Okuma ayarları
-            ColumnLayout {
-                visible: panel.selectedBlock === 3
-                Layout.fillWidth: true
-                UiLabel {
-                    objectName: "dataBlockReadingSummary"
-                    text: panel.readingSummary
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    color: Theme.secondary
-                }
-                UiCombo {
-                    objectName: "dataBlockDelimiter"
-                    accessibleLabel: qsTr("Ayraç")
-                    model: [",", ";", "Sekme", "|"]
-                    currentIndex: [",", ";", "\t", "|"].indexOf(imports.settings.delimiter)
-                    Layout.fillWidth: true
-                    onActivated: imports.setOption("delimiter", [",", ";", "\t", "|"][currentIndex])
-                }
-                UiSpinBox {
-                    objectName: "dataBlockHeaderRow"
-                    from: 0
-                    to: 100
-                    value: imports.settings.header_row || 0
-                    Accessible.name: qsTr("Başlık kaydı")
-                    Layout.fillWidth: true
-                    onValueModified: imports.setOption("header_row", value)
-                }
-                UiCombo {
-                    objectName: "dataBlockDecimal"
-                    accessibleLabel: qsTr("Ondalık")
-                    model: [".", ","]
-                    currentIndex: model.indexOf(imports.settings.decimal)
-                    Layout.fillWidth: true
-                    onActivated: imports.setOption("decimal", currentText)
-                }
-                UiTextField {
-                    objectName: "dataBlockNullMarkers"
-                    text: (imports.settings.null_markers || []).join("|")
-                    Accessible.name: qsTr("Null işaretleri")
-                    Layout.fillWidth: true
-                    onEditingFinished: imports.setOption("null_markers", text)
-                }
-                StructuredOptions {
-                    Layout.fillWidth: true
-                    visible: imports.formatId !== "csv" && imports.formatId !== "tsv" && imports.sourcePath.length > 0
-                }
-                UiButton {
-                    text: qsTr("Önizlemeyi güncelle")
-                    enabled: imports.sourcePath.length > 0
-                    Layout.fillWidth: true
-                    onClicked: imports.refreshPreview()
-                }
-                UiLabel {
-                    text: qsTr("Ayarlar kaynak dosyaya yazılmaz.")
-                    color: Theme.secondary
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    font.pixelSize: Theme.small
-                }
+            UiButton {
+                objectName: "dataBlockRefreshPreview"
+                text: qsTr("Önizlemeyi yenile")
+                enabled: imports.sourcePath.length > 0 && !imports.busy
+                onClicked: imports.refreshPreview()
             }
+        }
 
-            // 4 Tür ve rol
-            ColumnLayout {
-                visible: panel.selectedBlock === 4
+        // 3 Okuma ayarları
+        ColumnLayout {
+            visible: panel.selectedBlock === 3
+            Layout.fillWidth: true
+            spacing: Theme.md
+            UiLabel {
+                objectName: "dataBlockReadingSummary"
+                text: panel.readingSummary
                 Layout.fillWidth: true
-                ListView {
-                    objectName: "dataBlockColumnList"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 180
-                    clip: true
-                    model: dataView.columns
-                    ScrollBar.vertical: ScrollBar {}
-                    delegate: UiButton {
-                        required property var modelData
-                        width: ListView.view.width
-                        multiline: true
-                        text: modelData.name + " · " + modelData.physical_type + " · " + (modelData.role || "")
-                        checked: modelData.selected
-                        onClicked: dataView.selectColumn(modelData.id)
+                wrapMode: Text.Wrap
+                color: Theme.secondary
+                font.family: Theme.monoFont
+                font.pixelSize: Theme.small + 1
+            }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: width >= 520 ? 2 : 1
+                columnSpacing: Theme.lg
+                rowSpacing: Theme.md
+                LabeledField {
+                    label: qsTr("Ayraç")
+                    UiCombo {
+                        objectName: "dataBlockDelimiter"
+                        labelInside: false
+                        accessibleLabel: qsTr("Ayraç")
+                        model: [",", ";", qsTr("Sekme"), "|"]
+                        currentIndex: [",", ";", "\t", "|"].indexOf(imports.settings.delimiter)
+                        Layout.fillWidth: true
+                        onActivated: imports.setOption("delimiter", [",", ";", "\t", "|"][currentIndex])
                     }
                 }
-                ColumnDetails {
-                    notesOnly: true
-                    Layout.fillWidth: true
+                LabeledField {
+                    label: qsTr("Başlık satırı")
+                    UiSpinBox {
+                        objectName: "dataBlockHeaderRow"
+                        from: 0
+                        to: 100
+                        value: imports.settings.header_row || 0
+                        Accessible.name: qsTr("Başlık kaydı")
+                        Layout.fillWidth: true
+                        onValueModified: imports.setOption("header_row", value)
+                    }
+                }
+                LabeledField {
+                    label: qsTr("Ondalık işareti")
+                    UiCombo {
+                        objectName: "dataBlockDecimal"
+                        labelInside: false
+                        accessibleLabel: qsTr("Ondalık")
+                        model: [".", ","]
+                        currentIndex: model.indexOf(imports.settings.decimal)
+                        Layout.fillWidth: true
+                        onActivated: imports.setOption("decimal", currentText)
+                    }
+                }
+                LabeledField {
+                    label: qsTr("Boş sayılacak yazılar")
+                    hint: qsTr("Birden çoksa | ile ayır.")
+                    UiTextField {
+                        objectName: "dataBlockNullMarkers"
+                        text: (imports.settings.null_markers || []).join("|")
+                        Accessible.name: qsTr("Boş sayılacak yazılar")
+                        Layout.fillWidth: true
+                        onEditingFinished: imports.setOption("null_markers", text)
+                    }
                 }
             }
-
-            // 5 Eksik
-            ColumnLayout {
-                visible: panel.selectedBlock === 5
+            StructuredOptions {
                 Layout.fillWidth: true
+                visible: imports.formatId !== "csv" && imports.formatId !== "tsv" && imports.sourcePath.length > 0
+            }
+            UiButton {
+                text: qsTr("Önizlemeyi güncelle")
+                enabled: imports.sourcePath.length > 0
+                onClicked: imports.refreshPreview()
+            }
+            UiLabel {
+                text: qsTr("Bu ayarlar kaynak dosyaya yazılmaz.")
+                color: Theme.secondary
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                font.pixelSize: Theme.small
+            }
+        }
+
+        // 4 Tür ve rol
+        ColumnLayout {
+            visible: panel.selectedBlock === 4
+            Layout.fillWidth: true
+            spacing: Theme.md
+            ListView {
+                objectName: "dataBlockColumnList"
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(contentHeight, 240)
+                clip: true
+                model: dataView.columns
+                ScrollBar.vertical: ScrollBar {}
+                delegate: ListRow {
+                    required property var modelData
+                    width: ListView.view.width
+                    title: modelData.name
+                    mono: true
+                    trailing: modelData.physical_type + (modelData.role ? " · " + modelData.role : "")
+                    selected: !!modelData.selected
+                    onClicked: dataView.selectColumn(modelData.id)
+                }
+            }
+            ColumnDetails {
+                notesOnly: true
+                Layout.fillWidth: true
+            }
+        }
+
+        // 5 Eksik
+        ColumnLayout {
+            visible: panel.selectedBlock === 5
+            Layout.fillWidth: true
+            spacing: Theme.md
+            LabeledField {
+                label: qsTr("Sütun")
                 UiCombo {
                     id: missingColumn
                     objectName: "dataBlockMissingColumn"
+                    labelInside: false
                     accessibleLabel: qsTr("Eksik sütun")
                     model: dataView.columns
                     textRole: "name"
                     valueRole: "id"
                     Layout.fillWidth: true
                 }
-                UiButton {
-                    objectName: "dataBlockMissingPreview"
-                    text: qsTr("Etki önizlemesi")
-                    Layout.fillWidth: true
-                    enabled: !!(missingColumn.currentValue)
-                    onClicked: dataView.previewMissingDrop(String(missingColumn.currentValue || ""), "")
-                }
-                UiLabel {
-                    objectName: "dataBlockMissingImpact"
-                    text: {
-                        let m = dataView.missingImpact || ({})
-                        if (m.dataset_version)
-                            return qsTr("Bu sütundaki eksik satırlar silinirse ")
-                                  + m.missing_n + " / " + m.total_n
-                                  + qsTr(" satır (%") + ((m.lost_ratio || 0) * 100).toFixed(2)
-                                  + qsTr(") kaybolur; kalan ") + m.remaining_n + ".\n"
-                                  + (m.note || "")
-                        return m.summary || m.note || qsTr("Önizleme sürüm yazmaz. Uygula ayrıdır.")
-                    }
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    color: Theme.secondary
-                }
             }
-
-            // 6 İçe aktarma kontrolü
-            ColumnLayout {
-                visible: panel.selectedBlock === 6
-                Layout.fillWidth: true
-                UiLabel {
-                    text: imports.statusText || qsTr("Kontrol bekleniyor")
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                }
-                UiLabel {
-                    text: imports.ready ? qsTr("İçe aktarma hazır") : qsTr("İçe aktarma kapalı: önizleme veya proje eksik")
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    color: imports.ready ? Theme.secondary : Theme.warning
-                }
-                UiLabel {
-                    visible: imports.previewWarnings.length > 0
-                    text: imports.previewWarnings
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    color: Theme.warning
-                }
-                UiLabel {
-                    objectName: "importControlPersonalData"
-                    visible: imports.personalDataWarning.length > 0
-                    text: imports.personalDataWarning
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    color: Theme.warning
-                }
-            }
-
-            // 7 Sürüm
-            ColumnLayout {
-                visible: panel.selectedBlock === 7
-                Layout.fillWidth: true
-                UiLabel {
-                    text: dataView.viewSummary || qsTr("Veri sürümü yok")
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                }
-                UiLabel {
-                    text: qsTr("Kaynak dosya değişmez. Sürüm geçmişi mevcut proje kaydındadır.")
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    color: Theme.secondary
-                    font.pixelSize: Theme.small
-                }
-            }
-
-            // 8 İlk bakış
-            ColumnLayout {
-                visible: panel.selectedBlock === 8
-                Layout.fillWidth: true
-                UiLabel {
-                    text: panel.firstLookApproved ? qsTr("İlk bakış onaylandı") : qsTr("İlk bakış onayı sonrası özet çalışır; öneriler uygulanmaz.")
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                }
-                DatasetOverview {
-                    visible: panel.firstLookApproved
-                    Layout.fillWidth: true
-                }
-            }
-
-            // 9 Adaptörler
-            ColumnLayout {
-                visible: panel.selectedBlock === 9
-                Layout.fillWidth: true
-                Repeater {
-                    model: expertWorkspace.dataAdapters
-                    UiLabel {
-                        required property var modelData
-                        text: modelData.label + " · " + modelData.status
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        color: modelData.installed ? Theme.secondary : Theme.muted
-                    }
-                }
-                UiLabel {
-                    text: qsTr("İndirme veya kurulum bu ekranda yok.")
-                    Layout.fillWidth: true
-                    font.pixelSize: Theme.small
-                    color: Theme.secondary
-                }
-            }
-
-            // 10 Özel
-            ColumnLayout {
-                visible: panel.selectedBlock === 10
-                Layout.fillWidth: true
-                Repeater {
-                    model: expertWorkspace.dataSpecialAdapters
-                    UiLabel {
-                        required property var modelData
-                        text: modelData.label + " · " + modelData.status
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        color: modelData.installed ? Theme.secondary : Theme.muted
-                    }
-                }
-            }
-        }
-    }
-
-    Rectangle {
-        objectName: "dataNextBlock"
-        visible: panel.nextBlock > 0
-        Layout.fillWidth: true
-        implicitHeight: nextRow.implicitHeight + 8
-        radius: Theme.radius
-        color: "transparent"
-        border.color: Theme.border
-        RowLayout {
-            id: nextRow
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.margins: Theme.sm
-            UiLabel {
-                text: panel.nextBlock + " · " + panel.nextTitle
-                font.pixelSize: Theme.small
-                elide: Text.ElideRight
-                Layout.fillWidth: true
+            UiButton {
+                objectName: "dataBlockMissingPreview"
+                text: qsTr("Silme etkisini göster")
+                enabled: !!(missingColumn.currentValue)
+                onClicked: dataView.previewMissingDrop(String(missingColumn.currentValue || ""), "")
             }
             UiLabel {
-                text: panel.nextSummary
+                objectName: "dataBlockMissingImpact"
+                text: {
+                    let m = dataView.missingImpact || ({})
+                    if (m.dataset_version)
+                        return qsTr("Bu sütundaki eksik satırlar silinirse ")
+                              + m.missing_n + " / " + m.total_n
+                              + qsTr(" satır (%") + ((m.lost_ratio || 0) * 100).toFixed(2)
+                              + qsTr(") kaybolur; kalan ") + m.remaining_n + ".\n"
+                              + (m.note || "")
+                    return m.summary || m.note || qsTr("Burada yalnız etki gösterilir; hiçbir şey silinmez.")
+                }
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
                 color: Theme.secondary
-                font.pixelSize: Theme.small
-                elide: Text.ElideRight
             }
         }
-        MouseArea {
-            anchors.fill: parent
-            onClicked: panel.selectedBlock = panel.nextBlock
-        }
-        Accessible.name: panel.nextBlock + " · " + panel.nextTitle
-        Accessible.role: Accessible.Button
-    }
-    UiLabel {
-        objectName: "dataPrimaryReason"
-        visible: !panel.primaryEnabled
-        text: panel.primaryReason
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        color: Theme.warning
-        font.pixelSize: Theme.small
-    }
-    RowLayout {
-        Layout.fillWidth: true
-        UiButton {
-            objectName: "dataPrimaryCancel"
-            text: qsTr("Geri")
-            onClicked: {
-                if (selectedBlock > 1)
-                    selectedBlock = selectedBlock - 1
-            }
-        }
-        UiButton {
-            objectName: "dataPrimaryAction"
-            text: panel.primaryLabel
-            primary: true
+
+        // 6 İçe aktarma kontrolü
+        ColumnLayout {
+            visible: panel.selectedBlock === 6
             Layout.fillWidth: true
-            Layout.maximumWidth: 10000
-            enabled: panel.primaryEnabled
-            Accessible.description: panel.primaryReason
-            onClicked: {
-                if (selectedBlock === 2 || selectedBlock === 6)
-                    imports.importData(false)
-                else if (selectedBlock === 1 || selectedBlock === 4)
-                    projects.request("save")
-                else if (selectedBlock === 8) {
-                    panel.firstLookApproved = true
-                } else if (selectedBlock === 5) {
-                    dataView.previewMissingDrop(String(missingColumn.currentValue || ""), "")
+            spacing: Theme.md
+            UiLabel {
+                text: imports.statusText || qsTr("Kontrol bekleniyor")
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+            }
+            InfoLine {
+                text: imports.ready ? qsTr("İçe aktarma hazır.") : qsTr("Önizleme ya da proje eksik; içe aktarma kapalı.")
+                icon: imports.ready ? "circle-check" : "circle-alert"
+                tone: imports.ready ? "success" : "warning"
+            }
+            UiLabel {
+                visible: imports.previewWarnings.length > 0
+                text: imports.previewWarnings
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.warning
+            }
+            UiLabel {
+                objectName: "importControlPersonalData"
+                visible: imports.personalDataWarning.length > 0
+                text: imports.personalDataWarning
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.warning
+            }
+        }
+
+        // 7 Sürüm
+        ColumnLayout {
+            visible: panel.selectedBlock === 7
+            Layout.fillWidth: true
+            spacing: Theme.md
+            UiLabel {
+                text: dataView.viewSummary || qsTr("Henüz veri sürümü yok")
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+            }
+            InfoLine { text: qsTr("Kaynak dosya değişmez. Sürüm geçmişi proje kaydındadır.") }
+        }
+
+        // 8 İlk bakış
+        ColumnLayout {
+            visible: panel.selectedBlock === 8
+            Layout.fillWidth: true
+            spacing: Theme.md
+            UiLabel {
+                text: panel.firstLookApproved ? qsTr("Özet onaylandı.") : qsTr("Onayladığında verinin kısa özeti burada çıkar. Hiçbir öneri kendiliğinden uygulanmaz.")
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+            }
+            DatasetOverview {
+                visible: panel.firstLookApproved
+                Layout.fillWidth: true
+            }
+        }
+
+        // 9 Bağlayıcılar
+        ColumnLayout {
+            visible: panel.selectedBlock === 9
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            Repeater {
+                model: expertWorkspace.dataAdapters
+                InfoLine {
+                    required property var modelData
+                    text: modelData.label + " · " + modelData.status
+                    icon: modelData.installed ? "circle-check" : "circle-dashed"
+                    tone: modelData.installed ? "success" : "neutral"
+                }
+            }
+            UiLabel {
+                text: qsTr("Bu ekranda indirme ya da kurulum yapılmaz.")
+                Layout.fillWidth: true
+                font.pixelSize: Theme.small
+                color: Theme.secondary
+            }
+        }
+
+        // 10 Özel
+        ColumnLayout {
+            visible: panel.selectedBlock === 10
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            Repeater {
+                model: expertWorkspace.dataSpecialAdapters
+                InfoLine {
+                    required property var modelData
+                    text: modelData.label + " · " + modelData.status
+                    icon: modelData.installed ? "circle-check" : "circle-dashed"
+                    tone: modelData.installed ? "success" : "neutral"
                 }
             }
         }
-        UiButton {
-            objectName: "findingAddVeri"
-            text: qsTr("Deftere ekle")
-            quiet: true
+
+        UiLabel {
+            objectName: "dataPrimaryReason"
+            visible: !panel.primaryEnabled
+            text: panel.primaryReason
             Layout.fillWidth: true
-            enabled: findings.available
-            onClicked: findings.openFor("veri")
+            wrapMode: Text.Wrap
+            color: Theme.warning
+            font.pixelSize: Theme.small
         }
+        actions: [
+            UiButton {
+                objectName: "dataPrimaryCancel"
+                text: qsTr("Önceki")
+                leadIcon: "arrow-left"
+                enabled: panel.selectedBlock > 1
+                onClicked: panel.selectedBlock = panel.selectedBlock - 1
+            },
+            UiButton {
+                objectName: "dataPrimaryAction"
+                text: panel.primaryLabel
+                primary: true
+                enabled: panel.primaryEnabled
+                Accessible.description: panel.primaryReason
+                onClicked: {
+                    if (selectedBlock === 2 || selectedBlock === 6)
+                        imports.importData(false)
+                    else if (selectedBlock === 1 || selectedBlock === 4)
+                        projects.request("save")
+                    else if (selectedBlock === 8) {
+                        panel.firstLookApproved = true
+                    } else if (selectedBlock === 5) {
+                        dataView.previewMissingDrop(String(missingColumn.currentValue || ""), "")
+                    }
+                }
+            },
+            Item { Layout.fillWidth: true },
+            UiButton {
+                objectName: "dataNextBlock"
+                visible: panel.nextBlock > 0
+                quiet: true
+                text: panel.nextTitle
+                trailIcon: "arrow-right"
+                onClicked: panel.selectedBlock = panel.nextBlock
+            }
+        ]
     }
+
+    NoteCard {
+        stage: "veri"
+        onNotebookRequested: panel.notebookRequested("veri")
+    }
+
+    side: [
+        Card {
+            title: qsTr("Bu veri")
+            icon: "database"
+            InfoLine { text: panel.scopeText; icon: "table-2"; tone: "neutral" }
+            InfoLine { visible: panel.sourceName.length > 0; text: panel.sourceName; icon: "file-text"; tone: "neutral"; Layout.fillWidth: true }
+            InfoLine { text: qsTr("Kaynak dosya değişmedi.") }
+            InfoLine { text: panel.healthText; icon: "circle-dashed"; tone: "neutral" }
+        },
+        Card {
+            title: qsTr("Veriyi gözden geçir")
+            icon: "list-checks"
+            flush: true
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.margins: 6
+                spacing: 0
+                Repeater {
+                    model: panel.chipDefs
+                    ListRow {
+                        required property var modelData
+                        objectName: "dataBlockChip_" + modelData.index
+                        leadIcon: modelData.icon
+                        title: modelData.title
+                        trailing: panel.moduleBadge(modelData.index)
+                        marker: panel.chipStatus(modelData.index) === "pending"
+                        selected: panel.selectedBlock === modelData.index
+                        onClicked: panel.selectedBlock = panel.selectedBlock === modelData.index ? 0 : modelData.index
+                        Accessible.name: modelData.title + " · " + panel.statusLabel(panel.chipStatus(modelData.index))
+                    }
+                }
+            }
+        }
+    ]
 }

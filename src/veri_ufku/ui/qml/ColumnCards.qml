@@ -3,21 +3,24 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 // İlk bakış: her sütun için bir kart. Tür, doluluk, sayısal özet ya da en sık
-// değerler tek bakışta görünür; karttan Defterim'e not başlatılır.
+// değerler tek bakışta görünür. Karta basınca sütun seçilir; ayrıntısı yandaki
+// Veri nabzı kartında açılır. Kendi kaydırma alanı yoktur; sayfa kayar.
 // Sayılar yalnız çalışan sütun özetinden gelir; hesaplanmadıysa uydurulmaz.
-ScrollView {
+ColumnLayout {
     id: root
     objectName: "columnCards"
-    signal noteRequested(string text)
+    signal columnChosen(int index)
     signal showRows()
-    clip: true
-    contentWidth: availableWidth
+    spacing: Theme.md
+    property int selectedIndex: -1
+    readonly property var selectedColumn: selectedIndex >= 0 && selectedIndex < cards.length && ready ? cards[selectedIndex] : null
 
     readonly property var result: dataView.describeResult || ({})
     readonly property string version: (dataView.dataContent || {}).version || ""
     readonly property bool ready: !!result.dataset_version && result.dataset_version === version
     readonly property var cards: ready ? (result.columns || []) : (dataView.datasetColumns || [])
-    readonly property int columnsPerRow: availableWidth >= 1100 ? 4 : availableWidth >= 780 ? 3 : availableWidth >= 480 ? 2 : 1
+    // Kartlar bulunduğu kartın genişliğine göre dizilir: 2/3 genişlikte ikişer, dar yerde tek.
+    readonly property int columnsPerRow: Math.max(1, Math.min(3, Math.floor((width + Theme.md) / (260 + Theme.md))))
     property string autoRequested: ""
 
     function ensureSummary() {
@@ -61,48 +64,39 @@ ScrollView {
     }
     function kind(column) {
         let t = String(column.physical_type || column.type || "").toLowerCase()
-        if (/int|float|decimal|double|number/.test(t)) return { label: qsTr("Sayı"), tone: "cyan" }
-        if (/date|time/.test(t)) return { label: qsTr("Tarih"), tone: "warm" }
-        if (/bool/.test(t)) return { label: qsTr("Evet/Hayır"), tone: "mint" }
-        return { label: qsTr("Metin"), tone: "violet" }
+        if (/int|float|decimal|double|number/.test(t)) return { label: qsTr("Sayı"), tone: "accent" }
+        if (/date|time/.test(t)) return { label: qsTr("Tarih"), tone: "warning" }
+        if (/bool/.test(t)) return { label: qsTr("Evet/Hayır"), tone: "success" }
+        return { label: qsTr("Metin"), tone: "neutral" }
+    }
+    function chooseColumn(index) {
+        selectedIndex = selectedIndex === index ? -1 : index
+        columnChosen(selectedIndex)
     }
     function missingOf(column) { return (column.null || 0) + (column.nan || 0) }
     function totalOf(column) { return (column.non_null || 0) + (column.null || 0) }
 
-    ColumnLayout {
-        width: root.availableWidth
-        spacing: Theme.md
 
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.md
-            ColumnLayout {
+            UiLabel {
+                objectName: "columnCardsScope"
                 Layout.fillWidth: true
-                spacing: 2
-                UiLabel {
-                    text: qsTr("Sütunlar")
-                    font.pixelSize: Theme.subheading
-                    font.bold: true
-                }
-                UiLabel {
-                    objectName: "columnCardsScope"
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    color: Theme.secondary
-                    font.pixelSize: Theme.small
-                    text: root.ready
-                          ? (root.result.scope === "sample"
-                             ? qsTr("%1 sütun · ilk %2 / %3 satırdan özet").arg(root.cards.length).arg(root.result.used_n).arg(root.result.population_n)
-                             : qsTr("%1 sütun · %2 satırın tamamından özet").arg(root.cards.length).arg(root.result.population_n))
-                          : dataView.busy ? qsTr("Sütun özeti hesaplanıyor…")
-                          : qsTr("Özet henüz hesaplanmadı; şimdilik yalnız sütun adları ve türleri görünüyor.")
-                }
+                wrapMode: Text.Wrap
+                color: Theme.secondary
+                font.pixelSize: Theme.small + 1
+                text: root.ready
+                      ? (root.result.scope === "sample"
+                         ? qsTr("%1 sütun · ilk %2 / %3 satırdan özet").arg(root.cards.length).arg(root.result.used_n).arg(root.result.population_n)
+                         : qsTr("%1 sütun · %2 satırın tamamından özet").arg(root.cards.length).arg(root.result.population_n))
+                      : dataView.busy ? qsTr("Sütun özeti hesaplanıyor…")
+                      : qsTr("Özet henüz hesaplanmadı; şimdilik yalnız sütun adları ve türleri görünüyor.")
             }
             UiButton {
                 objectName: "columnCardsRefresh"
                 visible: !root.ready
                 text: qsTr("Özeti hesapla")
-                tone: "cyan"
                 enabled: !dataView.busy && !projects.busy && root.version.length > 0
                 onClicked: dataView.inspectColumns(true, true)
             }
@@ -132,10 +126,18 @@ ScrollView {
                     Layout.preferredWidth: 1
                     Layout.alignment: Qt.AlignTop
                     implicitHeight: cardBody.implicitHeight + 2 * Theme.md
-                    radius: 12
-                    color: Theme.surface
-                    border.color: Theme.border
-                    border.width: 1
+                    radius: Theme.radius
+                    color: root.selectedIndex === index ? Theme.accentSoft : (hover.hovered ? Theme.raised : Theme.field)
+                    border.color: root.selectedIndex === index ? Theme.accent : Theme.border
+                    border.width: root.selectedIndex === index ? 2 : 1
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.name + " " + k.label + (missing > 0 ? ", " + qsTr("%1 eksik").arg(missing) : "")
+                    Accessible.onPressAction: root.chooseColumn(index)
+                    Keys.onReturnPressed: root.chooseColumn(index)
+                    Keys.onSpacePressed: root.chooseColumn(index)
+                    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: { card.forceActiveFocus(); root.chooseColumn(card.index) } }
 
                     ColumnLayout {
                         id: cardBody
@@ -147,20 +149,10 @@ ScrollView {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: Theme.sm
-                            Rectangle {
-                                implicitWidth: kindLabel.implicitWidth + 14
-                                implicitHeight: 22
-                                radius: 11
-                                color: Theme.toneSurface(card.k.tone)
-                                border.color: Theme.toneColor(card.k.tone)
-                                UiLabel {
-                                    id: kindLabel
-                                    anchors.centerIn: parent
-                                    text: card.k.label
-                                    color: Theme.toneColor(card.k.tone)
-                                    font.pixelSize: Theme.small
-                                    font.bold: true
-                                }
+                            Chip {
+                                compact: true
+                                text: card.k.label
+                                tone: card.k.tone
                             }
                             UiLabel {
                                 objectName: "columnCardName_" + card.index
@@ -185,7 +177,7 @@ ScrollView {
                                     width: parent.width * card.fill
                                     height: parent.height
                                     radius: 3
-                                    color: card.missing > 0 ? Theme.warning : Theme.learningTone
+                                    color: card.missing > 0 ? Theme.warning : Theme.success
                                 }
                             }
                             UiLabel {
@@ -215,8 +207,8 @@ ScrollView {
                                 width: Math.max(3, parent.pos(card.q["0.75"]) - x)
                                 height: 12
                                 radius: 3
-                                color: Theme.toneSurface(card.k.tone)
-                                border.color: Theme.toneColor(card.k.tone)
+                                color: Theme.accentSoft
+                                border.color: Theme.accent
                             }
                             Rectangle {
                                 visible: card.q["0.5"] !== undefined
@@ -224,7 +216,7 @@ ScrollView {
                                 y: 1
                                 width: 2
                                 height: 16
-                                color: Theme.toneColor(card.k.tone)
+                                color: Theme.accent
                             }
                         }
                         UiLabel {
@@ -253,7 +245,7 @@ ScrollView {
                             visible: root.ready && hint.length > 0
                             Layout.fillWidth: true
                             text: hint
-                            color: Theme.dataTone
+                            color: Theme.secondary
                             wrapMode: Text.Wrap
                             font.pixelSize: Theme.small
                         }
@@ -277,7 +269,7 @@ ScrollView {
                                     width: Math.min(topText.implicitWidth + 12, card.width - 2 * Theme.md)
                                     height: 22
                                     radius: 6
-                                    color: Theme.field
+                                    color: Theme.raised
                                     UiLabel {
                                         id: topText
                                         anchors.verticalCenter: parent.verticalCenter
@@ -291,20 +283,8 @@ ScrollView {
                             }
                         }
 
-                        Item { Layout.fillHeight: true }
-                        UiButton {
-                            objectName: "columnCardNote_" + card.index
-                            text: qsTr("✎  Not al")
-                            quiet: true
-                            tone: "mint"
-                            leftPadding: 0
-                            implicitHeight: 30
-                            Accessible.name: qsTr("%1 sütunu için not al").arg(card.modelData.name)
-                            onClicked: root.noteRequested(card.modelData.name + ": ")
-                        }
                     }
                 }
             }
         }
-    }
 }

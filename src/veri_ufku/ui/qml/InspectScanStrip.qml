@@ -1,13 +1,19 @@
 import QtQuick
 import QtQuick.Layouts
 
-Flow {
+// Genel durum şeridi (İlk bakış): satır × sütun, eksik değer, tekrar, uç değer adayı, özel tür.
+// Beş küçük sayı kutusu; uyarı gerektirenler sarı yazılır (renk tek başına anlam taşımaz,
+// her kutuda sayı ve ad vardır). Kutuya basınca ilgili ayrıntı kartı açılır.
+GridLayout {
     id: strip
     objectName: "inspectScanStrip"
     property int selectedBlock: 3
     signal cardChosen(int block)
 
-    spacing: Theme.sm
+    columns: Math.max(2, Math.min(5, Math.floor((width + columnSpacing) / (150 + columnSpacing))))
+    columnSpacing: Theme.sm
+    rowSpacing: Theme.sm
+    uniformCellWidths: true
     Layout.fillWidth: true
 
     readonly property var cards: {
@@ -50,35 +56,46 @@ Flow {
         let special = (expertWorkspace.dataSpecialAdapters || []).filter(function(a) {
             return a.installed
         }).length
-        let specialLabel = special > 0 ? (special + qsTr(" kurulu")) : qsTr("yok / kurulu değil")
+        let specialLabel = special > 0 ? (special + qsTr(" kurulu")) : qsTr("yok")
         return [
             { block: 1, label: qsTr("Satır × sütun"), value: rows + " × " + cols, warn: false },
-            { block: 3, label: qsTr("Eksik değer"), value: missingDen ? ("%" + missingPct) : qsTr("Tarama yok"), warn: missing > 0 },
-            { block: 4, label: qsTr("Tam satır tekrarı"), value: scanned ? String(dups) : (dataView.busy ? qsTr("Taranıyor…") : "—"), warn: dups > 0 },
-            { block: 4, label: qsTr("Aykırı aday"), value: (outliers || scanned) ? String(outliers) : (dataView.busy ? qsTr("Taranıyor…") : "—"), warn: outliers > 0 },
-            { block: 5, label: qsTr("Özel tür"), value: specialLabel, warn: false }
+            { block: 3, label: qsTr("Eksik değer"), value: missingDen ? ("%" + missingPct) : qsTr("taranmadı"), warn: missing > 0 },
+            { block: 4, label: qsTr("Tekrar eden satır"), value: scanned ? String(dups) : (dataView.busy ? qsTr("taranıyor…") : "—"), warn: dups > 0 },
+            { block: 4, label: qsTr("Uç değer adayı"), value: (outliers || scanned) ? String(outliers) : (dataView.busy ? qsTr("taranıyor…") : "—"), warn: outliers > 0 },
+            { block: 5, label: qsTr("Özel veri türü"), value: specialLabel, warn: false }
         ]
     }
 
     Repeater {
         model: strip.cards
         Rectangle {
+            id: tile
             required property var modelData
             required property int index
             objectName: "inspectScanCard_" + (index + 1)
-            width: Math.max(140, Math.min(200, (strip.width - 4 * Theme.sm) / 5))
-            implicitHeight: cardCol.implicitHeight + 2 * Theme.sm
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignTop
+            implicitHeight: tileCol.implicitHeight + 24
             radius: Theme.radius
-            color: Theme.surface
-            border.color: strip.selectedBlock === modelData.block ? Theme.controlBorder : Theme.border
-            border.width: strip.selectedBlock === modelData.block ? 2 : 1
+            color: hover.hovered ? Theme.raised : Theme.field
+            border.color: Theme.border
+            border.width: 1
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Button
+            Accessible.name: modelData.label + " " + modelData.value
+            Accessible.onPressAction: tile.choose()
+            Keys.onReturnPressed: tile.choose()
+            Keys.onSpacePressed: tile.choose()
+            function choose() {
+                strip.selectedBlock = modelData.block
+                strip.cardChosen(modelData.block)
+            }
             ColumnLayout {
-                id: cardCol
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.margins: Theme.sm
-                spacing: 2
+                id: tileCol
+                x: 14
+                y: 12
+                width: parent.width - 28
+                spacing: 4
                 UiLabel {
                     text: modelData.label
                     color: Theme.secondary
@@ -88,21 +105,16 @@ Flow {
                 }
                 UiLabel {
                     text: modelData.value
-                    font.bold: true
+                    font.family: Theme.monoFont
+                    font.pixelSize: Theme.subheading + 2
+                    font.weight: Font.DemiBold
                     color: modelData.warn ? Theme.warning : Theme.text
                     Layout.fillWidth: true
-                    wrapMode: Text.Wrap
+                    elide: Text.ElideRight
                 }
             }
-            MouseArea {
-                anchors.fill: parent
-                onClicked: {
-                    strip.selectedBlock = modelData.block
-                    strip.cardChosen(modelData.block)
-                }
-            }
-            Accessible.name: modelData.label + " " + modelData.value
-            Accessible.role: Accessible.Button
+            HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: { tile.forceActiveFocus(); tile.choose() } }
         }
     }
 }
