@@ -35,6 +35,24 @@ def turkish_fold(value):
     )
 
 
+PLACEHOLDERS = frozenset(
+    {
+        "-",
+        "--",
+        "?",
+        "(x)",
+        "n/a",
+        "na",
+        "nan",
+        "null",
+        "none",
+        "yok",
+        "bilinmiyor",
+        "belirsiz",
+    }
+)
+
+
 def key(value):
     if value is None:
         return ["null"]
@@ -360,6 +378,16 @@ def scan(request, parameters, workspace, control=None):
                             "Boş metin veya baş/son/çoklu boşluk; anlamlı biçim olabilir.",
                             "candidate",
                             "quality",
+                            [ordinal],
+                        )
+                    if isinstance(value, str) and turkish_fold(value) in PLACEHOLDERS:
+                        hit(
+                            "placeholder",
+                            cid,
+                            "Eksik değer yerine yazılmış metin olabilir (örn. -, (X), N/A); "
+                            "sayı sütununu metne çevirir. Almadan önce içe aktarmada null işareti olarak tanımlayın.",
+                            "candidate",
+                            "missing-mechanism",
                             [ordinal],
                         )
                     for rule in parameters["rules"]:

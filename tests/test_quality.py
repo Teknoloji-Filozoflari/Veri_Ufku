@@ -184,6 +184,18 @@ def test_empty_nonfinite_and_nested(tmp_path):
         assert all(f["classification"] != "violation" for f in r["findings"])
 
 
+def test_placeholder_text_flagged_not_changed(tmp_path):
+    store, request, work = prepare(
+        tmp_path,
+        pl.DataFrame({"rate": ["12.5", "-", "(X)", "N/A", "7.1", "yok"]}),
+    )
+    with closing(store):
+        r = scan(request, parameters(), work)
+        found = next(f for f in r["findings"] if f["code"] == "placeholder")
+        assert found["count"] == 4
+        assert found["classification"] == "candidate"
+
+
 def test_conversion_precision_allowed_and_empty_scope(tmp_path):
     store, request, work = prepare(
         tmp_path,

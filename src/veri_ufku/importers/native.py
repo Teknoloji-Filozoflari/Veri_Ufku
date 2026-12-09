@@ -279,7 +279,7 @@ class StructuredSettings:
             len(self.widths) > 256
             or any(type(w) is not int or not 1 <= w <= 1048576 for w in self.widths)
             or sum(self.widths) > 1048576
-            or self.encoding not in ("utf-8", "cp1254", "iso8859-9")
+            or self.encoding not in ("utf-8", "cp1254", "cp1252", "iso8859-9")
             or type(self.max_rows) is not int
             or not 1 <= self.max_rows <= 10000000
             or not isinstance(self.weight_column, str)

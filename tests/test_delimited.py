@@ -95,6 +95,16 @@ def test_old_turkish_encoding(tmp_path, encoding):
         preview(snapshot, ImportSettings(delimiter=";"))
 
 
+def test_windows_1252_encoding(tmp_path):
+    source = tmp_path / "w.csv"
+    source.write_bytes("ad,not\nJosé,1\nZoë,2\n".encode("cp1252"))
+    snapshot, work = captured(tmp_path, source=source)
+    result = import_snapshot(
+        snapshot, ImportSettings(delimiter=",", encoding="cp1252"), work
+    )
+    assert pl.read_parquet(result["path"])["ad"].to_list() == ["José", "Zoë"]
+
+
 def test_tsv_null_and_same_settings(tmp_path):
     snapshot, work = captured(tmp_path, source=FIXTURES / "reference.tsv")
     settings = ImportSettings(

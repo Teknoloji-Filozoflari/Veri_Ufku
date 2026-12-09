@@ -90,7 +90,7 @@ ColumnLayout {
             UiLabel { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Ayraç") }
             UiCombo { accessibleLabel: qsTr("Ayraç"); objectName: "importDelimiter"; property string helpContext: "import-delimiter"; model: [",", ";", "Sekme", "|"]; currentIndex: [",", ";", "\t", "|"].indexOf(imports.settings.delimiter); onActivated: imports.setOption("delimiter", [",", ";", "\t", "|"][currentIndex]); Layout.fillWidth: true; Layout.minimumWidth: 0 }
             UiLabel { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Encoding") }
-            UiCombo { accessibleLabel: qsTr("Encoding"); property string helpContext: "import-encoding"; model: ["utf-8-sig", "cp1254", "iso8859-9"]; currentIndex: model.indexOf(imports.settings.encoding); onActivated: imports.setOption("encoding", currentText); Layout.fillWidth: true; Layout.minimumWidth: 0 }
+            UiCombo { accessibleLabel: qsTr("Encoding"); property string helpContext: "import-encoding"; model: ["utf-8-sig", "cp1254", "cp1252", "iso8859-9"]; currentIndex: model.indexOf(imports.settings.encoding); onActivated: imports.setOption("encoding", currentText); Layout.fillWidth: true; Layout.minimumWidth: 0 }
             UiLabel { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Başlık kaydı (0: yok)") }
             UiSpinBox { objectName: "importHeaderRow"; Accessible.name: qsTr("Başlık kaydı (0: yok)"); property string helpContext: "import-header"; from: 0; to: 100; value: imports.settings.header_row; editable: true; onValueModified: imports.setOption("header_row", value); Layout.fillWidth: true; Layout.minimumWidth: 0 }
             UiLabel { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Bozuk kayıt") }

@@ -12,7 +12,7 @@ ColumnLayout {
     Connections { target: dataView; function onChanged() { if (panel.boundDataset!==dataView.selectedDataset) { panel.rules=[]; panel.duplicates=[]; panel.boundDataset=dataView.selectedDataset } } }
     signal helpRequested(var origin, string context)
     function columnLabel(id) { for(let c of dataView.datasetColumns) if(c.id===id) return c.name; return "Sütun artık seçili dataset içinde değil" }
-    function findingLabel(code) { return ({missing:"Eksik değer",nonfinite:"NaN / sonsuz",whitespace:"Boş metin / boşluk",conversion:"Tip dönüşümü",invalid_date:"Geçersiz tarih",rule:"Kural ihlali",uniqueness:"Benzersizlik ihlali",duplicates_full:"Tam satır tekrarı",duplicates_selected:"Seçili sütun tekrarı",constant:"Sabit sütun",category_similarity:"Benzer kategori adayları",outlier:"Aykırı gözlem adayı"})[code] || code }
+    function findingLabel(code) { return ({missing:"Eksik değer",nonfinite:"NaN / sonsuz",whitespace:"Boş metin / boşluk",placeholder:"Eksik yerine metin (-, N/A…)",conversion:"Tip dönüşümü",invalid_date:"Geçersiz tarih",rule:"Kural ihlali",uniqueness:"Benzersizlik ihlali",duplicates_full:"Tam satır tekrarı",duplicates_selected:"Seçili sütun tekrarı",constant:"Sabit sütun",category_similarity:"Benzer kategori adayları",outlier:"Aykırı gözlem adayı"})[code] || code }
     spacing: Theme.md
     UiLabel { text: qsTr("Veri kalitesi merkezi"); font.pixelSize: Theme.heading; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
     UiLabel { text: qsTr("Tarama salt okunurdur. Evrensel kalite puanı üretilmez. Adaylar hata veya silme kararı değildir. Eksiklik nedeni veriden tek başına belirlenemez."); Layout.fillWidth: true; wrapMode: Text.Wrap }
