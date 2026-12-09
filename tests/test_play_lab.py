@@ -91,6 +91,38 @@ def test_cluster_count_sweep_elbow_and_silhouette():
         play_lab.cluster_count_study(1, 9)
 
 
+def test_numpy_neural_playground_needs_hidden_layer_for_curved_data():
+    line = play_lab.nn_train(1, "circles", 0, 400, 1.0)
+    curved = play_lab.nn_train(1, "circles", 8, 400, 1.0)
+    assert line == play_lab.nn_train(1, "circles", 0, 400, 1.0)
+    assert line["accuracy"] < 0.7 < 0.9 < curved["accuracy"]
+    assert curved["losses"][-1] < curved["losses"][0]
+    assert len(curved["surface"]) == len(curved["grid"]) == 24
+    # Doğrusal ayrılabilir veride lojistik regresyon yeter.
+    assert play_lab.nn_train(1, "moons", 0, 400, 1.0)["accuracy"] > 0.85
+    # Kayıp iki terimli çapraz entropidir: başlangıçta ~ln 2 civarı.
+    assert 0.4 < curved["losses"][0] < 1.1
+    for bad in (
+        (1, "circles", 17, 100, 1.0),
+        (1, "circles", 4, 0, 1.0),
+        (1, "circles", 4, 100, 0.0),
+        (1, "spiral", 4, 100, 1.0),
+    ):
+        with pytest.raises(ValueError):
+            play_lab.nn_train(*bad)
+
+
+def test_zscore_study_matches_normal_table():
+    study = play_lab.zscore_study(1, 50, 10, 70)
+    assert study["z"] == pytest.approx(2.0)
+    assert study["below"] == pytest.approx(0.97725, abs=1e-4)
+    assert study["within_two"] == pytest.approx(0.9545, abs=1e-4)
+    assert study["score_mean"] == pytest.approx(0.0, abs=1e-9)
+    assert study["score_sd"] == pytest.approx(1.0)
+    with pytest.raises(ValueError):
+        play_lab.zscore_study(1, 0, 0, 1)
+
+
 def test_play_labs_in_learning_center(tmp_path, monkeypatch):
     for name in ("CONFIG", "STATE", "CACHE"):
         monkeypatch.setenv(f"XDG_{name}_HOME", str(tmp_path / name.lower()))
@@ -145,6 +177,15 @@ def test_play_labs_in_learning_center(tmp_path, monkeypatch):
         find("clusterCountK").setProperty("value", 5)
         find("clusterCountK").moved.emit()
         spin(app, lambda: "k=5" in find("clusterCountScore").property("text"))
+        # Sinir ağı: halkalar gizli birim olmadan ayrılmaz, birimle ayrılır.
+        find("playLabTab_neural").clicked.emit()
+        spin(app, lambda: "Doğruluk" in find("neuralScore").property("text"))
+        find("neuralHidden").setProperty("value", 8)
+        find("neuralHidden").moved.emit()
+        spin(app, lambda: "Gizli katman" in find("neuralVerdict").property("text"))
+        # Z-skoru.
+        find("playLabTab_zscore").clicked.emit()
+        spin(app, lambda: "z = 2.00" in find("zscoreResult").property("text"))
     finally:
         from test_import_gui import teardown
 

@@ -246,3 +246,139 @@ def cluster_count_study(seed, k):
         labels=labels,
         points=data["points"],
     )
+
+
+# --- Sinir ağını kendin eğit (yalnız NumPy; torch gerekmez) -----------------------
+
+NN_SHAPES = ("moons", "circles", "xor")
+MAX_HIDDEN = 16
+MAX_EPOCHS = 600
+
+
+def nn_data(seed, shape="moons", n=120):
+    """İki sınıflı yapay 2B veri; sınıflar doğrusal olarak her zaman ayrılamaz."""
+    if shape not in NN_SHAPES:
+        raise ValueError("Şekil moons, circles ya da xor olmalı")
+    rng = _rng(seed)
+    half = n // 2
+    if shape == "moons":
+        t = rng.uniform(0, np.pi, half)
+        a = np.column_stack([np.cos(t), np.sin(t)])
+        b = np.column_stack([1 - np.cos(t), 0.4 - np.sin(t)])
+        x = np.vstack([a, b]) + rng.normal(0, 0.12, (2 * half, 2))
+    elif shape == "circles":
+        t = rng.uniform(0, 2 * np.pi, (2, half))
+        x = np.vstack(
+            [
+                0.5 * np.column_stack([np.cos(t[0]), np.sin(t[0])]),
+                1.0 * np.column_stack([np.cos(t[1]), np.sin(t[1])]),
+            ]
+        ) + rng.normal(0, 0.08, (2 * half, 2))
+    else:
+        x = rng.uniform(-1, 1, (2 * half, 2))
+    y = (
+        (x[:, 0] * x[:, 1] > 0).astype(float)
+        if shape == "xor"
+        else np.r_[np.zeros(half), np.ones(half)]
+    )
+    x = (x - x.mean(axis=0)) / x.std(axis=0)
+    return dict(points=x.round(3).tolist(), labels=y.astype(int).tolist())
+
+
+def _sigmoid(z):
+    return 1 / (1 + np.exp(-np.clip(z, -30, 30)))
+
+
+def nn_train(seed, shape, hidden, epochs, lr, grid=24):
+    """Düz gradyan inişi. hidden=0 lojistik regresyondur; >0 tek gizli katman (tanh).
+
+    Kayıp ikili çapraz entropidir: y·log(a) + (1−y)·log(1−a). İkinci terim
+    unutulursa model sınıf 0 örneklerini hiç cezalandırmaz.
+    """
+    hidden, epochs, lr = int(hidden), int(epochs), float(lr)
+    if not 0 <= hidden <= MAX_HIDDEN:
+        raise ValueError(f"Gizli birim 0–{MAX_HIDDEN} olmalı")
+    if not 1 <= epochs <= MAX_EPOCHS:
+        raise ValueError(f"Dönem sayısı 1–{MAX_EPOCHS} olmalı")
+    if not 0 < lr <= 5:
+        raise ValueError("Öğrenme hızı 0–5 arasında olmalı")
+    data = nn_data(seed, shape)
+    x, y = np.array(data["points"]), np.array(data["labels"], dtype=float)
+    rng = _rng(seed + 17)
+    n = len(x)
+
+    def init(rows, cols):
+        return rng.normal(0, 1 / np.sqrt(rows), (rows, cols))
+
+    if hidden:
+        w1, b1 = init(2, hidden), np.zeros(hidden)
+        w2, b2 = init(hidden, 1), np.zeros(1)
+    else:
+        w2, b2 = init(2, 1), np.zeros(1)
+
+    def forward(inputs):
+        if hidden:
+            h = np.tanh(inputs @ w1 + b1)
+            return h, _sigmoid(h @ w2 + b2).ravel()
+        return inputs, _sigmoid(inputs @ w2 + b2).ravel()
+
+    def loss_of(prob):
+        eps = 1e-9
+        return float(
+            -np.mean(y * np.log(prob + eps) + (1 - y) * np.log(1 - prob + eps))
+        )
+
+    losses = []
+    for _ in range(epochs):
+        h, prob = forward(x)
+        losses.append(loss_of(prob))
+        grad = ((prob - y) / n)[:, None]
+        g_w2, g_b2 = h.T @ grad, grad.sum(axis=0)
+        if hidden:
+            back = (grad @ w2.T) * (1 - h**2)
+            g_w1, g_b1 = x.T @ back, back.sum(axis=0)
+            w1, b1 = w1 - lr * g_w1, b1 - lr * g_b1
+        w2, b2 = w2 - lr * g_w2, b2 - lr * g_b2
+    _, prob = forward(x)
+    axis = np.linspace(-2.4, 2.4, int(grid))
+    gx, gy = np.meshgrid(axis, axis)
+    _, cell = forward(np.column_stack([gx.ravel(), gy.ravel()]))
+    return dict(
+        shape=shape,
+        hidden=hidden,
+        losses=[round(v, 5) for v in losses],
+        final_loss=loss_of(prob),
+        accuracy=float(np.mean((prob > 0.5) == (y > 0.5))),
+        grid=axis.round(3).tolist(),
+        surface=cell.reshape(len(axis), len(axis)).round(3).tolist(),
+        points=data["points"],
+        labels=data["labels"],
+    )
+
+
+# --- Z-skoru ve normal dağılım ---------------------------------------------------
+
+
+def zscore_study(seed, mean, sd, value, n=200):
+    """Bir değerin z-skoru, kendinden küçük pay ve örneklemin z-skorlarla standartlaşması."""
+    mean, sd, value = float(mean), float(sd), float(value)
+    if not sd > 0:
+        raise ValueError("Standart sapma 0'dan büyük olmalı")
+    z = (value - mean) / sd
+    rng = _rng(seed)
+    sample = rng.normal(mean, sd, int(n))
+    scores = (sample - sample.mean()) / sample.std()
+    grid = np.linspace(-4, 4, 161)
+    return dict(
+        z=z,
+        below=float(stats.norm.cdf(z)),
+        above=float(stats.norm.sf(z)),
+        within_one=float(stats.norm.cdf(1) - stats.norm.cdf(-1)),
+        within_two=float(stats.norm.cdf(2) - stats.norm.cdf(-2)),
+        within_three=float(stats.norm.cdf(3) - stats.norm.cdf(-3)),
+        grid=grid.round(3).tolist(),
+        density=stats.norm.pdf(grid).round(5).tolist(),
+        sample_share_within_two=float(np.mean(np.abs(scores) <= 2)),
+        score_mean=float(scores.mean()),
+        score_sd=float(scores.std()),
+    )

@@ -13,7 +13,9 @@ ColumnLayout {
         { title: qsTr("k-means'i kendin oyna"), key: "kmeans" },
         { title: qsTr("p değeri simülasyonu"), key: "pvalue" },
         { title: qsTr("Eksik ve aşırı öğrenme"), key: "complexity" },
-        { title: qsTr("Kaç küme? Dirsek ve siluet"), key: "clustercount" }
+        { title: qsTr("Kaç küme? Dirsek ve siluet"), key: "clustercount" },
+        { title: qsTr("Sinir ağını eğit"), key: "neural" },
+        { title: qsTr("Z-skoru ve normal dağılım"), key: "zscore" }
     ]
 
     UiLabel { text: qsTr("Kendin dene"); font.pixelSize: Theme.subheading; font.bold: true; Layout.fillWidth: true }
@@ -46,4 +48,6 @@ ColumnLayout {
     PValuePlay { visible: root.lab === 2; Layout.fillWidth: true }
     ComplexityPlay { visible: root.lab === 3; Layout.fillWidth: true }
     ClusterCountPlay { visible: root.lab === 4; Layout.fillWidth: true }
+    NeuralPlay { visible: root.lab === 5; Layout.fillWidth: true }
+    ZScorePlay { visible: root.lab === 6; Layout.fillWidth: true }
 }

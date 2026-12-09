@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "content_version": 100,
+  "content_version": 101,
   "locale": "tr",
   "articles": [
     {
@@ -23396,6 +23396,130 @@
         }
       ],
       "critical": "Önizleme sonrası Uygula yeni sürüm yayımlar; geri alınabilir.",
+      "try_action": null
+    },
+    {
+      "id": "nn-gradient-descent-loss",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Sinir ağı: gradyan inişi ve doğru kayıp",
+      "category": "Modelleme",
+      "summary": "Bir sinir ağı, kaybı küçültecek yöne küçük adımlar atarak öğrenir. Kayıp doğru yazılmazsa model yanlış şeyi küçültür.",
+      "purpose": "Gizli katmanın neden gerektiğini, öğrenme hızı ve dönem sayısının ne yaptığını ve ikili çapraz entropinin iki teriminin neden şart olduğunu görmeni sağlar.",
+      "when": "Sınıfları çizgiyle ayrılamayan veride model karmaşıklığını anlamak ya da bir sinir ağı kodunu denetlemek için.",
+      "when_not": "Tablolu küçük veride: ağaç toplulukları ya da doğrusal modeller çoğunlukla daha sağlam ve daha az ayar isteyen seçeneklerdir.",
+      "example": {
+        "before": "Kayıp = −mean(y·log(a)); tüm örnekler sınıf 1 tahmin edilince kayıp 0 görünür.",
+        "after": "Kayıp = −mean(y·log(a) + (1−y)·log(1−a)); sınıf 0 örnekleri de cezalandırılır."
+      },
+      "interpretation": "Tek bir kayıp sayısı değil eğrisi okunur: düzenli düşüyorsa öğrenme sürüyordur, dalgalanıyorsa öğrenme hızı büyüktür, düzleştiyse eğitim bitmiş ya da model yetersizdir. Eğitim doğruluğu yüksek olup doğrulama doğruluğu düşükse aşırı öğrenme vardır.",
+      "common_mistake": "İkili çapraz entropide yalnız y·log(a) terimini yazmak: tüm tahminler 1 olunca kayıp sıfıra iner. Ayrıca özellikleri ölçeklemeden eğitmek ve sonucu yalnız eğitim doğruluğuyla yorumlamak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Gizli katman ne yapar?",
+          "text": "Gizli birim yokken model yalnız bir doğru (lojistik regresyon) çizer. Tek gizli katman, doğruları birleştirip eğri sınırlar çizebilir; halkalar ve XOR gibi şekiller bu yüzden ancak gizli birimle ayrılır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Öğrenme hızı ve dönem",
+          "text": "Hız çok küçükse eğri çok yavaş iner, çok büyükse zıplar. Dönem, tüm verinin kaç kez görüldüğüdür; erken durdurma doğrulama kaybı yeniden yükselince eğitimi keser."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Torch gerekir mi?",
+          "text": "Bu küçük örnekler için gerekmez: gradyanlar elle yazılan birkaç matris çarpımıdır. Torch, büyük ağlar ve görüntüler içindir; paketli sürümde torch yoktur."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Öğren sayfasında Kendin dene bölümündeki Sinir ağını eğit laboratuvarı yalnız NumPy ile çalışır; şekli, gizli birim sayısını, dönemi ve öğrenme hızını değiştirip karar sınırını ve kaybı izleyebilirsin."
+        }
+      ],
+      "related": [
+        "neural-training",
+        "search-validation-overfit",
+        "family-gradient-boosting",
+        "leakage"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "Goodfellow, Bengio, Courville — Deep Learning, bölüm 6 ve 8",
+          "reference": "https://www.deeplearningbook.org/",
+          "reviewed": "2026-12-09"
+        },
+        {
+          "title": "scikit-learn — Neural network models",
+          "reference": "https://scikit-learn.org/stable/modules/neural_networks_supervised.html",
+          "reviewed": "2026-12-09"
+        }
+      ],
+      "critical": "Kaybı sayı olarak değil eğri olarak oku; doğrulamasız doğruluğa güvenme.",
+      "try_action": null
+    },
+    {
+      "id": "stats-zscore-normal",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Z-skoru ve normal dağılım ne söyler?",
+      "category": "Modelleme",
+      "summary": "Z-skoru bir değerin ortalamadan kaç standart sapma uzakta olduğunu gösterir; normal dağılım varsayımıyla bu uzaklık bir paya çevrilebilir.",
+      "purpose": "Farklı birimli ya da ölçekli değişkenleri aynı ölçüye getirmeni ve bir değerin ne kadar sıra dışı olduğunu yorumlamanı sağlar.",
+      "when": "Dağılım yaklaşık simetrik ve çan biçimliyken değerleri karşılaştırmak ve sıra dışı değerlere bakmak için.",
+      "when_not": "Dağılım çarpık, çok tepeli ya da ağır kuyrukluysa; z-skorun normal tablo karşılığı yanıltıcı olur.",
+      "example": {
+        "before": "Sınav 1: 70 (ortalama 50, sapma 10). Sınav 2: 80 (ortalama 90, sapma 5).",
+        "after": "Z1 = +2,0 ve Z2 = −2,0: ham puanı düşük olan sınav da ortalamanın üstündedir."
+      },
+      "interpretation": "Z-skoru ham ölçümü ortalaması 0, sapması 1 olan ölçeğe çevirir. Normal varsayımla |z|≈1 değerlerin yaklaşık %68’ini, 2 %95’ini, 3 %99,7’sini içerir. Ortalama ve sapma uç değerlerden etkilenir; sağlam alternatif median ve MAD’dir.",
+      "common_mistake": "Z-skorunu eğitim ve test verisi için ayrı ayrı hesaplamak: ortalama ve sapma yalnız eğitim verisinden öğrenilir, teste aynı değerler uygulanır. Aksi halde test kümesinin bilgisi sızar.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Hesaplama",
+          "text": "z = (değer − ortalama) / standart sapma. Ortalama ve sapma örneklemden gelir; küçük örneklemde ortalamanın kendisi belirsizdir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Sıra dışı değer eşiği",
+          "text": "|z| > 3 sık kullanılan bir adaydır ama otomatik silme gerekçesi değildir; önce neden öyle olduğuna bak."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "p-değeriyle ilişkisi",
+          "text": "Z istatistiğinin normal eğrideki kuyruk payı tek ya da iki yönlü p-değerini verir; p, etkinin büyüklüğünü değil, kanıtın gücünü gösterir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Öğren sayfasında Kendin dene bölümündeki Z-skoru ve normal dağılım laboratuvarı ortalama, sapma ve değer seçerek z’yi ve eğrinin altında kalan payı gösterir. Temizle adımında z-skor ölçekleme seçeneği ve Analiz adımında sıra dışı aday bulma vardır."
+        }
+      ],
+      "related": [
+        "neural-training",
+        "search-validation-overfit",
+        "family-gradient-boosting",
+        "leakage"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "NIST e-Handbook — Normal dağılım",
+          "reference": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda3661.htm",
+          "reviewed": "2026-12-09"
+        },
+        {
+          "title": "scikit-learn — StandardScaler",
+          "reference": "https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.StandardScaler.html",
+          "reviewed": "2026-12-09"
+        }
+      ],
+      "critical": "Normalliği varsaymadan önce grafiğe bak.",
       "try_action": null
     }
   ],

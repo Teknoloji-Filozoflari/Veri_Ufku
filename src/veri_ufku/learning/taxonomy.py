@@ -142,7 +142,7 @@ STAGES = (
             (
                 "transform",
                 "Dönüştürme",
-                "cleaning-transform cleaning-minmax cleaning-zscore cleaning-decimal transform-computed transform-country-iso transform-text-split transform-date-parts transform-window transform-aggregate transform-pivot transform-unpivot",
+                "cleaning-transform cleaning-minmax cleaning-zscore stats-zscore-normal cleaning-decimal transform-computed transform-country-iso transform-text-split transform-date-parts transform-window transform-aggregate transform-pivot transform-unpivot",
             ),
             ("reduce", "İndirgeme", "cleaning-reduce model-features"),
         ),
@@ -209,7 +209,7 @@ STAGES = (
             (
                 "neural",
                 "CPU tensor eğitimi",
-                "neural-training neural-checkpoint neural-tensor-schema vision-images vision-duplicate vision-augmentation vision-iou audio-files audio-features audio-leakage audio-wer recommendation-feedback recommendation-evaluation recommendation-cold-start pattern-support pattern-association-rules pattern-retention pattern-trace graph-structure graph-measures graph-leakage stream-window stream-prequential special-targets code-equivalence code-notebook-state code-sql-query",
+                "neural-training nn-gradient-descent-loss neural-checkpoint neural-tensor-schema vision-images vision-duplicate vision-augmentation vision-iou audio-files audio-features audio-leakage audio-wer recommendation-feedback recommendation-evaluation recommendation-cold-start pattern-support pattern-association-rules pattern-retention pattern-trace graph-structure graph-measures graph-leakage stream-window stream-prequential special-targets code-equivalence code-notebook-state code-sql-query",
             ),
             (
                 "text",

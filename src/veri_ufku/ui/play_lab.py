@@ -51,3 +51,11 @@ class PlayLabController(QObject):
     @Slot(int, int, result="QVariantMap")
     def clusterCountStudy(self, seed, k):
         return safe(play_lab.cluster_count_study, seed, k)
+
+    @Slot(int, str, int, int, float, result="QVariantMap")
+    def nnTrain(self, seed, shape, hidden, epochs, lr):
+        return safe(play_lab.nn_train, seed, shape, hidden, epochs, lr)
+
+    @Slot(int, float, float, float, result="QVariantMap")
+    def zscoreStudy(self, seed, mean, sd, value):
+        return safe(play_lab.zscore_study, seed, mean, sd, value)
