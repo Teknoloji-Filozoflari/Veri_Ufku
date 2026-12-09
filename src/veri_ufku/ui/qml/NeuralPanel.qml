@@ -10,7 +10,7 @@ ColumnLayout {
     property string helpContext: "model.neural"
     signal helpRequested(var origin, string context)
     readonly property var report: neuralTraining.historyReport
-    function config() {return {template: template.currentIndex===0?"mlp":"cnn", epochs:Number(epochs.text), batch:Number(batch.text), hidden:16, lr:Number(lr.text), optimizer:optimizer.currentIndex===0?"adam":"sgd", scheduler:scheduler.checked?"step":"none", patience:Number(patience.text), gradient_clip:5, seed:Number(seed.text), deterministic:deterministic.checked, class_weights:weights.checked?"balanced":"none", image_shape:template.currentIndex===1?JSON.parse(shape.text):[], image_ack:template.currentIndex===1?pixels.text:"", augmentation:flip.checked&&template.currentIndex===1?"horizontal_flip":"none", device:"cpu", mixed_precision:false, wall_seconds:Number(wall.text)}}
+    function config() {return {template: template.currentIndex===0?"mlp":"cnn", epochs:Number(epochs.text), batch:Number(batch.text), hidden:Number(hiddenUnits.text), layers:template.currentIndex===0?Number(hiddenLayers.text):1, activation:activation.currentIndex===0?"relu":"tanh", dropout:Number(dropout.text), conv_blocks:template.currentIndex===1?Number(convBlocks.text):1, lr:Number(lr.text), optimizer:optimizer.currentIndex===0?"adam":"sgd", scheduler:scheduler.checked?"step":"none", patience:Number(patience.text), gradient_clip:5, seed:Number(seed.text), deterministic:deterministic.checked, class_weights:weights.checked?"balanced":"none", image_shape:template.currentIndex===1?JSON.parse(shape.text):[], image_ack:template.currentIndex===1?pixels.text:"", augmentation:flip.checked&&template.currentIndex===1?"horizontal_flip":"none", device:"cpu", mixed_precision:false, wall_seconds:Number(wall.text)}}
     function run(resume) {try {neuralTraining.start(JSON.stringify(protocol),JSON.stringify(config()),resume)} catch(error) {localError.text="Tensor ayarlarını kontrol edin: "+error}}
     Connections {target:neuralTraining;function onSelectNeural(value){expanded.checked=true;template.currentIndex=value==="cnn"?1:0}}
     UiCheckBox {id:expanded;objectName:"neuralExpanded";text:"CPU tensör eğitimini göster";Layout.fillWidth:true}
@@ -27,6 +27,12 @@ ColumnLayout {
             UiTextField {id:patience;objectName:"neuralPatience";Accessible.name:"Tensor early stopping patience";text:"5";Layout.fillWidth:true}
             UiTextField {id:seed;objectName:"neuralSeed";Accessible.name:"Tensor seed";text:"56";Layout.fillWidth:true}
             UiTextField {id:wall;objectName:"neuralWall";Accessible.name:"Tensor süre bütçesi saniye";text:"120";Layout.fillWidth:true}
+            UiLabel {text:"Mimari: gizli birim / gizli katman (yalnız MLP, 1–3) / evrişim bloğu (yalnız CNN, 1–2) / dropout (0–0,5; yalnız eğitimde açık)";Layout.fillWidth:true;wrapMode:Text.Wrap}
+            UiTextField {id:hiddenUnits;objectName:"neuralHiddenUnits";Accessible.name:"Gizli birim sayısı";text:"16";Layout.fillWidth:true}
+            UiTextField {id:hiddenLayers;objectName:"neuralHiddenLayers";Accessible.name:"Gizli katman sayısı";text:"1";visible:template.currentIndex===0;Layout.fillWidth:true}
+            UiTextField {id:convBlocks;objectName:"neuralConvBlocks";Accessible.name:"Evrişim bloğu sayısı";text:"1";visible:template.currentIndex===1;Layout.fillWidth:true}
+            UiTextField {id:dropout;objectName:"neuralDropout";Accessible.name:"Dropout oranı";text:"0";Layout.fillWidth:true}
+            UiCombo {id:activation;objectName:"neuralActivation";accessibleLabel:"Aktivasyon işlevi";model:["ReLU","Tanh"];Layout.fillWidth:true}
             UiCombo {id:optimizer;objectName:"neuralOptimizer";accessibleLabel:"Tensor optimizer";model:["Adam","SGD momentum 0.9"];Layout.fillWidth:true}
             UiCheckBox {id:scheduler;objectName:"neuralScheduler";text:"StepLR: her 3 epoch LR × 0.8";checked:true;Layout.fillWidth:true}
             UiCheckBox {id:deterministic;objectName:"neuralDeterministic";text:"Deterministic CPU işlemleri; cihazlar arasında aynı seed birebir sonuç garantisi değildir";checked:true;Layout.fillWidth:true}
@@ -35,7 +41,7 @@ ColumnLayout {
             UiTextField {id:shape;objectName:"neuralShape";Accessible.name:"CNN kanal yükseklik genişlik JSON";text:"[1,4,4]";visible:template.currentIndex===1;Layout.fillWidth:true}
             UiTextField {id:pixels;objectName:"neuralPixels";Accessible.name:"CNN piksel sırası gerekçesi";placeholderText:"Piksel kaynağı ve row-major sıra gerekçesi";visible:template.currentIndex===1;Layout.fillWidth:true}
             UiCheckBox {id:flip;objectName:"neuralFlip";text:"Görüntüde horizontal flip anlamlı: yalnız train augmentation";visible:template.currentIndex===1;Layout.fillWidth:true}
-            UiLabel {text:"Gradient clip sınırı 5; raporda clip öncesi norm gösterilir; hidden 16. CPU/RAM/disk/süre birleşik ComputeBudget ile sınırlı; RAM bütçesi "+neuralTraining.ramMiB+" MiB. Batch gradient'leri train'den; validation eval/no_grad'dır.";Layout.fillWidth:true;wrapMode:Text.Wrap}
+            UiLabel {text:"Gradient clip sınırı 5; raporda clip öncesi norm gösterilir. CPU/RAM/disk/süre birleşik ComputeBudget ile sınırlı; RAM bütçesi "+neuralTraining.ramMiB+" MiB. Batch gradient'leri train'den; validation eval/no_grad'dır.";Layout.fillWidth:true;wrapMode:Text.Wrap}
             UiButton {objectName:"neuralRun";text:"CPU eğitimini başlat";primary:true;enabled:neuralTraining.canRun&&!panel.protocolBlocked;onClicked:panel.run(false);Layout.fillWidth:true}
             UiButton {objectName:"neuralResume";text:"Aynı ayarlarla tam checkpoint'ten devam et";multiline:true;enabled:neuralTraining.canRun&&(panel.report.status==="paused"||panel.report.status==="canceled"||panel.report.status==="running");onClicked:panel.run(true);Layout.fillWidth:true}
         }
