@@ -67,7 +67,6 @@ def test_science_roadmap_expand_keyboard_navigation_planned_and_resize(
             lambda: window.findChild(QObject, "scenarioExpanded").property("checked"),
         )
         assert window.property("selectedSection") == 5 and projects.draft == old
-        window.findChild(QObject, "beginnerButton").clicked.emit()
         window.setProperty("selectedSection", 0)
         app.processEvents()
         # Opening the explicit advanced route navigates, without starting a solver.

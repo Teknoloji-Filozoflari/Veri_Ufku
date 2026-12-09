@@ -102,6 +102,14 @@ def test_registry_real_gui_run_preset_tabs_compare_reopen(
         registry.search(method)
         assert any(m["id"] == "statistics." + method for m in registry.modules)
         app.processEvents()
+        spin(
+            app,
+            lambda: (
+                visual_item(window.contentItem(), "module-statistics." + method)
+                is not None
+            ),
+            timeout=5000,
+        )
         button = visual_item(window.contentItem(), "module-statistics." + method)
         assert button and button.property("enabled")
         button.clicked.emit()

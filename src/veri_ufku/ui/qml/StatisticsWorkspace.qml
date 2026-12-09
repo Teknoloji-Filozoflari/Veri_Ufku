@@ -642,7 +642,7 @@ ColumnLayout {
             }
             UiLabel {
                 visible: !root.currentQuestion
-                text: qsTr("Bir soru seç; sütunları burada ata. Daha ileri yöntemler Araçlar'da.")
+                text: qsTr("Bir soru seç; sütunları burada ata. Daha ileri yöntemler aşağıdaki araçlarda.")
                 color: Theme.secondary
                 font.pixelSize: Theme.small
                 wrapMode: Text.WordWrap

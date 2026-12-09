@@ -37,16 +37,16 @@ Rectangle {
     readonly property color toneColor: Theme.toneColor(step.tone || "cyan")
     readonly property bool wide: width >= 860
 
-    implicitHeight: content.implicitHeight + 2 * Theme.lg
+    implicitHeight: content.implicitHeight + 2 * Theme.md
     radius: 12
-    color: Theme.toneSurface(step.tone || "cyan")
+    color: Theme.surface
     border.color: Theme.border
     border.width: 1
 
     ColumnLayout {
         id: content
         x: Theme.lg
-        y: Theme.lg
+        y: Theme.md
         width: parent.width - 2 * Theme.lg
         spacing: Theme.md
 
@@ -59,9 +59,9 @@ Rectangle {
             Rectangle {
                 objectName: "journeyStepBadge"
                 Layout.alignment: Qt.AlignTop
-                implicitWidth: 44
-                implicitHeight: 44
-                radius: 22
+                implicitWidth: 36
+                implicitHeight: 36
+                radius: 18
                 color: guide.toneColor
                 UiLabel {
                     anchors.centerIn: parent
@@ -88,12 +88,13 @@ Rectangle {
                     objectName: "journeyQuestion"
                     Layout.fillWidth: true
                     text: guide.step.question || ""
-                    font.pixelSize: Theme.heading
+                    font.pixelSize: Theme.subheading + 2
                     font.bold: true
                     wrapMode: Text.Wrap
                 }
                 UiLabel {
                     objectName: "journeyAction"
+                    visible: false
                     Layout.fillWidth: true
                     text: guide.step.action || ""
                     color: Theme.secondary
@@ -101,6 +102,7 @@ Rectangle {
                 }
                 UiButton {
                     objectName: "journeyTips"
+                    visible: false
                     text: guide.tipsOpen ? qsTr("İpucunu gizle") : qsTr("İpucu göster")
                     quiet: true
                     tone: "mint"
@@ -116,7 +118,7 @@ Rectangle {
                 spacing: Theme.sm
                 UiButton {
                     objectName: "journeyTools"
-                    visible: guide.toolsAvailable
+                    visible: false
                     text: guide.toolsOpen ? qsTr("Araçları gizle") : qsTr("⚙  Araçlar")
                     checked: guide.toolsOpen
                     tone: guide.step.tone || "cyan"
