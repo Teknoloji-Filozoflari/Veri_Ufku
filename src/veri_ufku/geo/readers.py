@@ -10,14 +10,16 @@ from urllib.parse import quote
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
-import pyogrio
-import rasterio
-import shapely
-from rasterio.windows import Window
 
+from veri_ufku.addons.lazy import lazy
 from veri_ufku.geo import FORMATS as FORMATS
 from veri_ufku.geo.core import crs, inspect
 from veri_ufku.storage.project_model import ProjectError
+
+pyogrio = lazy("pyogrio")
+rasterio = lazy("rasterio")
+shapely = lazy("shapely")
+_windows = lazy("rasterio.windows")
 
 MAX_FEATURES = 10000
 
@@ -253,7 +255,7 @@ def raster(path, settings, control, decode=True):
             system = ds.crs.to_wkt() if ds.crs else settings.geo_crs or None
             if system:
                 system = crs(system).to_wkt()
-            bounds = ds.window_bounds(Window(*window))
+            bounds = ds.window_bounds(_windows.Window(*window))
             metadata = dict(
                 crs=system,
                 authority=crs(system).to_string() if system else None,
@@ -301,7 +303,7 @@ def raster(path, settings, control, decode=True):
                 raise ProjectError(
                     "complex raster Float64 tabloya dönüştürülemez; sanal bileşen kaybına izin verilmez. Kaynak korunur."
                 )
-            data = ds.read(band, window=Window(*window), masked=True)
+            data = ds.read(band, window=_windows.Window(*window), masked=True)
             rows, cols = np.meshgrid(
                 np.arange(row, row + h), np.arange(col, col + w), indexing="ij"
             )

@@ -296,7 +296,7 @@ def test_optional_backend_absence_controlled(monkeypatch):
         return orig(name, *args, **kwargs)
 
     monkeypatch.setattr(builtins, "__import__", unavailable)
-    with pytest.raises(ProjectError, match="İsteğe bağlı"):
+    with pytest.raises(ProjectError, match="Bayes analizi eklentisi"):
         backend()
 
 

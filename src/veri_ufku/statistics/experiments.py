@@ -7,16 +7,18 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 import scipy
-import statsmodels
 from scipy import stats
-from statsmodels.stats.power import NormalIndPower, TTestIndPower
-from statsmodels.stats.proportion import proportion_effectsize
 
+from veri_ufku.addons.lazy import lazy
 from veri_ufku.analytics.contracts import ViewSpec
 from veri_ufku.analytics.dataset import checked, filtered
 from veri_ufku.importers.delimited import hash_artifact
 from veri_ufku.statistics.experiment_contracts import EXPERIMENT_LABELS
 from veri_ufku.storage.project_model import ProjectError, uid
+
+statsmodels = lazy("statsmodels")
+_sm_power = lazy("statsmodels.stats.power")
+_sm_prop = lazy("statsmodels.stats.proportion")
 
 CAUTION = "Randomize tasarım kullanıcı beyanıdır, uygulama kanıtı doğrulamaz. Sabit ufuk testi tekrar bakmayla sequential olmaz. Eksik ölçüm, SRM veya PP randomizasyonun nedensel ITT yorumunu bozabilir; p-değeri nedensellik kanıtı değildir."
 
@@ -27,7 +29,7 @@ def power_plan(p):
     effect = (
         abs(
             float(
-                proportion_effectsize(
+                _sm_prop.proportion_effectsize(
                     p["baseline_value"] + p["mde"], p["baseline_value"]
                 )
             )
@@ -35,7 +37,7 @@ def power_plan(p):
         if binary
         else abs(p["mde"]) / p["sd"]
     )
-    backend = NormalIndPower() if binary else TTestIndPower()
+    backend = _sm_power.NormalIndPower() if binary else _sm_power.TTestIndPower()
     raw = float(
         backend.solve_power(
             effect_size=effect,

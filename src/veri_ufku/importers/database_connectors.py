@@ -7,6 +7,7 @@ from pathlib import Path
 
 import polars as pl
 
+from veri_ufku.addons.lazy import require
 from veri_ufku.importers.connector_contracts import identifier
 from veri_ufku.storage.project_model import ProjectError
 
@@ -118,7 +119,7 @@ def session(spec, secret, control):
     empty_passfile = None
     try:
         if spec.kind == "postgresql":
-            import psycopg
+            psycopg = require("psycopg")
 
             empty_passfile = tempfile.NamedTemporaryFile(prefix="veri-ufku-pgpass-")
             db = psycopg.connect(
@@ -161,7 +162,7 @@ def session(spec, secret, control):
                 server=str(db.info.server_version),
             )
         elif spec.kind in ("mysql", "mariadb"):
-            import pymysql
+            pymysql = require("pymysql")
 
             db = pymysql.connect(
                 host=spec.endpoint,
@@ -221,7 +222,7 @@ def session(spec, secret, control):
                 server=server,
             )
         else:
-            import duckdb
+            duckdb = require("duckdb")
 
             path = Path(spec.endpoint).resolve(strict=True)
             if not path.is_file() or path.is_symlink():
@@ -250,7 +251,7 @@ def session(spec, secret, control):
         yield db, [dict(schema=s, table=t) for s, t in tables], metadata
     except ImportError as error:
         raise ProjectError(
-            "İsteğe bağlı connectors modülü kurulu değil; yerel temel uygulama kullanılabilir."
+            "Veri bağlayıcıları eklentisi kurulu değil (yaklaşık 18 MB). Modüller ekranından indirin."
         ) from error
     except Exception as error:
         control.check()

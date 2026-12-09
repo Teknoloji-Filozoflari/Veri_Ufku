@@ -8,13 +8,19 @@ from itertools import chain
 import numpy as np
 import pandas as pd
 import polars as pl
-from statsmodels.tsa.holtwinters import ExponentialSmoothing
 
+from veri_ufku.addons.lazy import lazy
 from veri_ufku.analytics.dataset import checked
 from veri_ufku.importers.delimited import Control
 from veri_ufku.modeling.contracts import identifier
 from veri_ufku.modeling.time_series_contracts import TimeSeriesSpec
 from veri_ufku.storage.project_model import ProjectError, uid
+
+_holtwinters = lazy("statsmodels.tsa.holtwinters")
+
+
+def ExponentialSmoothing(*args, **kwargs):  # noqa: N802 - keeps the statsmodels name
+    return _holtwinters.ExponentialSmoothing(*args, **kwargs)
 
 
 def historical_features(values, window):

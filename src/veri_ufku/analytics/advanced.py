@@ -11,6 +11,7 @@ import numpy as np
 import polars as pl
 from scipy import optimize, stats
 
+from veri_ufku.addons.lazy import require
 from veri_ufku.analytics.contracts import ViewSpec
 from veri_ufku.analytics.dataset import checked, filtered
 from veri_ufku.storage.project_model import ProjectError
@@ -664,10 +665,11 @@ def control(names, data, options):
 
 def decompose(names, data, options):
     try:
-        from statsmodels.tsa.seasonal import STL
+        _mod = require("statsmodels.tsa.seasonal")
+        STL = _mod.STL
     except ImportError as error:
         raise ProjectError(
-            "Mevsimsel ayrıştırma için statsmodels gerekir (isteğe bağlı kurulum)."
+            "Mevsimsel ayrıştırma için “İleri istatistik” eklentisi gerekir (yaklaşık 11 MB). Modüller ekranından indirin."
         ) from error
     values = data[:, 0]
     period = int(options.get("period", 12))

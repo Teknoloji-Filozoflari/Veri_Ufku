@@ -106,5 +106,5 @@ class NeuralSpec:
             raise ProjectError("MLP görüntü boyutu almaz.")
         if require_backend and importlib.util.find_spec("torch") is None:
             raise ProjectError(
-                "Optional PyTorch yok; yerel CPU extra kurulmadan eğitim yapılamaz. Otomatik ağ isteği yok."
+                "Sinir ağı eklentisi kurulu değil (yaklaşık 122 MB). Modüller ekranından “Sinir ağı” eklentisini indirin; kendiliğinden ağ isteği yapılmaz."
             )

@@ -14,6 +14,7 @@ import pandas as pd
 import polars as pl
 from scipy.stats import norm
 
+from veri_ufku.addons.lazy import require
 from veri_ufku.analytics.dataset import checked
 from veri_ufku.domain.contracts import Provenance
 from veri_ufku.importers.delimited import Control
@@ -111,8 +112,14 @@ def scores(actual, pred, history, period=1, distribution=None, alpha=0.2):
 
 
 def diagnostics(y, base, extra, control):
-    from statsmodels.tsa.seasonal import STL, seasonal_decompose
-    from statsmodels.tsa.stattools import acf, adfuller, kpss, pacf
+    _mod = require("statsmodels.tsa.seasonal")
+    STL = _mod.STL
+    seasonal_decompose = _mod.seasonal_decompose
+    _mod = require("statsmodels.tsa.stattools")
+    acf = _mod.acf
+    adfuller = _mod.adfuller
+    kpss = _mod.kpss
+    pacf = _mod.pacf
 
     y = np.asarray(y, float)
     output = {}
@@ -279,7 +286,8 @@ def predict(method, history, steps, base, extra, control, exog=None, var=None):
             "Croston point forecast; positive demand intervals, biased estimator; no predictive distribution fabricated."
         )
     elif method == "var":
-        from statsmodels.tsa.api import VAR
+        _mod = require("statsmodels.tsa.api")
+        VAR = _mod.VAR
 
         matrix = np.asarray(var, float)
         transformed = np.diff(matrix, axis=0) if extra.difference else matrix
@@ -312,8 +320,10 @@ def predict(method, history, steps, base, extra, control, exog=None, var=None):
         if exog and extra.past_covariates:
             y = y[extra.lags :]
             metadata.update(fit_n=len(y), target_warmup_excluded=extra.lags)
-        from statsmodels.tsa.arima.model import ARIMA
-        from statsmodels.tsa.statespace.sarimax import SARIMAX
+        _mod = require("statsmodels.tsa.arima.model")
+        ARIMA = _mod.ARIMA
+        _mod = require("statsmodels.tsa.statespace.sarimax")
+        SARIMAX = _mod.SARIMAX
 
         seasonal = (
             tuple(extra.seasonal_order) + (base.seasonal_period,)
@@ -346,7 +356,8 @@ def predict(method, history, steps, base, extra, control, exog=None, var=None):
             distribution = dict(sd=sd.tolist())
             burn = max(int(fit.loglikelihood_burn), extra.lags)
             residual = np.asarray(fit.resid)[burn:]
-            from statsmodels.stats.diagnostic import acorr_ljungbox
+            _mod = require("statsmodels.stats.diagnostic")
+            acorr_ljungbox = _mod.acorr_ljungbox
 
             lag = min(extra.lags, len(residual) // 3)
             lb = (

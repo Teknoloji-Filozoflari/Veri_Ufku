@@ -10,22 +10,20 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import polars as pl
-import statsmodels
-import statsmodels.api as sm
-from statsmodels.stats.anova import AnovaRM
-from statsmodels.stats.diagnostic import het_breuschpagan
-from statsmodels.stats.outliers_influence import variance_inflation_factor
-from statsmodels.tools.sm_exceptions import (
-    ConvergenceWarning,
-    IterationLimitWarning,
-    PerfectSeparationWarning,
-)
 
+from veri_ufku.addons.lazy import lazy
 from veri_ufku.analytics.contracts import ViewSpec
 from veri_ufku.analytics.dataset import checked, filtered
 from veri_ufku.importers.delimited import hash_artifact
 from veri_ufku.statistics.model_contracts import MODEL_LABELS
 from veri_ufku.storage.project_model import ProjectError, uid
+
+statsmodels = lazy("statsmodels")
+sm = lazy("statsmodels.api")
+_sm_anova = lazy("statsmodels.stats.anova")
+_sm_diagnostic = lazy("statsmodels.stats.diagnostic")
+_sm_outliers = lazy("statsmodels.stats.outliers_influence")
+_sm_exc = lazy("statsmodels.tools.sm_exceptions")
 
 CAUTION = "p-değeri nedensellik kanıtı değildir. Çıkarım varsayımlara bağlıdır; tahmin başarısı ayrı held-out doğrulama gerektirir. Bu fit bir prediction benchmark değildir."
 
@@ -200,7 +198,9 @@ def prepare(request, spec, control):
             f"Cluster sayısı={nclusters}.5 alt sınır güvenilirlik garantisi değildir;50 altı küçük-küme yanlılığına dikkat. Small-sample correction kullanılır; CR2/wild bootstrap değildir."
         )
     vif = [
-        dict(term=d["label"], value=finite(variance_inflation_factor(X, i)))
+        dict(
+            term=d["label"], value=finite(_sm_outliers.variance_inflation_factor(X, i))
+        )
         for i, d in enumerate(design)
         if i
     ]
@@ -298,7 +298,7 @@ def repeated(spec, y, values):
         raise ProjectError(
             "Repeated-measures dengeli tam kişi×within grid ister; eksik hücre reddedilir."
         )
-    fit = AnovaRM(frame, "response", "subject", within=factors).fit()
+    fit = _sm_anova.AnovaRM(frame, "response", "subject", within=factors).fit()
     return [
         dict(
             term=k,
@@ -457,9 +457,9 @@ def calculate(request, spec, workspace, control, preflight=False):
                     issubclass(
                         w.category,
                         (
-                            ConvergenceWarning,
-                            IterationLimitWarning,
-                            PerfectSeparationWarning,
+                            _sm_exc.ConvergenceWarning,
+                            _sm_exc.IterationLimitWarning,
+                            _sm_exc.PerfectSeparationWarning,
                         ),
                     )
                     for w in caught
@@ -532,7 +532,7 @@ def calculate(request, spec, workspace, control, preflight=False):
                     raise ProjectError("Model fitted/residual sonlu değil.")
                 if spec.method in ("ols", "wls"):
                     bp = (
-                        het_breuschpagan(fitted_model.wresid, X)
+                        _sm_diagnostic.het_breuschpagan(fitted_model.wresid, X)
                         if X.shape[1] > 1
                         else None
                     )

@@ -6,8 +6,8 @@ from pathlib import Path
 
 import numpy as np
 import polars as pl
-import shapely
 
+from veri_ufku.addons.lazy import lazy
 from veri_ufku.geo import OPERATION_KINDS
 from veri_ufku.geo.core import (
     crs,
@@ -19,6 +19,8 @@ from veri_ufku.geo.core import (
     reproject,
 )
 from veri_ufku.storage.project_model import ProjectError, entity_id, uid
+
+shapely = lazy("shapely")
 
 KINDS = OPERATION_KINDS
 

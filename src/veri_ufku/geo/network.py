@@ -7,13 +7,14 @@ import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 
-import rasterio
-from rasterio.io import MemoryFile
-from rasterio.transform import from_bounds
-
+from veri_ufku.addons.lazy import lazy
 from veri_ufku.importers.connector_contracts import safe_url
 from veri_ufku.importers.http_connectors import NoRedirect, pause, retry_after
 from veri_ufku.storage.project_model import ProjectError
+
+rasterio = lazy("rasterio")
+_rio_io = lazy("rasterio.io")
+_rio_transform = lazy("rasterio.transform")
 
 
 def tile_capture(spec, secret, workspace, control):
@@ -101,7 +102,7 @@ def tile_capture(spec, secret, workspace, control):
     if not raw:
         raise ProjectError("Tile boş içerik.")
     with rasterio.Env(GDAL_PAM_ENABLED="NO", GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR"):
-        with MemoryFile(raw) as mem:
+        with _rio_io.MemoryFile(raw) as mem:
             with mem.open() as image:
                 if (
                     image.driver not in ("PNG", "JPEG")
@@ -137,7 +138,7 @@ def tile_capture(spec, secret, workspace, control):
         count=count,
         dtype=dtype,
         crs="EPSG:3857",
-        transform=from_bounds(*bounds, width, width),
+        transform=_rio_transform.from_bounds(*bounds, width, width),
     ) as target:
         target.write(data)
     control.check()
