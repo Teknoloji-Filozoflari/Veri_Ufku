@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "content_version": 98,
+  "content_version": 99,
   "locale": "tr",
   "articles": [
     {
@@ -22884,6 +22884,453 @@
         }
       ],
       "critical": "Önce aşırı uydurmayı doğrulama eğrisiyle doğrula, sonra tek bir düzenleme ekleyip etkisini ölç.",
+      "try_action": null
+    },
+    {
+      "id": "ts-stationarity-adf-kpss",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Durağanlık: ADF ve KPSS birlikte okunur",
+      "category": "Modelleme",
+      "summary": "Bir seri durağansa ortalaması, yayılımı ve zaman içi ilişkisi zamanla değişmez. ADF ve KPSS bunu zıt boş hipotezlerle sınar.",
+      "purpose": "ARIMA gibi modellerden önce serinin farka ihtiyaç duyup duymadığına tek bir testin yanıltıcı sonucuna güvenmeden karar vermeni sağlar.",
+      "when": "Trendli ya da mevsimli bir seriyi modellemeden önce.",
+      "when_not": "Çok kısa serilerde (birkaç düzine gözlem) ya da yapısal kırılma varken: iki test de güvenilmez olur.",
+      "example": {
+        "before": "Yalnız ADF çalıştırıldı, p küçük çıktı: “seri durağan” denip ARIMA kuruldu; aylık mevsimsellik kaldı.",
+        "after": "ADF ve KPSS birlikte okundu, grafikte mevsimsellik görüldü; önce mevsimsel fark ya da STL ayrıştırması uygulandı."
+      },
+      "interpretation": "ADF’nin boş hipotezi “birim kök var (durağan değil)”, KPSS’inki “seri durağan”dır. İkisi de durağan diyorsa güven artar; çelişirse seri trend-durağan ya da fark-durağan olabilir. Testler mevsimselliği tek başına göstermez.",
+      "common_mistake": "Yalnız ADF p-değerine bakıp “durağan” demek; ya da 6 gözlemlik hareketli ortalama çıkarıp günlük veride yıllık mevsimselliği giderdiğini sanmak. Mevsimsellik için mevsim uzunluğunda fark (ör. 365) veya STL gerekir.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Durağanlık nedir?",
+          "text": "Ortalama, varyans ve gecikmeli ilişki (otokovaryans) zamandan bağımsızsa seri durağandır. Trend ortalamayı, mevsimsellik belirli dönemlerdeki değerleri zamanla değiştirir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "İki testin zıt hipotezi",
+          "text": "ADF: boş hipotez birim kök vardır. Küçük p değeri durağan olduğuna işaret eder. KPSS: boş hipotez seri durağandır. Küçük p değeri durağan olmadığına işaret eder. Birini diğerinin yanında okumak tek testin zayıf gücünü dengeler."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Fark almak neyi çözer?",
+          "text": "Birinci fark trendi, mevsimsel fark (örneğin 12 ay ya da 365 gün) mevsimselliği azaltır. Fark aldığın seriyi modele de fark almış haliyle vermen ya da modelin d parametresini 1 yapman gerekir; farkı yalnız test etmek, modeli farksız seriyle kurarsan işe yaramaz."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Değerlendirme",
+          "text": "Eğitim verisindeki tek adım tahmin hatası geleceği ölçmez. Zaman sırası korunarak geri test (rolling origin) yapılır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Zaman serisi panelinde ADF ve KPSS yan yana, ACF/PACF ve STL ayrıştırması ve geri test vardır."
+        }
+      ],
+      "related": [
+        "timeseries-seasonality",
+        "timeseries-lag",
+        "timeseries-validation",
+        "timeseries-frequency"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "statsmodels — kpss",
+          "reference": "https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.kpss.html",
+          "reviewed": "2026-12-09"
+        },
+        {
+          "title": "Kwiatkowski ve ark. 1992 — KPSS testi",
+          "reference": "https://doi.org/10.1016/0304-4076(92)90104-Y",
+          "reviewed": "2026-12-09"
+        }
+      ],
+      "critical": "İki testi birlikte oku ve mevsimselliği grafikle de doğrula.",
+      "try_action": null
+    },
+    {
+      "id": "feature-selection-leakage",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Özellik seçimi bölmeden önce yapılırsa sızıntıdır",
+      "category": "Modelleme",
+      "summary": "Hangi özelliklerin kalacağına etiketlere bakarak karar vermek, seçimi de bir model parçası yapar. Bu karar yalnız eğitim verisinde öğrenilmelidir.",
+      "purpose": "Özellik seçimi sonrası görülen yüksek doğruluğun gerçek mi yoksa test verisine bakmanın ürünü mü olduğunu ayırt etmeni sağlar.",
+      "when": "Özellik sayısı çoksa ve seçim hedefle birlikte yapılıyorsa.",
+      "when_not": "Seçim hedefe hiç bakmıyorsa (örneğin yalnız varyansı sıfır olan sütunları atmak) sızıntı riski çok düşüktür.",
+      "example": {
+        "before": "Tüm veride korelasyon ve swarm grafiğine bakılarak 5 özellik seçildi, sonra bölünüp %95 doğruluk raporlandı.",
+        "after": "Bölme önce yapıldı. Seçim, ölçekleme ve model yalnız eğitim katında öğrenildi; test yalnız son sınama için kullanıldı."
+      },
+      "interpretation": "Seçim yöntemleri (korelasyon, RFE, tek değişkenli skor, ağaç önemi) hedefi kullandığı anda birer modeldir. Karşılaştırmayı test kümesinde yapmak, test kümesini ayar için kullanmaktır. Küçük test kümesinde iki yöntem arasındaki 1–3 gözlemlik fark gürültüdür.",
+      "common_mistake": "Seçilen özellikleri tüm veride belirleyip sonra çapraz doğrulama yapmak: her katın doğrulama kısmı seçime katkıda bulunmuştur. Doğrusu seçimi her katın içine koymaktır (boru hattı).",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "chi2 neden sürekli özellikte tehlikeli?",
+          "text": "chi2 sıklık (sayım) verisi için tasarlanmıştır ve ölçeğe bağlıdır: değeri binlerce olan bir sütun doğal olarak yüksek skor alır. Sürekli özellikler için ANOVA F ya da karşılıklı bilgi kullanılır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Özelliğin önemi nasıl okunur?",
+          "text": "Korelasyonlu özelliklerde önem paylaşılır; ağaç önemleri çok değerli sütunlara eğilimlidir. Permütasyon önemi yeni (doğrulama) veride bakılırsa daha dürüsttür."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "RFECV",
+          "text": "RFE özellik sayısını sen seçersin. RFECV bu sayıyı çapraz doğrulamayla bulur; yine de iç içe doğrulama gerekir, çünkü seçim bu doğrulamada da kullanılmıştır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Boyut adımında seçim yöntemleri (varyans, katsayı, F skoru, RFE, ileri seçim) eğitim katında çalışır; test verisi seçimde kullanılmaz."
+        }
+      ],
+      "related": [
+        "leakage",
+        "model-features",
+        "search-validation-overfit",
+        "explanation-correlated"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "scikit-learn — Feature selection",
+          "reference": "https://scikit-learn.org/stable/modules/feature_selection.html",
+          "reviewed": "2026-12-09"
+        },
+        {
+          "title": "Ambroise ve McLachlan 2002 — Seçim yanlılığı",
+          "reference": "https://doi.org/10.1073/pnas.102102699",
+          "reviewed": "2026-12-09"
+        }
+      ],
+      "critical": "Seçim bir model adımıdır: eğitimde öğren, testte yalnız uygula.",
+      "try_action": null
+    },
+    {
+      "id": "rate-vs-count",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Ham sayım mı, orana çevrilmiş sayım mı?",
+      "category": "Veri profili",
+      "summary": "Büyük gruplarda olay sayısı doğal olarak büyüktür. Gruplar arasında karşılaştırma yapacaksan sayıyı gruptaki toplam sayıya bölmen gerekir.",
+      "purpose": "Bir sıralamanın (en tehlikeli şehir, en çok satış yapan mağaza) yalnız büyüklükten kaynaklanıp kaynaklanmadığını anlamanı sağlar.",
+      "when": "Farklı büyüklükte grupları (şehir, eyalet, mağaza) karşılaştırırken.",
+      "when_not": "Gruplar aynı büyüklükteyse ya da zaten toplam sayı sorusuysa (bütçe, stok).",
+      "example": {
+        "before": "En çok olay yaşanan eyalet olarak en kalabalık eyalet çıktı.",
+        "after": "Olay sayısı nüfusa bölündü; sıralama değişti. Küçük gruplar için güven aralığı da gösterildi."
+      },
+      "interpretation": "Oran, payda doğru seçilirse anlam kazanır: nüfus mu, ziyaretçi mi, işlem mi? Çok küçük paydalı gruplarda oran çok oynaktır; güven aralığı ya da alt sınır koymak gerekir.",
+      "common_mistake": "“En tehlikeli”, “en başarılı” gibi değerli sıfatları ham sayıya yapıştırmak; ayrıca bir grubun payını (ör. olaylardaki oran) o grubun nüfus payıyla karşılaştırmadan yorumlamak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Taban oranı",
+          "text": "Bir olayın tüm grupta ne sıklıkta olduğunu bilmeden alt grupların olay oranını yorumlamak taban oranı yanılgısına götürür. Karşılaştırma için hep ‘ne kadar içinden’ sorusunu sor."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Eyalet ortalaması",
+          "text": "Şehir oranlarının sade ortalaması eyalet oranı değildir; nüfus ağırlığı olmadan küçük bir kasaba ile büyük şehir aynı ağırlıkta sayılır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Toplulaştırma",
+          "text": "Eyalet düzeyindeki ilişki (ekolojik ilişki) bireyler arasında aynı olmayabilir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Temizle adımında toplulaştırma (aggregate) ile hem sayı hem toplam üretip hesaplanan sütunla oran bulabilirsin."
+        }
+      ],
+      "related": [
+        "transform-aggregate",
+        "analysis-diagnostic",
+        "mean-median"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "Taban oranı yanılgısı",
+          "reference": "https://en.wikipedia.org/wiki/Base_rate_fallacy",
+          "reviewed": "2026-12-09"
+        }
+      ],
+      "critical": "Karşılaştırmadan önce paydayı seç ve oranı yaz.",
+      "try_action": null
+    },
+    {
+      "id": "stats-paired-vs-relationship",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Eşleştirilmiş test ile ilişki testi aynı şey değildir",
+      "category": "İstatistik",
+      "summary": "Eşleştirilmiş t testi aynı birimin iki ölçümünü (önce/sonra) karşılaştırır. İki farklı değişkenin ilişkisini ise korelasyon testi sınar.",
+      "purpose": "İki sütunu aldığında hangi testin hangi soruya yanıt verdiğini ayırt etmeni sağlar.",
+      "when": "Önce/sonra ölçümü varsa eşleştirilmiş test; iki sayısal değişkenin birlikte değişip değişmediği soruluyorsa Pearson ya da Spearman.",
+      "when_not": "Eşleştirme olmayan ya da farklı birimli sütunlarda eşleştirilmiş test: fark anlamsızdır.",
+      "example": {
+        "before": "Yarıçap ve alan sütunları arasında eşleştirilmiş t testi yapıldı, p≈0 çıktı ve “ilişkili” denildi.",
+        "after": "Aynı soruda Pearson/Spearman çalıştırıldı, korelasyon ve p-değeri raporlandı; gruplar arası fark sorusunda Welch t kullanıldı."
+      },
+      "interpretation": "Eşleştirilmiş t testinin p-değeri yalnız “ortalama fark sıfır mı?” sorusuna yanıt verir. Birimleri farklı iki sütunun ortalama farkının bir anlamı yoktur.",
+      "common_mistake": "Aynı sütunları iki değişkenmiş gibi eşleştirilmiş teste vermek; p-değerinin küçük çıkmasını ilişkinin kanıtı saymak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Hangi soru, hangi test?",
+          "text": "Gruplar arası fark: Welch t ya da Mann-Whitney. Aynı kişinin önce/sonra değişimi: eşleştirilmiş t ya da Wilcoxon. İki sayısal değişkenin ilişkisi: Pearson (doğrusal) ya da Spearman (sıra). İki kategorinin ilişkisi: ki-kare ya da Fisher."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Eşleştirme ne demektir?",
+          "text": "Her satırın iki ölçümü aynı kişiden/birimden gelir ve bir anahtarla eşleşir. Satırların sırası aynı diye eşleşmiş olmazlar."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Analiz adımında eşleştirilmiş test kişi anahtarı, ‘önce’ ve ‘sonra’ etiketi ister; ilişki sorusu Pearson/Spearman yolundadır, bu yüzden iki farklı ölçümü yanlışlıkla eşleştiremezsin."
+        }
+      ],
+      "related": [
+        "correlation",
+        "statistics-pairing",
+        "statistics-paired-t",
+        "statistics-pearson",
+        "statistics-spearman",
+        "statistics-welch-t"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "SciPy — ttest_rel",
+          "reference": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ttest_rel.html",
+          "reviewed": "2026-12-09"
+        }
+      ],
+      "critical": "Önce soruyu yaz, sonra testi seç.",
+      "try_action": null
+    },
+    {
+      "id": "stats-null-p-value",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Boş hipotez ve p-değeri: ne söyler, ne söylemez?",
+      "category": "İstatistik",
+      "summary": "Boş hipotez “etki yok, fark yok, ilişki sıfır” iddiasıdır. p-değeri, boş hipotez doğruysa en az bu kadar uç veri görme olasılığıdır.",
+      "purpose": "p-değerini sık yapılan yanlış yorumlardan korumanı sağlar.",
+      "when": "Her test sonucunu yorumlarken.",
+      "when_not": "p-değerini tek başına karar kuralı yapma: etki büyüklüğü ve güven aralığıyla birlikte oku.",
+      "example": {
+        "before": "“p=0.01, yani etkinin gerçek olma olasılığı %99.”",
+        "after": "“Etki yoksa bu kadar uç bir veriyi %1 olasılıkla görürdük; etki büyüklüğü şu ve aralığı şu.”"
+      },
+      "interpretation": "Küçük p, boş hipotezle uyumsuz veri demektir; hipotezin yanlış olma olasılığı değildir. Büyük p, etkinin olmadığını göstermez, yalnız bu veriyle ayırt edilemediğini gösterir.",
+      "common_mistake": "“Bu etki gerçektir” cümlesini boş hipotez saymak (boş hipotez etkinin olmadığıdır); p’nin hipotezin doğru olma olasılığı olduğunu düşünmek; 0.05 eşiğinde “anlamlı/anlamsız” diye ikiye bölmek.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Adımlar",
+          "text": "Test istatistiği seç, boş hipotezi yaz (etki yok), boş hipotez doğruyken istatistiğin dağılımını kur, gözlenen değerin ne kadar uç olduğuna bak."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Çok test",
+          "text": "Otuz sütunla otuz test yaparsan bir ikisi şansla küçük p verir. Çoklu test düzeltmesi ya da önceden kararlaştırılmış sorular gerekir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Analiz adımında sonuçlar etki büyüklüğü ve güven aralığıyla verilir; çoklu test düzeltmesi seçilebilir. Öğren’deki p-değeri oyun alanı ile dene."
+        }
+      ],
+      "related": [
+        "statistics-pvalue",
+        "statistics-ci",
+        "statistics-effect",
+        "statistics-multiple",
+        "stats-descriptive-inferential"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "ASA — p-değeri bildirisi (2016)",
+          "reference": "https://doi.org/10.1080/00031305.2016.1154108",
+          "reviewed": "2026-12-09"
+        }
+      ],
+      "critical": "p-değeri, hipotezin doğruluğu hakkında olasılık vermez.",
+      "try_action": null
+    },
+    {
+      "id": "stats-pooled-sd-cohen",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Havuzlanmış standart sapma ve Cohen d",
+      "category": "İstatistik",
+      "summary": "Cohen d iki grup ortalaması arasındaki farkı havuzlanmış standart sapma cinsinden anlatır.",
+      "purpose": "Etki büyüklüğünü doğru formülle okumanı ve küçük örnekte Hedges g düzeltmesini bilmeni sağlar.",
+      "when": "İki grup karşılaştırırken p-değerinin yanında farkın büyüklüğünü vermek için.",
+      "when_not": "Tek grup ya da eşleştirilmiş veride farklı bir d (d_z) kullanılır.",
+      "example": {
+        "before": "Havuzlanmış varyans (n₁·s₁² + n₂·s₂²)/(n₁+n₂) ile hesaplandı; d hafif yanlı çıktı.",
+        "after": "Havuzlanmış varyans ((n₁−1)s₁² + (n₂−1)s₂²)/(n₁+n₂−2) ile hesaplandı."
+      },
+      "interpretation": "Havuzlanmış varyans serbestlik derecesiyle ağırlıklanır; pandas’ın .var() ifadesi zaten n−1’e böler. d = ortalama fark / havuzlanmış SD. 0.2 küçük, 0.5 orta, 0.8 büyük sayılır ama bunlar bağlama bağlı kaba kurallardır.",
+      "common_mistake": "Etki büyüklüğünü “gruplar zaten farklı, beklediğimiz gibi” diye döngüsel yorumlamak. d farkın tam ölçüsüdür; aralığıyla birlikte yorumlanır.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Formül",
+          "text": "s_havuz = √(((n₁−1)s₁² + (n₂−1)s₂²)/(n₁+n₂−2)); d = (x̄₁ − x̄₂)/s_havuz."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Hedges g",
+          "text": "Küçük örneklerde d’yi yukarı yanlı yapar; g bunu 1−3/(4(n₁+n₂)−9) benzeri bir katsayıyla düzeltir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Analiz adımı Cohen d ve Hedges g’yi doğru havuzlanmış standart sapmayla hesaplar."
+        }
+      ],
+      "related": [
+        "statistics-effect",
+        "stats-spread",
+        "stats-sample-variance",
+        "statistics-welch-t"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "Lakens 2013 — Etki büyüklükleri",
+          "reference": "https://doi.org/10.3389/fpsyg.2013.00863",
+          "reviewed": "2026-12-09"
+        }
+      ],
+      "critical": "n değil n−1 ile ağırlıkla.",
+      "try_action": null
+    },
+    {
+      "id": "data-row-id-not-index",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Satır kimliği indeks değildir",
+      "category": "Veri",
+      "summary": "Pandas’ta satır etiketi (indeks) verinin parçası gibi davranır. Veri_Ufku’da her satırın değişmez bir kimliği vardır ve tablo sırası/etiketi ayrı tutulur.",
+      "purpose": "Defterlerdeki set_index, loc dilimi ve çok katmanlı indeks işlemlerinin uygulamadaki karşılığını bilmeni sağlar.",
+      "when": "Pandas defterini uygulamada yeniden yaparken.",
+      "when_not": "Gerçekten bir kimlik sütununu (örneğin sicil no) anahtar olarak kullanacaksan: o zaman o sütun birleştirme anahtarıdır.",
+      "example": {
+        "before": "set_index('#') yapıldı, ama # benzersiz değildi; loc[1:10] beklenmedik sayıda satır döndürdü.",
+        "after": "Kimlik sütunu sıradan bir sütun olarak kaldı; birleştirme ve gruplama anahtar sütunla yapıldı."
+      },
+      "interpretation": "Benzersiz olmayan bir sütunu indeks yapmak dilimlemeyi ve birleştirmeyi güvenilmez kılar. Kimlik numarası ile başka sütun arasındaki korelasyon (ör. kimlik ve nesil, r≈0.98) anlamsızdır.",
+      "common_mistake": "Kimlik sütununu sayısal özellik gibi korelasyona ya da modele sokmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Karşılıklar",
+          "text": "loc/iloc: filtre ve sıralama. set_index ve çok katmanlı indeks: gruplama ve pivot. stack/unstack: pivot ve unpivot. concat: ekle (append). merge: birleştir (join)."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Kimlik rolü",
+          "text": "Sütunun rolü ‘kimlik’ ise korelasyon, model ve özetlerde atlanır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Temizle adımında pivot, unpivot, ekle ve birleştir işlemleri vardır; sütun rolü atayarak kimlik sütununu dışarıda bırakabilirsin."
+        }
+      ],
+      "related": [
+        "data-types",
+        "transform-pivot",
+        "transform-unpivot"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "Polars — pandas’tan geçiş",
+          "reference": "https://docs.pola.rs/user-guide/migration/pandas/",
+          "reviewed": "2026-12-09"
+        }
+      ],
+      "critical": "Kimlik, anahtardır; tahmin ya da ilişki özelliği değildir.",
+      "try_action": null
+    },
+    {
+      "id": "data-placeholder-missing",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Eksik yerine yazılmış metin: -, (X), N/A",
+      "category": "Veri kalitesi",
+      "summary": "Bazı dosyalar eksik değerleri boş bırakmaz, “-”, “(X)”, “N/A” gibi metinlerle yazar. Bu metinler bir sayı sütununu metne çevirir ve ortalamaları bozar.",
+      "purpose": "Sessizce 0’a çevirilmiş ya da metin kalmış eksik değerlerin sonuçları bozmasını önlemeni sağlar.",
+      "when": "Sayı olması beklenen bir sütun metin görünüyorsa ya da ortalaması şüpheli düşükse.",
+      "when_not": "“yok” bir gerçek kategori ise (ikinci tür yok gibi) null yapma; ayrı kategori olarak bırak.",
+      "example": {
+        "before": "Yoksulluk oranında “-” değerleri 0.0 yapıldı; eyalet ortalamaları düştü.",
+        "after": "“-” içe aktarmada null işareti oldu; eksik sayısı görüldü ve ortalamalar yalnız bilinen değerlerden hesaplandı."
+      },
+      "interpretation": "0 gerçek bir ölçümdür, eksik değer ise bilinmeyen demektir. Eksikliği 0’a çevirmek ortalamayı aşağı çeker ve gerçek 0 ile karışır.",
+      "common_mistake": "Eksik değeri sessizce 0 ile doldurmak; yer tutucu metni kategori sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Nerede tanımlanır?",
+          "text": "İçe aktarmada ‘null işaretleri’ alanına | ile ayırarak yazarsın (ör. -|(X)|N/A). Kalite taraması da bu tür metinleri ‘Eksik yerine metin’ bulgusu olarak listeler."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Sonra",
+          "text": "Eksik değerin nedenini düşün: rastgele mi, sistematik mi? Doldurma ya da silme kararını Temizle adımında önizleyerek ver."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Aktar adımında null işaretleri, Kalite taramasında ‘Eksik yerine metin’ bulgusu vardır; veri kaynağı dosyası değiştirilmez."
+        }
+      ],
+      "related": [
+        "missing",
+        "missing-mechanism",
+        "clean-missing-rows",
+        "clean-convert"
+      ],
+      "contexts": [
+        "learn"
+      ],
+      "sources": [
+        {
+          "title": "pandas — Missing data",
+          "reference": "https://pandas.pydata.org/docs/user_guide/missing_data.html",
+          "reviewed": "2026-12-09"
+        }
+      ],
+      "critical": "Eksik değeri görünür tut; 0’a çevirme.",
       "try_action": null
     }
   ],

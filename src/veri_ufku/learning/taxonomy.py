@@ -35,7 +35,11 @@ STAGES = (
                 "array-dimensions array-raster array-units array-chunks",
             ),
             ("types", "Veri Tipleri", "data-numeric data-categorical data-scales"),
-            ("structure", "Verinin Yapısı", "data-structured data-unstructured"),
+            (
+                "structure",
+                "Verinin Yapısı",
+                "data-structured data-unstructured data-row-id-not-index",
+            ),
             (
                 "context",
                 "Kullanım ve Bağlam",
@@ -101,7 +105,7 @@ STAGES = (
             (
                 "diagnostic",
                 "Teşhis Analizi (Diagnostic Analysis)",
-                "analysis-diagnostic quality missing-mechanism duplicates outliers missing missing-assumptions missing-multiple sampling-representation sampling-bias weights-types",
+                "analysis-diagnostic quality missing-mechanism duplicates outliers missing missing-assumptions missing-multiple sampling-representation sampling-bias weights-types rate-vs-count",
             ),
             (
                 "predictive",
@@ -128,7 +132,7 @@ STAGES = (
             (
                 "clean",
                 "Temizleme",
-                "cleaning-clean clean-missing-rows clean-missing-columns clean-fill-constant clean-fill-mean clean-fill-median clean-fill-mode clean-dedup clean-trim clean-map-categories clean-convert clean-ordered-fill-forward clean-ordered-fill-backward clean-outlier operation-preview operation-history",
+                "cleaning-clean clean-missing-rows clean-missing-columns clean-fill-constant clean-fill-mean clean-fill-median clean-fill-mode clean-dedup clean-trim clean-map-categories clean-convert clean-ordered-fill-forward clean-ordered-fill-backward clean-outlier operation-preview operation-history data-placeholder-missing",
             ),
             (
                 "merge",
@@ -178,7 +182,7 @@ STAGES = (
             (
                 "tests",
                 "Grup ve kategori karşılaştırmaları",
-                "statistics-welch-t statistics-mann-whitney statistics-paired-t statistics-wilcoxon statistics-anova statistics-welch-anova statistics-kruskal statistics-chi2 statistics-fisher",
+                "statistics-welch-t statistics-mann-whitney statistics-paired-t statistics-wilcoxon statistics-anova statistics-welch-anova statistics-kruskal statistics-chi2 statistics-fisher stats-paired-vs-relationship stats-null-p-value stats-pooled-sd-cohen",
             ),
         ),
     ),
@@ -215,7 +219,7 @@ STAGES = (
             (
                 "timeseries",
                 "Zaman serisi",
-                "timeseries-frequency timeseries-seasonality timeseries-lag timeseries-validation temporal-advanced temporal-exogenous temporal-horizon temporal-hierarchy temporal-regime signal-sampling signal-spectrum signal-filter signal-windows",
+                "timeseries-frequency timeseries-seasonality timeseries-lag timeseries-validation temporal-advanced temporal-exogenous temporal-horizon temporal-hierarchy temporal-regime signal-sampling signal-spectrum signal-filter signal-windows ts-stationarity-adf-kpss",
             ),
             (
                 "clustering",
@@ -246,7 +250,7 @@ STAGES = (
             (
                 "leakage",
                 "Sızıntı ve final test disiplini",
-                "leakage model-history model-test-use",
+                "leakage model-history model-test-use feature-selection-leakage",
             ),
         ),
     ),

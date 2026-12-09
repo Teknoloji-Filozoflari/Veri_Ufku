@@ -22,7 +22,7 @@ from veri_ufku.jobs.workers import Canceled
 from veri_ufku.storage.project_model import ProjectError, uid
 
 TYPES = ("text", "int64", "float64", "decimal", "date", "datetime", "boolean")
-ENCODINGS = ("utf-8-sig", "cp1254", "iso8859-9")
+ENCODINGS = ("utf-8-sig", "cp1254", "cp1252", "iso8859-9")
 INTERNAL = ("__vu_row_id", "__vu_source_record_id", "__vu_start_line", "__vu_end_line")
 MAX_RECORD = 1024 * 1024
 MAX_COLUMNS = 256
