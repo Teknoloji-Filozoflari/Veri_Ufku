@@ -10,6 +10,7 @@ import numpy as np
 import polars as pl
 from scipy import stats
 
+from veri_ufku.addons.lazy import require
 from veri_ufku.analytics.contracts import ViewSpec
 from veri_ufku.analytics.dataset import checked, filtered
 from veri_ufku.importers.delimited import hash_artifact
@@ -24,11 +25,11 @@ def backend():
     os.environ.setdefault("NUMBA_DISABLE_JIT", "1")
     os.environ.setdefault("PYTENSOR_FLAGS", "cxx=,mode=FAST_COMPILE,linker=py")
     try:
-        import arviz as az
-        import pymc as pm
+        az = require("arviz")
+        pm = require("pymc")
     except ImportError:
         raise ProjectError(
-            "İsteğe bağlı yerel bayes extra (PyMC/ArviZ) kurulu değil; temel uygulama çalışmaya devam eder."
+            "Bayes analizi eklentisi kurulu değil (yaklaşık 50 MB). Modüller ekranından “Bayes analizi” eklentisini indirin."
         ) from None
     if pm.__version__ != "5.28.5" or az.__version__ != "0.23.4":
         raise ProjectError(

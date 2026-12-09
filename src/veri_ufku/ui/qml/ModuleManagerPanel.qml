@@ -22,6 +22,10 @@ ColumnLayout {
         text: qsTr("Çekirdek sürüm: ") + modules.coreVersion
     }
 
+    AddonPanel {
+        Layout.fillWidth: true
+    }
+
     ScrollView {
         id: scroll
         Layout.fillWidth: true
@@ -137,9 +141,9 @@ ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: Theme.sm
                         wrapMode: Text.WordWrap
-                        text: card2.modelData.stage + " · " + card2.modelData.label +
+                        text: modelData.stage + " · " + modelData.label +
                               " — " + qsTr("Modül: indir") +
-                              " (" + card2.modelData.module_name + ")"
+                              " (" + modelData.module_name + ")"
                         color: Theme.secondary
                     }
                 }

@@ -2964,16 +2964,31 @@ def availability(capability):
             if version("torch") != "2.13.0+cpu":
                 return (
                     False,
-                    "Doğrulanmış optional torch2.13.0+cpu yok; otomatik indirme yapılmaz.",
+                    "Doğrulanmış torch2.13.0+cpu yok. Modüller ekranından “Sinir ağı” eklentisini indirin.",
                 )
         except PackageNotFoundError:
-            return False, "Optional CPU tensor backend yok; otomatik indirme yapılmaz."
+            return (
+                False,
+                "Sinir ağı eklentisi kurulu değil. Modüller ekranından “Sinir ağı” eklentisini indirin (~122 MB).",
+            )
     missing = [name for name in capability.dependencies if find_spec(name) is None]
+    if not missing:
+        return True, ""
+    from veri_ufku.addons import addon_for_import
+
+    addons = {
+        spec.name for name in missing if (spec := addon_for_import(name)) is not None
+    }
+    if addons:
+        return (
+            False,
+            "Eksik eklenti: "
+            + ", ".join(sorted(addons))
+            + ". Modüller ekranından indirin.",
+        )
     return (
-        not missing,
-        ""
-        if not missing
-        else "Eksik yerel bağımlılık: "
+        False,
+        "Eksik yerel bağımlılık: "
         + ", ".join(missing)
         + ". Doğrulanmış uygulama ortamını/yerel modül paketini etkinleştirin; uygulama komut çalıştırmaz.",
     )

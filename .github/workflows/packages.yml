@@ -58,14 +58,15 @@ jobs:
           persist-credentials: false
       - name: Install fixed uv tool
         run: python -m pip install uv==0.12.23
-      - name: Resolve fixed Python and install locked runtime dependencies
-        # Geliştirme grubundaki ruff yalnız Linux wheel'i olarak kilitli; Windows'ta gerekmez.
+      - name: Resolve fixed Python and install the CORE dependencies only
+        # Ağır paketler (torch, harita, Bayes, bağlayıcılar, statsmodels) uygulamaya girmez;
+        # eklenti arşivleri olarak ayrıca üretilir (scripts/build_addons.py).
         run: |
-          uv sync --locked --no-dev --all-extras --no-extra neural
+          uv sync --locked --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech
           uv pip install pytest==9.1.1 pyinstaller==6.22.3
       - name: Build Windows package (PyInstaller, one folder)
         working-directory: packaging/pyinstaller
-        run: uv run --no-dev --all-extras --no-extra neural --frozen pyinstaller --noconfirm --clean veri_ufku.spec
+        run: uv run --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech --frozen pyinstaller --noconfirm --clean veri_ufku.spec
       - name: Frozen executable smoke
         run: |
           ./packaging/pyinstaller/dist/Veri_Ufku/Veri_Ufku.exe --smoke-test
@@ -87,6 +88,15 @@ jobs:
           cp README.md LICENSE packaging/pyinstaller/dist/Veri_Ufku/
           cd packaging/pyinstaller/dist
           7z a -tzip ../../../Veri_Ufku-windows-x64.zip Veri_Ufku > /dev/null
+      - name: Build add-on archives (torch, maps, Bayes, connectors, statsmodels)
+        run: |
+          uv run --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech --frozen python scripts/build_addons.py --out dist/addons
+          uv run --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech --frozen python scripts/verify_addons.py dist/addons
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Veri_Ufku-addons-windows
+          path: dist/addons/*
+          retention-days: 30
       - name: Build MSIX (non-blocking; signed only with certificate)
         continue-on-error: true
         env:
@@ -100,7 +110,7 @@ jobs:
             echo "$VU_PFX_BASE64" | base64 -d > "$RUNNER_TEMP/sign.pfx"
             export VU_SIGN_PFX="$(cygpath -w "$RUNNER_TEMP/sign.pfx")"
           fi
-          uv run --no-dev --all-extras --no-extra neural --frozen python scripts/build_msix.py
+          uv run --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech --frozen python scripts/build_msix.py
           rm -f "$RUNNER_TEMP/sign.pfx"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -131,17 +141,26 @@ jobs:
         run: python3 -m pip install uv==0.12.23
       - name: Resolve fixed Python and install locked runtime dependencies
         run: |
-          uv sync --locked --no-dev --all-extras --no-extra neural
+          uv sync --locked --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech
           uv pip install pyinstaller==6.22.3
       - name: Build Linux package (PyInstaller, one folder)
         working-directory: packaging/pyinstaller
-        run: uv run --no-dev --all-extras --no-extra neural --frozen pyinstaller --noconfirm --clean veri_ufku.spec
+        run: uv run --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech --frozen pyinstaller --noconfirm --clean veri_ufku.spec
       - name: Frozen executable smoke
         run: ./packaging/pyinstaller/dist/Veri_Ufku/Veri_Ufku --smoke-test
       - name: Tar package
         run: |
           cp README.md LICENSE packaging/pyinstaller/dist/Veri_Ufku/
           tar -C packaging/pyinstaller/dist -czf Veri_Ufku-linux-x64.tar.gz Veri_Ufku
+      - name: Build add-on archives
+        run: |
+          uv run --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech --frozen python scripts/build_addons.py --out dist/addons
+          uv run --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech --frozen python scripts/verify_addons.py dist/addons
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Veri_Ufku-addons-linux
+          path: dist/addons/*
+          retention-days: 30
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Veri_Ufku-linux-x64
@@ -156,6 +175,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # official v4.2.2
+        with:
+          persist-credentials: false
+          path: src-tree
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: Veri_Ufku-*
@@ -175,5 +198,7 @@ jobs:
             gh release create onizleme --prerelease --target "$GITHUB_SHA" \
               --title "Önizleme (Windows + Linux)" --notes "$notes"
           fi
-          gh release upload onizleme Veri_Ufku-windows-x64.zip Veri_Ufku-linux-x64.tar.gz --clobber
+          python3 src-tree/scripts/merge_addon_index.py .
+          gh release upload onizleme Veri_Ufku-windows-x64.zip Veri_Ufku-linux-x64.tar.gz \
+            addon-*.zip addons-index.json --clobber
           if [ -f Veri_Ufku-windows-x64.msix ]; then gh release upload onizleme Veri_Ufku-windows-x64.msix --clobber; fi

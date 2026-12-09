@@ -350,7 +350,7 @@ def test_missing_optional_backend_is_explicit(monkeypatch):
         "find_spec",
         lambda name: None if name == "torch" else original(name),
     )
-    with pytest.raises(ProjectError, match="Optional PyTorch yok"):
+    with pytest.raises(ProjectError, match="Sinir ağı eklentisi"):
         NeuralSpec.from_dict({})
     assert NeuralSpec.from_dict({}, require_backend=False).device == "cpu"
 

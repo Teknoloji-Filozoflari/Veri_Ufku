@@ -8,11 +8,9 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 import scipy
-import statsmodels
 from scipy import optimize, special, stats
-from statsmodels.duration.hazard_regression import PHReg
-from statsmodels.duration.survfunc import CumIncidenceRight, SurvfuncRight, survdiff
 
+from veri_ufku.addons.lazy import lazy
 from veri_ufku.analytics.contracts import ViewSpec
 from veri_ufku.analytics.dataset import checked, filtered
 from veri_ufku.importers.delimited import Control, hash_artifact
@@ -22,6 +20,10 @@ from veri_ufku.statistics.survival_contracts import (
     finite_number,
 )
 from veri_ufku.storage.project_model import ProjectError, uid
+
+statsmodels = lazy("statsmodels")
+_hazard = lazy("statsmodels.duration.hazard_regression")
+_survfunc = lazy("statsmodels.duration.survfunc")
 
 CAUTION = "Censored kayıt kayıp/null veri değildir: bilinen son takip süresi risk set'e katkı verir. Independent censoring/truncation kullanıcı gerekçesidir; gözlenen veriden kanıtlanmaz. Hazard ratio event olasılığı değildir. KM complement competing cause incidence değildir. Model tanıları geçse bile güvenilirlik veya nedensellik kanıtı yok."
 
@@ -185,7 +187,7 @@ def risk_table(t, event, entry, times, cox=False):
 
 
 def km(t, event, entry, label, times, confidence):
-    backend = SurvfuncRight(t, event, entry=entry)
+    backend = _survfunc.SurvfuncRight(t, event, entry=entry)
     curve = []
     z = float(stats.norm.ppf((1 + confidence) / 2))
     for time, s, se, risk, events in zip(
@@ -346,7 +348,7 @@ def fit_cox(t, event, entry, groups, x, spec, control):
             raise ProjectError(
                 "Cox strata event azlığı; her stratada en az5/2×predictor event gerekli."
             )
-    model = PHReg(
+    model = _hazard.PHReg(
         t,
         x,
         status=event,
@@ -754,7 +756,7 @@ def analyze(frame, spec, control):
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             try:
-                chi, pv = survdiff(t, event, groups, entry=entry)
+                chi, pv = _survfunc.survdiff(t, event, groups, entry=entry)
             except (ValueError, np.linalg.LinAlgError):
                 chi = pv = None
         if chi is None or not math.isfinite(chi) or not math.isfinite(pv):
@@ -785,7 +787,7 @@ def analyze(frame, spec, control):
                 raise ProjectError(
                     "CIF her grupta tüm seçili cause kodlarının en az1event örneğini ister."
                 )
-            backend = CumIncidenceRight(t[m], event[m])
+            backend = _survfunc.CumIncidenceRight(t[m], event[m])
             for cause, values in enumerate(backend.cinc, 1):
                 curves.append(
                     dict(

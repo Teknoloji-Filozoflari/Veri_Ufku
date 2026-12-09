@@ -14,6 +14,7 @@ import polars as pl
 from sklearn.dummy import DummyClassifier, DummyRegressor
 from sklearn.metrics import accuracy_score, mean_absolute_error
 
+from veri_ufku.addons.lazy import require
 from veri_ufku.analytics.dataset import checked
 from veri_ufku.domain.contracts import Provenance
 from veri_ufku.importers.delimited import Control
@@ -28,7 +29,7 @@ MAX_BYTES = 16 * 1024**2
 
 
 def framework():
-    import torch
+    torch = require("torch")
 
     if str(torch.__version__) != "2.13.0+cpu":
         raise ProjectError(

@@ -286,17 +286,17 @@ def test_budget_and_unsupported_weight(tmp_path):
 
 
 def test_optional_backend_absence_controlled(monkeypatch):
-    import builtins
+    import importlib
 
-    orig = builtins.__import__
+    orig = importlib.import_module
 
     def unavailable(name, *args, **kwargs):
         if name == "pymc":
-            raise ImportError()
+            raise ModuleNotFoundError("No module named 'pymc'", name="pymc")
         return orig(name, *args, **kwargs)
 
-    monkeypatch.setattr(builtins, "__import__", unavailable)
-    with pytest.raises(ProjectError, match="İsteğe bağlı"):
+    monkeypatch.setattr(importlib, "import_module", unavailable)
+    with pytest.raises(ProjectError, match="Bayes analizi eklentisi"):
         backend()
 
 

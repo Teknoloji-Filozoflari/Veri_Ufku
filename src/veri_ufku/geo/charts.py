@@ -1,12 +1,14 @@
 """Offline map calculation with immutable glyph membership and explicit denominators."""
 
 import numpy as np
-import shapely
 
+from veri_ufku.addons.lazy import lazy
 from veri_ufku.geo import CHART_SCHEMAS as SCHEMAS
 from veri_ufku.geo.core import crs, geographic_check, geometries, inspect, metric
 from veri_ufku.geo.operations import metadata
 from veri_ufku.storage.project_model import ProjectError
+
+shapely = lazy("shapely")
 
 KINDS = (
     "map-point",

@@ -25,7 +25,13 @@ a = Analysis(
     pathex=["../../src"],
     datas=datas,
     hiddenimports=hiddenimports,
-    excludes=["tkinter", "torch", "pytest"],
+    # Ağır paketler eklenti olarak sonradan indirilir (veri_ufku.addons).
+    excludes=[
+        "tkinter", "pytest", "torch", "torchgen", "rasterio", "pyogrio", "pyproj",
+        "shapely", "pymc", "arviz", "pytensor", "numba", "llvmlite", "duckdb",
+        "boto3", "botocore", "s3transfer", "psycopg", "psycopg_binary", "pymysql",
+        "statsmodels",
+    ],
     noarchive=False,
 )
 pyz = PYZ(a.pure)

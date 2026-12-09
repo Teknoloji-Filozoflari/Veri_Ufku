@@ -11,6 +11,7 @@ from decimal import Decimal
 from email.utils import parsedate_to_datetime
 from urllib.parse import urljoin, urlsplit
 
+from veri_ufku.addons.lazy import require
 from veri_ufku.importers.connector_contracts import safe_url
 from veri_ufku.importers.native import canonical
 from veri_ufku.storage.project_model import ProjectError
@@ -262,7 +263,7 @@ def rest_capture(spec, secret, workspace, control, identity):
 def s3_capture(spec, secret, workspace, control):
     client = None
     try:
-        import boto3
+        boto3 = require("boto3")
         from botocore import UNSIGNED
         from botocore.config import Config
 
@@ -341,7 +342,9 @@ def s3_capture(spec, secret, workspace, control):
             ),
         )
     except ImportError as error:
-        raise ProjectError("S3 connectors paketi eksik.") from error
+        raise ProjectError(
+            "Veri bağlayıcıları eklentisi kurulu değil (yaklaşık 18 MB). Modüller ekranından indirin."
+        ) from error
     except Exception as error:
         control.check()
         if isinstance(error, ProjectError):

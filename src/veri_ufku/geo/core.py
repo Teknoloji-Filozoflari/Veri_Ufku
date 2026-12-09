@@ -4,12 +4,12 @@ import math
 from decimal import Decimal
 
 import numpy as np
-import pyproj
-import shapely
 
+from veri_ufku.addons.lazy import lazy
 from veri_ufku.storage.project_model import ProjectError
 
-pyproj.network.set_network_enabled(False)
+pyproj = lazy("pyproj", lambda module: module.network.set_network_enabled(False))
+shapely = lazy("shapely")
 
 
 def numeric_values(values):

@@ -8,17 +8,19 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 import scipy
-import statsmodels
-import statsmodels.api as sm
 from scipy import stats
 from sklearn.preprocessing import StandardScaler
 
+from veri_ufku.addons.lazy import lazy
 from veri_ufku.analytics.contracts import ViewSpec
 from veri_ufku.analytics.dataset import checked, filtered
 from veri_ufku.importers.delimited import Control, hash_artifact
 from veri_ufku.modeling.validation import ValidationSpec, split_plan
 from veri_ufku.statistics.causal_contracts import CAUSAL_LABELS, OBSERVATIONAL
 from veri_ufku.storage.project_model import ProjectError, uid
+
+statsmodels = lazy("statsmodels")
+sm = lazy("statsmodels.api")
 
 CAUTION = (
     "DAG ve kullanıcı gerekçesi nedensellik kanıtı değildir. Exchangeability/ölçülmemiş "

@@ -10,9 +10,14 @@ from pathlib import Path
 
 
 def create_application():
+    from veri_ufku.addons.activate import activate_installed
     from veri_ufku.config import AppPaths, load_settings
     from veri_ufku.jobs.limits import configure_threads
 
+    try:
+        activate_installed(AppPaths.discover().data)
+    except (OSError, ValueError, TypeError):
+        pass
     try:
         configure_threads(load_settings(AppPaths.discover()).budget.worker_threads)
     except (OSError, ValueError, TypeError):
@@ -440,6 +445,11 @@ def create_application():
     )
     engine._plugin_resources = plugins
     engine.rootContext().setContextProperty("plugins", plugins)
+    from veri_ufku.ui.addons import AddonController
+
+    addons = AddonController(paths)
+    engine._addon_resources = addons
+    engine.rootContext().setContextProperty("addons", addons)
     from veri_ufku.ui.module_manager import ModuleManagerController
 
     modules = ModuleManagerController(paths)
