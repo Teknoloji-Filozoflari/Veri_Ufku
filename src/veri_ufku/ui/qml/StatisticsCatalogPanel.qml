@@ -2,32 +2,37 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+// Tüm istatistik yöntemleri (docs/DESIGN.md §6): Analiz sayfasının altında kapalı bir kart.
+// Sekiz başlık, soru kurucuyla aynı denetleyiciyi süren ayrıntılı formu açar. Başlıklar ve
+// notlar sade Türkçedir; ileri yöntemler aynı sayfadaki kardeş kartlara bağlanır.
+Card {
     id: root
     objectName: "statisticsCatalogPanel"
     signal helpRequested(var origin, string context)
     property int selectedBlock: 5
     property var touchedBlocks: ({})
     property bool assumptionsChecked: false
-    spacing: Theme.md
-    Layout.fillWidth: true
+    collapsible: true
+    expanded: false
+    title: qsTr("Tüm istatistik yöntemleri")
+    icon: "sigma"
 
     readonly property var chipDefs: [
-        { index: 1, title: qsTr("Dağılım ve normalilik") },
+        { index: 1, title: qsTr("Dağılım ve normallik") },
         { index: 2, title: qsTr("İlişki ölçüleri") },
         { index: 3, title: qsTr("Hipotez testi") },
-        { index: 4, title: qsTr("Etki büyüklüğü ve belirsizlik") },
-        { index: 5, title: qsTr("Test öneri kartı") },
-        { index: 6, title: qsTr("Regresyon (çıkarım)") },
+        { index: 4, title: qsTr("Etki büyüklüğü ve güven aralığı") },
+        { index: 5, title: qsTr("Yöntem önerisi") },
+        { index: 6, title: qsTr("Regresyon") },
         { index: 7, title: qsTr("Sağlamlık ve deneme kaydı") },
-        { index: 8, title: qsTr("İleri istatistik") }
+        { index: 8, title: qsTr("İleri yöntemler") }
     ]
 
     function statusColor(status) {
         return status === "done" ? Theme.learningTone : status === "pending" ? Theme.warning : Theme.muted
     }
     function statusLabel(status) {
-        return status === "done" ? qsTr("Tamam") : status === "pending" ? qsTr("Karar bekliyor") : qsTr("Henüz bakılmadı")
+        return status === "done" ? qsTr("Tamam") : status === "pending" ? qsTr("Karar bekliyor") : qsTr("Bakılmadı")
     }
     function chipStatus(index) {
         if (index === 8)
@@ -72,14 +77,6 @@ ColumnLayout {
         stats.setAssumptions(checked)
     }
 
-    UiLabel {
-        text: qsTr("İstatistik kataloğu")
-        font.pixelSize: Theme.heading
-        font.bold: true
-        Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-    }
-
     CatalogGrid {
         objectName: "statisticsCatalogChips"
         Repeater {
@@ -104,7 +101,7 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.secondary
-        text: qsTr("Dağılım özeti önkontrolde hesaplanır: çarpıklık/basıklık ve Shapiro–Wilk normallik testi. Shapiro–Wilk yalnız destekleyici kanıttır; tek başına yöntem kararı verdirmez ve p değeri uydurulmaz. 'Ortalama mı, medyan mı?' önerisi çarpıklık hesabından üretilir. QQ/histogram için Görselleştir veya İncele kullanın.")
+        text: qsTr("Dağılım özeti ön kontrolde hesaplanır: çarpıklık, basıklık ve normallik sınaması (Shapiro–Wilk). Sınama yalnız destekleyici kanıttır; tek başına yöntem kararı verdirmez ve p değeri uydurulmaz. «Ortalama mı, ortanca mı?» önerisi çarpıklıktan çıkar. Dağılımı görmek için Keşfet adımındaki grafiklere bak.")
     }
     UiLabel {
         objectName: "statisticsBlock4Note"
@@ -112,7 +109,7 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.secondary
-        text: qsTr("Etki büyüklüğü çekirdek analizle birlikte üretilir: ortalama farkı + güven aralığı, Cohen d/Hedges g, eta-kare/omega-kare, Cramér V ve risk farkı, korelasyon katsayısı + CI. Önyükleme (bootstrap) alt yolu aynı paneldedir: 'Önyükleme güven aralığı' seçilirse etki için percentile aralık hesaplanır; analitik aralık da kayıtlı kalır.")
+        text: qsTr("Etki büyüklüğü ana analizle birlikte hesaplanır: grup farkı için Cohen d, çok grup için eta-kare, iki kategori için Cramér V, ilişki için korelasyon katsayısı. Hepsi güven aralığıyla verilir. «Önyükleme güven aralığı» seçilirse aralık, veriyi yeniden örnekleyerek de hesaplanır; formüle dayalı aralık da kayıtlı kalır.")
     }
     UiLabel {
         objectName: "statisticsBlock6Note"
@@ -120,15 +117,14 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.secondary
-        text: qsTr("Regresyon (çıkarım) İstatistik → Modeller aracındadır (examineTool=7): katsayı, güven aralığı ve tanı çıkarımı orada yapılır. Tahmin amaçlı modelleme (performans, CV) Model bölümündedir.")
+        text: qsTr("Regresyonla katsayıları, güven aralıklarını ve model tanılarını incelersin; bunlar aşağıdaki «Model kur» kartındadır. Tahmin yapmak için model kurmak (başarıyı ölçmek) Model adımındadır.")
     }
     UiButton {
         objectName: "statisticsOpenModels"
         visible: root.selectedBlock === 6
-        text: qsTr("Modeller aracını aç")
-        tone: "violet"
-        Layout.fillWidth: true
-        onClicked: window.examineTool = 7
+        text: qsTr("Model kur kartını aç")
+        leadIcon: "trending-up"
+        onClicked: window.openExamineTool(7)
     }
     UiLabel {
         objectName: "statisticsBlock7Note"
@@ -136,7 +132,7 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.secondary
-        text: qsTr("Sağlamlık: yeniden örnekleme aracında bootstrap/BCa, permutation, robust özet, duyarlılık senaryoları ve Holm/Bonferroni/BH düzeltmeleri gerçek çalışır. Deneme kaydı: kaydedilen her analiz proje kaydında deneme sayısı ve çoklu test uyarısı olarak saklanır; proje yeniden açıldığında okunur.")
+        text: qsTr("«Sonucun sağlamlığını yinele» kartı, sonucu veriyi yeniden örnekleyerek (önyükleme, permütasyon), uç değerlere dayanıklı özetlerle ve duyarlılık senaryolarıyla sınar; çoklu karşılaştırma düzeltmeleri de orada. Deneme kaydı: kaydettiğin her analiz, deneme sayısı ve çoklu test uyarısıyla projede saklanır.")
     }
     UiLabel {
         objectName: "statisticsTrialLog"
@@ -153,10 +149,9 @@ ColumnLayout {
     UiButton {
         objectName: "statisticsOpenResampling"
         visible: root.selectedBlock === 7
-        text: qsTr("Yeniden örnekleme aracını aç")
-        tone: "violet"
-        Layout.fillWidth: true
-        onClicked: window.examineTool = 6
+        text: qsTr("Sağlamlık kartını aç")
+        leadIcon: "shuffle"
+        onClicked: window.openExamineTool(6)
     }
     UiLabel {
         objectName: "statisticsUnsupportedNote"
@@ -164,7 +159,7 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.secondary
-        text: qsTr("İleri istatistik Modül altındadır: Bayes, nedensel ve sağkalım yolları kuruludur ve gerçek çalışır; sonuç uydurulmaz. Bu bloktaki araçlar aşağıdan açılır.")
+        text: qsTr("İleri yöntemler bu sayfanın altındaki kartlardadır: önceki bilgiyle hesaplama, neden-sonuç arama ve olay zamanı incelemesi gerçekten çalışır; sonuç uydurulmaz.")
     }
     Flow {
         visible: root.selectedBlock === 8
@@ -172,21 +167,21 @@ ColumnLayout {
         spacing: Theme.sm
         UiButton {
             objectName: "statisticsOpenBayes"
-            text: qsTr("Bayes aracını aç")
-            tone: "violet"
-            onClicked: window.examineTool = 4
+            text: qsTr("Önceki bilgiyle hesapla")
+            leadIcon: "sigma"
+            onClicked: window.openExamineTool(4)
         }
         UiButton {
             objectName: "statisticsOpenCausal"
-            text: qsTr("Nedensel aracını aç")
-            tone: "violet"
-            onClicked: window.examineTool = 3
+            text: qsTr("Neden-sonuç ara")
+            leadIcon: "git-branch"
+            onClicked: window.openExamineTool(3)
         }
         UiButton {
             objectName: "statisticsOpenSurvival"
-            text: qsTr("Sağkalım aracını aç")
-            tone: "violet"
-            onClicked: window.examineTool = 2
+            text: qsTr("Olay zamanını incele")
+            leadIcon: "clock"
+            onClicked: window.openExamineTool(2)
         }
     }
 
@@ -194,13 +189,12 @@ ColumnLayout {
         id: stats
         catalogMode: true
         selectedCatalogBlock: root.selectedBlock
+        // Eski ayrıntılı form yalnız kart açıkken kendiliğinden yeniden hesaplar; kapalıyken
+        // Analiz sayfasındaki sonucu kendi boş formuyla bozmaz.
+        liveEnabled: root.expanded
         Layout.fillWidth: true
         visible: root.selectedBlock !== 8
         onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
         onAssumptionsChanged: function(checked) { root.assumptionsChecked = checked }
-    }
-
-    Component.onCompleted: {
-        stats.applyCatalogBlock(root.selectedBlock)
     }
 }

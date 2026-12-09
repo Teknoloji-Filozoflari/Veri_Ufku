@@ -2,11 +2,14 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
-    id:panel
+Card {
+    id: panel
+    collapsible: true
+    expanded: false
+    title: "Sütunları sadeleştir"
+    icon: "layers"
     objectName:"dimensionPanel"
     property string helpContext:"dimensions"
-    property bool expanded:expand.checked
     property bool restoring:false
     property var features:[]
     property var columns:[{id:"",name:"Seçin"}].concat(statistics.columns)
@@ -14,7 +17,6 @@ ColumnLayout {
     readonly property bool available:methodChoice.currentIndex>=0&&methodChoice.model[methodChoice.currentIndex].enabled
     readonly property string selectedPurpose:purpose.currentValue||"compression"
     signal helpRequested(var origin,string context)
-    spacing:Theme.md
     function invalidate(){if(!restoring){assumptions.checked=false;statistics.invalidate()}}
     function numbers(text){return text.trim()?text.split(",").map(Number):[]}
     function plan(){return {purpose:selectedPurpose,fit_scope:selectedPurpose==="model_input"?"development":"full",target_kind:targetKind.currentText,scaling:scaling.currentText,missing:missing.currentText,storage:storage.currentText,components:components.value,variance_threshold:Number(threshold.text),folds:folds.value,inner_folds:innerFolds.value,batch_size:batch.value,perplexity:Number(perplexity.text),neighbors:neighbors.value,profile:profile.text.trim()?numbers(profile.text):features.map(()=>0.5)}}
@@ -39,7 +41,7 @@ ColumnLayout {
         components.value=p.components;folds.value=p.folds;innerFolds.value=p.inner_folds;batch.value=p.batch_size;neighbors.value=p.neighbors;seed.value=s.seed;iterations.value=s.max_iterations;features=s.features;independent.checked=s.independent;measurement.checked=s.measurement_confirmed;assumptions.checked=false;restoring=false
     }
     Connections {target:expertWorkspace;function onSelectMethod(path,name){if(path!=="dimensions"){expand.checked=false;return}expand.checked=true;for(let i=0;i<methodChoice.model.length;i++)if(methodChoice.model[i].id===name)methodChoice.currentIndex=i;panel.invalidate()}function onRestorePreset(value){panel.restore(JSON.parse(value))}}
-    UiCheckBox {id:expand;objectName:"dimensionExpanded"; Layout.fillWidth: true;text:"Boyut indirgeme ve özellik seçimi"}
+    QtObject {id:expand;objectName:"dimensionExpanded";property alias checked:panel.expanded}
     ColumnLayout {
         visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.md
         RowLayout {

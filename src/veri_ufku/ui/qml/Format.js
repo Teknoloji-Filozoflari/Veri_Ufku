@@ -45,10 +45,32 @@ function plainSentence(text) {
     var s = String(text === undefined || text === null ? "" : text)
     s = s.replace(/^(Ne görüyorum|Nasıl yorumlamalıyım|Neye dikkat etmeliyim)\?\s*/, "")
     s = s.replace(/^Sonraki adım:\s*/, "")
-    s = s.replace(/(^|[^A-Za-zÇĞİÖŞÜçğıöşü])n=(\d+)/g, "$1$2 gözlem")
+    s = s.replace(/(^|[^A-Za-zÇĞİÖŞÜçğıöşü])n≥(\d+)/g, "$1en az $2 gözlem")
+    s = s.replace(/(^|[^A-Za-zÇĞİÖŞÜçğıöşü])n=(\d+(?:(?:, | ve )\d+)*)/g, "$1$2 gözlem")
     s = s.replace(/(^|[^A-Za-zÇĞİÖŞÜçğıöşü])null=(\d+)/g, "$1eksik $2")
     s = s.replace(/(^|[^A-Za-zÇĞİÖŞÜçğıöşü])y=/g, "$1değer ")
     s = s.replace(/(oran|katsayı)=/g, "$1 ")
+    s = s.replace(/Shapiro–Wilk p=([0-9]+(?:\.[0-9]+)?(?:e-?\d+)?)/g, function(m, v) { return "normallik sınaması " + pLabel(Number(v)) })
+    s = s.replace(/G1=(-?\d+(?:\.\d+)?)\.\s*Eşik (\d+(?:\.\d+)?);/g, "çarpıklık $1; eşik $2;")
+    s = s.replace(/robust özet/g, "uç değerlere dayanıklı özet")
     s = s.replace(/(\d)\.(\d)/g, "$1,$2")
     return s.length ? s.charAt(0).toLocaleUpperCase(tr) + s.slice(1) : s
+}
+
+// "Kullanılan kayıt 891." cümlesini atar; sayfa bu bilgiyi zaten bir rozetle gösterir.
+function withoutUsedRows(text) {
+    var s = String(text === undefined || text === null ? "" : text)
+    s = s.replace(/\s*Kullanılan kayıt \d+\.?/g, "")
+    return s.trim()
+}
+
+// p değerini "p = 0,031" ya da "p < 0,0001" biçiminde yazar.
+function pLabel(value) {
+    if (typeof value !== "number" || !isFinite(value))
+        return "p sunulmuyor"
+    if (value === 0)
+        return "p ≈ 0"
+    if (value < 0.0001)
+        return "p < 0,0001"
+    return "p = " + String(Number(value.toPrecision(3))).replace(".", ",")
 }

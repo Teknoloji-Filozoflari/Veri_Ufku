@@ -21,7 +21,9 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND", "software")
 
-WIDTH, HEIGHT, TALL = 1366, 860, 2400
+WIDTH, HEIGHT = 1366, 860
+# YUKSEKLIK=3600: uzun görüntünün yüksekliği (varsayılan 2400 piksel).
+TALL = int(os.environ.get("YUKSEKLIK", "2400"))
 # ÖLÇÜ=1: görüntü yazmaz; her ekranın kaydırma uzunluğunu (piksel) ve kaç ekran
 # boyu ettiğini yazdırır. Önce/sonra karşılaştırması için.
 MEASURE_ONLY = os.environ.get("OLCU") == "1"

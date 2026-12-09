@@ -23,6 +23,13 @@ Rectangle {
     readonly property bool hasBody: body.children.length > 0
     readonly property bool hasActions: actionRow.children.length > 0
     readonly property bool open: !collapsible || expanded
+    // Eski açılır onay kutularının adı: testler ve yönlendirmeler `<ad>Expanded` nesnesinin
+    // `checked` özelliğini yazarak kartı açar.
+    property string toggleName: ""
+    QtObject {
+        objectName: card.toggleName
+        property alias checked: card.expanded
+    }
     color: Theme.surface
     radius: Theme.radiusCard
     border.color: activeFocus && collapsible ? Theme.accent : Theme.border

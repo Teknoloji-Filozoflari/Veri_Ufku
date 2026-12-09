@@ -38,7 +38,15 @@ ApplicationWindow {
     property string notebookStage: ""
     property int prepareTool: 0
     property int chartTool: 0
+    // examineTool bir istek kanalıdır: sıfırdan büyük bir değer, ilgili ileri araç kartını açar
+    // (1 boyut, 2 sağkalım, 3 neden-sonuç, 4 önceki bilgi, 5 deney, 6 yeniden örnekleme, 7 model).
     property int examineTool: 0
+    onExamineToolChanged: {
+        if (examineTool > 0) {
+            openExamineTool(examineTool)
+            Qt.callLater(function() { window.examineTool = 0 })
+        }
+    }
     property int reportTool: 0
     property bool sawProject: false
     property bool dockDismissed: false
@@ -86,7 +94,7 @@ ApplicationWindow {
     }
     readonly property bool prepareWorkspaceDock: hazirlaOpen
     readonly property bool istatistikOpen: {
-        if (selectedSection !== 4 || examineTool !== 0)
+        if (selectedSection !== 4)
             return false
         let sets = dataView && dataView.datasets ? dataView.datasets.length : 0
         return sets > 0
@@ -168,7 +176,7 @@ ApplicationWindow {
     // çalışma alanı henüz açılamıyorsa (veri yok) "önce veri getir" kartı çıkar.
     readonly property bool primaryToolSelected: selectedSection === 2 ? prepareTool === 0
         : selectedSection === 3 ? chartTool === 0
-        : selectedSection === 4 ? examineTool === 0
+        : selectedSection === 4 ? true
         : selectedSection === 6 ? reportTool === 0 : true
     readonly property bool journeyWaiting: selectedSection > 0 && selectedSection < 7 && !stepWorkspaceOpen && (!advanced || primaryToolSelected)
     readonly property bool centerOpen: !notebookOpen && (stepWorkspaceOpen || journeyWaiting)
@@ -314,7 +322,7 @@ ApplicationWindow {
             if (card) {
                 card.prefill(text)
                 if (pageScroll.contentItem)
-                    pageScroll.contentItem.contentY = Math.max(0, Math.min(pageScroll.contentItem.contentHeight - pageScroll.height, card.mapToItem(pageScroll.contentItem, 0, 0).y - Theme.lg))
+                    pageScroll.contentItem.contentY = Math.max(0, Math.min(pageScroll.contentItem.contentHeight - pageScroll.height, card.mapToItem(pageScroll.contentItem.contentItem, 0, 0).y - Theme.lg))
             }
         })
     }
@@ -324,8 +332,22 @@ ApplicationWindow {
             return
         Qt.callLater(function() {
             let flick = pageScroll.contentItem
-            let y = item.mapToItem(flick, 0, 0).y
+            let y = item.mapToItem(flick.contentItem, 0, 0).y
             flick.contentY = Math.max(0, Math.min(flick.contentHeight - pageScroll.height, y - Theme.lg))
+        })
+    }
+    // İstatistik sayfasının altındaki ileri araç kartını açar ve görünür kılar.
+    function openExamineTool(index) {
+        let loaders = [null, dimensionTools, survivalTools, causalTools, bayesTools, experimentTools, resamplingTools, statisticalModels]
+        let loader = loaders[index]
+        if (!loader)
+            return
+        loader.visited = true
+        Qt.callLater(function() {
+            if (loader.item) {
+                loader.item.expanded = true
+                window.revealItem(loader.item)
+            }
         })
     }
     function findDeep(item, name) {
@@ -838,9 +860,9 @@ ApplicationWindow {
                     id: statisticsWorkspace
                     visible: window.istatistikOpen
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
                     catalogControls: deferredStatisticsPanel.item
                     onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
+                    onNotebookRequested: function(stage) { window.openNotebook(stage) }
                 }
                 ModelWorkspace {
                     id: modelWorkspace
@@ -931,39 +953,6 @@ ApplicationWindow {
                     onClicked: { window.dockDismissed = true; window.toolsOpen = false }
                 }
                 ToolTabs {
-                    objectName: "chartToolPicker"
-                    visible: false
-                    accessibleLabel: qsTr("Grafik aracı")
-                    model: [qsTr("Grafik"), qsTr("Pano")]
-                    currentIndex: window.chartTool
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.xl
-                    Layout.rightMargin: Theme.xl
-                    onActivated: window.chartTool = currentIndex
-                }
-                ToolTabs {
-                    objectName: "chartToolPickerSlim"
-                    visible: false
-                    accessibleLabel: qsTr("Grafik aracı")
-                    model: [qsTr("Grafik"), qsTr("Pano")]
-                    currentIndex: window.chartTool
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.xl
-                    Layout.rightMargin: Theme.xl
-                    onActivated: window.chartTool = currentIndex
-                }
-                ToolTabs {
-                    objectName: "examineToolPicker"
-                    visible: window.selectedSection === 4
-                    accessibleLabel: qsTr("İnceleme aracı")
-                    model: [qsTr("İstatistik"), qsTr("Boyut"), qsTr("Sağkalım"), qsTr("Nedensel"), qsTr("Bayes"), qsTr("Deney"), qsTr("Yeniden örnekleme"), qsTr("Modeller")]
-                    currentIndex: window.examineTool
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.xl
-                    Layout.rightMargin: Theme.xl
-                    onActivated: window.examineTool = currentIndex
-                }
-                ToolTabs {
                     objectName: "reportToolPicker"
                     visible: window.selectedSection === 6
                     accessibleLabel: qsTr("Rapor aracı")
@@ -982,7 +971,7 @@ ApplicationWindow {
                         if (section === 1) dataTabs.currentIndex = tab
                         else if (section === 2) window.prepareTool = tab
                         else if (section === 3) window.chartTool = tab
-                        else if (section === 4) window.examineTool = tab
+                        else if (section === 4 && tab > 0) Qt.callLater(function() { window.openExamineTool(tab) })
                         else if (section === 6) window.reportTool = tab
                         window.navigate(section, null)
                     }
@@ -1146,19 +1135,25 @@ ApplicationWindow {
                         onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
                     }
                 }
+                WorkspacePanel {
+                    id: deferredStatisticsPanel
+                    objectName: "deferredStatisticsPanel"
+                    requested: window.selectedSection === 4
+                    sourceComponent: StatisticsCatalogPanel {
+                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
+                    }
+                }
                 Loader {
                     id: dimensionTools
                     property bool visited: false
                     readonly property bool expanded: item ? item.expanded : false
                     active: visited
-                    Connections { target: window; function onAdvancedChanged() { if (window.advanced && window.selectedSection === 4) dimensionTools.visited = true } }
-                    Component.onCompleted: if (window.advanced && window.selectedSection === 4) visited = true
-                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4 && (window.advanced || window.examineTool === 1)) dimensionTools.visited = true } }
-                    Connections { target: window; function onExamineToolChanged() { if (window.selectedSection === 4 && window.examineTool === 1) dimensionTools.visited = true } }
+                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4) dimensionTools.visited = true } }
+                    Component.onCompleted: if (window.selectedSection === 4) visited = true
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
-                    visible: window.selectedSection === 4 && ((window.advanced && !survivalTools.expanded && !causalTools.expanded && !bayesTools.expanded && !statisticalModels.expanded && !resamplingTools.expanded && !experimentTools.expanded) || (!window.advanced && window.examineTool === 1))
+                    visible: window.selectedSection === 4
                     sourceComponent: DimensionsPanel { onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) } }
                 }
                 Loader {
@@ -1166,116 +1161,95 @@ ApplicationWindow {
                     property bool visited: false
                     readonly property bool expanded: item ? item.expanded : false
                     active: visited
-                    Connections { target: window; function onAdvancedChanged() { if (window.advanced && window.selectedSection === 4) survivalTools.visited = true } }
-                    Component.onCompleted: if (window.advanced && window.selectedSection === 4) visited = true
-                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4 && (window.advanced || window.examineTool === 2)) survivalTools.visited = true } }
-                    Connections { target: window; function onExamineToolChanged() { if (window.examineTool === 2) survivalTools.visited = true } }
+                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4) survivalTools.visited = true } }
+                    Component.onCompleted: if (window.selectedSection === 4) visited = true
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
-                    visible: window.selectedSection === 4 && ((window.advanced && !dimensionTools.expanded && !causalTools.expanded && !bayesTools.expanded && !statisticalModels.expanded && !resamplingTools.expanded && !experimentTools.expanded) || (!window.advanced && window.examineTool === 2))
-                    sourceComponent: SurvivalPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                    }
+                    visible: window.selectedSection === 4
+                    sourceComponent: SurvivalPanel { onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) } }
                 }
                 Loader {
                     id: causalTools
                     property bool visited: false
                     readonly property bool expanded: item ? item.expanded : false
                     active: visited
-                    Connections { target: window; function onAdvancedChanged() { if (window.advanced && window.selectedSection === 4) causalTools.visited = true } }
-                    Component.onCompleted: if (window.advanced && window.selectedSection === 4) visited = true
-                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4 && (window.advanced || window.examineTool === 3)) causalTools.visited = true } }
-                    Connections { target: window; function onExamineToolChanged() { if (window.examineTool === 3) causalTools.visited = true } }
+                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4) causalTools.visited = true } }
+                    Component.onCompleted: if (window.selectedSection === 4) visited = true
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
-                    visible: window.selectedSection === 4 && ((window.advanced && !dimensionTools.expanded && !survivalTools.expanded && !bayesTools.expanded && !statisticalModels.expanded && !resamplingTools.expanded && !experimentTools.expanded) || (!window.advanced && window.examineTool === 3))
-                    sourceComponent: CausalPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                    }
+                    visible: window.selectedSection === 4
+                    sourceComponent: CausalPanel { onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) } }
                 }
                 Loader {
                     id: bayesTools
                     property bool visited: false
                     readonly property bool expanded: item ? item.expanded : false
                     active: visited
-                    Connections { target: window; function onAdvancedChanged() { if (window.advanced && window.selectedSection === 4) bayesTools.visited = true } }
-                    Component.onCompleted: if (window.advanced && window.selectedSection === 4) visited = true
-                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4 && (window.advanced || window.examineTool === 4)) bayesTools.visited = true } }
-                    Connections { target: window; function onExamineToolChanged() { if (window.examineTool === 4) bayesTools.visited = true } }
+                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4) bayesTools.visited = true } }
+                    Component.onCompleted: if (window.selectedSection === 4) visited = true
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
-                    visible: window.selectedSection === 4 && ((window.advanced && !dimensionTools.expanded && !survivalTools.expanded && !causalTools.expanded && !statisticalModels.expanded && !resamplingTools.expanded && !experimentTools.expanded) || (!window.advanced && window.examineTool === 4))
-                    sourceComponent: BayesPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                    }
+                    visible: window.selectedSection === 4
+                    sourceComponent: BayesPanel { onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) } }
                 }
                 Loader {
                     id: experimentTools
                     property bool visited: false
                     readonly property bool expanded: item ? item.expanded : false
                     active: visited
-                    Connections { target: window; function onAdvancedChanged() { if (window.advanced && window.selectedSection === 4) experimentTools.visited = true } }
-                    Component.onCompleted: if (window.advanced && window.selectedSection === 4) visited = true
-                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4 && (window.advanced || window.examineTool === 5)) experimentTools.visited = true } }
-                    Connections { target: window; function onExamineToolChanged() { if (window.examineTool === 5) experimentTools.visited = true } }
+                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4) experimentTools.visited = true } }
+                    Component.onCompleted: if (window.selectedSection === 4) visited = true
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
-                    visible: window.selectedSection === 4 && ((window.advanced && !dimensionTools.expanded && !survivalTools.expanded && !causalTools.expanded && !statisticalModels.expanded && !resamplingTools.expanded && !bayesTools.expanded) || (!window.advanced && window.examineTool === 5))
-                    sourceComponent: ExperimentPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                    }
+                    visible: window.selectedSection === 4
+                    sourceComponent: ExperimentPanel { onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) } }
                 }
                 Loader {
                     id: resamplingTools
                     property bool visited: false
                     readonly property bool expanded: item ? item.expanded : false
                     active: visited
-                    Connections { target: window; function onAdvancedChanged() { if (window.advanced && window.selectedSection === 4) resamplingTools.visited = true } }
-                    Component.onCompleted: if (window.advanced && window.selectedSection === 4) visited = true
-                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4 && (window.advanced || window.examineTool === 6)) resamplingTools.visited = true } }
-                    Connections { target: window; function onExamineToolChanged() { if (window.examineTool === 6) resamplingTools.visited = true } }
+                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4) resamplingTools.visited = true } }
+                    Component.onCompleted: if (window.selectedSection === 4) visited = true
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
-                    visible: window.selectedSection === 4 && ((window.advanced && !dimensionTools.expanded && !survivalTools.expanded && !causalTools.expanded && !statisticalModels.expanded && !experimentTools.expanded && !bayesTools.expanded) || (!window.advanced && window.examineTool === 6))
-                    sourceComponent: ResamplingPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                    }
+                    visible: window.selectedSection === 4
+                    sourceComponent: ResamplingPanel { onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) } }
                 }
                 Loader {
                     id: statisticalModels
                     property bool visited: false
                     readonly property bool expanded: item ? item.expanded : false
                     active: visited
-                    Connections { target: window; function onAdvancedChanged() { if (window.advanced && window.selectedSection === 4) statisticalModels.visited = true } }
-                    Component.onCompleted: if (window.advanced && window.selectedSection === 4) visited = true
-                    Connections {
-                        target: window
-                        function onSelectedSectionChanged() {
-                            if (window.selectedSection === 4 && (window.advanced || window.examineTool === 7)) statisticalModels.visited = true
-                        }
-                        function onExamineToolChanged() {
-                            if (window.examineTool === 7) statisticalModels.visited = true
-                        }
-                    }
+                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4) statisticalModels.visited = true } }
+                    Component.onCompleted: if (window.selectedSection === 4) visited = true
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
-                    visible: window.selectedSection === 4 && ((window.advanced && !dimensionTools.expanded && !survivalTools.expanded && !causalTools.expanded && !resamplingTools.expanded && !experimentTools.expanded && !bayesTools.expanded) || (!window.advanced && window.examineTool === 7))
-                    sourceComponent: StatisticalModelsPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                    }
+                    visible: window.selectedSection === 4
+                    sourceComponent: StatisticalModelsPanel { onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) } }
                 }
-                WorkspacePanel {
-                    id: deferredStatisticsPanel
-                    objectName: "deferredStatisticsPanel"
-                    requested: window.selectedSection === 4 && ((!window.advanced && window.examineTool === 0) || (window.advanced && (!dimensionTools.expanded && !survivalTools.expanded && !causalTools.expanded && !statisticalModels.expanded && !resamplingTools.expanded && !experimentTools.expanded && !bayesTools.expanded)))
-                    sourceComponent: StatisticsCatalogPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
+                Card {
+                    id: advancedCard
+                    objectName: "advancedCard"
+                    visible: window.selectedSection === 4
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.xl
+                    Layout.rightMargin: Theme.xl
+                    collapsible: true
+                    expanded: false
+                    title: qsTr("Ölçek, faktör, meta-analiz ve eğri uydurma")
+                    icon: "microscope"
+                    Loader {
+                        objectName: "advancedLoader"
+                        active: advancedCard.expanded
+                        Layout.fillWidth: true
+                        sourceComponent: Component { AdvancedAnalysis {} }
                     }
                 }
                 ResultPanel {

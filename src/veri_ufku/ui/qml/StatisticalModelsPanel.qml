@@ -2,10 +2,13 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id: panel
+    collapsible: true
+    expanded: false
+    title: "Model kur (regresyon ve benzeri)"
+    icon: "trending-up"
     objectName: "statisticalModelsPanel"
-    property bool expanded: expand.checked
     property string helpContext: "statistical-models"
     readonly property string methodHelp: "statistics."+method.split("_").join("-")
     property var featureState: ({})
@@ -15,7 +18,6 @@ ColumnLayout {
     readonly property string method: methodChoice.currentValue || "ols"
     readonly property bool countModel: method === "glm_poisson" || method === "glm_negative_binomial"
     signal helpRequested(var origin, string context)
-    spacing: Theme.md
     function number(v) { return typeof v==="number" ? Number(v).toPrecision(6) : v===null||v===undefined ? "sunulmuyor" : String(v) }
     function baselineText(v) { let out=[];for(let c in (v||{}))out.push(v[c].name+" → referans: "+v[c].reference+" · düzeyler: "+v[c].levels.join(" / "));return out.join("; ")||"Kategorik predictor yok" }
     function supportText(s) { if(!s)return "";return "Tahmin: "+(s.prediction ? s.prediction_kind : "desteklenmiyor (yalnız inference)")+" · Tahmin aralığı: sunulmuyor\nSonuç kaydı: destekleniyor · Predictive model kaydı: "+(s.model_save?"destekleniyor":"desteklenmiyor") }
@@ -41,7 +43,8 @@ ColumnLayout {
         question.text=s.question;hypothesis.text=s.hypothesis;unit.text=s.unit;observation.text=s.observation_unit;measurement.checked=s.measurement_confirmed;independent.checked=s.independent;complete.checked=s.missing_policy==="complete";full.checked=s.scope==="full";quantile.text=String(s.quantile);alpha.text=String(s.nb_alpha);reml.checked=s.reml;iterations.value=s.max_iterations;assumptions.checked=false;confidence.currentIndex=[.95,.90,.99].indexOf(s.confidence)
     }
     Connections { target: expertWorkspace; function onSelectMethod(path,name){if(path!=="models"){expand.checked=false;return}expand.checked=true;for(let i=0;i<methodChoice.model.length;i++)if(methodChoice.model[i].id===name)methodChoice.currentIndex=i} function onRestorePreset(value){panel.restore(JSON.parse(value))} }
-    UiCheckBox { id: expand; objectName:"modelsExpanded"; Layout.fillWidth: true; text:"İstatistiksel modeller ve tanılama"; onToggled: panel.changedConfig() }
+    QtObject {id:expand;objectName:"modelsExpanded";property alias checked:panel.expanded}
+    onExpandedChanged: panel.changedConfig()
     ColumnLayout {
         visible: panel.expanded
         Layout.fillWidth: true
