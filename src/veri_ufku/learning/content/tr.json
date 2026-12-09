@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "content_version": 101,
+  "content_version": 102,
   "locale": "tr",
   "articles": [
     {
@@ -23521,6 +23521,54 @@
       ],
       "critical": "Normalliği varsaymadan önce grafiğe bak.",
       "try_action": null
+    },
+    {
+      "id": "dimension-rfecv",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "RFECV: özellik sayısını iç çapraz doğrulamayla seç",
+      "category": "İstatistik",
+      "summary": "RFECV, RFE gibi özellikleri sırayla eler ama kaç özellik kalacağını sen seçmezsin: her eleme adımında iç çapraz doğrulama skoru ölçülür ve en iyi skorun olduğu sayı seçilir. Ölçekleme ve imputasyon her iç eğitimde yeniden öğrenilir; test hedefleri seçimde kullanılmaz. Çok sayıda iç eğitim gerektiği için maliyet önkontrolde gösterilir. Seçilen küme, tek bir koşuya ait kanıttır: korelasyonlu sütunlar arasından biri keyfi seçilebilir, bu yüzden kararlılığı da incele. Seçim bir model parçasıdır; çapraz doğrulamanın içine alınmazsa sızıntı olur.",
+      "purpose": "Temsil ve feature seçiminde fit kapsamını ve kaybolan bilginin sınırını anlamak.",
+      "when": "Ölçümler, scaling ve amaç önceden belirtilmiş; model girdisinde uygun training/CV planı mevcutsa.",
+      "when_not": "Embedding görünümünü gerçek sınıf veya neden saymak; test etiketleriyle feature seçmek veya full-fit sonucu CV girdisi diye kullanmak için.",
+      "example": {
+        "before": "Dört sayısal ölçümün ortak değişimi; eğitim ve saklı test satırları ayrıldı.",
+        "after": "Training Pipeline iki latent yön veya iki orijinal feature seçer; saklı test etiketleri ve satırları keşif grafiğinde yok."
+      },
+      "interpretation": "RFECV, RFE gibi özellikleri sırayla eler ama kaç özellik kalacağını sen seçmezsin: her eleme adımında iç çapraz doğrulama skoru ölçülür ve en iyi skorun olduğu sayı seçilir. Ölçekleme ve imputasyon her iç eğitimde yeniden öğrenilir; test hedefleri seçimde kullanılmaz. Çok sayıda iç eğitim gerektiği için maliyet önkontrolde gösterilir. Seçilen küme, tek bir koşuya ait kanıttır: korelasyonlu sütunlar arasından biri keyfi seçilebilir, bu yüzden kararlılığı da incele. Seçim bir model parçasıdır; çapraz doğrulamanın içine alınmazsa sızıntı olur.",
+      "common_mistake": "Full veride fit ardından CV yapmak veya iki boyut görünümünü gerçek sınıf sanmak.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Yöntem ve fit kapsamı",
+          "text": "RFECV, RFE gibi özellikleri sırayla eler ama kaç özellik kalacağını sen seçmezsin: her eleme adımında iç çapraz doğrulama skoru ölçülür ve en iyi skorun olduğu sayı seçilir. Ölçekleme ve imputasyon her iç eğitimde yeniden öğrenilir; test hedefleri seçimde kullanılmaz. Çok sayıda iç eğitim gerektiği için maliyet önkontrolde gösterilir. Seçilen küme, tek bir koşuya ait kanıttır: korelasyonlu sütunlar arasından biri keyfi seçilebilir, bu yüzden kararlılığı da incele. Seçim bir model parçasıdır; çapraz doğrulamanın içine alınmazsa sızıntı olur."
+        }
+      ],
+      "critical": "Yeni veri/inverse yalnız adapter destekliyorsa; t-SNE/UMAP EV üretilmez. Keşif ve kompresyon çıktısı leakage-free CV yerine geçmez.",
+      "related": [
+        "dimension-rfe",
+        "dimension-leakage",
+        "dimension-stability",
+        "dimensions"
+      ],
+      "contexts": [
+        "dimension-rfecv",
+        "statistics.dimension-rfecv"
+      ],
+      "sources": [
+        {
+          "title": "Veri_Ufku representation sözleşmesi",
+          "reference": "docs/adr/047-dimensions-phase46.md",
+          "reviewed": "2026-10-12"
+        },
+        {
+          "title": "Scikit-learn decomposition",
+          "reference": "https://scikit-learn.org/stable/api/sklearn.decomposition.html",
+          "reviewed": "2026-10-12"
+        }
+      ],
+      "try_action": null
     }
   ],
   "contexts": {
@@ -24304,7 +24352,9 @@
     "chart.timeline": "chart-timeline",
     "chart.kagi": "chart-kagi",
     "transform.window": "transform-window",
-    "operation.window": "transform-window"
+    "operation.window": "transform-window",
+    "dimension-rfecv": "dimension-rfecv",
+    "statistics.dimension-rfecv": "dimension-rfecv"
   },
   "actions": {
     "learn.example": {

@@ -270,6 +270,7 @@ def test_optional_umap_only_visual_no_fake_variance(tmp_path):
         "dimension_model",
         "dimension_univariate",
         "dimension_rfe",
+        "dimension_rfecv",
         "dimension_sequential",
         "dimension_pca",
     ],
@@ -421,3 +422,27 @@ def test_sequential_preparation_moments_are_fit_inside_candidate_inner_train(
         for train, mean in audit
     )
     monkeypatch.setattr(implementation, "preprocessing", original)
+
+
+def test_rfecv_picks_k_inside_inner_cv_and_keeps_informative_columns():
+    from veri_ufku.statistics.dimensions import FoldSelector
+
+    rng = np.random.default_rng(3)
+    x = rng.normal(size=(120, 6))
+    y = 3 * x[:, 0] - 2 * x[:, 1] + rng.normal(0, 0.3, 120)
+    p = dict(
+        target_kind="regression",
+        inner_folds=3,
+        components=1,
+        scaling="standard",
+        missing="reject",
+        variance_threshold=0.0,
+    )
+    selector = FoldSelector("dimension_rfecv", p, 7, Control()).fit(
+        x, y, row_ids=[str(i) for i in range(len(x))]
+    )
+    assert selector.support_[:2].all()
+    assert 2 <= selector.support_.sum() < 6
+    assert len(selector.inner_audit_) == 3
+    for record in selector.inner_audit_:
+        assert not set(record["train"]) & set(record["evaluation"])

@@ -69,7 +69,7 @@ STAGES = (
             (
                 "dimensions",
                 "Latent boyut ve özellik seçimi",
-                "dimensions dimension-pca dimension-incremental-pca dimension-svd dimension-nmf dimension-ica dimension-tsne dimension-umap dimension-variance dimension-model dimension-univariate dimension-rfe dimension-sequential dimension-loading dimension-leakage dimension-sparse dimension-stability",
+                "dimensions dimension-pca dimension-incremental-pca dimension-svd dimension-nmf dimension-ica dimension-tsne dimension-umap dimension-variance dimension-model dimension-univariate dimension-rfe dimension-rfecv dimension-sequential dimension-loading dimension-leakage dimension-sparse dimension-stability",
             ),
             (
                 "exploration",

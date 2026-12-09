@@ -879,6 +879,7 @@
     "statistics.dimension-nmf": "statistics",
     "statistics.dimension-pca": "statistics",
     "statistics.dimension-rfe": "statistics",
+    "statistics.dimension-rfecv": "statistics",
     "statistics.dimension-sequential": "statistics",
     "statistics.dimension-svd": "statistics",
     "statistics.dimension-tsne": "statistics",
