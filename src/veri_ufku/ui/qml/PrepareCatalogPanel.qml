@@ -2,29 +2,42 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+// "Kendin düzenle" (docs/DESIGN.md §4): dokuz el aracı. Bir araç seçilince ana kart o aracın
+// formunu gösterir; bu kart yalnız listedir. Form (`ops`) ve düğmeler Temizle sayfasındadır.
+Card {
     id: root
     objectName: "prepareCatalogPanel"
+    title: qsTr("Kendin düzenle")
+    icon: "wrench"
+    flush: true
     signal helpRequested(var origin, string context)
+    // Bir araç seçildi: Temizle sayfası ana kartı araç formuna çevirir.
+    signal toolChosen(int index)
+    // Araç formu (OperationsPanel); Temizle sayfasındaki ana kartta durur.
+    property var ops: null
+    // Listede seçili satırın vurgulanması için: araç kipi açık mı.
+    property bool toolActive: false
     property int selectedBlock: 1
     property int prepareScopeMode: 0
     property var touchedBlocks: ({})
-    spacing: Theme.md
-    Layout.fillWidth: true
 
-    // Şema sırası ve şema adıyla birebir (Ç-08): dokuz alt başlık.
+    // Şema sırası ve şema adıyla birebir: dokuz araç.
     readonly property var chipDefs: [
-        { index: 1, box: "H-01", title: qsTr("Eksik veri") },
-        { index: 2, box: "H-02", title: qsTr("Aykırı değerler") },
-        { index: 3, box: "H-03", title: qsTr("Sütun temizliği") },
-        { index: 4, box: "H-04", title: qsTr("Kalite düzeltmeleri") },
-        { index: 5, box: "H-05", title: qsTr("Yeni sütun üret") },
-        { index: 6, box: "H-06", title: qsTr("Tablo birleştirme ve şekil") },
-        { index: 7, box: "H-07", title: qsTr("Özel veri türleri"), module: "type_modules" },
-        { index: 8, box: "H-08", title: qsTr("Öğrenilen dönüşümler") },
-        { index: 9, box: "H-09", title: qsTr("Uygula ve kayıt") }
+        { index: 1, box: "H-01", title: qsTr("Eksik veri"), icon: "circle-dashed" },
+        { index: 2, box: "H-02", title: qsTr("Aykırı değerler"), icon: "target" },
+        { index: 3, box: "H-03", title: qsTr("Sütun temizliği"), icon: "brush-cleaning" },
+        { index: 4, box: "H-04", title: qsTr("Kalite düzeltmeleri"), icon: "badge-check" },
+        { index: 5, box: "H-05", title: qsTr("Yeni sütun üret"), icon: "variable" },
+        { index: 6, box: "H-06", title: qsTr("Tablo birleştirme ve şekil"), icon: "combine" },
+        { index: 7, box: "H-07", title: qsTr("Özel veri türleri"), icon: "type", module: "type_modules" },
+        { index: 8, box: "H-08", title: qsTr("Öğrenilen dönüşümler"), icon: "brain-circuit" },
+        { index: 9, box: "H-09", title: qsTr("Uygula ve kayıt"), icon: "history" }
     ]
-    // Kurulu olmayan modülün kutusu soluk görünür ve "Modül: indir" der.
+    function titleOf(index) {
+        let def = root.chipDefs.find(d => d.index === index)
+        return def ? def.title : ""
+    }
+    // Kurulu olmayan modülün satırı soluk görünür ve "Modül: indir" der.
     readonly property var moduleState: {
         let map = {}
         if (modules && modules.modules)
@@ -46,20 +59,17 @@ ColumnLayout {
     }
 
     readonly property var learnedKinds: ["missing_rows", "missing_columns", "dedup", "ordered_fill", "outlier"]
-    // Model modülü kurulu değilse Mod 2 gizlenir; Mod 1 her zaman kullanılabilir.
+    // Model modülü kurulu değilse "Model için planla" gizlenir; yeni sürüm yolu her zaman vardır.
     readonly property bool mod2Available: !!(expertWorkspace && expertWorkspace.modelModule && expertWorkspace.modelModule.installed)
     readonly property var scopeOptions: {
-        let list = [{ id: 0, label: qsTr("Mod 1 — Tüm veriye uygula (yeni veri sürümü)") }]
+        let list = [{ id: 0, label: qsTr("Yeni sürüm (Sürüm %1)").arg((operations.history || []).length + 1) }]
         if (root.mod2Available)
-            list.push({ id: 1, label: qsTr("Mod 2 — Model için planla (yeni sürüm oluşmaz)") })
+            list.push({ id: 1, label: qsTr("Yalnız model için planla") })
         return list
     }
     onScopeOptionsChanged: if (!root.mod2Available && root.prepareScopeMode === 1)
         root.prepareScopeMode = 0
 
-    function statusColor(status) {
-        return status === "done" ? Theme.learningTone : status === "pending" ? Theme.warning : Theme.muted
-    }
     function statusLabel(status) {
         return status === "done" ? qsTr("Tamam") : status === "pending" ? qsTr("Karar bekliyor") : qsTr("Henüz bakılmadı")
     }
@@ -98,10 +108,12 @@ ColumnLayout {
     function selectBlock(index) {
         root.selectedBlock = index
         markTouched(index)
-        ops.applyPrepareBlock(index)
+        if (root.ops)
+            root.ops.applyPrepareBlock(index)
+        root.toolChosen(index)
     }
     function focusDraftBlock(index) {
-        // Taslak henüz uygulanmadı — chip pending kalsın, blok varsayılanı zorlanmasın.
+        // Taslak henüz uygulanmadı — satır beklemede kalsın, blok varsayılanı zorlanmasın.
         root.selectedBlock = index
     }
     function acceptInspectDraft() {
@@ -109,7 +121,9 @@ ColumnLayout {
             return
         let b = root.draftBlockFor(operations.inspectDraft)
         root.focusDraftBlock(b)
-        ops.applyInspectDraft()
+        if (root.ops)
+            root.ops.applyInspectDraft()
+        root.toolChosen(b)
     }
     function syncDraftSelection() {
         if (!operations.hasInspectDraft)
@@ -119,13 +133,13 @@ ColumnLayout {
             root.focusDraftBlock(b)
     }
     function isLearnedCleaning() {
-        if (ops.kindIndex !== 3)
+        if (!root.ops || root.ops.kindIndex !== 3)
             return false
-        let k = ops.cleaningKind
+        let k = root.ops.cleaningKind
         if (root.learnedKinds.indexOf(k) >= 0)
             return true
         if (k === "fill")
-            return ops.cleaningFillMethodIndex !== 0
+            return root.ops.cleaningFillMethodIndex !== 0
         return false
     }
     readonly property string learnedNote: {
@@ -135,189 +149,60 @@ ColumnLayout {
         let scope = spec.learned_scope || "none"
         if (scope !== "dataset")
             return ""
-        let method = (spec.parameters || {}).method || spec.kind || ""
-        let impact = operations.previewResult.impact || ({})
-        return qsTr("Öğrenilen notu: ") + method
-              + qsTr(" · learned_scope=dataset (tam veri)")
-              + qsTr(" · etkilenen satır ") + (impact.changed_rows || 0)
-              + qsTr(" · yeni null ") + (impact.new_nulls || 0)
-              + qsTr(". Model öncesi sızıntı incelemesi gerekir.")
+        return qsTr("Bu işlem değeri bütün veriden öğrenir. Model kurarken yalnız eğitim verisinden öğrenilmesi gerekir; yoksa sınama verisine bilgi sızar.")
     }
     readonly property bool showMod2Warning: root.prepareScopeMode === 1 && root.isLearnedCleaning()
 
     function runPreview() {
         markTouched(root.selectedBlock)
-        ops.runPreview()
+        if (root.ops)
+            root.ops.runPreview()
     }
     function runApply() {
         operations.setPrepareScopeMode(root.prepareScopeMode === 1 ? "mod2" : "mod1")
         markTouched(10)
-        if (root.prepareScopeMode === 1)
-            ops.planForModel()
-        else
-            ops.runApply()
+        // Kapsam Model için planla ise operations.apply() planı kaydeder; yeni sürüm oluşmaz.
+        operations.apply()
     }
     function runCancel() {
-        ops.runCancel()
+        operations.cancel()
     }
 
-    UiLabel {
-        text: qsTr("Hazırla kataloğu")
-        font.pixelSize: Theme.heading
-        font.bold: true
+    ColumnLayout {
         Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-    }
-
-    Frame {
-        objectName: "inspectDraftFrame"
-        visible: operations.hasInspectDraft
-        Layout.fillWidth: true
-        padding: Theme.md
-        background: Rectangle { color: Theme.violetSurface; border.color: Theme.border; radius: Theme.radius }
-        ColumnLayout {
-            width: parent.width
-            spacing: Theme.sm
-            UiLabel {
-                text: qsTr("Gelen taslaklar — İncele’den")
-                font.bold: true
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-            }
-            UiLabel {
-                objectName: "inspectDraftOrigin"
-                text: (operations.inspectDraft.origin || "") + "\n" + qsTr("Gerekçe: ") + (operations.inspectDraft.rationale || "")
-                      + "\n" + qsTr("Beklenen etki: ") + (operations.inspectDraft.expected_impact || "")
-                      + "\n" + qsTr("Taslak veri sürümü üretmez; Önizle → Uygula gerekir.")
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                color: Theme.secondary
-            }
-            Flow {
-                Layout.fillWidth: true
-                spacing: Theme.sm
-                UiButton {
-                    objectName: "inspectDraftAccept"
-                    text: qsTr("Taslağı aç")
-                    tone: "violet"
-                    primary: true
-                    onClicked: root.acceptInspectDraft()
-                }
-                UiButton {
-                    objectName: "inspectDraftClear"
-                    text: qsTr("Taslağı reddet")
-                    quiet: true
-                    onClicked: operations.clearInspectDraft()
-                }
-            }
-        }
-    }
-
-    CatalogGrid {
-        objectName: "prepareCatalogChips"
+        Layout.margins: 6
+        spacing: 2
         Repeater {
             model: root.chipDefs
-            delegate: CatalogItem {
+            delegate: ListRow {
                 required property var modelData
                 objectName: "prepareCatalogChip_" + modelData.index
-                number: String(modelData.index)
                 title: modelData.title
-                selected: root.selectedBlock === modelData.index
+                leadIcon: modelData.icon
+                trailing: root.needsModule(modelData.index) ? root.moduleLabel(modelData.index) : ""
+                marker: root.chipStatus(modelData.index) === "pending"
+                selected: root.toolActive && root.selectedBlock === modelData.index
                 enabled: !root.needsModule(modelData.index)
                 opacity: root.needsModule(modelData.index) ? 0.6 : 1
-                statusText: root.needsModule(modelData.index) ? root.moduleLabel(modelData.index) : root.statusLabel(root.chipStatus(modelData.index))
-                statusColor: root.statusColor(root.chipStatus(modelData.index))
-                // Erişilebilir ad ve testler için düz metin özet.
-                text: modelData.box + " · " + modelData.title + " · " + statusText
+                // Erişilebilirlik ve testler için düz metin özet.
+                text: modelData.box + " · " + modelData.title + " · "
+                      + (root.needsModule(modelData.index) ? root.moduleLabel(modelData.index) : root.statusLabel(root.chipStatus(modelData.index)))
+                Accessible.name: modelData.title + (root.needsModule(modelData.index) ? ", " + root.moduleLabel(modelData.index) : "")
                 onClicked: root.selectBlock(modelData.index)
             }
         }
-    }
-
-    Frame {
-        objectName: "prepareScopeMode"
-        Layout.fillWidth: true
-        padding: Theme.md
-        background: Rectangle { color: Theme.surface; border.color: Theme.border; radius: Theme.radius }
-        ColumnLayout {
-            width: parent.width
-            spacing: Theme.sm
-            UiLabel { text: qsTr("Öğrenilen dönüşüm kapsamı"); font.bold: true; Layout.fillWidth: true }
-            UiCombo {
-                id: scopeMode
-                objectName: "prepareScopeModeCombo"
-                accessibleLabel: qsTr("Öğrenilen dönüşüm kapsamı")
-                Layout.fillWidth: true
-                model: root.scopeOptions
-                currentIndex: root.prepareScopeMode
-                onActivated: root.prepareScopeMode = currentIndex
-            }
-            UiLabel {
-                objectName: "prepareMod2Warning"
-                visible: root.showMod2Warning
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                color: Theme.warning
-                text: qsTr("Mod 2: dönüşüm tüm veriye uygulanmaz ve yeni veri sürümü oluşmaz. Plan kaydedilir; Model aşamasında yalnız eğitim katında öğrenilir (train-only), test verisine bilgi sıkmaz. Mod 1 ve Mod 2 birbirini dışlar.")
-            }
-            UiLabel {
-                objectName: "prepareMod2Unavailable"
-                visible: !root.mod2Available
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                color: Theme.secondary
-                text: qsTr("Model modülü kurulu değil; Mod 2 gizlenir. Yalnız Mod 1 (tüm veriye uygula) kullanılabilir.")
-            }
-            UiLabel {
-                objectName: "prepareMod2Plans"
-                visible: root.prepareScopeMode === 1 && (ops.mod2Plans || []).length > 0
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: qsTr("Bekleyen Mod 2 planları: ") + (ops.mod2Plans || []).map(p => p.label).join(" · ")
-            }
-            UiLabel {
-                visible: root.selectedBlock === 4 || operations.leakageHistory.length > 0
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: qsTr("Sızıntı incelemesi gereken işlem: ") + operations.leakageHistory.length
-            }
+        UiButton {
+            objectName: "prepareModuleDownload"
+            visible: root.needsModule(7)
+            Layout.leftMargin: 8
+            Layout.topMargin: 4
+            Layout.bottomMargin: 6
+            quiet: true
+            leadIcon: "download"
+            text: qsTr("Özel veri türleri eklentisini indir")
+            enabled: !modules.busy
+            onClicked: modules.downloadModule("type_modules")
         }
-    }
-
-    UiLabel {
-        objectName: "prepareLearnedNote"
-        visible: root.learnedNote.length > 0 && (root.selectedBlock === 8 || root.isLearnedCleaning())
-        text: root.learnedNote
-        Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-        color: Theme.secondary
-    }
-
-    UiLabel {
-        objectName: "prepareSpecialTypeNote"
-        visible: root.selectedBlock === 7
-        Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-        color: Theme.secondary
-        text: root.needsModule(7)
-              ? qsTr("H-07 Özel veri türleri bir modüldür. Kurulu değil: Veri → Gelişmiş → Modüller ekranından “Modül: indir” ile kurun. Modül metin dönüşümlerini (küçük harf, token, stop-word, sözlük) sağlar; görüntü, ses, zaman serisi ve mekânsal dönüşümler modülde yok.")
-              : qsTr("H-07 Özel veri türleri modülü kurulu: metin dönüşümleri kullanılabilir. Görüntü, ses, zaman serisi ve mekânsal dönüşümler bu modül sürümünde yok.")
-    }
-    UiButton {
-        objectName: "prepareModuleDownload"
-        visible: root.selectedBlock === 7 && root.needsModule(7)
-        text: qsTr("Modül: indir")
-        enabled: !modules.busy
-        onClicked: modules.downloadModule("type_modules")
-    }
-
-    OperationsPanel {
-        id: ops
-        objectName: "operationsPanel"
-        prepareShell: true
-        selectedPrepareBlock: root.selectedBlock
-        Layout.fillWidth: true
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
     }
 
     Connections {
@@ -331,9 +216,10 @@ ColumnLayout {
     Component.onCompleted: {
         if (operations.hasInspectDraft) {
             root.focusDraftBlock(root.draftBlockFor(operations.inspectDraft))
-            // Taslak formu «Taslağı aç» ile uygulanır; blok varsayılanı (dedup vb.) yazılmaz.
+            // Taslak formu «Taslağı aç» ile uygulanır; blok varsayılanı (tekrar kaldırma vb.) yazılmaz.
             return
         }
-        ops.applyPrepareBlock(root.selectedBlock)
+        if (root.ops)
+            root.ops.applyPrepareBlock(root.selectedBlock)
     }
 }

@@ -109,9 +109,7 @@ ColumnLayout {
     UiLabel {
         objectName: "operationPreviewContract"
         visible: !root.prepareShell || root.selectedPrepareBlock === 4
-        text: expertWorkspace.modelModule.installed === true
-            ? "Önizleme sürüm yazmaz. Ayrı Uygula düğmesi yeni veri sürümü ve işlem geçmişi yazar. Geri al önceki sürüme döner; sürüm zinciri silinmez; kaynak dosya korunur. Önizleme önce ve sonraki satır ile sütun sayılarını, etkilenen kayıtları ve yeni eksikleri gösterir. Tüm veriye uygula bu ekrandadır. Model için planla, Model bölümündedir; plan üretilemezse nedeni yazılır."
-            : "Önizleme sürüm yazmaz. Ayrı Uygula düğmesi yeni veri sürümü ve işlem geçmişi yazar. Geri al önceki sürüme döner; sürüm zinciri silinmez; kaynak dosya korunur. Önizleme önce ve sonraki satır ile sütun sayılarını, etkilenen kayıtları ve yeni eksikleri gösterir. Tüm veriye uygula bu ekrandadır. Model modülü kurulu değil; model için planla gizlidir. İstatistik bulguları Raporla’dadır."
+        text: qsTr("Önizleme sürüm yazmaz. Uygula yeni bir veri sürümü ekler; Geri al önceki sürüme döner. Eski sürümler silinmez ve kaynak dosya korunur.")
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.secondary
@@ -132,9 +130,9 @@ ColumnLayout {
         ColumnLayout {
             width: parent.width
             spacing: Theme.sm
-            UiLabel { text: qsTr("Aykırı inceleme adayları (karar yok)"); font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
-            UiLabel { text: qsTr("IQR, dayanıklı z ve klasik z yan yana. Aday hata değildir. Grafik işaretleri aynı RowId kümesine bağlanır. Silme/sınırlama yalnız Önizle+Uygula ile."); color: Theme.secondary; Layout.fillWidth: true; wrapMode: Text.Wrap }
-            UiCombo { accessibleLabel: qsTr("Aday sütunu"); id: outlierColumn; objectName: "outlierCandidateColumn"; model: dataView.datasetColumns; textRole: "name"; valueRole: "id"; Layout.fillWidth: true }
+            UiLabel { text: qsTr("Uç değer adayları"); font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            UiLabel { text: qsTr("Üç yöntem yan yana çalışır: çeyrekler arası genişlik, dayanıklı z-puanı ve klasik z-puanı. Aday olmak hata olmak demek değildir; silmek ya da sınırlamak için önce önizle, sonra uygula."); color: Theme.secondary; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            UiCombo { accessibleLabel: qsTr("Sütun"); id: outlierColumn; objectName: "outlierCandidateColumn"; model: dataView.datasetColumns; textRole: "name"; valueRole: "id"; Layout.fillWidth: true }
             UiButton {
                 objectName: "outlierCandidateCompute"
                 text: qsTr("Üç yöntemle aday listesi")
@@ -147,7 +145,7 @@ ColumnLayout {
             UiLabel {
                 objectName: "outlierCandidateSummary"
                 visible: !!dataView.outlierCandidates.dataset_version
-                text: qsTr("Birleşik aday: ") + (dataView.outlierCandidates.union_row_ids || []).length + qsTr(" · kullanılan n=") + dataView.outlierCandidates.used_n + qsTr(" · dışlanan eksik=") + dataView.outlierCandidates.excluded_missing + "\n" + dataView.outlierCandidates.disclaimer + qsTr("\nSürüm: ") + dataView.outlierCandidates.dataset_version + (dataView.outlierCandidates.chart_marked_row_ids && dataView.outlierCandidates.chart_marked_row_ids.length ? qsTr("\nGrafik işaretleri: ") + dataView.outlierCandidates.chart_marked_row_ids.length : "")
+                text: qsTr("Toplam aday: ") + (dataView.outlierCandidates.union_row_ids || []).length + qsTr(" · taranan satır: ") + dataView.outlierCandidates.used_n + qsTr(" · boş olduğu için dışarıda kalan: ") + dataView.outlierCandidates.excluded_missing + (dataView.outlierCandidates.chart_marked_row_ids && dataView.outlierCandidates.chart_marked_row_ids.length ? qsTr("\nGrafikte işaretli: ") + dataView.outlierCandidates.chart_marked_row_ids.length : "")
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
             }
@@ -155,7 +153,7 @@ ColumnLayout {
                 model: dataView.outlierCandidates.methods || []
                 UiLabel {
                     required property var modelData
-                    text: modelData.method + " · n=" + modelData.count + " · " + modelData.note
+                    text: modelData.method + " · " + modelData.count + qsTr(" aday · ") + modelData.note
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                 }
@@ -202,13 +200,13 @@ ColumnLayout {
         onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
     }
     Flow {
-        // prepareShell merkez düğmeleri kopyalar; objectName sözleşmesi boş projede de korunur.
+        // Temizle sayfasında düğmeler ana kartın altındadır; burada yinelenmez.
+        visible: !root.prepareShell
         Layout.fillWidth: true
         spacing: Theme.sm
-        UiButton { tone: "violet"; objectName: "operationPreview"; text: "Önizle"; enabled: !projects.busy && !projects.readOnly && dataView.datasets.length > 0; primary: !operations.canApply; onClicked: root.runPreview() }
-        UiButton { tone: "violet"; objectName: "operationApply"; text: "Uygula ve projeye kaydet"; enabled: operations.canApply; primary: true; onClicked: root.runApply() }
-        UiButton { tone: "violet"; objectName: "operationCancel"; text: qsTr("İptal"); enabled: operations.busy && operations.state !== "publishing"; onClicked: root.runCancel() }
-        UiButton { visible: false; tone: "mint"; text: qsTr("Bu ne işe yarar?"); property string helpContext: "operation-preview"; onClicked: root.helpRequested(this, helpContext) }
+        UiButton { tone: "violet"; objectName: root.prepareShell ? "" : "operationPreview"; text: qsTr("Önizle"); enabled: !projects.busy && !projects.readOnly && dataView.datasets.length > 0; primary: !operations.canApply; onClicked: root.runPreview() }
+        UiButton { tone: "violet"; objectName: root.prepareShell ? "" : "operationApply"; text: qsTr("Uygula ve projeye kaydet"); enabled: operations.canApply; primary: true; onClicked: root.runApply() }
+        UiButton { tone: "violet"; objectName: root.prepareShell ? "" : "operationCancel"; text: qsTr("İptal"); enabled: operations.busy && operations.state !== "publishing"; onClicked: root.runCancel() }
     }
     UiLabel {
         visible: !root.prepareShell

@@ -53,6 +53,138 @@ def publish(store, state, result=None):
         raise
 
 
+def _cell_text(page, nulls, row, column):
+    """Hücrenin okunur metni; eksik hücre için None."""
+    if (row, column) in nulls:
+        return None
+    return DatasetTableModel._readable(
+        page["rows"][row][column], page["columns"][column]
+    )
+
+
+def preview_diff(preview, limit=6, context=2, max_columns=6):
+    """Önce/sonra karşılaştırması (yalnız gösterim): aynı RowId'li satırları hizalar.
+
+    Odak sütunları "(önce)" ve "(sonra)" olarak ikiye açılır; değişen hücreler
+    işaretlenir. İlk sayfadaki ilk ``context`` değişmeyen satır ile değişen satırlar
+    sırayla gösterilir. Veri, önizleme ve proje durumu değişmez.
+    """
+    before = (preview or {}).get("before")
+    after = (preview or {}).get("after")
+    if not before or not after or not before.get("rows"):
+        return {}
+    spec = preview.get("spec") or {}
+    wanted = set(spec.get("column_ids") or [])
+    columns = before["columns"]
+    after_position = {c["id"]: i for i, c in enumerate(after["columns"])}
+    after_row = {rid: i for i, rid in enumerate(after["row_ids"])}
+    before_null = {tuple(c) for c in before.get("null_cells", ())}
+    after_null = {tuple(c) for c in after.get("null_cells", ())}
+
+    def changed_cell(row, column):
+        target = after_row.get(before["row_ids"][row])
+        position = after_position.get(columns[column]["id"])
+        if target is None or position is None:
+            return False
+        was = None if (row, column) in before_null else before["rows"][row][column]
+        now = (
+            None
+            if (target, position) in after_null
+            else after["rows"][target][position]
+        )
+        return was != now
+
+    rows_total = len(before["rows"])
+    focus = [i for i, c in enumerate(columns) if c["id"] in wanted]
+    if not focus:
+        focus = [
+            i
+            for i in range(len(columns))
+            if any(changed_cell(r, i) for r in range(rows_total))
+        ][:2]
+    focus = focus[:2]
+    plain_budget = max(1, max_columns - 2 * len(focus))
+    plain = [i for i in range(len(columns)) if i not in focus]
+    # Kimlik gibi ilk sütun her zaman gelir; kalanlar odağa en yakın sütunlardır.
+    keep = set(plain[:1])
+    anchor = focus[0] if focus else 0
+    for i in sorted(plain[1:], key=lambda i: (abs(i - anchor), i)):
+        if len(keep) >= plain_budget:
+            break
+        keep.add(i)
+    shown_columns = sorted(keep | set(focus))
+    layout = []
+    for i in shown_columns:
+        name = columns[i]["name"]
+        if i in focus:
+            layout.append(dict(index=i, kind="before", title=f"{name} (önce)"))
+            layout.append(dict(index=i, kind="after", title=f"{name} (sonra)"))
+        else:
+            layout.append(dict(index=i, kind="plain", title=name))
+
+    states = []
+    for r in range(rows_total):
+        removed = before["row_ids"][r] not in after_row
+        changed = removed or any(changed_cell(r, i) for i in focus)
+        states.append("removed" if removed else "changed" if changed else "same")
+    changed_rows = [r for r, state in enumerate(states) if state != "same"]
+    same_rows = [r for r, state in enumerate(states) if state == "same"][:context]
+    if changed_rows:
+        pick = sorted(same_rows + changed_rows[: max(1, limit - len(same_rows))])
+    else:
+        pick = list(range(min(limit, rows_total)))
+
+    out_rows = []
+    for r in pick:
+        target = after_row.get(before["row_ids"][r])
+        cells = []
+        for item in layout:
+            i = item["index"]
+            was = _cell_text(before, before_null, r, i)
+            if item["kind"] == "after":
+                if target is None:
+                    cells.append(dict(text="çıkarıldı", tone="removed"))
+                    continue
+                position = after_position.get(columns[i]["id"])
+                now = (
+                    _cell_text(after, after_null, target, position)
+                    if position is not None
+                    else None
+                )
+                cells.append(
+                    dict(
+                        text="boş" if now is None else str(now),
+                        tone="new"
+                        if changed_cell(r, i)
+                        else ("empty" if now is None else ""),
+                    )
+                )
+            elif item["kind"] == "before":
+                tone = (
+                    "empty"
+                    if was is None
+                    else ("old" if states[r] == "removed" else "")
+                )
+                cells.append(dict(text="boş" if was is None else str(was), tone=tone))
+            else:
+                cells.append(
+                    dict(
+                        text="boş" if was is None else str(was),
+                        tone="removed"
+                        if states[r] == "removed"
+                        else ("empty" if was is None else ""),
+                    )
+                )
+        out_rows.append(dict(id=before["row_ids"][r], state=states[r], cells=cells))
+    return dict(
+        columns=[dict(title=item["title"], kind=item["kind"]) for item in layout],
+        rows=out_rows,
+        changedRows=len(changed_rows),
+        pageRows=rows_total,
+        shown=len(out_rows),
+    )
+
+
 class OperationsController(QObject):
     changed = Signal()
 
@@ -119,6 +251,9 @@ class OperationsController(QObject):
             if k not in ("before", "after", "path")
         },
         notify=changed,
+    )
+    previewDiff = Property(
+        "QVariantMap", lambda self: preview_diff(self.preview), notify=changed
     )
     history = Property("QVariantList", lambda self: self.history_rows(), notify=changed)
     inspectDraft = Property(
