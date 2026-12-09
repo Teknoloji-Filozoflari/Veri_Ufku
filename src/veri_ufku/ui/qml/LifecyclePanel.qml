@@ -3,9 +3,14 @@ import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id:panel
     objectName:"lifecyclePanel"
+    title: qsTr("Kayıtlı modeli yeni veriye uygula")
+    icon: "rotate-ccw"
+    collapsible: true
+    expanded: false
+    toggleName: "lifecycleExpanded"
     property string helpContext:"model.card"
     signal helpRequested(var origin,string context)
     signal retrainRequested()
@@ -17,12 +22,10 @@ ColumnLayout {
         let first=(card.baseline.comparison||[]).filter(e=>e.scope==="validation")[0]
         return "Baseline — "+card.baseline.strategy+(first?"\nValidation: "+metrics(first.metrics):" · geliştirme koşusundaki karşılaştırmaya bakın.")
     }
-    spacing:Theme.md
     FileDialog { id:openDialog;title:"Güvenli model paketi aç";nameFilters:["Veri_Ufku model (*.vumodel)"];onAccepted:lifecycle.openPackage(selectedFile.toString()) }
     FileDialog { id:saveDialog;title:"Yeni model paketi kaydet";fileMode:FileDialog.SaveFile;nameFilters:["Veri_Ufku model (*.vumodel)"];onAccepted:lifecycle.savePackage(selectedFile.toString()) }
     FileDialog { id:predictDialog;title:"Tahminleri yeni Parquet dosyasına aktar";fileMode:FileDialog.SaveFile;nameFilters:["Parquet (*.parquet)"];onAccepted:lifecycle.predictData(selectedFile.toString(),policy.currentIndex===0?"reject":"drop",parseInt(batch.text)) }
-    UiLabel { text:"Model kartı ve yeni veriye uygulama";font.bold:true;font.pixelSize:Theme.heading;Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiLabel { text:"Yeni dosyayı önce Veri ekranında içe aktarın; aşağıdan tahmin veri sürümünü seçin. Eğitim pipeline’ı korunur, yeni veride tekrar fit yapılmaz. Tablo görünümündeki filtre/sıralama kapsamı değiştirmez; daha dar kapsam için ayrı işlem sürümü oluşturun.";Layout.fillWidth:true;wrapMode:Text.Wrap }
+    UiLabel { text:"Yeni dosyayı önce Aktar adımında içeri al; sonra aşağıdan tahmin yapılacak veri sürümünü seç. Model yeni veride yeniden eğitilmez, eğitimde öğrendikleriyle tahmin eder. Tablodaki filtre ve sıralama kapsamı değiştirmez.";Layout.fillWidth:true;wrapMode:Text.Wrap }
     UiCombo { accessibleLabel: "Kayıtlı model"; id:models;objectName:"lifecycleModels";model:lifecycle.models;textRole:"label";valueRole:"id";Layout.fillWidth:true;Layout.minimumWidth:0 }
     Flow { Layout.fillWidth:true;spacing:Theme.sm
         UiButton { objectName:"lifecycleOpenSaved";text:"Koşunun modelini aç";enabled:models.currentIndex>=0&&!projects.busy;onClicked:lifecycle.selectModel(models.currentValue) }

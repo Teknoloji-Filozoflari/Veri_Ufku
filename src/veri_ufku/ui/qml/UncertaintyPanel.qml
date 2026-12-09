@@ -2,8 +2,13 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id:panel
+    title: qsTr("Olasılık güvenilirliği ve belirsizlik")
+    icon: "gauge"
+    collapsible: true
+    expanded: false
+    toggleName: "uncertaintyExpanded"
     objectName:"uncertaintyPanel"
     property var protocol
     property bool protocolBlocked:false
@@ -16,10 +21,8 @@ ColumnLayout {
     readonly property var evaluation:metadata.schema?(validation.summaryReport.evaluations||[])[0]||{}:{}
     readonly property var result:evaluation.uncertainty_report||{}
     function config(){return {model:classification?(base.currentIndex===0?"logistic":"forest"):(method.currentValue==="quantile"||method.currentValue==="cqr"?"quantile":base.currentIndex===0?"ridge":"forest"),calibration:classification?(method.currentValue==="isotonic"?"isotonic":calibration.currentValue||"sigmoid"):"none",prediction:classification?(sets.checked?"sets":"none"):method.currentValue||"interval",alpha:Number(alpha.text),bins:Number(bins.text),threshold:classification?(threshold.currentValue||"cost"):"default",positive_class:classification&&positive.count===2?(positive.currentValue||""):"",false_positive_cost:Number(fp.text),false_negative_cost:Number(fn.text),min_precision:Number(precision.text),min_recall:Number(recall.text)}}
-    Connections { target:validation;function onSelectUncertainty(value){expanded.checked=true;method.currentIndex=panel.methods.findIndex(m=>m.id===value)} }
-    spacing:Theme.sm
-    UiCheckBox { id:expanded;objectName:"uncertaintyExpanded";text:"Olasılık kalibrasyonu ve öngörü belirsizliği";Layout.fillWidth:true }
-    ColumnLayout { visible:expanded.checked;Layout.fillWidth:true;spacing:Theme.sm
+    Connections { target:validation;function onSelectUncertainty(value){panel.expanded=true;method.currentIndex=panel.methods.findIndex(m=>m.id===value)} }
+    ColumnLayout { visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.sm
         UiLabel { text:"Proper train → probability calibration → conformal calibration → validation → final test";font.bold:true;Layout.fillWidth:true;wrapMode:Text.Wrap }
         UiLabel { text:"Her bölüm bağımsız kayıtlardır; grup/zaman protokolü ve hedef ufku korunur. Yetersiz grup/sınıf/coverage n varsa durur; random fallback yok. Model ve hazırlık yalnız proper train'de fit edilir. Eşik validation'da seçilir. Final test kayıtlı paketi refit yapmadan kullanır.";Layout.fillWidth:true;wrapMode:Text.Wrap }
         ColumnLayout { enabled:!validation.busy;Layout.fillWidth:true

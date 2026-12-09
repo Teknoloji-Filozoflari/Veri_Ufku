@@ -1,15 +1,18 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-ColumnLayout {
+Card {
     id:panel
     objectName:"textPanel"
+    title: qsTr("Metin sütununu incele")
+    icon: "notebook-pen"
+    collapsible: true
+    expanded: false
+    toggleName: "textExpanded"
     signal helpRequested(var origin,string context)
-    spacing:Theme.md
     function spec(){let s=options.spec(column.currentValue||"");s.preview=preview.checked;s.similarity=similarity.checked;if(nlp.enabledMode)s.advanced=nlp.config();return s}
     Connections { target:textAnalysis;function onRestoreRequested(value){nlp.restore(JSON.parse(value).advanced);let s=JSON.parse(value);options.restore(s);preview.checked=false;similarity.checked=s.similarity;for(let i=0;i<column.count;i++)if(column.valueAt(i)===s.column)column.currentIndex=i} }
-    UiLabel { text:"Yerel metin incelemesi";font.pixelSize:Theme.heading;Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiLabel { text:nlp.enabledMode?"İleri NLP: training pool, model dili/lisansı, review ve offset sınırlarını aşağıdan seç. Kaynak değiştirilmez.":"Serbest metni açık token/dil seçimiyle incele. Sonuçlar seçili veri sürümünün tamamını betimler; bu inceleme vocab'ı sınıflandırma eğitimine taşınmaz. Kaynak değiştirilmez. Embedding, dış API, otomatik duygu/konu etiketi yok.";Layout.fillWidth:true;wrapMode:Text.Wrap }
+    UiLabel { text:nlp.enabledMode?"İleri NLP: training pool, model dili/lisansı, review ve offset sınırlarını aşağıdan seç. Kaynak değiştirilmez.":"Serbest metni, seçtiğin dil ve sözcük ayarlarıyla incele. Sonuçlar seçili veri sürümünün tamamını anlatır. Kaynak değişmez; dış servis kullanılmaz, duygu ya da konu etiketi üretilmez.";Layout.fillWidth:true;wrapMode:Text.Wrap }
     UiCombo { accessibleLabel: "Metin sütunu"; id:column;objectName:"textColumn";model:textAnalysis.columns;textRole:"name";valueRole:"id";Layout.fillWidth:true;onActivated:textAnalysis.invalidate() }
     TextOptions { id:options;Layout.fillWidth:true;onEdited:textAnalysis.invalidate() }
     UiCheckBox { id:preview;objectName:"textPreviewConsent";text:"Hassas içerik içerebilir: ilk5 ham metni (200 karakter) ekranda önce/sonra göster. Log veya sonuç kaydına alınmaz.";Layout.fillWidth:true;onClicked:textAnalysis.invalidate() }

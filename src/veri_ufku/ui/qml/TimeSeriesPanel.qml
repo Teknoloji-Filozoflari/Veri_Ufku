@@ -2,11 +2,15 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id: panel
     objectName: "timeSeriesPanel"
+    title: qsTr("Zaman serisi: geçmişten geleceği tahmin et")
+    icon: "trending-up"
+    collapsible: true
+    expanded: false
+    toggleName: "timeSeriesExpanded"
     signal helpRequested(var origin, string context)
-    spacing: Theme.md
     function spec() {
         let result={date:dateChoice.currentValue||"",measurement:measureChoice.currentValue||"",group:groupChoice.currentValue||"",frequency:["D","h","W-MON","MS"][frequency.currentIndex],timezone:zone.text,resample:resample.checked,aggregation:resample.checked?(aggregation.currentIndex===0?"sum":"mean"):"none",horizon:Number(horizon.text),test_periods:Number(testPeriods.text),folds:Number(folds.text),seasonal_period:Number(season.text),window:Number(windowSize.text),model:["level","trend","seasonal","none"][modelChoice.currentIndex]};if(temporal.enabledMode)result.advanced=temporal.config();if(signalOptions.enabledMode){result.resample=false;result.aggregation="none";result.advanced=signalOptions.config(result.measurement)}return result
     }
@@ -22,8 +26,7 @@ ColumnLayout {
             season.text=String(s.seasonal_period);windowSize.text=String(s.window);modelChoice.currentIndex=["level","trend","seasonal","none"].indexOf(s.model)
         }
     }
-    UiLabel { text:"Zaman serisi — geçmişten geleceğe tahmin";font.pixelSize:Theme.heading;Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiLabel { text:"Bu yol tarih sırasını korur. Her grup ayrı seri ve ayrı kesim tarihine sahiptir; rastgele regresyon bölmesi kullanılmaz. Kaynak kayıtlar değişmez. En fazla 20 grup / 100.000 kayıt.";Layout.fillWidth:true;wrapMode:Text.Wrap }
+    UiLabel { text:"Bu yol tarih sırasını korur: model yalnızca geçmişi görür, geleceği tahmin eder. Her grup ayrı bir seridir. Kaynak kayıtlar değişmez. En fazla 20 grup ve 100.000 kayıt.";Layout.fillWidth:true;wrapMode:Text.Wrap }
     UiButton { visible: false; objectName:"timeSeriesHelp";property string helpContext:"model.time-series";text:"Sıklık ve doğrulama yardımı";onClicked:panel.helpRequested(this,"model.time-series") }
     UiLabel { text:signalOptions.enabledMode?"Sinyal: sayısal zaman ve ana kanal; kayıt/grup isteğe bağlı":"Tarih (Date/Datetime) ve sayısal ölçüm" }
     UiCombo { id:dateChoice;objectName:"timeSeriesDate";model:timeSeries.columns;textRole:"name";valueRole:"id";Layout.fillWidth:true;Accessible.name:"Zaman serisi tarih sütunu";onActivated:timeSeries.invalidate() }

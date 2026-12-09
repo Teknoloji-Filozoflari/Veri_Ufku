@@ -1,36 +1,30 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Format.js" as Format
 
+// Model (docs/DESIGN.md §5–6): neyi tahmin edeceğini söyle, bir yol seç, başarıyı sınanmış
+// veriyle oku. Sayfa tek sütundur: hedef kartı → yol karoları → seçilen yolun kartları.
+// Sağdaki bağlam kartları yalnız bilgi taşır (verinin nasıl bölündüğü, başarının nasıl okunacağı).
+// Hepsi aynı denetleyicileri sürer; model yeni veri sürümü üretmez, kaynak dosya değişmez.
 ColumnLayout {
     id: root
     objectName: "modelWorkspace"
-    property var catalogControls: null
+    // Yol karoları sayfanın içindedir; dışarıdan bağlanan ikinci bir katalog yoktur.
+    readonly property var catalogControls: catalog
     property int resultTab: 1
-    spacing: Theme.sm
+    spacing: Theme.lg
     Layout.fillWidth: true
-    Layout.fillHeight: true
     signal helpRequested(var origin, string context)
     signal sectionRequested(int section)
+    signal notebookRequested(string stage)
 
-    property int localBlock: 1
-    readonly property int selectedBlock: {
-        if (root.catalogControls && root.catalogControls.selectedBlock !== undefined)
-            return root.catalogControls.selectedBlock
-        return root.localBlock
-    }
-    function selectBlock(index) {
-        if (root.catalogControls && root.catalogControls.selectedBlock !== undefined)
-            root.catalogControls.selectedBlock = index
-        else
-            root.localBlock = index
-    }
-    readonly property var entry: {
-        let list = (root.catalogControls && root.catalogControls.schemaEntries) || []
-        return list[Math.max(0, Math.min(list.length - 1, root.selectedBlock - 1))] || ({})
-    }
+    readonly property int selectedBlock: catalog.selectedBlock
+    function selectBlock(index) { catalog.selectBlock(index) }
+    readonly property var entry: catalog.entry
     readonly property bool hasModel: !!(validation.summaryReport && validation.summaryReport.plan)
     readonly property var lastRun: validation.summaryReport || ({})
+    readonly property bool leakageFound: (modelPaths.leakageText || "").length > 0
 
     function number(value) {
         return typeof value === "number" ? Number(value.toPrecision(6)) : value === null || value === undefined ? qsTr("sunulmuyor") : String(value)
@@ -42,219 +36,214 @@ ColumnLayout {
         return qsTr("yok")
     }
 
-    UiLabel {
-        objectName: "modelWorkspaceTitle"
-        text: (root.entry.index ? root.entry.index + " · " : "") + (root.entry.title || qsTr("Model"))
-        font.pixelSize: Theme.heading
-        font.bold: true
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-    }
-    UiLabel {
-        objectName: "modelWorkspaceSummary"
-        text: root.entry.summary || ""
-        color: Theme.secondary
-        Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-    }
-
+    // --- 1 · Neyi tahmin etmek istiyorsun? ---
     ModelQuickStart {
         visible: root.selectedBlock === 1
-        Layout.fillWidth: true
         protocolSurface: protocolSurface
         onSectionRequested: function(section) { root.sectionRequested(section) }
         onBlockRequested: function(index) { root.selectBlock(index) }
     }
 
-    Rectangle {
-        objectName: "modelLayerStrip"
-        Layout.fillWidth: true
-        implicitHeight: layerRow.implicitHeight + Theme.sm * 2
-        radius: Theme.radius
-        color: Theme.cyanSurface
-        border.color: Theme.border
-        RowLayout {
-            id: layerRow
-            anchors.fill: parent
-            anchors.margins: Theme.sm
-            spacing: Theme.md
-            UiLabel {
-                objectName: "modelTrainN"
-                text: root.lastRun.estimated_cost ? qsTr("Eğitim verisi: ") + root.lastRun.estimated_cost.train_n + qsTr(" satır") : qsTr("Eğitim verisi: henüz ayrılmadı")
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-            }
-            UiLabel {
-                objectName: "modelTestN"
-                text: root.lastRun.estimated_cost ? qsTr("Test verisi: ") + root.lastRun.estimated_cost.test_n + qsTr(" satır (sona saklanır)") : qsTr("Test verisi: henüz ayrılmadı")
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-            }
-            UiLabel {
-                objectName: "modelLeakageBadge"
-                text: (modelPaths.leakageText || "").length > 0 ? qsTr("Bilgi sızıntısı uyarısı: ") + root.leakageText() : qsTr("Bilgi sızıntısı uyarısı yok")
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                color: (modelPaths.leakageText || "").length > 0 ? Theme.warning : Theme.text
-            }
-        }
-    }
-
-    // Değerlendirme protokolü: hedef/split/test planı. M-01, M-03, M-04 ve M-07'de görünür.
-    ValidationProtocol {
-        id: protocolSurface
-        visible: root.selectedBlock === 1 || root.selectedBlock === 3 || root.selectedBlock === 4 || root.selectedBlock === 7
-        Layout.fillWidth: true
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
-
-    PreparationPanel {
-        id: preparationSurface
-        visible: root.selectedBlock === 1
-        Layout.fillWidth: true
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
-
-    ModelPathsPanel {
-        visible: root.selectedBlock === 2
-        Layout.fillWidth: true
+    // --- 2 · Hangi yolu deneyeyim? ---
+    ModelCatalogPanel {
+        id: catalog
         onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
         onSectionRequested: function(section) { root.sectionRequested(section) }
     }
 
-    RegressionPanel {
-        visible: root.selectedBlock === 3
+    // --- 3 · Seçilen yolun kartları + bağlam sütunu ---
+    StepLayout {
         Layout.fillWidth: true
-        protocol: protocolSurface.spec()
-        protocolBlocked: !!protocolSurface.protocolBlock
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
 
-    ClassificationPanel {
-        visible: root.selectedBlock === 4
-        Layout.fillWidth: true
-        protocol: protocolSurface.spec()
-        protocolBlocked: !!protocolSurface.protocolBlock
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
-
-    UnsupervisedPanel {
-        visible: root.selectedBlock === 5
-        Layout.fillWidth: true
-        purpose: (preparation.report.spec || {}).purpose === "anomaly" ? "anomaly" : "clustering"
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
-
-    DimensionsPanel {
-        visible: root.selectedBlock === 6
-        Layout.fillWidth: true
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
-
-    ValidationPanel {
-        id: validationSurface
-        visible: root.selectedBlock === 7
-        Layout.fillWidth: true
-        protocol: protocolSurface.spec()
-        protocolBlocked: !!protocolSurface.protocolBlock
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
-
-    ExplanationPanel {
-        visible: root.selectedBlock === 8
-        Layout.fillWidth: true
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
-
-    TimeSeriesPanel {
-        visible: root.selectedBlock === 9
-        Layout.fillWidth: true
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
-    StreamPanel {
-        visible: root.selectedBlock === 9
-        Layout.fillWidth: true
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
-    GraphPanel {
-        visible: root.selectedBlock === 9
-        Layout.fillWidth: true
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
-    AudioPanel {
-        visible: root.selectedBlock === 9
-        Layout.fillWidth: true
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
-    VisionPanel {
-        visible: root.selectedBlock === 9
-        Layout.fillWidth: true
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
-    TextPanel {
-        visible: root.selectedBlock === 9
-        Layout.fillWidth: true
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
-
-    NeuralPanel {
-        visible: root.selectedBlock === 10
-        Layout.fillWidth: true
-        protocol: protocolSurface.spec()
-        protocolBlocked: !!protocolSurface.protocolBlock
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
-    PatternPanel {
-        visible: root.selectedBlock === 10
-        Layout.fillWidth: true
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
-    RecommendationPanel {
-        visible: root.selectedBlock === 10
-        Layout.fillWidth: true
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
-    ScenarioPanel {
-        visible: root.selectedBlock === 10
-        Layout.fillWidth: true
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
-    MonitoringPanel {
-        visible: root.selectedBlock === 10
-        Layout.fillWidth: true
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
-    LifecyclePanel {
-        visible: root.selectedBlock === 10
-        Layout.fillWidth: true
-        onRetrainRequested: {
-            root.selectedBlock = 1
-            protocolSurface.forceFocus()
+        // Veri nasıl bölünecek: hedef, bölme ve test planı. 1, 3, 4 ve 7. yollarda görünür.
+        ValidationProtocol {
+            id: protocolSurface
+            visible: root.selectedBlock === 1 || root.selectedBlock === 3 || root.selectedBlock === 4 || root.selectedBlock === 7
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
         }
-        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
-    }
 
-    StateNotice {
-        Layout.fillWidth: true
-        kind: validation.errorText ? "error" : validation.busy ? "loading" : "info"
-        heading: qsTr("Model durumu")
-        detail: validation.errorText || validation.message
-    }
+        PreparationPanel {
+            id: preparationSurface
+            visible: root.selectedBlock === 1
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
 
-    UiLabel {
-        Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-        color: Theme.secondary
-        font.pixelSize: Theme.small
-        text: qsTr("Model yeni veri sürümü üretmez; kaynak dosya değişmez. Eğitim ve değerlendirme sonuçları analysis/validation kayıtlarına yazılır.")
-    }
-    UiButton {
-        objectName: "findingAddModel"
-        visible: preferences && preferences.view === "advanced"
-        text: qsTr("Deftere ekle")
-        quiet: true
-        Layout.fillWidth: true
-        enabled: findings.available
-        onClicked: findings.openFor("model")
+        ModelPathsPanel {
+            visible: root.selectedBlock === 2
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+            onSectionRequested: function(section) { root.sectionRequested(section) }
+        }
+
+        RegressionPanel {
+            visible: root.selectedBlock === 3
+            protocol: protocolSurface.spec()
+            protocolBlocked: !!protocolSurface.protocolBlock
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
+
+        ClassificationPanel {
+            visible: root.selectedBlock === 4
+            protocol: protocolSurface.spec()
+            protocolBlocked: !!protocolSurface.protocolBlock
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
+
+        UnsupervisedPanel {
+            visible: root.selectedBlock === 5
+            purpose: (preparation.report.spec || {}).purpose === "anomaly" ? "anomaly" : "clustering"
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
+
+        DimensionsPanel {
+            visible: root.selectedBlock === 6
+            expanded: true
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
+
+        ValidationPanel {
+            id: validationSurface
+            visible: root.selectedBlock === 7
+            protocol: protocolSurface.spec()
+            protocolBlocked: !!protocolSurface.protocolBlock
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
+
+        ExplanationPanel {
+            visible: root.selectedBlock === 8
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
+
+        TimeSeriesPanel {
+            visible: root.selectedBlock === 9
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
+        StreamPanel {
+            visible: root.selectedBlock === 9
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
+        GraphPanel {
+            visible: root.selectedBlock === 9
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
+        AudioPanel {
+            visible: root.selectedBlock === 9
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
+        VisionPanel {
+            visible: root.selectedBlock === 9
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
+        TextPanel {
+            visible: root.selectedBlock === 9
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
+
+        NeuralPanel {
+            visible: root.selectedBlock === 10
+            protocol: protocolSurface.spec()
+            protocolBlocked: !!protocolSurface.protocolBlock
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
+        PatternPanel {
+            visible: root.selectedBlock === 10
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
+        RecommendationPanel {
+            visible: root.selectedBlock === 10
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
+        ScenarioPanel {
+            visible: root.selectedBlock === 10
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
+        MonitoringPanel {
+            visible: root.selectedBlock === 10
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
+        LifecyclePanel {
+            visible: root.selectedBlock === 10
+            onRetrainRequested: {
+                root.selectBlock(1)
+                protocolSurface.expanded = true
+                protocolSurface.forceActiveFocus()
+            }
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
+
+        StateNotice {
+            Layout.fillWidth: true
+            // Sınama yolu kendi durum kutusunu taşır; aynı iletiyi ikinci kez göstermeyiz.
+            visible: root.selectedBlock !== 7 && !!(validation.errorText || validation.busy || validation.message)
+            kind: validation.errorText ? "error" : validation.busy ? "loading" : "info"
+            heading: qsTr("Model durumu")
+            detail: validation.errorText || validation.message
+        }
+
+        NoteCard {
+            stage: "model"
+            onNotebookRequested: root.notebookRequested("model")
+        }
+
+        // --- Bağlam sütunu ---
+        side: [
+            Card {
+                objectName: "modelLayerStrip"
+                title: qsTr("Veri nasıl bölündü?")
+                icon: "split"
+                UiLabel {
+                    objectName: "modelTrainN"
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: root.lastRun.estimated_cost ? qsTr("Eğitim verisi: ") + Format.integer(root.lastRun.estimated_cost.train_n) + qsTr(" satır") : qsTr("Eğitim verisi: henüz ayrılmadı")
+                }
+                UiLabel {
+                    objectName: "modelTestN"
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: root.lastRun.estimated_cost ? qsTr("Test verisi: ") + Format.integer(root.lastRun.estimated_cost.test_n) + qsTr(" satır (sona saklanır)") : qsTr("Test verisi: henüz ayrılmadı")
+                }
+                UiLabel {
+                    objectName: "modelLeakageBadge"
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: root.leakageFound ? qsTr("Bilgi sızıntısı uyarısı: ") + root.leakageText() : qsTr("Bilgi sızıntısı uyarısı yok")
+                    color: root.leakageFound ? Theme.warning : Theme.secondary
+                }
+                UiLabel {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.small
+                    color: Theme.muted
+                    text: qsTr("Model çalışmaları yeni veri sürümü üretmez; kaynak dosya değişmez. Sonuçlar proje kayıtlarına yazılır.")
+                }
+            },
+            Card {
+                objectName: "modelReadingCard"
+                title: qsTr("Başarıyı nasıl okurum?")
+                icon: "graduation-cap"
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.md
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        UiLabel { text: qsTr("Test verisi"); font.weight: Font.DemiBold }
+                        UiLabel { Layout.fillWidth: true; text: qsTr("Model eğitilirken hiç görmediği kayıtlar. Gerçek başarıyı yalnız bunlar gösterir."); color: Theme.secondary; wrapMode: Text.Wrap }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        UiLabel { text: qsTr("Eğitim başarısı"); font.weight: Font.DemiBold }
+                        UiLabel { Layout.fillWidth: true; text: qsTr("Model eğitim verisini ezberlemiş olabilir; eğitimde yüksek, testte düşük başarı bunu gösterir."); color: Theme.secondary; wrapMode: Text.Wrap }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        UiLabel { text: qsTr("Tahmin, neden değildir"); font.weight: Font.DemiBold }
+                        UiLabel { Layout.fillWidth: true; text: qsTr("İyi tahmin eden bir sütun, sonucu doğuran sütun olmak zorunda değildir."); color: Theme.secondary; wrapMode: Text.Wrap }
+                    }
+                }
+            }
+        ]
     }
 }

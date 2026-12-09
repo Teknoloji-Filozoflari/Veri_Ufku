@@ -2,8 +2,13 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id:panel
+    title: qsTr("Modeli açıklama, hata dilimleri ve senaryolar")
+    icon: "lightbulb"
+    collapsible: true
+    expanded: false
+    toggleName: "explanationExpanded"
     objectName:"explanationPanel"
     property string helpContext:"model.explanation"
     signal helpRequested(var origin,string context)
@@ -14,12 +19,10 @@ ColumnLayout {
     function featureName(id){let f=((panel.result.card||{}).features||[]).find(f=>f.id===id);return f?f.name+(f.unit?" · "+f.unit:""):"Original feature"}
     function defaults(){let r=lifecycle.card;let ids=features.map(f=>f.id);feature.currentIndex=0;changes.text="{}";constraints.text="{}";immutable.text="[]";slices.text="[]";sensitive.text="[]";let d=dataView.datasets;for(let i=0;i<d.length;i++)if(d[i].version===r.dataset_version)background.currentIndex=i}
     function config(){return {method:method.currentValue||"permutation",features:method.currentValue==="pdp"||method.currentValue==="ice"?[feature.currentValue||""]:[],class_label:label.currentText||"",sample_rows:Number(sample.text),background_rows:Number(bgN.text),seed:Number(seed.text),repeats:Number(repeats.text),grid_points:Number(gridN.text),grid:JSON.parse(grid.text),local_row_id:rowId.text,slices:JSON.parse(slices.text),sensitive_columns:JSON.parse(sensitive.text),positive_class:positive.currentText||"",changes:JSON.parse(changes.text),constraints:JSON.parse(constraints.text),immutable_features:JSON.parse(immutable.text),desired_class:desiredClass.currentText||"",desired_min:desiredMin.text.trim()?Number(desiredMin.text):null,desired_max:desiredMax.text.trim()?Number(desiredMax.text):null,bootstrap_draws:100}}
-    Connections { target:lifecycle;function onSelectExplanation(value){expanded.checked=true;method.currentIndex=panel.methods.findIndex(m=>m.id===value)} }
+    Connections { target:lifecycle;function onSelectExplanation(value){panel.expanded=true;method.currentIndex=panel.methods.findIndex(m=>m.id===value)} }
     property string modelRun:""
     Connections { target:lifecycle;function onLifecycleChanged(){if(panel.modelRun!==(lifecycle.card.run_id||"")){panel.modelRun=lifecycle.card.run_id||"";panel.defaults()}} }
-    spacing:Theme.sm
-    UiCheckBox { id:expanded;objectName:"explanationExpanded";text:"Model açıklaması, hata dilimleri ve senaryolar";Layout.fillWidth:true }
-    ColumnLayout { visible:expanded.checked;Layout.fillWidth:true;spacing:Theme.sm
+    ColumnLayout { visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.sm
         UiLabel { text:"Global/local açıklama · validation only · final test burada açılmaz";font.bold:true;Layout.fillWidth:true;wrapMode:Text.Wrap }
         UiLabel { text:"Önce yukarıdan kayıtlı development modelini açın. Evaluation modelin immutable source validation bölümü; background aynı datasetin model fit RowIds bölümünden seçilir. Başka kaynak/background ve final refitted model bu bounded adapterde kapalı. Açıklama sample500/background100/source5000/16feature; training fit yok.";Layout.fillWidth:true;wrapMode:Text.Wrap }
         ColumnLayout { enabled:!lifecycle.busy&&!projects.busy;Layout.fillWidth:true;spacing:Theme.sm

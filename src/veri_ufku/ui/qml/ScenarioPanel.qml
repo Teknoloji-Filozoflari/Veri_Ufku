@@ -2,10 +2,14 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id: root
+    title: qsTr("Ne yapmalıyız? Simülasyon ve optimizasyon")
+    icon: "target"
+    collapsible: true
+    expanded: false
+    toggleName: "scenarioExpanded"
     signal helpRequested(var origin, string context)
-    spacing: Theme.md
     function field(value) {
         return value === undefined || value === null ? "sunulmuyor / uygulanmaz" : String(value)
     }
@@ -27,9 +31,8 @@ ColumnLayout {
         for(let warning of r.limitations) rows.push("• "+warning)
         return rows.join("\n")
     }
-    UiCheckBox { id: expanded; objectName: "scenarioExpanded"; text: "Kuralcı analiz: ne yapmalıyız? Simülasyon, senaryo ve optimizasyon"; Layout.fillWidth: true }
     ColumnLayout {
-        visible: expanded.checked
+        visible: root.expanded
         Layout.fillWidth: true
         UiLabel { text: "Varsayımlara bağlı yerel hesap. Feasible öneri gerçek dünyada uygulanabilirlik garantisi değildir. Kaynak kayıtlar değişmez; model eğitimi veya dış eylem yok."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
         UiCombo { id: method; objectName: "scenarioMethod"; accessibleLabel: "Simülasyon veya solver yöntemi"; model: scenarios.methods; Layout.fillWidth: true }

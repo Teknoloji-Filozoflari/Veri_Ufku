@@ -868,10 +868,9 @@ ApplicationWindow {
                     id: modelWorkspace
                     visible: window.modelStageOpen
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    catalogControls: deferredModelCatalogPanel.item
                     onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
                     onSectionRequested: function(section) { window.selectedSection = section }
+                    onNotebookRequested: function(stage) { window.openNotebook(stage) }
                 }
                 ReportWorkspace {
                     id: reportWorkspace
@@ -887,7 +886,8 @@ ApplicationWindow {
         }
         RowLayout {
             objectName: "toolsDivider"
-            visible: window.dockOpen && window.centerOpen && window.selectedSection !== 1
+            // Model sayfasının kartları sayfanın içindedir; altında ek araç alanı yoktur.
+            visible: window.dockOpen && window.centerOpen && window.selectedSection !== 1 && window.selectedSection !== 5
             Layout.fillWidth: true
             Layout.leftMargin: Theme.xl
             Layout.rightMargin: Theme.xl
@@ -1261,15 +1261,6 @@ ApplicationWindow {
                     visible: window.selectedSection === 6
                     onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
                 }
-                WorkspacePanel {
-                    id: deferredModelCatalogPanel
-                    objectName: "deferredModelCatalogPanel"
-                    requested: window.modelStageOpen
-                    sourceComponent: ModelCatalogPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                        onSectionRequested: function(section) { window.selectedSection = section }
-                    }
-                }
                 StateNotice { objectName: "availabilityNotice"; visible: false; heading: "Henüz mevcut değil" }
                 ProjectHub {
                     visible: window.hubOpen
@@ -1312,9 +1303,10 @@ ApplicationWindow {
                         })
                         if (section === 5 && route) Qt.callLater(function() {
                             if (route === "scenario" || route === "monitoring") {
+                                modelWorkspace.selectBlock(10)
                                 Qt.callLater(function() {
-                                    let control = window.findVisibleItem(window.contentItem, route + "Expanded")
-                                    if (control) { control.checked = true; control.forceActiveFocus() }
+                                    let card = window.findVisibleItem(window.contentItem, route + "Panel")
+                                    if (card) { card.expanded = true; card.forceActiveFocus() }
                                 })
                             }
                         })

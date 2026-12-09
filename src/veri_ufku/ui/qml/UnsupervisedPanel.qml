@@ -2,9 +2,11 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id: panel
     objectName: "unsupervisedPanel"
+    title: panel.clustering ? qsTr("Benzer kayıtları grupla") : qsTr("Sıra dışı kayıtları bul")
+    icon: panel.clustering ? "boxes" : "search"
     property string purpose: "clustering"
     property var chosenFeatures: []
     readonly property bool clustering: purpose === "clustering"
@@ -13,7 +15,6 @@ ColumnLayout {
     readonly property string method: (clustering ? clusterMethods : anomalyMethods)[Math.max(0, methodChoice.currentIndex)] || "kmeans"
     signal helpRequested(var origin, string context)
     signal purposeRequested(string purpose)
-    spacing: Theme.md
     onPurposeChanged: { methodChoice.currentIndex=0; unsupervised.invalidate() }
     function spec() {
         let value={method:method,features:chosenFeatures,scaling:method==="iqr"?"none":scaleChoice.currentIndex===0?"standard":"none",seed:Number(seed.text)}
@@ -63,8 +64,7 @@ ColumnLayout {
             thresholdMode.currentIndex=spec.threshold_mode==="fraction"?0:1; threshold.text=String(spec.score_threshold)
         }
     }
-    UiLabel { text:panel.clustering?"Kümeleme — benzer kayıtları keşfet":"Anomali — sıra dışı kayıt adayları";font.bold:true;Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiLabel { text:"Etiket gerekmez. Fit kapsamı outlier/kümeleme için tam sürüm, novelty için seed ile ayrılmış eğitim kayıtlarıdır; Veri ekranının görünüm filtreleri uygulanmaz. Kümeler gerçek sınıf, anomali adayları kesin hata değildir. Kaynak veri değişmez; otomatik silme yok.";Layout.fillWidth:true;wrapMode:Text.Wrap;color:Theme.warning }
+    UiLabel { text:"Hedef sütun gerekmez. Hesap, tablodaki filtrelere bakmadan verinin tamamıyla yapılır. Kümeler gerçek sınıf değildir, sıra dışı kayıtlar da kesin hata demek değildir. Kaynak veri değişmez; hiçbir kayıt otomatik silinmez.";Layout.fillWidth:true;wrapMode:Text.Wrap;color:Theme.warning }
     UiCombo { accessibleLabel: qsTr("Veri kümesi"); objectName:"unsupervisedDataset";model:dataView.datasets;textRole:"label";valueRole:"id";currentIndex:dataView.datasets.findIndex(d=>d.id===dataView.selectedDataset);Layout.fillWidth:true;Layout.minimumWidth:0;onActivated:{dataView.selectDataset(currentValue);panel.chosenFeatures=[];unsupervised.invalidate()} }
     UiCombo { accessibleLabel: "Etiketsiz analiz yöntemi"; id:methodChoice;objectName:"unsupervisedMethod";model:panel.clustering?["KMeans — merkez","DBSCAN — yoğunluk/gürültü","Agglomerative — dendrogram","Gaussian mixture — soft membership","OPTICS — yoğunluk sırası","HDBSCAN — optional sklearn backend"]:["IsolationForest — anomali skoru","Tek sütun IQR","LOF — yerel yoğunluk","OneClassSVM — sınır","Robust covariance — elliptical Gaussian"];Layout.fillWidth:true;onCurrentIndexChanged:unsupervised.invalidate() }
     UiCombo { id:metricChoice;objectName:"explorationMetric";visible:panel.clustering||panel.method==="lof";accessibleLabel:"Distance metric";model:["Euclidean","Manhattan"];Layout.fillWidth:true;onCurrentIndexChanged:unsupervised.invalidate() }

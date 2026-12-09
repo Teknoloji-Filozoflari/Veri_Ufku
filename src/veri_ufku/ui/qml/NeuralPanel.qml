@@ -2,8 +2,13 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id: panel
+    title: qsTr("Sinir ağı eğitimi (işlemcide)")
+    icon: "brain-circuit"
+    collapsible: true
+    expanded: false
+    toggleName: "neuralExpanded"
     objectName: "neuralPanel"
     property var protocol
     property bool protocolBlocked: false
@@ -12,9 +17,8 @@ ColumnLayout {
     readonly property var report: neuralTraining.historyReport
     function config() {return {template: template.currentIndex===0?"mlp":"cnn", epochs:Number(epochs.text), batch:Number(batch.text), hidden:Number(hiddenUnits.text), layers:template.currentIndex===0?Number(hiddenLayers.text):1, activation:activation.currentIndex===0?"relu":"tanh", dropout:Number(dropout.text), conv_blocks:template.currentIndex===1?Number(convBlocks.text):1, lr:Number(lr.text), optimizer:optimizer.currentIndex===0?"adam":"sgd", scheduler:scheduler.checked?"step":"none", patience:Number(patience.text), gradient_clip:5, seed:Number(seed.text), deterministic:deterministic.checked, class_weights:weights.checked?"balanced":"none", image_shape:template.currentIndex===1?JSON.parse(shape.text):[], image_ack:template.currentIndex===1?pixels.text:"", augmentation:flip.checked&&template.currentIndex===1?"horizontal_flip":"none", device:"cpu", mixed_precision:false, wall_seconds:Number(wall.text)}}
     function run(resume) {try {neuralTraining.start(JSON.stringify(protocol),JSON.stringify(config()),resume)} catch(error) {localError.text="Tensor ayarlarını kontrol edin: "+error}}
-    Connections {target:neuralTraining;function onSelectNeural(value){expanded.checked=true;template.currentIndex=value==="cnn"?1:0}}
-    UiCheckBox {id:expanded;objectName:"neuralExpanded";text:"CPU tensör eğitimini göster";Layout.fillWidth:true}
-    ColumnLayout {visible:expanded.checked;Layout.fillWidth:true;spacing:Theme.sm
+    Connections {target:neuralTraining;function onSelectNeural(value){panel.expanded=true;template.currentIndex=value==="cnn"?1:0}}
+    ColumnLayout {visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.sm
         UiLabel {text:"Küçük MLP / açık görüntü CNN · CPU float32";font.bold:true;Layout.fillWidth:true;wrapMode:Text.Wrap}
         UiLabel {text:"En fazla 2000 satır / 1024 sayısal özellik / 100 epoch. Preprocessing yalnız train'de öğrenilir; validation loss early stopping seçer. Aynı sklearn Dummy baseline aynı ayrımla ölçülür. Final test bu panelde değerlendirilmez; sonuç bağımsız test veya CV başarısı değildir.";Layout.fillWidth:true;wrapMode:Text.Wrap}
         UiLabel {text:neuralTraining.available?"Optional PyTorch 2.13.0+cpu hazır; CPU dışında GPU/VRAM/mixed precision henüz doğrulanmadı ve kapalı.":"Optional CPU backend yok: neural extra yerel olarak kurulmalı. Uygulama ağdan otomatik model/paket indirmez.";color:Theme.warning;Layout.fillWidth:true;wrapMode:Text.Wrap}

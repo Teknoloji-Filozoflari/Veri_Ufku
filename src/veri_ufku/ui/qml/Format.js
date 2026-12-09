@@ -74,3 +74,8 @@ function pLabel(value) {
         return "p < 0,0001"
     return "p = " + String(Number(value.toPrecision(3))).replace(".", ",")
 }
+
+// Değerlendirme kapsamı kodlarını sade Türkçeye çevirir.
+function scopeName(scope) {
+    return ({ validation: "doğrulama", final_test: "son test", cv: "çapraz doğrulama", development: "geliştirme", train: "eğitim", test: "test" })[scope] || String(scope === undefined || scope === null ? "" : scope)
+}

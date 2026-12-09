@@ -2,8 +2,13 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id: panel
+    title: qsTr("Model aileleri")
+    icon: "boxes"
+    collapsible: true
+    expanded: false
+    toggleName: "familyExpanded"
     objectName: "modelFamiliesPanel"
     property var protocol
     property bool protocolBlocked: false
@@ -13,7 +18,6 @@ ColumnLayout {
     readonly property var support: selected.support||({})
     readonly property string method: selected.id||""
     signal helpRequested(var origin, string context)
-    spacing: Theme.md
     property string helpContext: "model.families"
     function config() {
         let result={method:method, family_options:{matrix:matrix.currentIndex===0?"dense":"sparse",scaling:["auto","none","standard","minmax"][scaling.currentIndex],alpha:Number(alpha.text),l1_ratio:Number(ratio.text),C:Number(c.text),trees:Number(trees.text),depth:Number(depth.text),max_features:["sqrt","log2","all"][maxFeatures.currentIndex],learning_rate:Number(rate.text),neighbors:Number(neighbors.text),max_iter:Number(iterations.text),kernel:kernel.currentIndex===0?"rbf":"linear",gamma:"scale",class_balance:balance.currentIndex===0?"none":"balanced",weight_column:weight.currentValue||"",weight_kind:["sample_weight","frequency","analytic","survey"][weightKind.currentIndex],inner_folds:Number(inner.text),objective:"supervised",device:"cpu"}}
@@ -24,11 +28,10 @@ ColumnLayout {
     Connections { target:validation
         function onSelectFamily(purpose,method) {
             methodChoice.currentIndex=panel.methods.findIndex(m=>m.id===method)
-            expanded.checked=true
+            panel.expanded=true
         }
     }
-    UiCheckBox { id:expanded;objectName:"familyExpanded";text:"Model ailelerini göster";Layout.fillWidth:true }
-    ColumnLayout { visible:expanded.checked;Layout.fillWidth:true;spacing:Theme.sm
+    ColumnLayout { visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.sm
         UiLabel { text:"Model ailesini açıkça seç — baseline aynı validation planında";font.bold:true;Layout.fillWidth:true;wrapMode:Text.Wrap }
         UiLabel { text:"Mevcut modeller korunur. Burada seçtiğin aile CV skoruyla otomatik değiştirilmez; tek bir evrensel en iyi algoritma yoktur. Final test ayrı eylemdir. Preprocessing her eğitim katında; stacking iç OOF katlarında da yeniden öğrenilir.";Layout.fillWidth:true;wrapMode:Text.Wrap }
         UiCombo { id:methodChoice;objectName:"familyMethod";accessibleLabel:"Model ailesi";model:panel.methods;textRole:"label";valueRole:"id";Layout.fillWidth:true;onActivated:validation.invalidate() }
