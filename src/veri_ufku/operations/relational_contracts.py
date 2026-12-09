@@ -16,12 +16,14 @@ KINDS = {
     "text_combine",
     "country_iso",
     "date_parts",
+    "window",
     "aggregate",
     "pivot",
     "unpivot",
     "append",
     "join",
 }
+WINDOW_FUNCTIONS = ("lag", "diff", "rolling_mean", "rolling_median")
 MULTI = {"append", "join"}
 GROUPED = {"aggregate", "pivot"}
 NEW_ROWS = GROUPED | MULTI | {"unpivot"}
@@ -211,6 +213,51 @@ def validate_parameters(request, kind, column_ids, p):
                 raise ProjectError("Tarih parçası/türü geçersiz veya tekrar ediyor.")
             seen.add(part["part"])
             columns.append(add(part["output"], pl.Int64))
+    elif kind == "window":
+        require(p, ["function", "periods", "order", "output"])
+        if p["function"] not in WINDOW_FUNCTIONS:
+            raise ProjectError(
+                "Kaydırma işlevi lag, diff, rolling_mean veya rolling_median olmalı."
+            )
+        if (
+            not isinstance(p["periods"], int)
+            or isinstance(p["periods"], bool)
+            or not 1 <= p["periods"] <= 10000
+        ):
+            raise ProjectError("Dönem/pencere 1–10000 arasında tam sayı olmalı.")
+        if p["order"] not in ("row", "column"):
+            raise ProjectError(
+                "Sıra açıkça seçilmeli: mevcut satır sırası ya da bir sıralama sütunu."
+            )
+        if len(column_ids) != (2 if p["order"] == "column" else 1):
+            raise ProjectError(
+                "Kaydırma bir değer sütunu ve gerekirse bir sıralama sütunu ister."
+            )
+        value_type = types[column_ids[0]]
+        if p["function"] != "lag" and not (
+            value_type.is_integer() or value_type.is_float()
+        ):
+            raise ProjectError(
+                "Fark ve hareketli özet tam sayı/ondalık sütun ister; Decimal ve metin reddedilir."
+            )
+        if p["function"] == "lag" and not scalar(value_type):
+            raise ProjectError("Gecikme yalnız skaler sütunlarda çalışır.")
+        if p["order"] == "column":
+            order_type = types[column_ids[1]]
+            if column_ids[1] == column_ids[0] or not (
+                order_type.is_numeric() or order_type.is_temporal()
+            ):
+                raise ProjectError(
+                    "Sıralama sütunu başka bir sayı ya da tarih sütunu olmalı."
+                )
+        result = (
+            value_type
+            if p["function"] == "lag"
+            else pl.Float64
+            if p["function"].startswith("rolling") or value_type.is_float()
+            else pl.Int64
+        )
+        columns.append(add(p["output"], result))
     elif kind in GROUPED:
         fields = ["group_columns", "equality", "max_output_rows"]
         require(

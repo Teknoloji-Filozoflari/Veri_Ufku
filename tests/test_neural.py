@@ -353,3 +353,56 @@ def test_missing_optional_backend_is_explicit(monkeypatch):
     with pytest.raises(ProjectError, match="Optional PyTorch yok"):
         NeuralSpec.from_dict({})
     assert NeuralSpec.from_dict({}, require_backend=False).device == "cpu"
+
+
+@pytest.mark.parametrize(
+    "template,change",
+    [
+        ("mlp", dict(layers=3, activation="tanh", dropout=0.2)),
+        ("cnn", dict(conv_blocks=2, activation="tanh", dropout=0.25)),
+    ],
+)
+def test_expanded_templates_train_predict_and_resume(tmp_path, template, change):
+    store, r, work, p, s = fixture(
+        tmp_path, template, "classification" if template == "cnn" else "regression"
+    )
+    with closing(store):
+        s = replace(s, **change)
+        out = calculate(r, p.data(), s.data(), work)
+        assert out["status"] == "completed" and len(out["curves"]) == 6
+        prediction = predict(out, pl.read_parquet(r["path"]).drop("y").head(3))
+        assert len(prediction["values"]) == 3
+        pause = threading.Event()
+
+        def stop(v):
+            if v["epoch"] == 2:
+                pause.set()
+
+        paused = calculate(r, p.data(), s.data(), work, pause=pause, checkpoint=stop)
+        resumed = calculate(r, p.data(), s.data(), work, resume=paused)
+        assert resumed["curves"] == out["curves"]
+        assert resumed["model_weights"] == out["model_weights"]
+
+
+def test_expanded_template_contract_is_closed():
+    for bad in (
+        dict(layers=4),
+        dict(layers=0),
+        dict(dropout=0.9),
+        dict(activation="gelu"),
+        dict(conv_blocks=2),  # mlp
+    ):
+        with pytest.raises(ProjectError):
+            NeuralSpec.from_dict(bad)
+    cnn = dict(template="cnn", image_shape=[1, 4, 4], image_ack="row-major")
+    for bad in (dict(layers=2), dict(conv_blocks=3)):
+        with pytest.raises(ProjectError):
+            NeuralSpec.from_dict({**cnn, **bad})
+    # Eski kayıtlarda bu alanlar yoktur; varsayılanlar eski yapıyla aynıdır.
+    old = NeuralSpec.from_dict(dict(epochs=3))
+    assert (old.layers, old.activation, old.dropout, old.conv_blocks) == (
+        1,
+        "relu",
+        0.0,
+        1,
+    )

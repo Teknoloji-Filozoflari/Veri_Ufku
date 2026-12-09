@@ -69,7 +69,7 @@ STAGES = (
             (
                 "dimensions",
                 "Latent boyut ve özellik seçimi",
-                "dimensions dimension-pca dimension-incremental-pca dimension-svd dimension-nmf dimension-ica dimension-tsne dimension-umap dimension-variance dimension-model dimension-univariate dimension-rfe dimension-sequential dimension-loading dimension-leakage dimension-sparse dimension-stability",
+                "dimensions dimension-pca dimension-incremental-pca dimension-svd dimension-nmf dimension-ica dimension-tsne dimension-umap dimension-variance dimension-model dimension-univariate dimension-rfe dimension-rfecv dimension-sequential dimension-loading dimension-leakage dimension-sparse dimension-stability",
             ),
             (
                 "exploration",
@@ -142,7 +142,7 @@ STAGES = (
             (
                 "transform",
                 "Dönüştürme",
-                "cleaning-transform cleaning-minmax cleaning-zscore cleaning-decimal transform-computed transform-country-iso transform-text-split transform-date-parts transform-aggregate transform-pivot transform-unpivot",
+                "cleaning-transform cleaning-minmax cleaning-zscore stats-zscore-normal cleaning-decimal transform-computed transform-country-iso transform-text-split transform-date-parts transform-window transform-aggregate transform-pivot transform-unpivot",
             ),
             ("reduce", "İndirgeme", "cleaning-reduce model-features"),
         ),
@@ -209,7 +209,7 @@ STAGES = (
             (
                 "neural",
                 "CPU tensor eğitimi",
-                "neural-training neural-checkpoint neural-tensor-schema vision-images vision-duplicate vision-augmentation vision-iou audio-files audio-features audio-leakage audio-wer recommendation-feedback recommendation-evaluation recommendation-cold-start pattern-support pattern-association-rules pattern-retention pattern-trace graph-structure graph-measures graph-leakage stream-window stream-prequential special-targets code-equivalence code-notebook-state code-sql-query",
+                "neural-training nn-gradient-descent-loss neural-checkpoint neural-tensor-schema vision-images vision-duplicate vision-augmentation vision-iou audio-files audio-features audio-leakage audio-wer recommendation-feedback recommendation-evaluation recommendation-cold-start pattern-support pattern-association-rules pattern-retention pattern-trace graph-structure graph-measures graph-leakage stream-window stream-prequential special-targets code-equivalence code-notebook-state code-sql-query",
             ),
             (
                 "text",

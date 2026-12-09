@@ -14,6 +14,10 @@ class NeuralSpec:
     epochs: int = 12
     batch: int = 16
     hidden: int = 16
+    layers: int = 1
+    activation: str = "relu"
+    dropout: float = 0.0
+    conv_blocks: int = 1
     lr: float = 0.01
     optimizer: str = "adam"
     scheduler: str = "step"
@@ -46,6 +50,8 @@ class NeuralSpec:
             ("epochs", 1, 100),
             ("batch", 1, 128),
             ("hidden", 2, 64),
+            ("layers", 1, 3),
+            ("conv_blocks", 1, 2),
             ("patience", 1, 100),
             ("seed", 0, 2**32 - 1),
         ):
@@ -57,6 +63,7 @@ class NeuralSpec:
         for field, low, high in (
             ("lr", 1e-6, 1),
             ("gradient_clip", 0.01, 100),
+            ("dropout", 0, 0.5),
             ("wall_seconds", 1, 600),
         ):
             v = getattr(self, field)
@@ -70,6 +77,7 @@ class NeuralSpec:
             self.template not in ("mlp", "cnn")
             or self.optimizer not in ("adam", "sgd")
             or self.scheduler not in ("step", "none")
+            or self.activation not in ("relu", "tanh")
         ):
             raise ProjectError(
                 "Yalnız kapalı MLP/CNN ve Adam/SGD/StepLR şablonları desteklenir."
@@ -90,6 +98,15 @@ class NeuralSpec:
         ):
             raise ProjectError(
                 "Horizontal flip yalnız açık görüntü CNN eğitiminde desteklenir."
+            )
+        if (
+            self.template == "cnn"
+            and self.layers != 1
+            or self.template == "mlp"
+            and (self.conv_blocks != 1)
+        ):
+            raise ProjectError(
+                "Gizli katman sayısı yalnız MLP'de, evrişim bloğu sayısı yalnız CNN'de değişir."
             )
         if self.template == "cnn":
             if (

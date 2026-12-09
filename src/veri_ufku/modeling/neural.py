@@ -142,19 +142,29 @@ def unpack(value, depth=0):
 
 
 def architecture(spec, inputs, outputs):
+    """Kapalı şablon; varsayılan ayarlar eski tek gizli katmanlı yapıyla birebir aynıdır."""
     t = framework()
+    act = t.nn.Tanh if spec.activation == "tanh" else t.nn.ReLU
+    drop = [t.nn.Dropout(spec.dropout)] if spec.dropout > 0 else []
     if spec.template == "mlp":
-        return t.nn.Sequential(
-            t.nn.Linear(inputs, spec.hidden),
-            t.nn.ReLU(),
-            t.nn.Linear(spec.hidden, outputs),
-        )
+        parts, width = [], inputs
+        for _ in range(spec.layers):
+            parts += [t.nn.Linear(width, spec.hidden), act()] + [
+                t.nn.Dropout(spec.dropout) for _ in drop
+            ]
+            width = spec.hidden
+        return t.nn.Sequential(*parts, t.nn.Linear(width, outputs))
+    parts, channels = [], spec.image_shape[0]
+    for index in range(spec.conv_blocks):
+        wide = 4 * (index + 1)
+        parts += [t.nn.Conv2d(channels, wide, 3, padding=1), act()]
+        channels = wide
     return t.nn.Sequential(
-        t.nn.Conv2d(spec.image_shape[0], 4, 3, padding=1),
-        t.nn.ReLU(),
+        *parts,
         t.nn.AdaptiveAvgPool2d((2, 2)),
         t.nn.Flatten(),
-        t.nn.Linear(16, outputs),
+        *drop,
+        t.nn.Linear(channels * 4, outputs),
     )
 
 
@@ -243,7 +253,10 @@ def context(request, protocol, spec, work, control):
         raise ProjectError("CNN explicit tensor shape × kolon sayısı uyuşmuyor.")
     if prep.purpose != "classification" and spec.class_weights != "none":
         raise ProjectError("Class weights yalnız sınıflandırma eğitim loss'u içindir.")
-    estimated = x.nbytes * 12 + spec.hidden * x.shape[1] * 4 * 12
+    estimated = (
+        x.nbytes * 12
+        + spec.hidden * (x.shape[1] + spec.hidden * (spec.layers - 1)) * 4 * 12
+    )
     if estimated > control.budget.ram_bytes // 4:
         raise ProjectError("Tensor/gradient/optimizer preflight RAM bütçesini aşıyor.")
     return f, x, y, a, b, prep, plan, excluded, strategy, estimated

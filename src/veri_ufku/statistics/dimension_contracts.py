@@ -17,6 +17,7 @@ DIMENSION_LABELS = {
     "dimension_model": "46 · Model-based selection · top-k coefficient",
     "dimension_univariate": "46 · Univariate selection · F score",
     "dimension_rfe": "46 · RFE · sabit k",
+    "dimension_rfecv": "46 · RFECV · k iç CV ile seçilir",
     "dimension_sequential": "46 · Sequential forward selection · inner CV",
 }
 DIMENSION_METHODS = tuple(DIMENSION_LABELS)

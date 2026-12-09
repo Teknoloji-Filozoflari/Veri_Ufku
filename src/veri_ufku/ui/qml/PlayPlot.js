@@ -57,3 +57,18 @@ function vline(ctx, f, v, color, dash) {
     ctx.beginPath(); ctx.moveTo(f.x(v), f.pad.t); ctx.lineTo(f.x(v), f.height - f.pad.b); ctx.stroke()
     ctx.setLineDash([])
 }
+
+// Noktaları birleştiren çizgi; null/undefined değerler çizgiyi böler.
+function polyline(ctx, f, xs, ys, color, width, ymin, ymax) {
+    ctx.strokeStyle = color
+    ctx.lineWidth = width
+    ctx.beginPath()
+    var pen = false
+    for (var i = 0; i < xs.length; i++) {
+        if (ys[i] === null || ys[i] === undefined) { pen = false; continue }
+        var y = Math.max(ymin, Math.min(ymax, ys[i]))
+        if (pen) ctx.lineTo(f.x(xs[i]), f.y(y)); else ctx.moveTo(f.x(xs[i]), f.y(y))
+        pen = true
+    }
+    ctx.stroke()
+}

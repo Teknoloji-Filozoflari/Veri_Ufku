@@ -14,6 +14,7 @@ from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.decomposition import NMF, PCA, FastICA, IncrementalPCA, TruncatedSVD
 from sklearn.feature_selection import (
     RFE,
+    RFECV,
     SelectFromModel,
     SelectKBest,
     VarianceThreshold,
@@ -211,6 +212,33 @@ class FoldSelector(TransformerMixin, BaseEstimator):
             mask = np.zeros(X.shape[1], bool)
             mask[selected] = True
             self.support_ = mask
+        elif self.method == "dimension_rfecv":
+            # k iç çapraz doğrulamayla seçilir; ölçekleme/imputasyon her iç eğitimde yeniden öğrenilir.
+            splits = inner_splits(X, y, p, self.seed)
+            for train, val in splits:
+                self.inner_audit_.append(
+                    dict(
+                        train=[self.fit_row_ids_[int(i)] for i in train],
+                        evaluation=[self.fit_row_ids_[int(i)] for i in val],
+                    )
+                )
+            prep = preprocessing(p)
+            base = prediction_estimator(p, self.seed)
+            fitted = RFECV(
+                base
+                if prep == "passthrough"
+                else Pipeline([("prepare", prep), ("model", base)]),
+                step=1,
+                min_features_to_select=k,
+                cv=splits,
+                scoring="balanced_accuracy"
+                if p["target_kind"] == "binary"
+                else "neg_mean_absolute_error",
+                importance_getter="auto"
+                if prep == "passthrough"
+                else "named_steps.model.coef_",
+            ).fit(X, y)
+            self.support_ = fitted.get_support()
         else:
             prep = preprocessing(p)
             data = X if prep == "passthrough" else prep.fit_transform(X)
@@ -900,8 +928,10 @@ def calculate(request, spec, workspace, control, preflight=False):
     frame, x, y = load(request, spec, control)
     p = spec.dimension_plan
     maxfits = p["folds"] * (p["inner_folds"] + 1) + 1
-    if spec.method == "dimension_rfe":
+    if spec.method in ("dimension_rfe", "dimension_rfecv"):
         maxfits *= len(spec.features) - p["components"] + 2
+        if spec.method == "dimension_rfecv":
+            maxfits *= p["inner_folds"]
     elif spec.method in SELECTORS:
         maxfits *= 2
     if spec.method == "dimension_sequential":
