@@ -814,6 +814,7 @@
     "operation.contract-check": "cleaning",
     "operation.convert": "cleaning",
     "operation.date-parts": "cleaning",
+    "operation.window": "cleaning",
     "operation.dedup": "cleaning",
     "operation.drop": "cleaning",
     "operation.entity-candidates": "cleaning",

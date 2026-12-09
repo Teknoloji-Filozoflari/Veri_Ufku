@@ -706,3 +706,65 @@ def test_country_iso_standardizes_names_and_reports_unmatched(tmp_path):
         assert "Atlantis" in str(a)
         with pytest.raises(ProjectError):
             build(r, "country_iso", [], dict(output=out("iso3", pl.String)))
+
+
+def test_window_lag_diff_rolling_with_explicit_order(tmp_path):
+    store, r, work = prepare(
+        tmp_path,
+        pl.DataFrame(
+            {
+                "day": [3, 1, 2, 4],
+                "sales": [30.0, 10.0, 20.0, None],
+                "count": [3, 1, 2, 4],
+            }
+        ),
+    )
+    with closing(store):
+        day, sales, count = (column(r, x) for x in ("day", "sales", "count"))
+
+        def run(function, periods, value, order, dtype):
+            ids = [value] + ([day] if order == "column" else [])
+            p = dict(
+                function=function,
+                periods=periods,
+                order=order,
+                output=out("new", dtype),
+            )
+            a = calculate(r, build(r, "window", ids, p), work)
+            return pl.read_parquet(a["path"])["new"].to_list()
+
+        assert run("lag", 1, sales, "row", pl.Float64) == [None, 30.0, 10.0, 20.0]
+        # table order stays 3,1,2,4 but values follow the sorted day order
+        assert run("lag", 1, sales, "column", pl.Float64) == [20.0, None, 10.0, 30.0]
+        assert run("diff", 1, count, "column", pl.Int64) == [1, None, 1, 1]
+        assert run("diff", 1, sales, "column", pl.Float64) == [10.0, None, 10.0, None]
+        assert run("rolling_mean", 2, sales, "column", pl.Float64) == [
+            25.0,
+            None,
+            15.0,
+            None,
+        ]
+        assert run("rolling_median", 2, count, "row", pl.Float64) == [
+            None,
+            2.0,
+            1.5,
+            3.0,
+        ]
+        for bad in (
+            dict(function="lead", periods=1, order="row", output=out("n", pl.Int64)),
+            dict(function="lag", periods=0, order="row", output=out("n", pl.Int64)),
+            dict(function="lag", periods=1, order="auto", output=out("n", pl.Int64)),
+        ):
+            with pytest.raises(ProjectError):
+                calculate(r, build(r, "window", [count], bad), work)
+        with pytest.raises(ProjectError):
+            calculate(
+                r,
+                build(
+                    r,
+                    "window",
+                    [count],
+                    dict(function="lag", periods=1, order="column", output=out("n")),
+                ),
+                work,
+            )

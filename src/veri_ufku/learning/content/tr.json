@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "content_version": 99,
+  "content_version": 100,
   "locale": "tr",
   "articles": [
     {
@@ -23332,6 +23332,71 @@
       ],
       "critical": "Eksik değeri görünür tut; 0’a çevirme.",
       "try_action": null
+    },
+    {
+      "id": "transform-window",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Gecikme, fark ve hareketli ortalama sütunları",
+      "category": "Uygulama",
+      "summary": "Bir sayı sütunundan önceki satırlara bakan yeni sütunlar üretir: gecikme, fark, hareketli ortalama ve medyan.",
+      "purpose": "Zaman serisi ve tahmin modellerinde dünün değerini, değişimi ya da yumuşatılmış seviyeyi özellik olarak kullanmanı sağlar.",
+      "when": "Satırlar zamana göre sıralıysa ve bir değerin geçmişini bir özellik olarak eklemek istiyorsan.",
+      "when_not": "Satırların sırası anlamsızsa (rastgele sıralı tablo) ya da hedefin kendisinin gelecekteki değerlerini özellik yapacaksan; bu sızıntıdır.",
+      "example": {
+        "before": "Satış: 10, 20, 30 (gün 1, 2, 3).",
+        "after": "Gecikme(1): boş, 10, 20. Fark(1): boş, 10, 10. Hareketli ortalama(2): boş, 15, 25."
+      },
+      "interpretation": "İlk satırların geçmişi olmadığı için boş (null) kalır; sayısı uyarıda gösterilir. Boş değer sonraki hesaplara yayılır, sessizce 0 ya da ortalama yazılmaz.",
+      "common_mistake": "Sırayı denetlemeden gecikme almak: tablo tarihe göre sıralı değilse ‘önceki satır’ önceki gün değildir. Bu yüzden sıra açıkça seçilir.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "Sırayı açıkça seç",
+          "text": "Mevcut tablo sırasını kullanabilir ya da bir tarih/sayı sütununa göre sırala diyebilirsin. İkinci durumda tablo sırası değişmez; yalnız hesap o sıraya göre yapılır, sonuç her satırın kendi yerine yazılır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Mevsimsel fark",
+          "text": "Fark işleminde satır sayısını mevsim uzunluğuna eşitle: aylık veride 12, günlük veride haftalık örüntü için 7. Birinci fark trendi, mevsimsel fark mevsimselliği azaltır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Sızıntıya dikkat",
+          "text": "Yalnız geçmişe bakan özellikler güvenlidir. Hareketli ortalama o günün kendisini de içerir; hedef o günün değeriyse özelliği hedefin bir gün gecikmesinden üret. Doğrulamayı zaman sırasını koruyarak yap."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Veri_Ufku’da",
+          "text": "Temizle adımında dönüşüm yöntemi olarak Gecikme / fark / hareketli ortalama seçilir; önizleme tam veri üzerinde yeni sütunu ve ilk satırlardaki boşların sayısını gösterir. Kaynak dosya değişmez, işlem geri alınabilir."
+        }
+      ],
+      "related": [
+        "timeseries-lag",
+        "transform-date-parts",
+        "timeseries-validation",
+        "leakage",
+        "operation-preview",
+        "operation-history"
+      ],
+      "contexts": [
+        "transform.window",
+        "operation.window"
+      ],
+      "sources": [
+        {
+          "title": "pandas — shift ve rolling",
+          "reference": "https://pandas.pydata.org/docs/user_guide/window.html",
+          "reviewed": "2026-12-09"
+        },
+        {
+          "title": "Hyndman ve Athanasopoulos — Forecasting: Principles and Practice, durağanlık ve fark alma",
+          "reference": "https://otexts.com/fpp3/stationarity.html",
+          "reviewed": "2026-12-09"
+        }
+      ],
+      "critical": "Önizleme sonrası Uygula yeni sürüm yayımlar; geri alınabilir.",
+      "try_action": null
     }
   ],
   "contexts": {
@@ -24113,7 +24178,9 @@
     "chart.network": "chart-network",
     "chart.tree-diagram": "chart-tree-diagram",
     "chart.timeline": "chart-timeline",
-    "chart.kagi": "chart-kagi"
+    "chart.kagi": "chart-kagi",
+    "transform.window": "transform-window",
+    "operation.window": "transform-window"
   },
   "actions": {
     "learn.example": {

@@ -608,6 +608,44 @@ def execute(request, spec, workspace, control):
             d["warnings"].append(
                 "Tarih parçaları seçili timezone'da hesaplanır; naive zaman UTC sayılmaz. ISO hafta günü Pazartesi1–Pazar7. Kaynak an/tür değişmez."
             )
+        elif spec.kind == "window":
+            value = pl.col(cols[spec.column_ids[0]])
+            name = p["output"]["name"]
+            size = p["periods"]
+            if p["function"] == "lag":
+                expr = value.shift(size)
+            elif p["function"] == "diff":
+                expr = value.cast(
+                    pl.Float64 if p["output"]["type"] == "Float64" else pl.Int64
+                ).diff(size)
+            elif p["function"] == "rolling_mean":
+                expr = value.cast(pl.Float64).rolling_mean(size, min_samples=size)
+            else:
+                expr = value.cast(pl.Float64).rolling_median(size, min_samples=size)
+            if p["order"] == "column":
+                position = PREFIX + "wpos"
+                query = (
+                    query.with_row_index(position)
+                    .sort(
+                        pl.col(cols[spec.column_ids[1]]),
+                        nulls_last=True,
+                        maintain_order=True,
+                    )
+                    .with_columns(expr.alias(name))
+                    .sort(position)
+                    .drop(position)
+                )
+            else:
+                query = query.with_columns(expr.alias(name))
+            d["warnings"].append(
+                "Sonuç satır sırasına bağlıdır; "
+                + (
+                    "seçilen sıralama sütununa göre hesaplanır, tablo sırası değişmez. "
+                    if p["order"] == "column"
+                    else "mevcut satır sırası kullanılır. "
+                )
+                + "İlk satırlar geçmiş olmadığı için boş (null) kalır; boş değer yayılır."
+            )
         if spec.kind in ("join", "append", "unpivot"):
             if d["predicted_rows"] > p["max_output_rows"]:
                 raise ProjectError(
@@ -709,6 +747,8 @@ def execute(request, spec, workspace, control):
                             for n, v in values.items()
                         ]
                     )
+                if spec.kind == "window":
+                    d["new_nulls"] += frame[p["output"]["name"]].null_count()
                 if spec.kind == "date_parts":
                     d["new_nulls"] += sum(
                         frame[item["output"]["name"]].null_count()

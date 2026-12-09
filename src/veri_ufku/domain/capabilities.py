@@ -320,6 +320,7 @@ for action in (
     "text_combine",
     "country_iso",
     "date_parts",
+    "window",
     "aggregate",
     "pivot",
     "unpivot",

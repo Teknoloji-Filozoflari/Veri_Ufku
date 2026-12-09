@@ -142,7 +142,7 @@ STAGES = (
             (
                 "transform",
                 "Dönüştürme",
-                "cleaning-transform cleaning-minmax cleaning-zscore cleaning-decimal transform-computed transform-country-iso transform-text-split transform-date-parts transform-aggregate transform-pivot transform-unpivot",
+                "cleaning-transform cleaning-minmax cleaning-zscore cleaning-decimal transform-computed transform-country-iso transform-text-split transform-date-parts transform-window transform-aggregate transform-pivot transform-unpivot",
             ),
             ("reduce", "İndirgeme", "cleaning-reduce model-features"),
         ),
