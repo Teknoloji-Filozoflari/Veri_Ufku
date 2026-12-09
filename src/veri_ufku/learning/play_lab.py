@@ -153,3 +153,96 @@ def pvalue_repeat(seed, n, effect, studies=500):
         edges=edges.round(3).tolist(),
         studies=studies,
     )
+
+
+# --- Karmaşıklık eğrisi: eksik ve aşırı öğrenme ----------------------------------
+
+MAX_DEGREE = 12
+
+
+def complexity_data(seed, n=36):
+    """Gürültülü sinüs benzeri eğri; veri eğitim ve doğrulama olarak yarıya bölünür."""
+    rng = _rng(seed)
+    x = rng.uniform(0, 10, n)
+    y = 3 * np.sin(x * 0.7 + rng.uniform(0, 1)) + 0.15 * x + rng.normal(0, 0.9, n)
+    order = rng.permutation(n)
+    train, valid = order[: n // 2], order[n // 2 :]
+    return dict(
+        train_x=x[train].round(3).tolist(),
+        train_y=y[train].round(3).tolist(),
+        valid_x=x[valid].round(3).tolist(),
+        valid_y=y[valid].round(3).tolist(),
+    )
+
+
+def complexity_study(seed, degree):
+    """Derece 1..12: eğitim ve doğrulama hatası eğrisi ile seçili derecenin uydurması."""
+    degree = int(degree)
+    if not 1 <= degree <= MAX_DEGREE:
+        raise ValueError(f"Derece 1–{MAX_DEGREE} olmalı")
+    data = complexity_data(seed)
+    tx, ty = np.array(data["train_x"]), np.array(data["train_y"])
+    vx, vy = np.array(data["valid_x"]), np.array(data["valid_y"])
+    train_errors, valid_errors, models = [], [], {}
+    for d in range(1, MAX_DEGREE + 1):
+        model = np.polynomial.Polynomial.fit(tx, ty, d)
+        models[d] = model
+        train_errors.append(float(np.mean((ty - model(tx)) ** 2)))
+        valid_errors.append(float(np.mean((vy - model(vx)) ** 2)))
+    best = int(np.argmin(valid_errors)) + 1
+    grid = np.linspace(0, 10, 120)
+    curve = np.clip(models[degree](grid), -12, 12)
+    return dict(
+        degree=degree,
+        best_degree=best,
+        train_errors=train_errors,
+        valid_errors=valid_errors,
+        # Çizimde taşan hatalar kırpılır; gerçek değerler yukarıdadır.
+        display_max=float(min(max(valid_errors), 4 * valid_errors[0])),
+        grid=grid.round(3).tolist(),
+        curve=curve.round(3).tolist(),
+        train_error=train_errors[degree - 1],
+        valid_error=valid_errors[degree - 1],
+        points=data,
+    )
+
+
+# --- Kaç küme? Dirsek ve siluet ----------------------------------------------------
+
+MAX_SWEEP_K = 8
+
+
+def cluster_count_data(seed):
+    """Gerçek küme sayısı (2–5) gizlidir; kullanıcı dirsek ve siluetten tahmin eder."""
+    blobs = 2 + int(seed) % 4
+    return dict(points=kmeans_data(seed, 30, blobs)["points"], hidden_blobs=blobs)
+
+
+def cluster_count_study(seed, k):
+    """k=1..8 için kümeleme içi kare toplamı (inertia) ve siluet; seçili k'nın etiketleri."""
+    from sklearn.cluster import KMeans
+    from sklearn.metrics import silhouette_score
+
+    k = int(k)
+    if not 1 <= k <= MAX_SWEEP_K:
+        raise ValueError(f"k 1–{MAX_SWEEP_K} olmalı")
+    data = cluster_count_data(seed)
+    points = np.array(data["points"])
+    inertia, silhouette, labels = [], [None], None
+    for count in range(1, MAX_SWEEP_K + 1):
+        model = KMeans(n_clusters=count, n_init=10, random_state=0).fit(points)
+        inertia.append(float(model.inertia_))
+        if count >= 2:
+            silhouette.append(float(silhouette_score(points, model.labels_)))
+        if count == k:
+            labels = model.labels_.tolist()
+    best = int(np.argmax(silhouette[1:])) + 2
+    return dict(
+        k=k,
+        best_k=best,
+        hidden_blobs=data["hidden_blobs"],
+        inertia=inertia,
+        silhouette=silhouette,
+        labels=labels,
+        points=data["points"],
+    )

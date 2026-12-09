@@ -43,3 +43,11 @@ class PlayLabController(QObject):
     @Slot(int, int, float, result="QVariantMap")
     def pvalueRepeat(self, seed, n, effect):
         return safe(play_lab.pvalue_repeat, seed, n, effect)
+
+    @Slot(int, int, result="QVariantMap")
+    def complexityStudy(self, seed, degree):
+        return safe(play_lab.complexity_study, seed, degree)
+
+    @Slot(int, int, result="QVariantMap")
+    def clusterCountStudy(self, seed, k):
+        return safe(play_lab.cluster_count_study, seed, k)

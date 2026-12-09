@@ -11,7 +11,9 @@ ColumnLayout {
     readonly property var labs: [
         { title: qsTr("Regresyon doğrusunu sürükle"), key: "regression" },
         { title: qsTr("k-means'i kendin oyna"), key: "kmeans" },
-        { title: qsTr("p değeri simülasyonu"), key: "pvalue" }
+        { title: qsTr("p değeri simülasyonu"), key: "pvalue" },
+        { title: qsTr("Eksik ve aşırı öğrenme"), key: "complexity" },
+        { title: qsTr("Kaç küme? Dirsek ve siluet"), key: "clustercount" }
     ]
 
     UiLabel { text: qsTr("Kendin dene"); font.pixelSize: Theme.subheading; font.bold: true; Layout.fillWidth: true }
@@ -42,4 +44,6 @@ ColumnLayout {
     RegressionPlay { visible: root.lab === 0; Layout.fillWidth: true }
     KMeansPlay { visible: root.lab === 1; Layout.fillWidth: true }
     PValuePlay { visible: root.lab === 2; Layout.fillWidth: true }
+    ComplexityPlay { visible: root.lab === 3; Layout.fillWidth: true }
+    ClusterCountPlay { visible: root.lab === 4; Layout.fillWidth: true }
 }

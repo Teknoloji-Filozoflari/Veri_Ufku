@@ -57,6 +57,40 @@ def test_pvalue_study_and_repeat():
         play_lab.pvalue_study(1, 2, 0.0)
 
 
+def test_complexity_curve_shows_overfitting():
+    study = play_lab.complexity_study(1, 3)
+    assert study == play_lab.complexity_study(1, 3)
+    assert len(study["train_errors"]) == len(study["valid_errors"]) == 12
+    # Eğitim hatası dereceyle (hemen hemen) hiç artmaz; en iyi doğrulama ara bir derecededir.
+    train = study["train_errors"]
+    assert all(b <= a + 1e-6 for a, b in zip(train, train[1:]))
+    assert train[-1] < train[0]
+    assert 1 < study["best_degree"] < 12
+    assert study["valid_errors"][-1] > study["valid_errors"][study["best_degree"] - 1]
+    assert len(study["grid"]) == len(study["curve"])
+    with pytest.raises(ValueError):
+        play_lab.complexity_study(1, 13)
+
+
+def test_cluster_count_sweep_elbow_and_silhouette():
+    for seed in (2, 5):  # gizli öbek sayısı 4 ve 3
+        study = play_lab.cluster_count_study(seed, 3)
+        assert study["hidden_blobs"] == 2 + seed % 4
+        inertia = study["inertia"]
+        assert len(inertia) == 8 and all(
+            b <= a + 1e-6 for a, b in zip(inertia, inertia[1:])
+        )
+        assert study["silhouette"][0] is None and len(study["silhouette"]) == 8
+        assert (
+            len(study["labels"]) == len(study["points"]) == study["hidden_blobs"] * 30
+        )
+        assert 2 <= study["best_k"] <= 8
+    separated = play_lab.cluster_count_study(7, 3)  # 3 öbek
+    assert separated["hidden_blobs"] == 5
+    with pytest.raises(ValueError):
+        play_lab.cluster_count_study(1, 9)
+
+
 def test_play_labs_in_learning_center(tmp_path, monkeypatch):
     for name in ("CONFIG", "STATE", "CACHE"):
         monkeypatch.setenv(f"XDG_{name}_HOME", str(tmp_path / name.lower()))
@@ -98,6 +132,19 @@ def test_play_labs_in_learning_center(tmp_path, monkeypatch):
         spin(app, lambda: find("pvalueRepeatResult").property("visible"))
         repeat_text = find("pvalueRepeatResult").property("text")
         assert "yanlış alarm" in repeat_text and "yaklaşık %5" in repeat_text
+        # Karmaşıklık eğrisi: derece artınca aşırı öğrenme uyarısı çıkar.
+        find("playLabTab_complexity").clicked.emit()
+        spin(app, lambda: "Derece 1" in find("complexityScore").property("text"))
+        find("complexityDegree").setProperty("value", 12)
+        find("complexityDegree").moved.emit()
+        spin(app, lambda: "Derece 12" in find("complexityScore").property("text"))
+        assert "Aşırı öğrenme" in find("complexityVerdict").property("text")
+        # Kaç küme: k seçilince inertia ve siluet gösterilir.
+        find("playLabTab_clustercount").clicked.emit()
+        spin(app, lambda: "k=2" in find("clusterCountScore").property("text"))
+        find("clusterCountK").setProperty("value", 5)
+        find("clusterCountK").moved.emit()
+        spin(app, lambda: "k=5" in find("clusterCountScore").property("text"))
     finally:
         from test_import_gui import teardown
 
