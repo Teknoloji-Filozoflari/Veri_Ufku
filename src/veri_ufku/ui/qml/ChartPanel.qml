@@ -27,9 +27,41 @@ ColumnLayout {
     readonly property int yIndex: y.currentIndex
     readonly property int groupIndex: group.currentIndex
     function setSlot(slot, index) {
-        let picker = slot === "y" ? y : slot === "group" ? group : x
+        let picker = slot === "y" ? y : slot === "group" ? group : slot === "facet" ? facet : x
         picker.currentIndex = index
         picker.activated(index)
+    }
+    // Sayfa aynı kutuları sürer: tür, çoklu sütun seçimi, hiyerarşi kipi ve öneriler.
+    readonly property int kindIndex: kind.currentIndex
+    readonly property var kindLabels: kind.model
+    readonly property int facetIndex: facet.currentIndex
+    readonly property bool pathBoxChecked: pathBox.checked
+    readonly property bool pathBoxAllowed: ["treemap","sunburst","circle-packing"].indexOf(panel.kindName) >= 0
+    function setKind(index) {
+        panel.armLive()
+        kind.currentIndex = index
+        charts.invalidate()
+        panel.scheduleCreate()
+    }
+    function setPathMode(on) {
+        pathBox.checked = on
+        panel.armLive()
+        charts.invalidate()
+        panel.scheduleCreate()
+    }
+    function toggleColumn(id, on) {
+        panel.selected = on ? panel.selected.concat([id]) : panel.selected.filter(v => v !== id)
+        charts.invalidate()
+        panel.scheduleCreate()
+    }
+    function applyRecommendation(row) {
+        panel.armLive()
+        kind.currentIndex = panel.kindValues.indexOf(row.kind)
+        for (let i = 0; i < charts.columns.length; i++)
+            if (charts.columns[i].id === row.column_id)
+                x.currentIndex = i
+        charts.invalidate()
+        panel.scheduleCreate()
     }
 
     function key(picker) { return picker.currentIndex >= 0 ? picker.currentValue : "" }
@@ -72,14 +104,22 @@ ColumnLayout {
     readonly property bool wantsGroup: panel.groupKinds.indexOf(panel.kindName) >= 0
     readonly property bool usesColumns: panel.columnKinds.indexOf(panel.kindName) >= 0 || panel.pathActive
     readonly property bool wantsFacet: kindName === "facets" || kindName === "conditional"
+    // Çok sütunlu türlerde sayfa bu cümleyi "Hangi sütunlar?" alanının altında gösterir.
+    readonly property string columnHint: panel.pathActive ? qsTr("Üst düzeyden alt düzeye sırayla 2–4 kategori sütunu seç (ör. ülke, şirket, durum).")
+        : panel.kindName === "array-heatmap" ? qsTr("Sırayla iki boyut sütununu, sonra ölçüm sütununu seç.")
+        : ["candlestick","ohlc","kama"].indexOf(panel.kindName) >= 0 ? qsTr("Sırayla açılış, yüksek, düşük ve kapanış sütunlarını seç.")
+        : panel.kindName === "gantt" ? qsTr("Sırayla başlangıç ve bitiş sütununu seç; görev adı yatay eksendedir.")
+        : panel.kindName === "parallel-sets" ? qsTr("Sırayla eksen sütunlarını seç (2–6).")
+        : panel.kindName === "venn" ? qsTr("Sırayla küme üyeliği sütunlarını seç (2–3).")
+        : qsTr("Çizilecek sütunları seç (en fazla 20).")
     readonly property string slotWarning: {
         if (!needsX)
             return ""
         if (x.currentIndex < 0 || !charts.columns.length)
-            return qsTr("X ölçümü atanmadı.")
+            return qsTr("Yatay eksen için bir sütun seçilmedi.")
         let col = charts.columns[x.currentIndex] || ({})
         if (kindName === "line" && col.type && String(col.type).indexOf("Date") < 0 && String(col.type).indexOf("Datetime") < 0 && (col.role || "") !== "Zaman")
-            return qsTr("Çizgi grafiği X’te zaman/tarih bekler; seçilen sütun uyumsuz olabilir.")
+            return qsTr("Çizgi grafiği yatay eksende zaman ya da tarih bekler; seçilen sütun uygun olmayabilir.")
         if (kindName === "histogram" && needsY)
             return ""
         return ""
@@ -200,166 +240,102 @@ ColumnLayout {
         }
     }
 
+    // Başlık satırı ve açıklama sayfanın kendi başlığıyla aynı işi yapar; nesneler yalnız
+    // eski adlarla erişen kodlar için durur.
     RowLayout {
+        visible: false
         Layout.fillWidth: true
         UiLabel {
             objectName: "chartWorkspaceTitle"
             text: qsTr("Grafik")
-            font.pixelSize: Theme.heading
-            font.bold: true
         }
-        Item { Layout.fillWidth: true }
         UiLabel {
             objectName: "chartHealthSummary"
             text: charts.busy ? qsTr("Hesaplanıyor…") : (charts.chartResult.dataset_version ? (qsTr("n=") + charts.chartResult.used_n) : qsTr("Hazır"))
-            color: Theme.secondary
-            font.pixelSize: Theme.small
         }
     }
-    UiLabel {
-        text: qsTr("Atama ve ayar değişince grafik yeniden hesaplanır. Veri sürümü değişmez.")
-        color: Theme.secondary
-        font.pixelSize: Theme.small
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-    }
 
+    // X, Y, grup ve küçük grafik seçicileri: sayfa (Keşfet) bu kutuları sürer; durum burada
+    // tutulur. Görünmezdir; kullanıcı aynı seçimi sayfada etiketli alanlardan yapar.
     Frame {
         objectName: "chartVariablesBox"
+        visible: false
         Layout.fillWidth: true
-        padding: Theme.md
-        background: Rectangle { color: Theme.surface; border.color: panel.slotWarning ? Theme.warning : Theme.border; radius: Theme.radius }
         ColumnLayout {
             width: parent.width
-            spacing: Theme.sm
-            UiLabel { text: qsTr("Değişkenler"); font.bold: true; Layout.fillWidth: true }
-            UiLabel {
-                objectName: "chartSlotWarning"
-                visible: panel.slotWarning.length > 0
-                text: panel.slotWarning
-                color: Theme.warning
+            UiCombo {
+                accessibleLabel: qsTr("X ekseni")
+                id: x
+                objectName: "chartX"
+                model: charts.columns
+                textRole: "name"
+                valueRole: "id"
                 Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                font.pixelSize: Theme.small
+                enabled: panel.needsX
+                displayText: !panel.needsX ? qsTr("bu grafik istemiyor") : (currentIndex < 0 ? qsTr("seçilmedi") : currentText)
+                onActivated: {
+                    panel.armLive()
+                    if (kind.currentIndex === 1) yunit.text = model[currentIndex].unit
+                    else xunit.text = model[currentIndex].unit
+                    charts.invalidate(); panel.scheduleCreate()
+                }
             }
-            GridLayout {
-                columns: 2
+            UiCombo {
+                accessibleLabel: qsTr("Y ekseni")
+                id: y
+                objectName: "chartY"
+                model: charts.columns
+                textRole: "name"
+                valueRole: "id"
                 Layout.fillWidth: true
-                columnSpacing: Theme.sm
-                rowSpacing: Theme.sm
-                UiLabel { text: qsTr("Ölçüm (X)"); Layout.fillWidth: true }
-                UiCombo {
-                    accessibleLabel: qsTr("X ölçümü")
-                    id: x
-                    objectName: "chartX"
-                    model: charts.columns
-                    textRole: "name"
-                    valueRole: "id"
-                    Layout.fillWidth: true
-                    enabled: panel.needsX
-                    opacity: panel.needsX ? 1 : 0.55
-                    displayText: !panel.needsX ? qsTr("bu grafik istemiyor") : (currentIndex < 0 ? qsTr("atanmadı") : currentText)
-                    onActivated: {
-                        panel.armLive()
-                        if (kind.currentIndex === 1) yunit.text = model[currentIndex].unit
-                        else xunit.text = model[currentIndex].unit
-                        charts.invalidate(); panel.scheduleCreate()
-                    }
-                }
-                UiLabel { text: qsTr("Ölçüm (Y)"); Layout.fillWidth: true }
-                UiCombo {
-                    accessibleLabel: qsTr("Y ölçümü")
-                    id: y
-                    objectName: "chartY"
-                    model: charts.columns
-                    textRole: "name"
-                    valueRole: "id"
-                    Layout.fillWidth: true
-                    enabled: panel.needsY
-                    opacity: panel.needsY ? 1 : 0.55
-                    displayText: !panel.needsY ? qsTr("bu grafik istemiyor") : (currentIndex < 0 ? qsTr("atanmadı") : currentText)
-                    onActivated: { panel.armLive(); yunit.text = model[currentIndex].unit; charts.invalidate(); panel.scheduleCreate() }
-                }
-                UiLabel { text: qsTr("Grup"); Layout.fillWidth: true }
-                UiCombo {
-                    accessibleLabel: qsTr("Grafik grubu")
-                    id: group
-                    objectName: "chartGroup"
-                    model: [{id: "", name: qsTr("Grup yok")}].concat(charts.columns)
-                    textRole: "name"
-                    valueRole: "id"
-                    Layout.fillWidth: true
-                    enabled: panel.wantsGroup
-                    opacity: panel.wantsGroup ? 1 : 0.55
-                    displayText: !panel.wantsGroup ? qsTr("bu grafik istemiyor") : (currentIndex <= 0 ? qsTr("atanmadı") : currentText)
-                    onActivated: { panel.armLive(); charts.invalidate(); panel.scheduleCreate() }
-                }
-                UiLabel { text: qsTr("Facet"); Layout.fillWidth: true }
-                UiCombo {
-                    accessibleLabel: qsTr("Facet")
-                    id: facet
-                    objectName: "chartFacetSlot"
-                    model: [{id: "", name: qsTr("Facet yok")}].concat(charts.columns)
-                    textRole: "name"
-                    valueRole: "id"
-                    Layout.fillWidth: true
-                    enabled: panel.wantsFacet
-                    opacity: panel.wantsFacet ? 1 : 0.55
-                    displayText: !panel.wantsFacet ? qsTr("bu grafik istemiyor") : (currentIndex <= 0 ? qsTr("atanmadı") : currentText)
-                    onActivated: { panel.armLive(); charts.invalidate(); panel.scheduleCreate() }
-                }
+                enabled: panel.needsY
+                displayText: !panel.needsY ? qsTr("bu grafik istemiyor") : (currentIndex < 0 ? qsTr("seçilmedi") : currentText)
+                onActivated: { panel.armLive(); yunit.text = model[currentIndex].unit; charts.invalidate(); panel.scheduleCreate() }
+            }
+            UiCombo {
+                accessibleLabel: qsTr("Gruplara ayır")
+                id: group
+                objectName: "chartGroup"
+                model: [{id: "", name: qsTr("Grup yok")}].concat(charts.columns)
+                textRole: "name"
+                valueRole: "id"
+                Layout.fillWidth: true
+                enabled: panel.wantsGroup
+                displayText: !panel.wantsGroup ? qsTr("bu grafik istemiyor") : (currentIndex <= 0 ? qsTr("seçilmedi") : currentText)
+                onActivated: { panel.armLive(); charts.invalidate(); panel.scheduleCreate() }
+            }
+            UiCombo {
+                accessibleLabel: qsTr("Küçük grafiklere böl")
+                id: facet
+                objectName: "chartFacetSlot"
+                model: [{id: "", name: qsTr("Bölme yok")}].concat(charts.columns)
+                textRole: "name"
+                valueRole: "id"
+                Layout.fillWidth: true
+                enabled: panel.wantsFacet
+                displayText: !panel.wantsFacet ? qsTr("bu grafik istemiyor") : (currentIndex <= 0 ? qsTr("seçilmedi") : currentText)
+                onActivated: { panel.armLive(); charts.invalidate(); panel.scheduleCreate() }
             }
         }
     }
 
-    UiCheckBox { id: settings; objectName: "chartSettings"; text: qsTr("Ayarlar ve tür"); checked: true; Layout.fillWidth: true }
-    ColumnLayout {
-        visible: settings.checked
+    // Grafik ayarları: sayfadaki seçimlerin dışında kalan çizim ayrıntıları. Başlığa basınca açılır.
+    Card {
+        id: settings
+        objectName: "chartSettings"
         Layout.fillWidth: true
-        spacing: Theme.md
-        UiCombo {
-            accessibleLabel: qsTr("Veri kümesi")
-            model: dataView.datasets
-            textRole: "label"
-            valueRole: "id"
-            Layout.fillWidth: true
-            onActivated: { dataView.selectDataset(currentValue); panel.selected = []; charts.invalidate(); panel.scheduleCreate() }
-        }
-        UiLabel { text: dataView.viewSummary; color: Theme.secondary; Layout.fillWidth: true; wrapMode: Text.Wrap }
-        UiTextField {
-            id: galleryQuery
-            Accessible.name: qsTr("Grafik sorusu veya tür araması")
-            objectName: "chartGalleryQuery"
-            placeholderText: qsTr("Soru veya tür ara: pay, nereden nereye, hangi gün…")
-            Layout.fillWidth: true
-            onTextChanged: panel.galleryRows = charts.gallery(text, composition.advanced || window.advanced)
-        }
-        UiButton {
-            objectName: "chartGallerySearch"
-            text: qsTr("Soruya göre grafik galerisi")
-            Layout.fillWidth: true
-            onClicked: panel.galleryRows = charts.gallery(galleryQuery.text, composition.advanced || window.advanced)
-        }
-        Repeater {
-            model: panel.galleryRows
-            UiButton {
-                required property var modelData
-                text: modelData.kind + " · " + modelData.question + "\n" + modelData.status
-                multiline: true
-                Layout.fillWidth: true
-                enabled: modelData.ready
-                onClicked: {
-                    let ki = panel.kindValues.indexOf(modelData.kind)
-                    if (ki >= 0) { kind.currentIndex = ki; panel.scheduleCreate() }
-                }
-            }
-        }
+        collapsible: true
+        expanded: false
+        title: qsTr("Grafik ayarları")
+        icon: "sliders-horizontal"
+
+        // Amaç ve tür kutuları: sayfadaki karolar ve "Grafik türü" alanı bunları sürer.
         UiCombo {
             accessibleLabel: qsTr("Grafik amacı")
             id: purpose
             objectName: "chartPurpose"
+            visible: false
             model: [qsTr("Dağılımı incele"), qsTr("Grupları karşılaştır"), qsTr("İlişki ara"), qsTr("Zamanı incele"), qsTr("Eksikleri incele")]
-            Layout.fillWidth: true
             onActivated: {
                 panel.armLive()
                 panel.recommendationRows = charts.recommendations(["distribution","compare","relationship","time","quality"][currentIndex])
@@ -367,153 +343,193 @@ ColumnLayout {
                 panel.scheduleCreate()
             }
         }
-        Repeater {
-            model: panel.recommendationRows
-            UiButton {
-                required property var modelData
-                text: modelData.reason + " → " + modelData.kind
-                Layout.fillWidth: true
-                multiline: true
-                onClicked: {
-                    panel.armLive()
-                    kind.currentIndex = panel.kindValues.indexOf(modelData.kind)
-                    for (let i = 0; i < charts.columns.length; i++)
-                        if (charts.columns[i].id === modelData.column_id) x.currentIndex = i
-                    charts.invalidate()
-                    panel.scheduleCreate()
-                }
-            }
-        }
-        UiLabel { text: qsTr("Grafik türü"); Layout.fillWidth: true }
         UiCombo {
             accessibleLabel: qsTr("Grafik türü")
             id: kind
             objectName: "chartKind"
-            model: ["Histogram — dağılım","Kutu — medyan ve yayılım","Sütun — kategori karşılaştırması","Çizgi — sıralı zaman/ölçüm","Dağılım — iki ölçüm","Korelasyon ısı haritası","Eksik oranı","Array 2D ısı haritası · iki eksen + ölçüm","Array profil çizgisi","Çizelge (basamaklı) — adım değişimi","Violin — yoğunluk","KDE — yoğunluk","ECDF — birikimli olasılık","Rug — tekil değerler","Strip — kategoride gözlemler","Swarm — limitli çakışma yerleşimi","QQ — normal referans","PP — normal referans","Hata çubuğu — SD / SE / CI","Noktasal CI bandı","Eksiklik desenleri","Dalga-yaprak — gövde ve yaprak","Nokta matrisi — kategori satırları","Pair / scatter matrix","Hexbin — CPU sayım","2D yoğunluk — hücre histogramı","Bubble — boyut kodlama","Gruplu heatmap","Kümelenmiş heatmap","Parallel coordinates — sayısal","Facet / small multiples","Koşullu ilişki / pooled","Joint plot — saçılım ve kenar dağılımları","Mum — açılış/yüksek/düşük/kapalış","OHLC — çubuk gövdesiz okuma","Kama (mum) — boş gövde + fitil","Gantt — görev başlangıç/bitiş","Sarmal çizim — sıralı seri","Akım — merkezlenmiş yığılmış alan","Nokta ve şekil — çoklu kodlama","Paralel setler — kategorik akış","Venn — küme örtüşmesi","Ark diyagramı — düğüm ve yay","Akor diyagramı — çember ve şerit","Stacked bar","100% stacked bar","Stacked area","100% stacked area","Dot — kategori karşılaştırması","Lollipop","Waterfall — başlangıç/değişim/bitiş","Pareto","Treemap — yaprak toplamı","Sunburst — hiyerarşi","Sankey — dengeli akış","Alluvial — aşamalı akış","Funnel — kişi/olay","Takvim heatmap","Pie — en fazla6 kategori","Donut — en fazla6 kategori","Radar — gelişmiş/normalize","Marimekko — değişken genişlikli sütun","Hedef (bullet) — gerçekleşme ve hedef","Daire paketleme — iç içe alan","Nüfus piramidi — aynalı yaş bandı","Radyal sütun — eşit açılı dilim","Radyal çubuk — halka halka seri","Gül (rose) — alan oranlı dilim","Nokta haritası · offline","Choropleth · sayım/oran","Yoğunluk haritası · grid","GeoTIFF raster kesit","Bağlantı haritası · offline","Akış haritası · offline","Alan grafiği — çizgi altı dolu","Aralık — en küçük ve en büyük","Orantılı alan — daire alanı = değer","Piktogram — simge sayısı","Tally — çetele","Kelime bulutu — metin sıklığı","Ağ diyagramı — düğüm ve bağlantı","Ağaç diyagramı — üst/alt ilişkisi","Zaman çizelgesi — olay sırası","Kagi — dönüş çizgisi"]
-            Layout.fillWidth: true
+            visible: false
+            model: ["Histogram — dağılım", "Kutu grafiği — ortanca ve yayılım", "Sütun — kategori karşılaştırması", "Çizgi — zaman ya da sıra boyunca", "Saçılım — iki ölçüm", "İlişki ısı haritası", "Eksik oranı", "Izgara ısı haritası — iki eksen ve ölçüm", "Izgara kesit çizgisi", "Basamaklı çizgi — adım değişimi", "Keman — yoğunluk", "Yoğunluk eğrisi", "Birikimli dağılım", "Değer çizgileri — tekil değerler", "Şerit — kategoride gözlemler", "Arı sürüsü — çakışmayan noktalar", "Normallik çizimi (QQ)", "Normallik çizimi (PP)", "Hata çubuğu — standart sapma, hata ya da güven aralığı", "Güven aralığı bandı", "Eksiklik desenleri", "Gövde-yaprak çizimi", "Nokta matrisi — kategori satırları", "Çiftli saçılım matrisi", "Altıgen yoğunluk", "İki boyutlu yoğunluk", "Balon — boyut kodlama", "Gruplu ısı haritası", "Kümelenmiş ısı haritası", "Paralel koordinatlar — sayısal", "Küçük çoklu grafikler", "Koşullu ilişki", "Ortak çizim — saçılım ve kenar dağılımları", "Mum — açılış, yüksek, düşük, kapanış", "Açılış-kapanış çubuğu", "Kama (mum) — boş gövde ve fitil", "Görev çizelgesi — başlangıç ve bitiş", "Sarmal çizim — sıralı seri", "Akış alanı — ortalanmış yığılmış alan", "Nokta ve şekil — çoklu kodlama", "Paralel kümeler — kategorik akış", "Venn şeması — küme örtüşmesi", "Yay diyagramı — düğüm ve yaylar", "Akor diyagramı — çember ve şeritler", "Yığılmış sütun", "Yüzde yığılmış sütun", "Yığılmış alan", "Yüzde yığılmış alan", "Nokta — kategori karşılaştırması", "Şekerleme çubuğu", "Şelale — başlangıç, değişim, bitiş", "Pareto", "Ağaç haritası — yaprak toplamı", "Güneş patlaması — hiyerarşi", "Akış şeması (Sankey) — dengeli akış", "Aşamalı akış", "Huni — kişi ya da olay", "Takvim ısı haritası", "Pasta — en fazla 6 kategori", "Halka — en fazla 6 kategori", "Radar", "Değişken genişlikli sütun (Marimekko)", "Hedef çubuğu — gerçekleşme ve hedef", "Daire paketleme — iç içe alan", "Nüfus piramidi — aynalı yaş bandı", "Dairesel sütun — eşit açılı dilim", "Dairesel çubuk — halka halka seri", "Gül grafiği — alan oranlı dilim", "Nokta haritası", "Bölge haritası — sayım ya da oran", "Yoğunluk haritası", "Uydu görüntüsü kesiti", "Bağlantı haritası", "Akış haritası", "Alan — çizgi altı dolu", "Aralık — en küçük ve en büyük", "Orantılı alan — daire alanı değeri gösterir", "Piktogram — simge sayısı", "Çetele", "Kelime bulutu — metin sıklığı", "Ağ diyagramı — düğüm ve bağlantı", "Ağaç diyagramı — üst ve alt ilişkisi", "Zaman çizelgesi — olay sırası", "Kagi — dönüş çizgisi"]
             onCurrentIndexChanged: panel.helpContext = "chart." + panel.kindValues[currentIndex].replace("_", "-")
             onActivated: { panel.armLive(); charts.invalidate(); panel.scheduleCreate() }
         }
         UiCheckBox {
             id: pathBox
             objectName: "chartPathMode"
+            visible: false
             text: qsTr("Hiyerarşiyi kategori sütunlarından kur")
-            visible: ["treemap","sunburst","circle-packing"].indexOf(panel.kindName) >= 0
-            Layout.fillWidth: true
             onToggled: { panel.armLive(); charts.invalidate(); panel.scheduleCreate() }
         }
-        UiLabel {
-            text: panel.pathActive ? qsTr("Üst düzeyden alt düzeye sırayla 2–4 kategori sütunu seçin (ör. ülke, şirket, durum). Ölçüm için Özetleme: Kayıt sayısı veya Toplam.")
-                : panel.kindName === "array-heatmap" ? qsTr("Sırayla iki boyut koordinatı/indeksi, sonra value ölçümünü seçin.")
-                : ["candlestick","ohlc","kama"].indexOf(panel.kindName) >= 0 ? qsTr("Sırayla açılış, yüksek, düşük, kapanış sütunlarını seçin.")
-                : panel.kindName === "gantt" ? qsTr("Sırayla başlangıç ve bitiş sütununu seçin; görev etiketi X'te.")
-                : panel.kindName === "parallel-sets" ? qsTr("Sırayla eksen sütunlarını seçin (2–6).")
-                : panel.kindName === "venn" ? qsTr("Sırayla küme üyelik sütunlarını seçin (2–3).")
-                : qsTr("Korelasyon/eksik oranı sütunları (en fazla20)")
-            visible: panel.usesColumns
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-        }
-        Repeater {
-            model: panel.usesColumns ? charts.columns : []
-            UiCheckBox {
-                required property var modelData
-                text: modelData.name + " · " + modelData.type
+
+        LabeledField {
+            visible: dataView.datasets.length > 1
+            label: qsTr("Hangi veri sürümü?")
+            UiCombo {
+                accessibleLabel: qsTr("Veri sürümü")
+                labelInside: false
+                model: dataView.datasets
+                textRole: "label"
+                valueRole: "id"
                 Layout.fillWidth: true
-                checked: panel.selected.indexOf(modelData.id) >= 0
-                onClicked: {
-                    panel.selected = checked ? panel.selected.concat([modelData.id]) : panel.selected.filter(v => v !== modelData.id)
-                    charts.invalidate()
-                    panel.scheduleCreate()
+                onActivated: { dataView.selectDataset(currentValue); panel.selected = []; charts.invalidate(); panel.scheduleCreate() }
+            }
+        }
+        LabeledField {
+            label: qsTr("Grafik ara")
+            hint: qsTr("Bir soru ya da tür yaz: pay, nereden nereye, hangi gün…")
+            fieldWidth: 360
+            UiTextField {
+                id: galleryQuery
+                Accessible.name: qsTr("Grafik sorusu veya tür araması")
+                objectName: "chartGalleryQuery"
+                placeholderText: qsTr("Örnek: dağılım, pay, zaman")
+                Layout.fillWidth: true
+                onTextChanged: panel.galleryRows = charts.gallery(text, true)
+            }
+        }
+        UiButton {
+            objectName: "chartGallerySearch"
+            visible: false
+            text: qsTr("Soruya göre grafik galerisi")
+            onClicked: panel.galleryRows = charts.gallery(galleryQuery.text, true)
+        }
+        ColumnLayout {
+            visible: panel.galleryRows.length > 0
+            Layout.fillWidth: true
+            spacing: 2
+            Repeater {
+                model: panel.galleryRows
+                ListRow {
+                    required property var modelData
+                    title: modelData.kind
+                    detail: modelData.question
+                    trailing: modelData.status
+                    enabled: modelData.ready
+                    onClicked: {
+                        let ki = panel.kindValues.indexOf(modelData.kind)
+                        if (ki >= 0) { panel.setKind(ki) }
+                    }
                 }
             }
         }
+
         GridLayout {
-            columns: 1
             Layout.fillWidth: true
-            UiCombo {
-                accessibleLabel: qsTr("Özetleme yöntemi")
-                id: aggregate
-                objectName: "chartAggregation"
-                model: [qsTr("Kayıt sayısı (count)"), qsTr("Toplam (sum)"), qsTr("Ortalama (mean)"), qsTr("Medyan (median)"), qsTr("En küçük"), qsTr("En büyük"), qsTr("Tekrarda dur (reject)")]
-                currentIndex: 6
+            columns: width >= 700 ? 2 : 1
+            columnSpacing: Theme.lg
+            rowSpacing: Theme.md
+            LabeledField {
                 visible: ["bar","line","array-heatmap","array-profile","grouped-heatmap","clustered-heatmap"].indexOf(panel.kindName) >= 0 || panel.family === "composition" || panel.family === "geo"
-                Layout.fillWidth: true
-                onActivated: { charts.invalidate(); panel.scheduleCreate() }
+                label: qsTr("Özetleme")
+                UiCombo {
+                    accessibleLabel: qsTr("Özetleme yöntemi")
+                    labelInside: false
+                    id: aggregate
+                    objectName: "chartAggregation"
+                    model: [qsTr("Kayıt sayısı"), qsTr("Toplam"), qsTr("Ortalama"), qsTr("Ortanca"), qsTr("En küçük"), qsTr("En büyük"), qsTr("Özetleme yok")]
+                    currentIndex: 6
+                    Layout.fillWidth: true
+                    onActivated: { charts.invalidate(); panel.scheduleCreate() }
+                }
             }
-            UiLabel { text: qsTr("Kutu sayısı"); visible: kind.currentIndex === 0; Layout.fillWidth: true }
-            UiSpinBox {
-                id: bins
-                objectName: "chartBins"
-                from: 1; to: 200; value: 20; editable: true
+            LabeledField {
                 visible: kind.currentIndex === 0
-                onValueModified: { charts.invalidate(); /* pahalı: elle yeniden hesap */ }
-                Accessible.name: qsTr("Histogram bin sayısı")
+                label: qsTr("Kutu sayısı")
+                UiSpinBox {
+                    id: bins
+                    objectName: "chartBins"
+                    from: 1; to: 200; value: 20; editable: true
+                    onValueModified: { charts.invalidate(); /* pahalı: elle yeniden hesap */ }
+                    Accessible.name: qsTr("Histogram kutu sayısı")
+                }
             }
-            UiSpinBox {
-                Accessible.name: qsTr("Top-N kategori")
-                id: topn
-                objectName: "chartTopN"
-                from: 1; to: 100; value: 20; editable: true
-                onValueModified: { charts.invalidate() }
+            LabeledField {
+                label: qsTr("En çok kaç kategori gösterilsin?")
+                UiSpinBox {
+                    Accessible.name: qsTr("En çok kategori sayısı")
+                    id: topn
+                    objectName: "chartTopN"
+                    from: 1; to: 100; value: 20; editable: true
+                    onValueModified: { charts.invalidate() }
+                }
             }
-            UiCombo {
-                accessibleLabel: qsTr("Korelasyon yöntemi")
-                id: correlation
-                objectName: "chartCorrelation"
-                model: [qsTr("Pearson — doğrusal ilişki"), qsTr("Spearman — sıra ilişkisi")]
+            LabeledField {
                 visible: kind.currentIndex === 5
-                Layout.fillWidth: true
-                onActivated: { charts.invalidate(); panel.scheduleCreate() }
+                label: qsTr("İlişki ölçüsü")
+                UiCombo {
+                    accessibleLabel: qsTr("İlişki ölçüsü")
+                    labelInside: false
+                    id: correlation
+                    objectName: "chartCorrelation"
+                    model: [qsTr("Doğrusal ilişki (Pearson)"), qsTr("Sıra ilişkisi (Spearman)")]
+                    Layout.fillWidth: true
+                    onActivated: { charts.invalidate(); panel.scheduleCreate() }
+                }
             }
-            UiCheckBox {
-                id: correlationCluster
-                objectName: "chartCorrelationCluster"
-                text: qsTr("Benzer sütunları yan yana diz (kümelenmiş sıra)")
-                visible: kind.currentIndex === 5
-                Layout.fillWidth: true
-                onToggled: { charts.invalidate(); panel.scheduleCreate() }
-            }
-            UiCombo {
-                accessibleLabel: qsTr("Nokta örnekleme yöntemi")
-                id: scatter
-                objectName: "chartScatter"
-                model: [qsTr("Sistematik örnekleme"), qsTr("Izgara ortalaması"), qsTr("Tam noktalar")]
+            LabeledField {
                 visible: kind.currentIndex === 4
-                Layout.fillWidth: true
-                onActivated: { charts.invalidate(); panel.scheduleCreate() }
+                label: qsTr("Noktalar nasıl seçilsin?")
+                UiCombo {
+                    accessibleLabel: qsTr("Nokta seçimi")
+                    labelInside: false
+                    id: scatter
+                    objectName: "chartScatter"
+                    model: [qsTr("Düzenli aralıkla örnekle"), qsTr("Izgara ortalaması"), qsTr("Tüm noktalar")]
+                    Layout.fillWidth: true
+                    onActivated: { charts.invalidate(); panel.scheduleCreate() }
+                }
             }
-            UiSpinBox {
-                Accessible.name: qsTr("Azami nokta sayısı")
-                id: limit
-                objectName: "chartPointLimit"
-                from: 1; to: 10000; value: 10000; editable: true
+            LabeledField {
                 visible: kind.currentIndex === 4
-                onValueModified: charts.invalidate()
+                label: qsTr("En çok kaç nokta çizilsin?")
+                UiSpinBox {
+                    Accessible.name: qsTr("En çok nokta sayısı")
+                    id: limit
+                    objectName: "chartPointLimit"
+                    from: 1; to: 10000; value: 10000; editable: true
+                    onValueModified: charts.invalidate()
+                }
             }
-            UiSpinBox {
-                Accessible.name: qsTr("Izgara eksen başına hücre")
-                id: grid
-                from: 2; to: 80; value: 40
+            LabeledField {
                 visible: kind.currentIndex === 4 && scatter.currentIndex === 1
-                onValueModified: charts.invalidate()
+                label: qsTr("Izgara hücre sayısı (eksen başına)")
+                UiSpinBox {
+                    Accessible.name: qsTr("Izgara hücre sayısı")
+                    id: grid
+                    from: 2; to: 80; value: 40
+                    onValueModified: charts.invalidate()
+                }
             }
-            UiCombo {
-                accessibleLabel: qsTr("Grafik kapsamı")
-                id: scope
-                objectName: "chartScopeChoice"
-                model: [qsTr("Mevcut tablo filtreleri / tam alt küme"), qsTr("Tam dataset (filtreleri kullanma)"), qsTr("Filtreli ilk-N açık örneklem")]
-                Layout.fillWidth: true
-                onActivated: { charts.invalidate(); panel.scheduleCreate() }
+            LabeledField {
+                label: qsTr("Hangi satırlarla çizilsin?")
+                UiCombo {
+                    accessibleLabel: qsTr("Grafik kapsamı")
+                    labelInside: false
+                    id: scope
+                    objectName: "chartScopeChoice"
+                    model: [qsTr("Tabloda süzülmüş satırlarla"), qsTr("Verinin tamamıyla"), qsTr("Süzülmüş verinin ilk N satırıyla")]
+                    Layout.fillWidth: true
+                    onActivated: { charts.invalidate(); panel.scheduleCreate() }
+                }
             }
-            UiSpinBox {
-                Accessible.name: qsTr("İlk-N kayıt")
-                id: sample
-                objectName: "chartSample"
-                from: 1; to: 100000; value: 10000; editable: true
+            LabeledField {
                 visible: scope.currentIndex === 2
-                onValueModified: charts.invalidate()
+                label: qsTr("İlk kaç satır?")
+                UiSpinBox {
+                    Accessible.name: qsTr("İlk kaç satır")
+                    id: sample
+                    objectName: "chartSample"
+                    from: 1; to: 100000; value: 10000; editable: true
+                    onValueModified: charts.invalidate()
+                }
             }
+        }
+        UiCheckBox {
+            id: correlationCluster
+            objectName: "chartCorrelationCluster"
+            visible: kind.currentIndex === 5
+            text: qsTr("Benzer sütunları yan yana diz")
+            Layout.fillWidth: true
+            onToggled: { charts.invalidate(); panel.scheduleCreate() }
         }
         UiCheckBox {
             id: approx
@@ -524,16 +540,19 @@ ColumnLayout {
             Layout.fillWidth: true
             onClicked: { charts.invalidate(); panel.scheduleCreate() }
         }
-        UiCheckBox { id: styleDetails; text: qsTr("Başlık, eksen adı, birim ve legend"); Layout.fillWidth: true }
-        ColumnLayout {
+        UiCheckBox { id: styleDetails; text: qsTr("Başlık, eksen adı, birim ve gösterge"); Layout.fillWidth: true }
+        GridLayout {
             visible: styleDetails.checked
             Layout.fillWidth: true
-            UiTextField { id: title; objectName: "chartTitle"; placeholderText: qsTr("Grafik başlığı"); maximumLength: 200; Layout.fillWidth: true; onTextEdited: charts.invalidate(); Accessible.name: qsTr("Grafik başlığı") }
-            UiTextField { id: xlabel; placeholderText: qsTr("X ekseni adı"); maximumLength: 200; Layout.fillWidth: true; onTextEdited: charts.invalidate(); Accessible.name: qsTr("X ekseni adı") }
-            UiTextField { id: ylabel; placeholderText: qsTr("Y ekseni adı"); maximumLength: 200; Layout.fillWidth: true; onTextEdited: charts.invalidate(); Accessible.name: qsTr("Y ekseni adı") }
-            UiTextField { id: xunit; placeholderText: qsTr("X birimi"); maximumLength: 200; Layout.fillWidth: true; onTextEdited: charts.invalidate(); Accessible.name: qsTr("X birimi") }
-            UiTextField { id: yunit; placeholderText: qsTr("Y birimi"); maximumLength: 200; Layout.fillWidth: true; onTextEdited: charts.invalidate(); Accessible.name: qsTr("Y birimi") }
-            UiCheckBox { id: legend; checked: true; text: qsTr("Legend göster"); onClicked: charts.invalidate() }
+            columns: width >= 700 ? 2 : 1
+            columnSpacing: Theme.lg
+            rowSpacing: Theme.md
+            LabeledField { label: qsTr("Grafik başlığı"); UiTextField { id: title; objectName: "chartTitle"; maximumLength: 200; Layout.fillWidth: true; onTextEdited: charts.invalidate(); Accessible.name: qsTr("Grafik başlığı") } }
+            LabeledField { label: qsTr("Yatay eksen adı"); UiTextField { id: xlabel; maximumLength: 200; Layout.fillWidth: true; onTextEdited: charts.invalidate(); Accessible.name: qsTr("Yatay eksen adı") } }
+            LabeledField { label: qsTr("Dikey eksen adı"); UiTextField { id: ylabel; maximumLength: 200; Layout.fillWidth: true; onTextEdited: charts.invalidate(); Accessible.name: qsTr("Dikey eksen adı") } }
+            LabeledField { label: qsTr("Yatay eksen birimi"); UiTextField { id: xunit; maximumLength: 200; Layout.fillWidth: true; onTextEdited: charts.invalidate(); Accessible.name: qsTr("Yatay eksen birimi") } }
+            LabeledField { label: qsTr("Dikey eksen birimi"); UiTextField { id: yunit; maximumLength: 200; Layout.fillWidth: true; onTextEdited: charts.invalidate(); Accessible.name: qsTr("Dikey eksen birimi") } }
+            UiCheckBox { id: legend; checked: true; text: qsTr("Göstergeyi (renk açıklamasını) göster"); onClicked: charts.invalidate() }
         }
         GeoChartOptions {
             id: geo
@@ -566,42 +585,145 @@ ColumnLayout {
             chartKind: panel.kindValues[kind.currentIndex]
             onEdited: { charts.invalidate(); panel.scheduleCreate() }
         }
-        UiButton {
-            objectName: "chartRecalc"
-            text: qsTr("Yeniden hesapla")
-            Layout.fillWidth: true
-            enabled: !projects.busy && dataView.datasets.length > 0 && !charts.busy
-            onClicked: { panel.armLive(); panel.create() }
+
+        // Dışa aktar ve kayıtlı grafikler
+        LabeledField {
+            label: qsTr("Dışa aktar")
+            fieldWidth: 360
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.sm
+                UiButton {
+                    objectName: "chartExportPNG"
+                    text: qsTr("PNG")
+                    enabled: charts.current && !projects.busy
+                    onClicked: { exportDialog.nameFilters = ["PNG (*.png)"]; exportDialog.defaultSuffix = "png"; exportDialog.open() }
+                }
+                UiButton {
+                    objectName: "chartExportSVG"
+                    text: qsTr("SVG")
+                    enabled: charts.current && !projects.busy
+                    onClicked: { exportDialog.nameFilters = ["SVG (*.svg)"]; exportDialog.defaultSuffix = "svg"; exportDialog.open() }
+                }
+                UiButton {
+                    objectName: "chartExportPDF"
+                    text: qsTr("PDF")
+                    enabled: charts.current && !projects.busy
+                    onClicked: { exportDialog.nameFilters = ["PDF (*.pdf)"]; exportDialog.defaultSuffix = "pdf"; exportDialog.open() }
+                }
+            }
         }
+        LabeledField {
+            label: qsTr("Kayıtlı grafikler")
+            fieldWidth: 360
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.sm
+                UiCombo {
+                    accessibleLabel: qsTr("Kayıtlı grafik")
+                    labelInside: false
+                    id: saved
+                    objectName: "chartSaved"
+                    model: charts.savedCharts
+                    textRole: "label"
+                    valueRole: "id"
+                    Layout.fillWidth: true
+                }
+                UiButton {
+                    text: qsTr("Aç")
+                    enabled: saved.currentIndex >= 0 && !projects.busy
+                    onClicked: { charts.openSaved(saved.currentValue); panel.restore() }
+                }
+            }
+        }
+        Flow {
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            UiButton {
+                objectName: "chartSelectionDataset"
+                text: qsTr("Seçilen satırlardan yeni veri sürümü önizle")
+                enabled: charts.current && !projects.busy && !projects.readOnly && (charts.selectionResult.count || 0) > 0
+                onClicked: operations.previewChartSelection(JSON.stringify(charts.selectionResult))
+            }
+            UiButton {
+                objectName: "chartSelectionExportContext"
+                text: qsTr("Seçimi grafik çıktısına işle")
+                enabled: charts.current && !charts.busy
+                onClicked: charts.freezeSelection()
+            }
+        }
+
+        actions: [
+            // Sayfadaki "Grafiği çiz" düğmesi bunun yerini tutar; açık oluşturma sözleşmesi için durur.
+            UiButton {
+                objectName: "chartCreate"
+                visible: false
+                tone: "cyan"
+                text: qsTr("Grafiği çiz")
+                primary: true
+                enabled: !projects.busy && dataView.datasets.length > 0
+                onClicked: panel.create()
+            },
+            UiButton {
+                objectName: "chartRecalc"
+                text: qsTr("Grafiği yeniden çiz")
+                enabled: !projects.busy && dataView.datasets.length > 0 && !charts.busy
+                onClicked: { panel.armLive(); panel.create() }
+            },
+            UiButton {
+                objectName: "chartCancel"
+                text: qsTr("İptal")
+                visible: charts.busy
+                onClicked: charts.cancel()
+            },
+            UiButton {
+                objectName: "chartSave"
+                visible: false
+                text: qsTr("Projeye kaydet")
+                enabled: charts.current && !projects.busy && !projects.readOnly
+                onClicked: charts.save()
+            }
+        ]
     }
 
-    Flow {
+    // Grafiğin Python karşılığı: salt okunur, burada çalıştırılmaz.
+    Card {
+        objectName: "chartPythonCard"
         Layout.fillWidth: true
-        spacing: Theme.sm
-        // Faz12+ GUI sözleşmesi: açık oluşturma düğmesi (canlı debounce yanında korunur).
-        UiButton {
-            objectName: "chartCreate"
-            tone: "cyan"
-            text: qsTr("Grafiği oluştur")
-            primary: true
-            enabled: !projects.busy && dataView.datasets.length > 0
-            onClicked: panel.create()
+        collapsible: true
+        expanded: false
+        title: qsTr("Python kodu")
+        icon: "code"
+        UiLabel {
+            Layout.fillWidth: true
+            text: qsTr("Bu grafiği kendi bilgisayarında yeniden çizmek için kod. Burada çalıştırılmaz.")
+            color: Theme.secondary
+            wrapMode: Text.Wrap
         }
-        UiButton {
-            objectName: "chartCancel"
-            text: qsTr("İptal")
-            enabled: charts.busy
-            onClicked: charts.cancel()
+        ScrollView {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 220 * Theme.scale
+            UiTextArea {
+                id: pythonBody
+                objectName: "chartPython"
+                readOnly: true
+                text: charts.pythonSnippet
+                wrapMode: TextEdit.Wrap
+                selectByMouse: true
+                color: Theme.text
+                font.family: Theme.monoFont
+                Accessible.name: qsTr("Python kodu")
+            }
         }
-        UiButton {
-            objectName: "chartSave"
-            text: qsTr("Projeye kaydet")
-            primary: true
-            enabled: charts.current && !projects.busy && !projects.readOnly
-            onClicked: charts.save()
-        }
+        actions: [
+            UiButton { objectName: "chartPythonCopy"; text: qsTr("Kodu kopyala"); onClicked: { pythonBody.selectAll(); pythonBody.copy(); pythonBody.deselect() } },
+            Item { Layout.fillWidth: true }
+        ]
     }
+
+    // Eski arayüzün sonuç satırları: sayfa bunları kendi kartlarında gösterir.
     StateNotice {
+        visible: false
         Layout.fillWidth: true
         kind: charts.errorText ? "error" : charts.busy ? "loading" : "info"
         heading: qsTr("Grafik sonucu")
@@ -609,93 +731,26 @@ ColumnLayout {
     }
     UiLabel {
         objectName: "chartCausalNotice"
-        visible: ["scatter", "correlation", "line"].indexOf(panel.kindName) >= 0
+        visible: false
         text: qsTr("Bu bir ilişki özetidir. Nedensel etki değildir.")
-        color: Theme.warning
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
     }
-    UiLabel {
-        text: (charts.explanation.see || "")
-        visible: text.length > 0
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        font.pixelSize: Theme.small
-        color: Theme.secondary
+    UiTextArea {
+        id: chartNote
+        objectName: "chartInterpretationNote"
+        visible: false
+        Accessible.name: qsTr("Grafik yorumu")
     }
-    Flow {
-        Layout.fillWidth: true
-        spacing: Theme.sm
-        UiButton {
-            objectName: "chartExportPNG"
-            text: qsTr("PNG")
-            enabled: charts.current && !projects.busy
-            onClicked: { exportDialog.nameFilters = ["PNG (*.png)"]; exportDialog.defaultSuffix = "png"; exportDialog.open() }
-        }
-        UiButton {
-            objectName: "chartExportSVG"
-            text: qsTr("SVG")
-            enabled: charts.current && !projects.busy
-            onClicked: { exportDialog.nameFilters = ["SVG (*.svg)"]; exportDialog.defaultSuffix = "svg"; exportDialog.open() }
-        }
-        UiButton {
-            objectName: "chartExportPDF"
-            text: qsTr("PDF")
-            enabled: charts.current && !projects.busy
-            onClicked: { exportDialog.nameFilters = ["PDF (*.pdf)"]; exportDialog.defaultSuffix = "pdf"; exportDialog.open() }
-        }
+    UiButton {
+        objectName: "chartSaveNote"
+        visible: false
+        text: qsTr("Yorumu kaydet")
+        enabled: !!charts.chartResult.dataset_version
+        onClicked: dataView.saveChartNote(charts.chartResult.dataset_version + ":" + (panel.kindName || "chart"), chartNote.text)
     }
     FileDialog {
         id: exportDialog
         title: qsTr("Yeni çıktı dosyası seçin (mevcut dosya korunur)")
         fileMode: FileDialog.SaveFile
         onAccepted: charts.export(selectedFile.toString(), defaultSuffix)
-    }
-    UiButton {
-        objectName: "chartSelectionDataset"
-        text: qsTr("Seçili satırlardan yeni dataset önizle")
-        enabled: charts.current && !projects.busy && !projects.readOnly && (charts.selectionResult.count || 0) > 0
-        Layout.fillWidth: true
-        multiline: true
-        onClicked: operations.previewChartSelection(JSON.stringify(charts.selectionResult))
-    }
-    UiButton {
-        objectName: "chartSelectionExportContext"
-        text: qsTr("Seçimi statik çıktıya işle (yalnız görünüm)")
-        enabled: charts.current && !charts.busy
-        Layout.fillWidth: true
-        multiline: true
-        onClicked: charts.freezeSelection()
-    }
-    UiTextArea {
-        id: chartNote
-        objectName: "chartInterpretationNote"
-        placeholderText: qsTr("Grafik yorumu / bulgu notu (taslak)")
-        Layout.fillWidth: true
-        Layout.preferredHeight: 72 * Theme.scale
-        Accessible.name: qsTr("Grafik yorumu")
-    }
-    UiButton {
-        objectName: "chartSaveNote"
-        text: qsTr("Yorumu kaydet (veri değişmez)")
-        enabled: !!charts.chartResult.dataset_version
-        Layout.fillWidth: true
-        multiline: true
-        onClicked: dataView.saveChartNote(charts.chartResult.dataset_version + ":" + (panel.kindName || "chart"), chartNote.text)
-    }
-    UiCombo {
-        accessibleLabel: qsTr("Kayıtlı grafik")
-        id: saved
-        objectName: "chartSaved"
-        model: charts.savedCharts
-        textRole: "label"
-        valueRole: "id"
-        Layout.fillWidth: true
-    }
-    UiButton {
-        text: qsTr("Kayıtlı grafiği aç")
-        enabled: saved.currentIndex >= 0 && !projects.busy
-        onClicked: { charts.openSaved(saved.currentValue); panel.restore() }
-        Layout.fillWidth: true
     }
 }

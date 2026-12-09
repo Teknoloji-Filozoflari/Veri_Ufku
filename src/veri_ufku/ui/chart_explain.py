@@ -183,7 +183,7 @@ def _box(points, used):
             f"Neye dikkat etmeliyim? Bıyıklar {_fmt(point.get('whislo')) or 'yok'}–"
             f"{_fmt(point.get('whishi')) or 'yok'}. Aday, silme kararı değildir."
         ),
-        "next": f"Sonraki adım: aykırı aday Hazırla önizlemesindedir. n={n}.",
+        "next": f"Sonraki adım: uç değerlere Temizle adımında önizleme ile bakabilirsin. n={n}.",
     }
 
 
@@ -201,7 +201,7 @@ def _bar(points, used):
             f"Neye dikkat etmeliyim? Yükseklik bu {used} kaydın özetidir, "
             "nedensel etki değildir."
         ),
-        "next": f"Sonraki adım: grup farkı İstatistik bölümündedir. Kayıt {used}.",
+        "next": f"Sonraki adım: farkın rastlantı olup olmadığını Analiz adımında sına. Kayıt {used}.",
     }
 
 
@@ -244,7 +244,7 @@ def _scatter(result, points, used, details):
             else f"Nasıl yorumlamalıyım? Çizilen nokta sayısı {len(points)}."
         ),
         "caution": caution,
-        "next": f"Sonraki adım: ilişki metni nedensellik kanıtlamaz. Nokta {len(points)}.",
+        "next": f"Sonraki adım: ilişkiyi Analiz adımında sına. Nokta {len(points)}.",
     }
 
 
@@ -263,7 +263,7 @@ def _missing(points, used):
             f"Neye dikkat etmeliyim? {used} kayıtta boş metin null sayılmaz. "
             "Oran silme kararı değildir."
         ),
-        "next": f"Sonraki adım: Hazırla önizlemesi. Null sayısı {nulls}.",
+        "next": f"Sonraki adım: eksikleri Temizle adımında doldur ya da çıkar. Eksik sayısı {nulls}.",
     }
 
 

@@ -38,3 +38,17 @@ function compact(value) {
 function upper(text) {
     return String(text).toLocaleUpperCase(tr)
 }
+
+// Hesaplanmış açıklama cümlelerini sade Türkçeye çevirir: soru önekleri ve "n=", "y=",
+// "null=" gibi kısaltmalar atılır, ondalık nokta virgül olur. Sayılar değişmez.
+function plainSentence(text) {
+    var s = String(text === undefined || text === null ? "" : text)
+    s = s.replace(/^(Ne görüyorum|Nasıl yorumlamalıyım|Neye dikkat etmeliyim)\?\s*/, "")
+    s = s.replace(/^Sonraki adım:\s*/, "")
+    s = s.replace(/(^|[^A-Za-zÇĞİÖŞÜçğıöşü])n=(\d+)/g, "$1$2 gözlem")
+    s = s.replace(/(^|[^A-Za-zÇĞİÖŞÜçğıöşü])null=(\d+)/g, "$1eksik $2")
+    s = s.replace(/(^|[^A-Za-zÇĞİÖŞÜçğıöşü])y=/g, "$1değer ")
+    s = s.replace(/(oran|katsayı)=/g, "$1 ")
+    s = s.replace(/(\d)\.(\d)/g, "$1,$2")
+    return s.length ? s.charAt(0).toLocaleUpperCase(tr) + s.slice(1) : s
+}

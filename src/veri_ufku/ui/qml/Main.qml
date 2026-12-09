@@ -318,6 +318,28 @@ ApplicationWindow {
             }
         })
     }
+    // Sayfanın altındaki bir araç kartını görünür kılar (kaydırır).
+    function revealItem(item) {
+        if (!item || !pageScroll.contentItem)
+            return
+        Qt.callLater(function() {
+            let flick = pageScroll.contentItem
+            let y = item.mapToItem(flick, 0, 0).y
+            flick.contentY = Math.max(0, Math.min(flick.contentHeight - pageScroll.height, y - Theme.lg))
+        })
+    }
+    function findDeep(item, name) {
+        if (!item)
+            return null
+        if (item.objectName === name)
+            return item
+        for (let child of item.children) {
+            let found = findDeep(child, name)
+            if (found)
+                return found
+        }
+        return null
+    }
     function navigate(index, origin) {
         notebookOpen = false
         selectedSection = index
@@ -800,9 +822,9 @@ ApplicationWindow {
                     id: visualizeWorkspace
                     visible: window.gorsellestirOpen
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
                     chartControls: deferredChartPanel.item
                     onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
+                    onNotebookRequested: function(stage) { window.openNotebook(stage) }
                 }
                 PrepareWorkspace {
                     id: prepareWorkspace
@@ -910,7 +932,7 @@ ApplicationWindow {
                 }
                 ToolTabs {
                     objectName: "chartToolPicker"
-                    visible: window.selectedSection === 3 && !window.slimToolDock
+                    visible: false
                     accessibleLabel: qsTr("Grafik aracı")
                     model: [qsTr("Grafik"), qsTr("Pano")]
                     currentIndex: window.chartTool
@@ -921,7 +943,7 @@ ApplicationWindow {
                 }
                 ToolTabs {
                     objectName: "chartToolPickerSlim"
-                    visible: window.gorsellestirOpen
+                    visible: false
                     accessibleLabel: qsTr("Grafik aracı")
                     model: [qsTr("Grafik"), qsTr("Pano")]
                     currentIndex: window.chartTool
@@ -1098,14 +1120,14 @@ ApplicationWindow {
                 WorkspacePanel {
                     id: deferredChartPanel
                     objectName: "deferredChartPanel"
-                    requested: window.selectedSection === 3 && (window.advanced || window.chartTool === 0)
+                    requested: window.selectedSection === 3
                     sourceComponent: ChartPanel {
                         onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
                     }
                 }
                 WorkspacePanel {
                     objectName: "deferredDashboardPanel"
-                    requested: window.selectedSection === 3 && (window.advanced || window.chartTool === 1)
+                    requested: window.selectedSection === 3
                     sourceComponent: DashboardPanel {
                         onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
                     }
