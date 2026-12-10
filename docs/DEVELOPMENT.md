@@ -599,3 +599,18 @@ Yeni çeviriler `en.ts`/`en.qm` içinde; QML Türkçe kaynak dili korunur.
 WorkspacePanel yükledikten sonra formu yok etmez; component ilk yüklemede
 Validation/Preparation mevcut controller planını okumalıdır. Global serializer
 importu eklemeyin: safe model IO açık save/load çağrısında yüklenir.
+
+## Arayüz tasarımı v9: metin kapısı ve ekran görüntüleri
+
+`uv run --frozen python scripts/check_plain_language.py` QML dosyalarındaki görünür metin
+özelliklerinde (text, title, label, heading, detail, hint, placeholderText, Accessible.name…)
+yasak teknik sözcükleri arar ([docs/METIN_SOZLUGU.md](METIN_SOZLUGU.md) karşılıklarını kullanın).
+Eski metinler `scripts/plain_language_baseline.json` tabanındadır; kapı yalnız yeni ihlalde
+başarısız olur. Bir metni düzelttiğinizde `--update-baseline` ile tabanı küçültün; tabana yeni
+metin eklemek için gerekçe gerekir. `--list` her ihlali dosya ve satırıyla yazar.
+Kural testi `tests/test_plain_language_gate.py`.
+
+Ekran görüntüleri gerçek uygulamadan alınır:
+`QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software PYTHONPATH=src .venv/bin/python scripts/capture_screens_v9.py ÇIKTI_DİZİNİ dark,light`
+(`SADECE=ad1,ad2` ile ekran seçilir; her ekran için `ad.png` ve `ad-tam.png` yazılır).
+Yazılımsal çizim yavaştır; uzun koşuları arka planda çalıştırın.

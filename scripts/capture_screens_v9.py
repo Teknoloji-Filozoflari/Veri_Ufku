@@ -64,7 +64,9 @@ def main():
     from veri_ufku.app import create_application
 
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "ekranlar")
-    themes = [t for t in (sys.argv[2].split(",") if len(sys.argv) > 2 else ["dark", "light"])]
+    themes = [
+        t for t in (sys.argv[2].split(",") if len(sys.argv) > 2 else ["dark", "light"])
+    ]
     for theme in themes:
         (out / theme).mkdir(parents=True, exist_ok=True)
 
@@ -271,6 +273,15 @@ def main():
         spin(lambda: window.property("raporlaOpen"))
         QTest.qWait(800)
         grab("08-sonuc")
+
+        # 08b Sonuç: rapor oluşturulmuş, gözden geçirilmiş hâli
+        builder = engine._report_builder_resources
+        item("reportLayoutBuild").clicked.emit()
+        spin(lambda: not builder.busy, 90000)
+        QTest.qWait(600)
+        item("reportLayoutReviewed").setProperty("checked", True)
+        QTest.qWait(400)
+        grab("08b-sonuc-rapor")
 
         # 09 Öğren
         window.setProperty("selectedSection", 7)

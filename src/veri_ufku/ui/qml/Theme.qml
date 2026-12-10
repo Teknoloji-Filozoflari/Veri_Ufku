@@ -19,13 +19,13 @@ QtObject {
     readonly property color border: dark ? "#3C372F" : "#DAD2C0"
     readonly property color controlBorder: dark ? "#8F8676" : "#857C6B"
     readonly property color text: dark ? "#F2EDE4" : "#1E1B16"
-    readonly property color secondary: dark ? "#BFB5A5" : "#5A5346"
-    readonly property color muted: dark ? "#A89F8F" : "#6B6354"
+    readonly property color secondary: dark ? "#BFB5A5" : "#50493D"
+    readonly property color muted: dark ? "#A89F8F" : "#645C4D"
     readonly property color accent: dark ? "#8FB2FF" : "#2650C4"
     readonly property color accentText: dark ? "#0D1422" : "#FFFFFF"
     readonly property color accentHover: dark ? "#A9C5FF" : "#1D44A8"
     readonly property color accentPressed: dark ? "#7399F0" : "#163A92"
-    readonly property color accentSoft: dark ? "#363D55" : "#E3E9F8"
+    readonly property color accentSoft: dark ? "#2F3550" : "#E3E9F8"
     readonly property color action: accent
     readonly property color actionText: accentText
     readonly property color actionHover: accentHover

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import "FocusScroll.js" as FocusScroll
 
 // Kart (docs/DESIGN.md §4): bir işin kutusu. Başlık satırı (solda başlık, sağda rozet),
 // içerik ve isteğe bağlı eylem satırı. 1 px kenar, 12 px köşe, gölge yok.
@@ -39,6 +40,8 @@ Rectangle {
     Layout.fillWidth: true
     Layout.minimumWidth: 0
     activeFocusOnTab: collapsible
+    // Klavyeyle gelinen kapalı kart, kaydırılan sayfada görünür kalır.
+    onActiveFocusChanged: if (activeFocus && collapsible) Qt.callLater(function() { FocusScroll.reveal(card) })
     Accessible.role: collapsible ? Accessible.Button : Accessible.Pane
     Accessible.name: title
     Accessible.checkable: collapsible

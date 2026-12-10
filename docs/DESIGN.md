@@ -25,12 +25,16 @@ Renk rolleri iki temada aynı adı taşır. Metin çiftleri en az 4,5:1, kontrol
 | `border` | `#3C372F` | `#DAD2C0` | Kart kenarı, ayırıcı çizgi (süs, 1,3:1) |
 | `controlBorder` | `#8F8676` | `#857C6B` | Kutu, düğme, onay kutusu sınırı (3:1 ve üstü) |
 | `text` | `#F2EDE4` | `#1E1B16` | Ana metin (14:1 ve üstü) |
-| `secondary` / `muted` | `#BFB5A5` | `#5A5346` | Yardımcı metin (7:1 ve üstü) |
+| `secondary` | `#BFB5A5` | `#50493D` | Yardımcı metin (7:1 ve üstü) |
+| `muted` | `#A89F8F` | `#645C4D` | En sönük metin: ipucu, tarih (üzerine gelinen yüzeyde bile 4,5:1 ve üstü) |
+| `accentSoft` | `#2F3550` | `#E3E9F8` | Seçili öğe zemini; üstündeki sönük metin 4,5:1 ve üstü |
 | `accent` | `#8FB2FF` | `#2650C4` | Tek vurgu: birincil düğme, seçili öğe, bağlantı |
 | `accentText` | `#0D1422` | `#FFFFFF` | Vurgu üstündeki metin |
 | `success` | `#86D8A8` | `#16623A` | Tamamlandı, bulundu |
 | `warning` | `#F2C16B` | `#8A5700` | Dikkat, boş değer, değişecek hücre |
 | `error` | `#FFA094` | `#B3261E` | Hata |
+
+**Kontrast ölçümü (WCAG 2.2, Theme.qml değerleriyle hesaplandı):** ana metin 10,7–17,2:1; yardımcı ve sönük metin tüm yüzeylerde (kart, yükseltilmiş, üzerine gelinen, seçili) en az 4,5:1; vurgu rengi zeminlerde 5,3–8,4:1; vurgu üstündeki metin 6,6–10,6:1; başarı, dikkat ve hata metinleri kendi yüzeylerinde 4,6–7,0:1; kutu ve düğme sınırları 3,5–4,9:1. Kart kenarı (`border`) süstür (1,4–1,5:1) ve tek başına anlam taşımaz; etkileşimli öğelerin sınırı `controlBorder`'dır.
 
 Rozet zeminleri vurgu ya da durum renginin yüzeyle karışımıdır (koyu %16, açık %10). Renk tek başına anlam taşımaz: her durumun yanında yazı ya da simge vardır. Grafikler bilimsel renklerini korur ve beyaz zeminde kalabilir; kabuk teması grafik renklerini değiştirmez.
 

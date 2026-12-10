@@ -61,7 +61,7 @@ def test_workspace_shell_modules_dock_and_narrow_center(tmp_path, monkeypatch):
             (3, "chartCreate"),
             (5, "preparationScan"),
             # Beginner Raporla → katalog; builder yalnız advanced/activate.
-            (6, "deferredReportCatalogPanel"),
+            (6, "reportCatalogPanel"),
         ):
             window.setProperty("selectedSection", section)
             spin(

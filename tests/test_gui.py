@@ -351,36 +351,41 @@ def test_phase02_resize_help_navigation_and_fixed_dark_theme(tmp_path, monkeypat
         notice = window.findChild(QQuickItem, "availabilityNotice")
         assert not notice.isVisible()
         assert window.property("dataPane") == ""
-        window.setProperty("toolsOpen", True)
-        app.processEvents()
-        assert window.findChild(QQuickItem, "dataSectionHeadings").isVisible()
+        # Her adım sayfası soru biçiminde bir başlıkla açılır; veri yokken işi yapan
+        # kartlar yerine "önce veri getir" kartı görünür.
+        questions = {
+            1: "Veri nereden geliyor?",
+            2: "Neyi düzeltmeliyim?",
+            3: "Desen var mı?",
+            4: "Gördüğüm gerçek mi?",
+        }
+        for section, question in questions.items():
+            window.setProperty("selectedSection", section)
+            app.processEvents()
+            assert not notice.isVisible()
+            heading = visual_item(window.contentItem(), "journeyQuestion")
+            assert heading.isVisible() and heading.property("text") == question
         assert window.findChild(QQuickItem, "dataContentPanel") is None
-        window.setProperty("selectedSection", 2)
-        app.processEvents()
-        assert not notice.isVisible()
-        assert window.findChild(QQuickItem, "operationPreview").isVisible()
-        window.setProperty("selectedSection", 3)
-        app.processEvents()
-        assert not notice.isVisible()
-        assert window.findChild(QQuickItem, "chartCreate").isVisible()
-        window.setProperty("selectedSection", 4)
-        app.processEvents()
-        assert not notice.isVisible()
-        assert window.findChild(QQuickItem, "statisticsPreflight").isVisible()
-        window.setProperty("selectedSection", 5)
-        app.processEvents()
-        assert not notice.isVisible()
-        assert window.findChild(QQuickItem, "preparationScan").isVisible()
+        for section in (2, 3, 4):
+            window.setProperty("selectedSection", section)
+            app.processEvents()
+            waiting = visual_item(window.contentItem(), "journeyWaiting")
+            assert waiting is not None and waiting.isVisible()
         QTest.keyClick(window, Qt.Key.Key_1, Qt.KeyboardModifier.ControlModifier)
         spin(app, lambda: window.property("selectedSection") == 0)
-        # A keyboard-focused control below the fold is brought into view.
-        close = window.findChild(QQuickItem, "closeButton")
-        close.forceActiveFocus()
+        # Klavyeyle gelinen kapalı kart, kaydırılan sayfada görünür kalır.
+        QTest.keyClick(window, Qt.Key.Key_8, Qt.KeyboardModifier.ControlModifier)
+        spin(app, lambda: window.property("selectedSection") == 7)
+        window.setHeight(560)
+        app.processEvents()
+        card = visual_item(window.contentItem(), "learningLabCard")
+        assert card is not None
+        card.forceActiveFocus()
         spin(
             app,
             lambda: (
-                0 <= close.mapToScene(QPointF(0, 0)).y()
-                and close.mapToScene(QPointF(0, close.height())).y() <= window.height()
+                0 <= card.mapToScene(QPointF(0, 0)).y()
+                and card.mapToScene(QPointF(0, card.height())).y() <= window.height()
             ),
         )
     finally:

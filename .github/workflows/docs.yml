@@ -84,6 +84,8 @@ jobs:
           PYTHONPATH="$RUNNER_TEMP/chart-wheel" "$GITHUB_WORKSPACE/.venv/bin/python" "$GITHUB_WORKSPACE/scripts/measure_phase16.py" --package-root "$RUNNER_TEMP/chart-wheel" --output "$RUNNER_TEMP/phase16-wheel.json"
       - name: Help core translations and shared accessibility contracts
         run: uv run --frozen python scripts/check_usability.py
+      - name: Plain-language gate for screen text
+        run: uv run --frozen python scripts/check_plain_language.py
       - name: Early Linux wheel keyboard usability walkthrough
         run: |
           cd "$RUNNER_TEMP"

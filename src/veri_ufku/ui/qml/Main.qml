@@ -47,7 +47,23 @@ ApplicationWindow {
             Qt.callLater(function() { window.examineTool = 0 })
         }
     }
+    // Sonuç sayfasındaki ileri araç kartlarından birini açma isteği (1 yeniden üret, 2 kod,
+    // 3 ortam, 4 eklentiler, 5 paylaşım). Kart açılınca istek sıfırlanır.
     property int reportTool: 0
+    onReportToolChanged: {
+        if (reportTool > 0) {
+            const names = ["", "reproPanel", "codePanel", "environmentPanel", "pluginsPanel", "sharingPanel"]
+            const name = names[reportTool] || ""
+            Qt.callLater(function() {
+                const card = window.findVisibleItem(window.contentItem, name)
+                if (card) {
+                    card.expanded = true
+                    card.forceActiveFocus()
+                }
+                window.reportTool = 0
+            })
+        }
+    }
     property bool sawProject: false
     property bool dockDismissed: false
     readonly property bool veriEmpty: {
@@ -109,7 +125,7 @@ ApplicationWindow {
         return sets > 0
     }
     readonly property bool modelWorkspaceDock: modelStageOpen
-    readonly property bool raporlaOpen: selectedSection === 6 && reportTool === 0 && projects.opened
+    readonly property bool raporlaOpen: selectedSection === 6 && projects.opened
     readonly property bool reportWorkspaceDock: raporlaOpen
     readonly property bool slimToolDock: veriWorkspaceDock || inspectWorkspaceDock || visualizeWorkspaceDock || prepareWorkspaceDock || statisticsWorkspaceDock || modelWorkspaceDock || reportWorkspaceDock
     readonly property bool quietHeader: selectedSection === 1 || gorsellestirOpen || hazirlaOpen || istatistikOpen || modelStageOpen || raporlaOpen
@@ -177,7 +193,7 @@ ApplicationWindow {
     readonly property bool primaryToolSelected: selectedSection === 2 ? prepareTool === 0
         : selectedSection === 3 ? chartTool === 0
         : selectedSection === 4 ? true
-        : selectedSection === 6 ? reportTool === 0 : true
+        : true
     readonly property bool journeyWaiting: selectedSection > 0 && selectedSection < 7 && !stepWorkspaceOpen && (!advanced || primaryToolSelected)
     readonly property bool centerOpen: !notebookOpen && (stepWorkspaceOpen || journeyWaiting)
     // Tamamlanan adımlar (şeritte ve Projelerim'de ✓): veri geldi, temizlik
@@ -394,6 +410,7 @@ ApplicationWindow {
         readingOpen = true
         infoOpen = true
         articleReader.open()
+        focusHelpDialog()
     }
     function openInformation(origin, articleId, context) {
         if (readingOpen) closeInformation()
@@ -403,6 +420,13 @@ ApplicationWindow {
         else learning.openContext(context || learning.screenContexts[selectedSection])
         infoOpen = true
         infoDrawer.open()
+        focusHelpDialog()
+    }
+    // Açık yardım penceresi odağı yeniden alır (Escape her zaman onu kapatsın).
+    function focusHelpDialog() {
+        const dialog = readingOpen ? articleReader : infoDrawer
+        if (dialog.contentItem)
+            dialog.contentItem.forceActiveFocus()
     }
     function focusedHelpContext() {
         let item = activeFocusItem
@@ -418,6 +442,16 @@ ApplicationWindow {
         return findVisibleItem(window.contentItem, "nav" + section)
             || (steps[section] ? findVisibleItem(window.contentItem, steps[section]) : null)
     }
+    // Kapalı bir ileri araç kartını adıyla bulur, açar ve odağı ona verir.
+    function openCard(name) {
+        Qt.callLater(function() {
+            const card = window.findVisibleItem(window.contentItem, name)
+            if (card) {
+                card.expanded = true
+                card.forceActiveFocus()
+            }
+        })
+    }
     function findVisibleItem(item, name) {
         if (!item || !item.visible) return null
         if (item.objectName === name) return item
@@ -428,6 +462,10 @@ ApplicationWindow {
         return null
     }
     function restoreHelpFocus() {
+        if (infoOpen) {
+            focusHelpDialog()
+            return
+        }
         let origin = helpOriginName ? findVisibleItem(window.contentItem, helpOriginName) : helpOrigin
         if (!origin && helpOriginName) origin = findVisibleItem(window.header, helpOriginName) || findVisibleItem(window.footer, helpOriginName)
         if (!origin && selectedSection === 7) origin = findVisibleItem(window.contentItem, "learningSearch")
@@ -463,51 +501,33 @@ ApplicationWindow {
             if (capability.indexOf("learn.") !== 0) preferences.setView("advanced")
             window.selectedSection = section
             if(capability.indexOf("learn.lab.")===0)learningLab.startLesson(capability.substring("learn.lab.".length))
-            if(capability.indexOf("environment.")===0) {
-                Qt.callLater(function(){let control=window.findVisibleItem(window.contentItem,"environmentExpanded");if(control){control.checked=true;control.forceActiveFocus()}})
-            }
-            if(capability.indexOf("plugin.")===0) {
-                Qt.callLater(function(){let control=window.findVisibleItem(window.contentItem,"pluginsExpanded");if(control){control.checked=true;control.forceActiveFocus()}})
-            }
-            if(capability.indexOf("privacy.")===0) {
-                Qt.callLater(function(){let control=window.findVisibleItem(window.contentItem,"privacyExpanded");if(control){control.checked=true;control.forceActiveFocus()}})
-            }
-            if(capability.indexOf("share.")===0) {
-                Qt.callLater(function(){let control=window.findVisibleItem(window.contentItem,"sharingExpanded");if(control){control.checked=true;control.forceActiveFocus()}})
-            }
-            if(capability.indexOf("report.")===0) {
-                Qt.callLater(function(){let control=window.findVisibleItem(window.contentItem,"reportBuilderExpanded");if(control){control.checked=true;control.forceActiveFocus()}})
-            }
-            if(capability.indexOf("scenario.")===0) {
-                modelPath.currentIndex=0
-                Qt.callLater(function(){
-                    let control=window.findVisibleItem(window.contentItem,"scenarioExpanded")
-                    if(control){control.checked=true;control.forceActiveFocus()}
-                })
-            }
-            if(capability.indexOf("model.monitor.")===0) {
-                modelPath.currentIndex=0
-                Qt.callLater(function(){
-                    let control=window.findVisibleItem(window.contentItem,"monitoringExpanded")
-                    if(control){control.checked=true;control.forceActiveFocus()}
-                })
-            }
-            if(capability.indexOf("text.nlp.")===0)modelPath.currentIndex=2
-            if(capability.indexOf("model.temporal.")===0||capability.indexOf("model.signal.")===0)modelPath.currentIndex=1
+            if(capability.indexOf("environment.")===0) window.openCard("environmentPanel")
+            if(capability.indexOf("plugin.")===0) window.openCard("pluginsPanel")
+            if(capability.indexOf("privacy.")===0) window.openCard("privacyPanel")
+            if(capability.indexOf("share.")===0) window.openCard("sharingPanel")
+            if(capability.indexOf("report.")===0) window.openCard("reportBuilderPanel")
+            if(capability.indexOf("scenario.")===0) { modelWorkspace.selectBlock(10); window.openCard("scenarioPanel") }
+            if(capability.indexOf("model.monitor.")===0) { modelWorkspace.selectBlock(10); window.openCard("monitoringPanel") }
+            if(capability.indexOf("text.nlp.")===0) { modelWorkspace.selectBlock(9); window.openCard("textPanel") }
+            if(capability.indexOf("model.temporal.")===0||capability.indexOf("model.signal.")===0) { modelWorkspace.selectBlock(9); window.openCard("timeSeriesPanel") }
             let clusterIds=["model.kmeans","model.dbscan","model.agglomerative","model.gmm","model.optics","model.hdbscan"]
             let anomalyIds=["model.isolation-forest","model.iqr","model.lof","model.one-class-svm","model.robust-covariance"]
-            if(section===5&&(clusterIds.indexOf(capability)>=0||anomalyIds.indexOf(capability)>=0))Qt.callLater(function(){
-                modelPath.currentIndex=0
-                let settings=window.findVisibleItem(window.contentItem,"preparationSettings")
-                if(settings)settings.checked=true
+            if(section===5&&(clusterIds.indexOf(capability)>=0||anomalyIds.indexOf(capability)>=0)) {
+                // Amaç "benzer kayıtları grupla" ya da "sıra dışı kayıtları bul" olarak seçilir,
+                // sonra o yolun kartında istenen yöntem işaretlenir.
+                modelWorkspace.selectBlock(1)
                 Qt.callLater(function(){
-                    let purpose=window.findVisibleItem(window.contentItem,"preparationPurpose")
-                    let clustering=clusterIds.indexOf(capability)>=0
-                    if(purpose){purpose.currentIndex=clustering?2:3;purpose.activated(purpose.currentIndex)}
-                    Qt.callLater(function(){let choice=window.findVisibleItem(window.contentItem,"unsupervisedMethod");if(choice){choice.currentIndex=(clustering?clusterIds:anomalyIds).indexOf(capability);choice.forceActiveFocus()}})
+                    window.openCard("preparationPanel")
+                    Qt.callLater(function(){
+                        let purpose=window.findVisibleItem(window.contentItem,"preparationPurpose")
+                        let clustering=clusterIds.indexOf(capability)>=0
+                        if(purpose){purpose.currentIndex=clustering?2:3;purpose.activated(purpose.currentIndex)}
+                        modelWorkspace.selectBlock(5)
+                        Qt.callLater(function(){let choice=window.findVisibleItem(window.contentItem,"unsupervisedMethod");if(choice){choice.currentIndex=(clustering?clusterIds:anomalyIds).indexOf(capability);choice.forceActiveFocus()}})
+                    })
                 })
-            })
-            if (capability === "dashboard.canvas" || capability === "figure.compose") Qt.callLater(function() { let control = window.findVisibleItem(window.contentItem,"dashboardExpanded"); if(control)control.checked=true })
+            }
+            if (capability === "dashboard.canvas" || capability === "figure.compose") window.openCard("dashboardPanel")
             if (section === 1) window.openDataPane(capability.startsWith("import.") ? "import" : "profile")
             if (["operation.schema-contract", "operation.contract-check", "operation.entity-candidates", "operation.entity-merge", "operation.category-candidates", "operation.category-map"].indexOf(capability) >= 0) datasetViewPanel.contractExpanded = true
             commandPalette.close()
@@ -876,11 +896,8 @@ ApplicationWindow {
                     id: reportWorkspace
                     visible: window.raporlaOpen
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    catalogControls: deferredReportCatalogPanel.item
                     onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                    onToolsRequested: { window.dockDismissed = false; window.toolsOpen = true }
-                    onNoteRequested: window.startNote("")
+                    onNotebookRequested: function(stage) { window.openNotebook(stage) }
                 }
             }
         }
@@ -952,17 +969,6 @@ ApplicationWindow {
                     Layout.rightMargin: Theme.xl
                     onClicked: { window.dockDismissed = true; window.toolsOpen = false }
                 }
-                ToolTabs {
-                    objectName: "reportToolPicker"
-                    visible: window.selectedSection === 6
-                    accessibleLabel: qsTr("Rapor aracı")
-                    model: [qsTr("Rapor"), qsTr("Yeniden üretilebilirlik"), qsTr("Kod"), qsTr("Ortam"), qsTr("Eklentiler"), qsTr("Paylaşım")]
-                    currentIndex: window.reportTool
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.xl
-                    Layout.rightMargin: Theme.xl
-                    onActivated: window.reportTool = currentIndex
-                }
                 Connections { target:launchRequests; function onNavigate(section,tab) { window.selectedSection=section; if(section===1) dataTabs.currentIndex=tab } }
                 Connections {
                     target: guide
@@ -979,7 +985,7 @@ ApplicationWindow {
                 UiLabel {
                     objectName: "reportWithoutModel"
                     visible: window.selectedSection === 6 && !window.modelInstalled
-                    text: "Model modülü kurulu değil. Kayıtlı istatistik bulguları rapora gelir. Model metriği uydurulmaz."
+                    text: qsTr("Model eklentisi kurulu değil. Kayıtlı analiz bulguları rapora gelir; model ölçüsü uydurulmaz.")
                     color: Theme.warning
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
@@ -987,40 +993,23 @@ ApplicationWindow {
                     wrapMode: Text.Wrap
                 }
                 WorkspacePanel {
-                    id: deferredReportCatalogPanel
-                    objectName: "deferredReportCatalogPanel"
-                    requested: window.raporlaOpen
-                    sourceComponent: ReportCatalogPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                        onOpenTool: function(tool, advanced) {
-                            if (advanced)
-                                preferences.setView("advanced")
-                            window.selectedSection = 6
-                            window.reportTool = tool
-                        }
-                        onOpenDrawer: function() { window.openNotebook("") }
-                    }
-                }
-                WorkspacePanel {
                     objectName: "deferredReportBuilderPanel"
-                    requested: window.selectedSection===6 && (window.advanced || window.reportTool===0)
-                    visible: requested && (!window.raporlaOpen || window.advanced)
+                    requested: window.selectedSection===6
                     sourceComponent: ReportBuilderPanel {
                         onHelpRequested:function(origin,context){window.openInformation(origin,"",context)}
                     }
                 }
                 WorkspacePanel {
                     objectName: "deferredReportPanel"
-                    requested: window.selectedSection===6 && (window.advanced || window.reportTool===0)
-                    visible: requested && (!window.raporlaOpen || window.advanced)
+                    requested: window.selectedSection===6
                     sourceComponent: ReportPanel {
                         onHelpRequested:function(origin,context){window.openInformation(origin,"",context)}
                     }
                 }
                 WorkspacePanel {
                     objectName: "deferredReproPanel"
-                    requested: window.selectedSection===6 && (window.advanced || window.reportTool===1)
-                    // Rapor bölümü açılınca panel hazırlanır; görünürlük araç seçimine bağlıdır.
+                    requested: window.selectedSection===6
+                    // Sonuç sayfası açılınca panel hazırlanır; kart kapalı gelir.
                     construct: window.selectedSection===6
                     sourceComponent: ReproPanel {
                         onHelpRequested:function(origin,context){window.openInformation(origin,"",context)}
@@ -1028,36 +1017,35 @@ ApplicationWindow {
                 }
                 WorkspacePanel {
                     objectName: "deferredCodePanel"
-                    requested: window.selectedSection===6 && (window.advanced || window.reportTool===2)
+                    requested: window.selectedSection===6
                     sourceComponent: CodePanel {
                         onHelpRequested:function(origin,context){window.openInformation(origin,"",context)}
                     }
                 }
                 WorkspacePanel {
                     objectName: "deferredEnvironmentPanel"
-                    requested: window.selectedSection===6 && (window.advanced || window.reportTool===3)
+                    requested: window.selectedSection===6
                     sourceComponent: EnvironmentPanel {
                         onHelpRequested:function(origin,context){window.openInformation(origin,"",context)}
                     }
                 }
                 WorkspacePanel {
                     objectName: "deferredPluginsPanel"
-                    requested: window.selectedSection===6 && (window.advanced || window.reportTool===4)
+                    requested: window.selectedSection===6
                     sourceComponent: PluginsPanel {
                         onHelpRequested:function(origin,context){window.openInformation(origin,"",context)}
                     }
                 }
                 WorkspacePanel {
                     objectName: "deferredPrivacyPanel"
-                    requested: window.selectedSection===6 && (window.advanced || window.reportTool===0)
-                    visible: requested && (!window.raporlaOpen || window.advanced)
+                    requested: window.selectedSection===6
                     sourceComponent: PrivacyPanel {
                         onHelpRequested:function(origin,context){window.openInformation(origin,"",context)}
                     }
                 }
                 WorkspacePanel {
                     objectName: "deferredSharingPanel"
-                    requested: window.selectedSection===6 && (window.advanced || window.reportTool===5)
+                    requested: window.selectedSection===6
                     sourceComponent: SharingPanel {
                         onHelpRequested:function(origin,context){window.openInformation(origin,"",context)}
                     }

@@ -79,3 +79,20 @@ function pLabel(value) {
 function scopeName(scope) {
     return ({ validation: "doğrulama", final_test: "son test", cv: "çapraz doğrulama", development: "geliştirme", train: "eğitim", test: "test" })[scope] || String(scope === undefined || scope === null ? "" : scope)
 }
+// Rapor güncelliği: Python tarafındaki "STALE · …" ya da uzun açıklama yerine sade cümle.
+function plainFreshness(text) {
+    var t = String(text === undefined || text === null ? "" : text)
+    if (t.indexOf("STALE") === 0)
+        return "Güncel değil: rapordaki kaynaklardan biri sonradan değişti ya da silindi. Raporu yeniden oluştur."
+    if (t.indexOf("Dataset/run") === 0)
+        return "Rapordaki kaynaklar güncel. Dış kaynakların güncelliği denetlenmez."
+    return t
+}
+// Rapor öncesi kontrol satırlarındaki teknik sözcükleri sadeleştirir (yalnız gösterimde).
+function plainReportText(text) {
+    var s = String(text === undefined || text === null ? "" : text)
+    s = s.replace(/dataset\/run/gi, "veri ve çalışma")
+    s = s.replace(/not_recorded/g, "kayıtlı değil")
+    s = s.replace(/immutable/g, "değişmez")
+    return s
+}
