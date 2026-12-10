@@ -2,14 +2,18 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id:root
+    objectName:"pluginsPanel"
+    title: qsTr("Eklentiler")
+    icon: "plug"
+    collapsible: true
+    expanded: false
+    toggleName: "pluginsExpanded"
     signal helpRequested(var origin,string context)
-    spacing:Theme.md
-    UiCheckBox { id:expanded;objectName:"pluginsExpanded";text:"Uzman eklentileri / SDK";Layout.fillWidth:true }
     ColumnLayout {
-        visible:expanded.checked;Layout.fillWidth:true
-        UiLabel { text:"Manifest incelemek kod çalıştırmaz. Yalnız güvendiğiniz Python eklentisini açıkça çalıştırın. Ayrı process güvenli OS sandbox değildir: eklenti aynı kullanıcının dosya, ağ ve keyring haklarına erişebilir; manifest izinleri işletim sistemi tarafından kısıtlanmaz. Kötü niyetli koddan kaynak/proje koruma garantisi yoktur.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
+        Layout.fillWidth:true
+        UiLabel { text:"Eklenti dosyasını incelemek kod çalıştırmaz. Yalnızca güvendiğin eklentiyi, kendin başlatarak çalıştır: eklenti senin dosyalarına ve ağa erişebilir; bunu işletim sistemi kısıtlamaz.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
         UiButton { visible: false; objectName:"pluginsHelp";text:"Eklenti yeteneği, trusted code ve bağımlılık yardımı";helpContext:"plugin.sdk";onClicked:helpRequested(this,"plugin.sdk") }
         UiTextField { id:manifest;objectName:"pluginsManifest";Accessible.name:"Kullanıcının seçtiği yerel plugin manifest.json";placeholderText:"/tam/yol/ornek/manifest.json";Layout.fillWidth:true }
         UiButton { objectName:"pluginsInspect";text:"Yalnız manifest / kod hash / ortam uyumluluğunu incele";enabled:!plugins.busy;onClicked:{trusted.checked=false;network.checked=false;plugins.inspectManifest(manifest.text)} }
