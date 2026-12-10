@@ -3,9 +3,14 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
 
-ColumnLayout {
+Card {
     id:panel
     objectName:"reportPanel"
+    title: qsTr("Veriyi ve bulguları dosyaya kaydet")
+    icon: "download"
+    collapsible: true
+    expanded: false
+    toggleName: "reportPanelExpanded"
     signal helpRequested(var origin, string context)
     property var formats:["csv","json","jsonl","parquet","xlsx"]
     property var description:({})
@@ -19,7 +24,6 @@ ColumnLayout {
     function choose(kind,fmt){pendingKind=kind;pendingFormat=fmt;target.nameFilters=[fmt.toUpperCase()+" (*."+fmt+")"];target.defaultSuffix=fmt;if(outputPath.text.trim()) exports.create(kind,JSON.stringify(panel.parameters()),outputPath.text.trim()); else target.open()}
     UiLabel { text:"Yeni çıktı dosyası yolu (boşsa dosya seçicisi açılır)"; Layout.fillWidth:true;wrapMode:Text.Wrap }
     UiTextField { id:outputPath;objectName:"reportOutputPath";Accessible.name:"Yeni rapor veya veri dosyası yolu";Layout.fillWidth:true }
-    UiLabel { text: qsTr("Verini ve bulgularını kaydet"); font.pixelSize:Theme.heading; font.bold:true; Layout.fillWidth:true; wrapMode:Text.Wrap }
     UiCombo { accessibleLabel: "Verini ve bulgularını kaydet"; model:dataView.datasets; textRole:"label"; valueRole:"id"; Layout.fillWidth:true; onActivated:{loss.checked=false;dataView.selectDataset(currentValue);panel.describe()} }
     UiLabel { text:dataView.viewSummary; Layout.fillWidth:true; wrapMode:Text.Wrap }
     UiLabel { text:"Kapsam"; Layout.fillWidth:true }

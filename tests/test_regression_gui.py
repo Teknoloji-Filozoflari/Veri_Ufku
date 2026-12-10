@@ -53,7 +53,7 @@ def test_qml_regression_comparison_plots_final_and_retuning(tmp_path, monkeypatc
         spin(app, lambda: not c.busy)
         assert not c.errorText, c.errorText
         assert c.result["mode"] == "final" and not c.result["comparison"]
-        assert "FINAL TEST" in scope.property("text")
+        assert "SON TEST" in scope.property("text")
         assert c.testHistory[-1]["status"] == "completed"
         assert c.testHistory[-1]["selected_model"] == c.result["selected_model"]
         window.findChild(QObject, "regressionAlpha").setProperty("currentIndex", 2)

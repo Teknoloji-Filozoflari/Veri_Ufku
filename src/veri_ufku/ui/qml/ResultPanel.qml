@@ -2,16 +2,19 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id: panel
     objectName: "commonResultPanel"
+    title: qsTr("Kayıtlı çalışmalar ve sonuçlar")
+    icon: "history"
+    collapsible: true
+    expanded: false
+    toggleName: "resultsExpanded"
     property bool expert: false
     property string helpContext: "expert-workspace"
     signal helpRequested(var origin, string context)
-    spacing: Theme.md
     readonly property var result: visible ? expertWorkspace.selected : ({})
     readonly property var resultChoices: visible ? expertWorkspace.resultRows : []
-    UiLabel { text: "Çalışmalar ve sonuçlar"; font.bold: true; font.pixelSize: Theme.heading; Layout.fillWidth: true }
     ColumnLayout {
         visible: panel.expert
         Layout.fillWidth: true

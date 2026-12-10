@@ -2,10 +2,15 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id: root
+    objectName: "reportBuilderPanel"
+    title: qsTr("Rapor tarifini elle düzenle")
+    icon: "scroll-text"
+    collapsible: true
+    expanded: false
+    toggleName: "reportBuilderExpanded"
     signal helpRequested(var origin, string context)
-    spacing: Theme.md
     readonly property var draft: {
         try { return JSON.parse(recipe.text) } catch (error) { return ({}) }
     }
@@ -15,11 +20,9 @@ ColumnLayout {
         blockTitle.text = block ? block.title : ""
         blockText.text = block ? (block.text || block.caption || "") : ""
     }
-    UiCheckBox { id: expanded; objectName: "reportBuilderExpanded"; text: "Bilimsel rapor oluşturucu"; Layout.fillWidth: true }
     ColumnLayout {
-        visible: expanded.checked
         Layout.fillWidth: true
-        UiLabel { text: "Kayıtlı dataset/run ve artifact'lardan çevrimdışı rapor. Oluşturma mevcut analizi yeniden hesaplamaz. Keşifsel/doğrulayıcı ayrımını, model seçimini ve test kullanımını açıklayın. Kullanıcı metni hesap kanıtı değildir."; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        UiLabel { text: "Raporun bölümlerini ve sırasını kendin düzenle. Rapor, kayıtlı sonuçlardan çevrimdışı derlenir; hiçbir şey yeniden hesaplanmaz. Yazdığın yorum metni hesap kanıtı sayılmaz."; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         UiLabel {
             objectName: "uxReportContextSummary"
             text: {

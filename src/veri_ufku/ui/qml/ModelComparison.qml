@@ -6,12 +6,13 @@ ColumnLayout {
     id: root
     objectName: "modelComparison"
     property var card: validation.comparisonCard || ({})
+    property bool showTitle: true
     readonly property var rows: card.rows || []
     visible: rows.length > 0
     spacing: Theme.xs
     Layout.fillWidth: true
 
-    UiLabel { text: qsTr("Modeller karşılaştırması"); font.bold: true; Layout.fillWidth: true }
+    UiLabel { visible: root.showTitle; text: qsTr("Modeller karşılaştırması"); font.bold: true; Layout.fillWidth: true }
     UiLabel {
         objectName: "modelComparisonVerdict"
         text: root.card.verdict || ""

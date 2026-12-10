@@ -29,8 +29,6 @@ def test_missing_model_module_opens_the_report(tmp_path, monkeypatch):
         note = item("reportWithoutModel")
         assert note.property("visible")
         assert "uydurulmaz" in note.property("text")
-        assert "istatistik" in note.property(
-            "text"
-        ).lower() or "İstatistik" in note.property("text")
+        assert "analiz" in note.property("text").lower()
     finally:
         teardown(app, window)
