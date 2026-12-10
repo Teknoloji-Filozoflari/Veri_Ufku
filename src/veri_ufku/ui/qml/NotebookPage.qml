@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Format.js" as Format
 
 // Defterim (docs/DESIGN.md §5): kendi ekranı olan defter. Notlar ve bulgular adımlara göre
 // gruplanır, rapora girer. Alt çekmece yoktur; yeni not ve bulgu formu bu sayfadadır.
@@ -97,6 +98,7 @@ ColumnLayout {
                     UiCombo {
                         id: stagePicker
                         objectName: "findingStagePicker"
+                        labelInside: false
                         Layout.fillWidth: true
                         accessibleLabel: qsTr("Bağlı olduğu adım")
                         model: page.order.map(k => page.stageNames[k])
@@ -144,7 +146,7 @@ ColumnLayout {
                     objectName: "findingFormToggle"
                     quiet: true
                     leadIcon: page.findingFormOpen ? "minus" : "plus"
-                    text: qsTr("Resmî bulgu ekle")
+                    text: qsTr("Bulgu ekle")
                     onClicked: page.findingFormOpen = !page.findingFormOpen
                 }
             ]
@@ -153,8 +155,14 @@ ColumnLayout {
         Card {
             visible: page.findingFormOpen
             objectName: "findingForm"
-            title: qsTr("Resmî bulgu")
+            title: qsTr("Yeni bulgu")
             icon: "clipboard-check"
+            UiLabel {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.secondary
+                text: qsTr("Bulgu; bir soruyu, kullandığın yöntemi ve yorumunu birlikte saklar. Rapora sonucuyla girer.")
+            }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.lg
@@ -193,7 +201,7 @@ ColumnLayout {
             actions: [
                 UiButton {
                     objectName: "findingAdd"
-                    text: qsTr("Bulgu ekle")
+                    text: qsTr("Bulguyu kaydet")
                     enabled: findings.available && questionField.text.trim().length > 0 && methodField.text.trim().length > 0
                     onClicked: {
                         if (findings.add(page.order[stagePicker.currentIndex] || page.noteStage, questionField.text, methodField.text, interpretationField.text, decisionField.text)) {
@@ -264,7 +272,7 @@ ColumnLayout {
                                 objectName: "findingMethod"
                                 visible: !entry.note
                                 Layout.fillWidth: true
-                                text: qsTr("Yöntem: ") + entry.modelData.method + (entry.modelData.result ? " · " + qsTr("Sonuç: ") + entry.modelData.result : "")
+                                text: qsTr("Yöntem: ") + (entry.modelData.method_plain || entry.modelData.method) + (entry.modelData.result ? " · " + qsTr("Sonuç: ") + (entry.modelData.result_plain || entry.modelData.result) : "")
                                 color: Theme.secondary
                                 font.pixelSize: Theme.small
                                 wrapMode: Text.Wrap
@@ -273,7 +281,7 @@ ColumnLayout {
                                 objectName: "findingInterpretation"
                                 visible: !entry.note && entry.modelData.interpretation.length > 0
                                 Layout.fillWidth: true
-                                text: qsTr("Yorum: ") + entry.modelData.interpretation
+                                text: qsTr("Yorum: ") + Format.plainSentence(entry.modelData.interpretation)
                                 color: Theme.secondary
                                 font.pixelSize: Theme.small
                                 wrapMode: Text.Wrap

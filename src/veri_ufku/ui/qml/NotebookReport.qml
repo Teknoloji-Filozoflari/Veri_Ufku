@@ -2,18 +2,19 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
+import "Format.js" as Format
 
-// Sonuç adımı: Defterim'deki notlar ve bulgular yolculuk sırasıyla bir rapor
-// taslağına dönüşür. Yeni sayı üretmez; yalnız kaydedilmiş olanı derler.
-ColumnLayout {
+// Sonuç adımı: Defterim'deki notlar ve bulgular yolculuk sırasıyla bir rapor taslağına
+// dönüşür (docs/DESIGN.md §6). Yeni sayı üretmez; yalnız kaydedilmiş olanı derler.
+// Yöntem ve sonuç kodları düz Türkçe yazılır (`method_plain`, `result_plain`).
+Card {
     id: root
     objectName: "notebookReport"
-    signal toolsRequested()
+    title: qsTr("Defterinden rapor taslağı")
+    icon: "file-text"
     signal noteRequested()
-    spacing: Theme.md
 
     readonly property var sections: findings.notebookSections || []
-    readonly property var tones: ({ veri: "cyan", incele: "cyan", hazirla: "violet", gorsellestir: "warm", istatistik: "violet", model: "mint", raporla: "warm" })
     property string savedPath: ""
 
     function entryCount() {
@@ -23,66 +24,23 @@ ColumnLayout {
         return n
     }
 
-    Rectangle {
+    UiLabel {
+        objectName: "notebookReportSummary"
         Layout.fillWidth: true
-        implicitHeight: head.implicitHeight + 2 * Theme.md
-        radius: 8
-        color: Theme.surface
-        border.color: Theme.border
-        GridLayout {
-            id: head
-            x: Theme.lg
-            y: Theme.md
-            width: parent.width - 2 * Theme.lg
-            columns: width >= 720 ? 2 : 1
-            columnSpacing: Theme.lg
-            rowSpacing: Theme.sm
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 2
-                UiLabel {
-                    text: qsTr("Defterinden rapor taslağı")
-                    font.pixelSize: Theme.body + 2
-                    font.bold: true
-                }
-                UiLabel {
-                    objectName: "notebookReportSummary"
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    color: Theme.secondary
-                    text: root.sections.length
-                          ? qsTr("%1 kayıt, %2 adımdan. Notların yolculuk sırasıyla dizildi; hiçbir analiz yeniden hesaplanmadı.").arg(root.entryCount()).arg(root.sections.length)
-                          : qsTr("Defterin boş. Adımlarda aldığın notlar burada sırasıyla bir rapora dönüşür.")
-                }
-                UiLabel {
-                    visible: root.savedPath.length > 0
-                    objectName: "notebookReportSaved"
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    color: Theme.learningTone
-                    font.pixelSize: Theme.small
-                    text: qsTr("Kaydedildi: %1").arg(root.savedPath)
-                }
-            }
-            RowLayout {
-                spacing: Theme.sm
-                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                UiButton {
-                    objectName: "notebookReportTools"
-                    text: qsTr("Tam rapor")
-                    tone: "warm"
-                    Accessible.description: qsTr("Bölüm seçerek HTML ya da PDF rapor oluştur")
-                    onClicked: root.toolsRequested()
-                }
-                UiButton {
-                    objectName: "notebookReportExport"
-                    text: qsTr("Markdown olarak kaydet")
-                    primary: true
-                    enabled: root.sections.length > 0
-                    onClicked: saveDialog.open()
-                }
-            }
-        }
+        wrapMode: Text.Wrap
+        color: Theme.secondary
+        text: root.sections.length
+              ? qsTr("%1 kayıt, %2 adımdan. Notların yolculuk sırasıyla dizildi; hiçbir analiz yeniden hesaplanmadı.").arg(root.entryCount()).arg(root.sections.length)
+              : qsTr("Defterin boş. Adımlarda aldığın notlar burada sırasıyla bir rapora dönüşür.")
+    }
+    UiLabel {
+        visible: root.savedPath.length > 0
+        objectName: "notebookReportSaved"
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        color: Theme.success
+        font.pixelSize: Theme.small
+        text: qsTr("Kaydedildi: %1").arg(root.savedPath)
     }
 
     // Kâğıt görünümlü taslak
@@ -91,7 +49,7 @@ ColumnLayout {
         visible: root.sections.length > 0
         Layout.fillWidth: true
         implicitHeight: paper.implicitHeight + 2 * Theme.xl
-        radius: 8
+        radius: Theme.radius
         color: Theme.raised
         border.color: Theme.border
         ColumnLayout {
@@ -127,7 +85,7 @@ ColumnLayout {
                         }
                         UiLabel {
                             text: section.modelData.label
-                            font.pixelSize: Theme.body + 2
+                            font.pixelSize: Theme.subheading
                             font.bold: true
                         }
                     }
@@ -142,7 +100,7 @@ ColumnLayout {
                             spacing: Theme.sm
                             Rectangle {
                                 Layout.alignment: Qt.AlignTop
-                                Layout.topMargin: 7
+                                Layout.topMargin: 8
                                 implicitWidth: 6
                                 implicitHeight: 6
                                 radius: 3
@@ -165,9 +123,9 @@ ColumnLayout {
                                     wrapMode: Text.Wrap
                                     color: Theme.secondary
                                     font.pixelSize: Theme.small
-                                    text: [qsTr("Yöntem: ") + entry.modelData.method,
-                                           entry.modelData.result ? qsTr("Sonuç: ") + entry.modelData.result : "",
-                                           entry.modelData.interpretation ? qsTr("Yorum: ") + entry.modelData.interpretation : "",
+                                    text: [qsTr("Yöntem: ") + (entry.modelData.method_plain || entry.modelData.method),
+                                           entry.modelData.result ? qsTr("Sonuç: ") + (entry.modelData.result_plain || entry.modelData.result) : "",
+                                           entry.modelData.interpretation ? qsTr("Yorum: ") + Format.plainSentence(entry.modelData.interpretation) : "",
                                            entry.modelData.decision ? qsTr("Karar: ") + entry.modelData.decision : ""]
                                           .filter(t => t.length > 0).join("\n")
                                 }
@@ -216,4 +174,16 @@ ColumnLayout {
                 root.savedPath = decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, ""))
         }
     }
+
+    actions: [
+        UiButton {
+            objectName: "notebookReportExport"
+            text: qsTr("Markdown olarak kaydet")
+            primary: true
+            leadIcon: "download"
+            enabled: root.sections.length > 0
+            onClicked: saveDialog.open()
+        },
+        Item { Layout.fillWidth: true }
+    ]
 }
