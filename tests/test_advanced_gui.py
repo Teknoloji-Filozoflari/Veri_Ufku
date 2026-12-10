@@ -55,10 +55,12 @@ def test_advanced_analyses_in_worker_and_panel(tmp_path, monkeypatch):
         data.computeAdvanced("distribution", [cols["etiket"]], "{}")
         spin(app, lambda: not data.busy, timeout=60000)
         assert "sayısal" in data.errorText
-        # Panel yüklenir ve sonucu gösterir.
-        toggle = window.findChild(QObject, "advancedToggle")
-        assert toggle is not None
-        toggle.clicked.emit()
+        # İleri çözümleme kartı kapalı gelir; açılınca panel yüklenir ve sonucu gösterir.
+        window.setProperty("selectedSection", 4)
+        card = window.findChild(QObject, "advancedCard")
+        assert card is not None and not card.property("expanded")
+        assert window.findChild(QObject, "advancedAnalysis") is None
+        card.setProperty("expanded", True)
         spin(app, lambda: window.findChild(QObject, "advancedAnalysis") is not None)
         assert window.findChild(QObject, "advancedRun") is not None
     finally:

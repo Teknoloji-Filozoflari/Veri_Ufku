@@ -59,9 +59,13 @@ def render_svg(name: str, color: str, width: int, height: int, stroke: float = 1
         return QImage()
     text = path.read_text(encoding="utf8")
     text = text.replace("currentColor", f"#{color}")
-    text = re.sub(r'stroke-width="[0-9.]+"', f'stroke-width="{stroke:g}"', text, count=1)
+    text = re.sub(
+        r'stroke-width="[0-9.]+"', f'stroke-width="{stroke:g}"', text, count=1
+    )
     renderer = QSvgRenderer(QByteArray(text.encode("utf8")))
-    image = QImage(max(width, 1), max(height, 1), QImage.Format.Format_ARGB32_Premultiplied)
+    image = QImage(
+        max(width, 1), max(height, 1), QImage.Format.Format_ARGB32_Premultiplied
+    )
     image.fill(0)
     painter = QPainter(image)
     renderer.render(painter)

@@ -24,9 +24,9 @@ def test_folder_picker_create_search_hidden_navigation_open_recent_names(
             window.findChild(QObject, "roadmapHeading").property("text")
             == "Veri Bilimi Yol Haritası"
         )
-        close = window.findChild(QObject, "closeButton")
-        assert close.property("symbol") == "close"
-        assert close.isVisible()
+        # Ayrı bir "Kapat" düğmesi yoktur; başka bir projeyi açmak ya da yenisini
+        # kurmak açık projeyi kendiliğinden bırakır.
+        assert window.findChild(QObject, "closeButton") is None
         assert all(place["name"] != "Dosya sistemi" for place in projects.folderPlaces)
         assert projects.closeProject(True)
         window.findChild(QObject, "newProjectButton").clicked.emit()

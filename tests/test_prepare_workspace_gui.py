@@ -29,10 +29,12 @@ def test_prepare_workspace_shell_preview_apply_mod2_inspect(tmp_path, monkeypatc
         assert item("prepareCatalogPanel") is not None
         for index in range(1, 10):
             assert item(f"prepareCatalogChip_{index}") is not None
-        assert item("prepareImpactBadges") is not None
+        # Örnek tasarım: tek "Önce ve sonra" tablosu ve sürüm zinciri.
+        assert item("prepareImpactChip") is not None
         assert item("prepareVersionChain") is not None
-        assert item("prepareBeforeTable") is not None
-        assert item("prepareAfterTable") is not None
+        assert item("prepareDiffTable") is not None
+        assert item("prepareBeforeTable") is None
+        assert item("prepareAfterTable") is None
         assert item("operationPreview") is not None
         assert item("operationApply") is not None
         assert item("operationCancel") is not None

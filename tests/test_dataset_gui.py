@@ -5,7 +5,6 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt
 from test_import_gui import setup, spin, teardown
-from test_learning_gui import visual_item
 
 
 def load(tmp_path, monkeypatch, rows=450):
@@ -175,9 +174,10 @@ def test_data_content_dictionary_persists_and_view_does_not_change_counts(
         )
         assert data.dataDictionary[1]["unit"] == "TL"
         assert source.read_bytes() == original
-        visual_item(window.contentItem(), "dataHeading_import").clicked.emit()
+        # Aktar adımının bölmeleri (içe aktar / tablo) sayfa durumundan seçilir.
+        window.setProperty("dataPane", "import")
         assert tabs.property("currentIndex") == 1
-        visual_item(window.contentItem(), "dataHeading_rows").clicked.emit()
+        window.setProperty("dataPane", "rows")
         assert tabs.property("currentIndex") == 0
         window.setProperty("selectedSection", 0)
         window.findChild(QObject, "projectDetailsToggle").setProperty("checked", True)

@@ -34,25 +34,20 @@ def test_visualize_purpose_tabs_live_create_python_closed(tmp_path, monkeypatch)
         assert item("chartFacetSlot") is not None
         # Canlı debounce yanında Faz12 chartCreate sözleşmesi korunur.
         assert item("chartCreate") is not None
-        assert item("chartPythonToggle") is not None
+        # Python karşılığı kapalı bir karttır; sayfada ayrı sekme yoktur.
+        python_card = item("chartPythonCard")
+        assert python_card is not None
+        assert not python_card.property("expanded")
         for index in range(1, 7):
             assert item(f"visualizePurposeCard_{index}") is not None
-        assert item("visualizeTab_0") is not None
-        assert item("visualizeTab_1") is not None
-        assert item("visualizeTab_2") is not None
+        for index in range(3):
+            assert item(f"visualizeTab_{index}") is None
         # Kabuk doğrulaması create gerektirmez; sürüm/kapsam için isteğe bağlı sonuç.
         assert data.dataset()["version_id"] == version_before
         assert projects.draft["datasets"] == before["datasets"]
         scope = item("visualizeScopeBadge")
         assert scope is not None
-        assert item("chartPythonPanel") is None or not item(
-            "chartPythonPanel"
-        ).property("visible")
-        item("visualizeTab_1").clicked.emit()
-        app.processEvents()
         assert item("chartExplainSee") is not None
-        item("visualizeTab_2").clicked.emit()
-        app.processEvents()
         assert source.is_file()
     finally:
         teardown(app, window)

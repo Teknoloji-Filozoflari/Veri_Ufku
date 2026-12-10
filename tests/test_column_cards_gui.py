@@ -2,6 +2,7 @@
 
 from PySide6.QtCore import QObject
 from test_dataset_gui import load
+from test_findings_gui import note_card
 from test_import_gui import spin, teardown
 from test_learning_gui import visual_item
 
@@ -28,11 +29,11 @@ def test_first_look_opens_with_column_cards_from_the_summary(tmp_path, monkeypat
         assert "Eksik yok" in item("columnCardFill_1").property("text")
         assert "ort" in item("columnCardStats_1").property("text")
         assert data.dataset()["version_id"] == version
-        # Karttan not: defter açılır, metin sütun adıyla başlar.
-        item("columnCardNote_1").clicked.emit()
-        drawer = item("findingDrawerHost")
-        assert drawer.property("expanded")
-        assert item("notebookNoteInput").property("text") == "amount: "
+        # Sütun kartında ayrı bir "not al" düğmesi yoktur; not, sayfanın sonundaki
+        # tek not kartına yazılır ve İlk bakış adımına bağlanır.
+        assert item("columnCardNote_1") is None
+        spin(app, lambda: note_card(window, "incele") is not None)
+        assert item("findingDrawerHost") is None
         # Satırlar görünümü tabloyu gösterir (tek seçici; tekrar eden düğme yok).
         assert item("columnCardsShowRows") is None
         item("inspectViewRows").clicked.emit()

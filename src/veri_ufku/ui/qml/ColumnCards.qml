@@ -46,7 +46,7 @@ ColumnLayout {
     onReadyChanged: Qt.callLater(ensureScan)
     Connections {
         target: dataView
-        function onChanged() { if (!dataView.busy) Qt.callLater(root.ensureScan) }
+        function onChanged() { if (!dataView.busy) { Qt.callLater(root.ensureSummary); Qt.callLater(root.ensureScan) } }
     }
     // Bağlama değerlendirmesi sırasında hesap başlatmamak için ertele.
     onVisibleChanged: { Qt.callLater(ensureSummary); Qt.callLater(ensureScan) }

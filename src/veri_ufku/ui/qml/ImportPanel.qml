@@ -45,7 +45,7 @@ ColumnLayout {
     }
     UiLabel { text: qsTr("Dosyanı seç veya aşağıya bırak. Uygulama dosya biçimini algılar ve önizlemeyi hazırlar. Kaynak dosyan değişmez."); Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
     UiButton { objectName: "chooseCsvButton"; text: qsTr("Dosya seç"); tone: "cyan"; enabled: !imports.busy && !projects.busy; onClicked: picker.open() }
-    UiButton { objectName: "chooseDatasetFolder"; text: "Dataset klasörü seç"; property string helpContext: "import-partition"; enabled: !imports.busy && !projects.busy; onClicked: datasetPicker.open() }
+    UiButton { objectName: "chooseDatasetFolder"; text: "Veri klasörü seç"; property string helpContext: "import-partition"; enabled: !imports.busy && !projects.busy; onClicked: datasetPicker.open() }
     Rectangle {
         enabled: !imports.busy && !projects.busy
         Layout.fillWidth: true
@@ -99,8 +99,8 @@ ColumnLayout {
             UiCombo { accessibleLabel: qsTr("Ondalık"); objectName: "importDecimal"; property string helpContext: "import-decimal"; model: [".", ","]; currentIndex: model.indexOf(imports.settings.decimal); onActivated: imports.setOption("decimal", currentText); Layout.fillWidth: true; Layout.minimumWidth: 0 }
             UiLabel { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Binlik") }
             UiCombo { accessibleLabel: qsTr("Binlik"); model: [qsTr("Yok"), ".", ",", qsTr("Boşluk")]; currentIndex: ["", ".", ",", " "].indexOf(imports.settings.thousands); onActivated: imports.setOption("thousands", ["", ".", ",", " "][currentIndex]); Layout.fillWidth: true; Layout.minimumWidth: 0 }
-            UiLabel { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Null işaretleri (| ile ayır)") }
-            UiTextField { Accessible.name: qsTr("Null işaretleri (| ile ayır)"); objectName: "importNullMarkers"; text: (imports.settings.null_markers || []).join("|"); placeholderText: qsTr("Örn. NA|NULL; |NA boşu da null yapar"); onEditingFinished: imports.setOption("null_markers", text); Layout.fillWidth: true; Layout.minimumWidth: 0 }
+            UiLabel { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Boş değer işaretleri (| ile ayır)") }
+            UiTextField { Accessible.name: qsTr("Boş değer işaretleri (| ile ayır)"); objectName: "importNullMarkers"; text: (imports.settings.null_markers || []).join("|"); placeholderText: qsTr("Örn. NA|YOK; |NA boş metni de boş değer yapar"); onEditingFinished: imports.setOption("null_markers", text); Layout.fillWidth: true; Layout.minimumWidth: 0 }
             UiLabel { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Tarih biçimi") }
             UiTextField { Accessible.name: qsTr("Tarih biçimi"); property string helpContext: "import-date"; text: imports.settings.date_format; placeholderText: "%d.%m.%Y %H:%M"; onEditingFinished: imports.setOption("date_format", text); Layout.fillWidth: true; Layout.minimumWidth: 0 }
             UiLabel { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Saat dilimi") }
@@ -142,7 +142,7 @@ ColumnLayout {
         }
     }
     UiCheckBox { visible: panel.showAdvanced; Layout.fillWidth: true; Layout.minimumWidth: 0; id: portable; text: qsTr("Özgün dosyanın taşınabilir kopyasını da projede sakla"); contentItem: UiLabel { text: portable.text; leftPadding: portable.indicator.width + portable.spacing; wrapMode: Text.Wrap; verticalAlignment: Text.AlignVCenter } enabled: !imports.busy }
-    UiLabel { visible: panel.showAdvanced; text: qsTr("Doğrulanmış dataset Parquet olarak her durumda saklanır. Referans seçeneğinde özgün dosya ayrıca kopyalanmaz; taşınabilir seçenekte kopyalanır. İçe aktarma, projenin mevcut değişikliklerini de kaydeder. Sınırlar: 1 GiB kaynak, 256 sütun, kayıt başına 1 MiB; CSV/JSONL/Parquet parça parça işlenir. JSON belge sınırı 64 MiB; XLSX XML parçaları 64 MiB ve toplam açılmış içerik 256 MiB sınırındadır. Bu iki adaptör tam belge belleği kullanır."); Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
+    UiLabel { visible: panel.showAdvanced; text: qsTr("Doğrulanmış veri, her durumda Parquet biçiminde saklanır. Referans seçeneğinde özgün dosya ayrıca kopyalanmaz; taşınabilir seçenekte kopyalanır. İçe aktarma, projenin mevcut değişikliklerini de kaydeder. Sınırlar: 1 GiB kaynak, 256 sütun, kayıt başına 1 MiB; CSV/JSONL/Parquet parça parça işlenir. JSON belge sınırı 64 MiB; XLSX XML parçaları 64 MiB ve toplam açılmış içerik 256 MiB sınırındadır. Bu iki adaptör tam belge belleği kullanır."); Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
     UiButton { Layout.minimumWidth: 0; Layout.fillWidth: true; multiline: true; objectName: "importCsvButton"; primary: true; text: qsTr("İçe aktar ve projeye kaydet"); enabled: imports.ready; onClicked: imports.importData(portable.checked) }
     UiLabel { visible: panel.showAdvanced; text: imports.datasetSummary; Layout.fillWidth: true; wrapMode: Text.Wrap }
 }

@@ -5,6 +5,7 @@ import copy
 import polars as pl
 from PySide6.QtCore import QObject
 from test_dataset_gui import load
+from test_gui import visual_item
 from test_import_gui import spin, teardown
 
 
@@ -20,10 +21,14 @@ def test_qml_apply_undo_redo_reopen_stale_history(tmp_path, monkeypatch):
         window.setProperty("prepareTool", 0)
         spin(app, lambda: window.property("hazirlaOpen"))
         spin(app, lambda: window.findChild(QObject, "operationKind") is not None)
-        chip = window.findChild(QObject, "prepareCatalogChip_3")
-        if chip is not None:
-            chip.clicked.emit()
-            app.processEvents()
+        # "Kendin düzenle" listesindeki araç satırı (Repeater temsilcisi): Temizle ana kartı
+        # eski işlem formunu açar.
+        chip = window.findChild(QObject, "prepareCatalogChip_3") or visual_item(
+            window.contentItem(), "prepareCatalogChip_3"
+        )
+        assert chip is not None
+        chip.clicked.emit()
+        app.processEvents()
         kind = window.findChild(QObject, "operationKind")
         kind.setProperty("currentIndex", 0)
         app.processEvents()

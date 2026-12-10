@@ -549,8 +549,11 @@ def test_phase_h_kinds_are_selectable_in_the_ui():
         assert (
             "chart." + kind
         ) in source or kind in kinds  # help context is derived from the kind name
+    # Keşfet sayfası amaç karolarını gösterir; bütün türler grafik kartının tür
+    # seçicisinden (ChartPanel) seçilir.
     workspace = (ROOT / "src/veri_ufku/ui/qml/VisualizeWorkspace.qml").read_text()
-    assert "stem-leaf" in workspace and "map-flow" in workspace
+    assert "chartControls" in workspace
+    assert "stem-leaf" in kinds and "map-flow" in kinds
 
 
 def test_phase_h_learning_article_exists_for_every_new_kind():

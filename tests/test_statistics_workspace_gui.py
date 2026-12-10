@@ -97,15 +97,17 @@ def test_statistics_workspace_shell_preflight_save_unsupported(tmp_path, monkeyp
         assert any("analysis" in r for r in projects.draft["results"])
         assert data.dataset()["version_id"] == version_before
 
+        # Tüm yöntemler kartı Analiz sayfasının altında kapalıdır; açınca notlar görünür.
+        item("statisticsCatalogPanel").setProperty("expanded", True)
         item("statisticsCatalogChip_8").clicked.emit()
         app.processEvents()
         note = item("statisticsUnsupportedNote")
         assert note is not None and note.property("visible")
         text = note.property("text") or ""
-        # Faz F→I: ileri istatistik artık "desteklenmiyor" değil; Modül altında
-        # kuruludur, gerçek çalışır ve sonuç uydurulmaz.
-        assert "Modül altındadır" in text
-        assert "gerçek çalışır" in text
+        # İleri istatistik "desteklenmiyor" değildir: sayfanın altındaki kartlarda gerçekten
+        # çalışır ve sonuç uydurulmaz.
+        assert "kartlardadır" in text
+        assert "gerçekten çalışır" in text
         assert "sonuç uydurulmaz" in text
 
         assert source.read_bytes() == original
@@ -134,6 +136,7 @@ def test_statistics_block1_no_fake_shapiro(tmp_path, monkeypatch):
         window.setProperty("selectedSection", 4)
         window.setProperty("examineTool", 0)
         spin(app, lambda: window.property("istatistikOpen"))
+        item("statisticsCatalogPanel").setProperty("expanded", True)
         item("statisticsCatalogChip_1").clicked.emit()
         app.processEvents()
         note = item("statisticsBlock1Note")

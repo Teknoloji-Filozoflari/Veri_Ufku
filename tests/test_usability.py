@@ -263,9 +263,17 @@ def test_textarea_tab_exits_and_picker_survives_type_update(tmp_path, monkeypatc
         data.selectColumn(data.datasetColumns[0]["id"])
         window.findChild(QObject, "datasetTabs").setProperty("currentIndex", 0)
         window.setProperty("dataPane", "rows")
-        field = window.findChild(QQuickItem, "columnDescription")
         window.findChild(QObject, "columnNotesToggle").setProperty("checked", True)
         app.processEvents()
+        # Açıklama kutusu iki yerde kurulur (Veri sayfasındaki not kartı ve tablo
+        # paneli); açılan tablo paneli görünür olandır.
+        fields = [
+            f
+            for f in window.findChildren(QQuickItem, "columnDescription")
+            if f.isVisible()
+        ]
+        assert fields
+        field = fields[0]
         spin(app, lambda: field.isEnabled())
         field.forceActiveFocus()
         QTest.keyClick(window, Qt.Key_Tab)

@@ -390,8 +390,9 @@ def test_catalog_no_longer_claims_normality_or_advanced_statistics_are_missing()
 
 def test_catalog_points_to_the_real_bootstrap_and_robustness_paths():
     catalog = qml("StatisticsCatalogPanel.qml")
-    assert "Önyükleme (bootstrap) alt yolu aynı paneldedir" in catalog
-    assert "yeniden örnekleme aracında bootstrap/BCa" in catalog
+    assert "«Önyükleme güven aralığı» seçilirse" in catalog
+    assert "veriyi yeniden örnekleyerek de hesaplanır" in catalog
+    assert "önyükleme, permütasyon" in catalog
     assert "deneme sayısı ve çoklu test uyarısı" in catalog
 
 

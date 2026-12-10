@@ -24,7 +24,7 @@ Item {
     readonly property int datasetCount: dataView && dataView.datasets ? dataView.datasets.length : 0
     readonly property int recordCount: findings ? findings.count : 0
     readonly property var recent: (projects.recentProjects || []).filter(p => !projects.opened || p.path !== projects.path)
-    implicitHeight: page.implicitHeight + 2 * Theme.xl
+    implicitHeight: page.implicitHeight + Theme.xl
 
     function folderOf(path) {
         let parts = String(path || "").split("/").filter(p => p.length > 0)
@@ -49,7 +49,7 @@ Item {
     ColumnLayout {
         id: page
         x: Math.max(Theme.xl, (parent.width - width) / 2)
-        y: Theme.xl
+        y: 0
         width: Math.min(Theme.contentMax, hub.width - 2 * Theme.xl)
         spacing: Theme.lg
 
