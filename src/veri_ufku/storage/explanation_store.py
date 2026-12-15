@@ -7,7 +7,7 @@ from veri_ufku.modeling.explanation import LIMITATIONS, ExplainSpec
 from veri_ufku.modeling.validation import digest
 from veri_ufku.storage.project_model import ProjectError, uid
 from veri_ufku.storage.project_store import file_hash
-from veri_ufku.storage.validation_store import prior_uses, transaction
+from veri_ufku.storage.validation_store import full_card, prior_uses, transaction
 
 MAX_BYTES = 16 * 1024**2
 
@@ -134,7 +134,7 @@ def publish(store, state, value):
     ]
     if (
         len(models) != 1
-        or models[0]["model_card"] != value["card"]
+        or full_card(store, models[0]) != value["card"]
         or models[0]["model_package_fingerprint"] != p["model_package_fingerprint"]
     ):
         raise ProjectError(

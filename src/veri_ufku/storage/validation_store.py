@@ -429,8 +429,28 @@ def validate_journal(state):
             raise ProjectError("Baseline final test defteri bağı eksik.")
 
 
-def summarize(value, uri, fp):
+def slim_card(card):
+    """Model kartının satır kimliği listelerinden arındırılmış hali.
+
+    Tam kart (``fit_row_ids`` ve ``split.membership``) satır sayısıyla orantılı
+    büyür; proje durumuna gömülürse 100 bin satırda onlarca MB olur. Tam kart
+    ayrıntı artifactında kalır, ``full_card`` ile geri okunur.
+    """
+    if not isinstance(card, dict):
+        return card
+    slim = dict(card)
+    if slim.get("fit_row_ids") is not None:
+        slim["fit_row_ids"] = None
+    split = slim.get("split")
+    if isinstance(split, dict) and split.get("membership") is not None:
+        slim["split"] = dict(split, membership=None)
+    return slim
+
+
+def summarize(value, uri, fp, slim=True):
     summary = copy.deepcopy(value)
+    if slim and "model_card" in summary:
+        summary["model_card"] = slim_card(summary["model_card"])
     summary["plan"]["membership"] = None
     summary["excluded_target_row_ids"] = None
     for e in summary["evaluations"]:
@@ -449,12 +469,7 @@ def summarize(value, uri, fp):
     return summary
 
 
-def load_run(store, record):
-    from veri_ufku.modeling.baseline import validate_saved
-
-    summary = record["baseline"]
-    if not summary.get("details_uri"):
-        return copy.deepcopy(summary)
+def read_details(store, summary):
     path = store.path(summary["details_uri"])
     if (
         path.stat().st_size > 256 * 1024**2
@@ -462,16 +477,37 @@ def load_run(store, record):
     ):
         raise ProjectError("Baseline ayrıntı artifactı bozuk/boyut sınırını aşıyor.")
     full = json.loads(path.read_bytes())
-    if (
-        summarize(full, summary["details_uri"], summary["details_fingerprint"])
-        != summary
-    ):
+    args = (full, summary["details_uri"], summary["details_fingerprint"])
+    # Eski projelerin özeti tam model kartı taşır; ikisini de kabul et.
+    if summary != summarize(*args) and summary != summarize(*args, slim=False):
         raise ProjectError("Baseline ayrıntısı kayıt özetiyle uyuşmuyor.")
+    return full
+
+
+def load_run(store, record):
+    from veri_ufku.modeling.baseline import validate_saved
+
+    summary = record["baseline"]
+    if not summary.get("details_uri"):
+        return copy.deepcopy(summary)
+    full = read_details(store, summary)
     validate_saved(
         dict(record, baseline=full),
         {d["version_id"]: d for d in store.state["datasets"]},
     )
     return full
+
+
+def full_card(store, run):
+    """Koşunun tam model kartı; özetlenmişse ayrıntı artifactından okunur."""
+    if run.get("details_uri"):
+        return read_details(store, run)["model_card"]
+    return run["model_card"]
+
+
+def record_card(store, state, record_id):
+    record = next(r for r in state["results"] if r["id"] == record_id)
+    return full_card(store, record["baseline"])
 
 
 def decision_summary(value):

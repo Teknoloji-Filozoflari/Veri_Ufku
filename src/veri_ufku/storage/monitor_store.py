@@ -11,7 +11,7 @@ from veri_ufku.modeling.validation import digest
 from veri_ufku.storage.project_model import ProjectError, encode, uid
 from veri_ufku.storage.project_model import digest as byte_digest
 from veri_ufku.storage.project_store import file_hash
-from veri_ufku.storage.validation_store import prior_uses, transaction
+from veri_ufku.storage.validation_store import prior_uses, record_card, transaction
 
 MAX_BYTES = 16 * 1024**2
 
@@ -58,6 +58,7 @@ def request_for(store, state, parameters):
         if ident not in available:
             raise ProjectError("Kayıtlı completed güvenli model seçin.")
         item = copy.deepcopy(available[ident])
+        item["card"] = record_card(store, state, ident)
         item["path"] = str(store.path(item["uri"])).replace(
             "/proc/self/", f"/proc/{os.getpid()}/", 1
         )

@@ -958,11 +958,17 @@ def validate_metadata(metadata, card=None):
                 inner=metadata["inner_plan"]["split_id"],
             )
         )
+        # Proje özetindeki sadeleştirilmiş kartta üyelik listeleri yoktur; o
+        # durumda tam karşılaştırma ayrıntı artifactı açılırken yapılır.
+        slim = card["split"]["membership"] is None
         if (
             metadata["partition_id"] != identity
-            or members["test"] != card["split"]["membership"]["test"]
-            or members["validation"] != card["split"]["membership"]["validation"]
-            or members["fit"] != sorted(card["fit_row_ids"])
+            or not slim
+            and (
+                members["test"] != card["split"]["membership"]["test"]
+                or members["validation"] != card["split"]["membership"]["validation"]
+                or members["fit"] != sorted(card["fit_row_ids"])
+            )
         ):
             raise ProjectError("Belirsizlik frozen split/fit kartıyla uyuşmuyor.")
     return spec
