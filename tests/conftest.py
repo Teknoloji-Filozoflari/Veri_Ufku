@@ -22,6 +22,8 @@ sözleşmesi değişmez.
 """
 
 import dataclasses
+import importlib.metadata
+import importlib.util
 import os
 
 import pytest
@@ -122,3 +124,53 @@ def pytest_unconfigure(config):
         sys.stdout.flush()
         sys.stderr.flush()
         os._exit(_EXIT_STATUS["status"])
+
+
+# Ek paket (extra) kurulu olmayan yerel ortamda ilgili test dosyaları toplanamaz ya da
+# yetenek kapalı olduğu için düşer. Burada o dosyalar açıkça atlanır ve başlıkta yazılır.
+# CI'da (`CI` tanımlı) hiçbir şey atlanmaz: orada tüm eklentiler kurulu olmak zorundadır.
+EXTRA_TESTS = {
+    "duckdb": ("test_connector_gui", "test_connectors", "test_relational_backends", "test_connector_optional_servers"),
+    "boto3": ("test_connector_gui",),
+    "pyogrio": ("test_geo_boundaries",),
+    "rasterio": ("test_geo", "test_geo_boundaries", "test_geo_network", "test_geo_world"),
+    "pymc": ("test_bayes", "test_bayes_gui"),
+    "torch": ("test_neural", "test_neural_gui", "test_vision", "test_vision_gui"),
+}
+PINNED = {"torch": "2.13.0+cpu"}
+_SKIPPED: dict[str, str] = {}
+
+
+def _extra_problem(name):
+    if importlib.util.find_spec(name) is None:
+        return "kurulu değil"
+    wanted = PINNED.get(name)
+    if wanted:
+        try:
+            have = importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            return "kurulu değil"
+        if have != wanted:
+            return f"sürüm {have}, uygulama {wanted} ister"
+    return None
+
+
+def pytest_ignore_collect(collection_path, config):
+    if os.environ.get("CI"):
+        return None
+    stem = collection_path.stem
+    for name, files in EXTRA_TESTS.items():
+        if stem in files:
+            problem = _extra_problem(name)
+            if problem:
+                _SKIPPED[stem] = f"{name} {problem}"
+                return True
+    return None
+
+
+def pytest_report_header(config):
+    if _SKIPPED:
+        return "ek paket eksiği nedeniyle atlanan dosyalar: " + ", ".join(
+            f"{k} ({v})" for k, v in sorted(_SKIPPED.items())
+        )
+    return None
