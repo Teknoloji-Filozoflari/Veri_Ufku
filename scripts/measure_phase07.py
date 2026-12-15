@@ -31,15 +31,25 @@ def rss(pid):
         return 0
 
 
+def idle(controller):
+    """Denetleyici ve proje kaydı boşta mı?
+
+    Yalnız `controller.busy` beklenirse, proje kaydı (projects.busy) sürerken sonraki adım
+    başlar ve CI'da "yazılabilir proje gerekli" gibi yarışlar çıkar.
+    """
+    projects = getattr(controller, "projects", None)
+    return not controller.busy and not (projects is not None and projects.busy)
+
+
 def wait(app, controller, record):
     start = last = time.monotonic()
-    while controller.busy:
+    while not idle(controller):
         app.processEvents()
         QTest.qWait(10)
         now = time.monotonic()
         record["max_tick_gap_ms"] = max(record["max_tick_gap_ms"], (now - last) * 1000)
         last = now
-        process = controller.process
+        process = getattr(controller, "process", None)
         record["peak_parent_worker_rss_bytes"] = max(
             record["peak_parent_worker_rss_bytes"],
             rss(os.getpid()) + (rss(process.pid) if process else 0),
