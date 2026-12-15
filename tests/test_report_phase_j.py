@@ -407,8 +407,16 @@ def test_negated_causal_sentence_is_not_a_causal_claim():
 
     spec = {
         "blocks": [
-            {"kind": "section", "title": "Sınırlamalar", "text": "İlişki neden demek değildir."},
-            {"kind": "note", "title": "Not", "text": "Fiyat artışının nedeni kampanyadır."},
+            {
+                "kind": "section",
+                "title": "Sınırlamalar",
+                "text": "İlişki neden demek değildir.",
+            },
+            {
+                "kind": "note",
+                "title": "Not",
+                "text": "Fiyat artışının nedeni kampanyadır.",
+            },
         ]
     }
     claims = causal_claims(spec)

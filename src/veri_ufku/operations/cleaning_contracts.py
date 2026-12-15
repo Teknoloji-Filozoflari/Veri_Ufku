@@ -71,7 +71,9 @@ def validate_parameters(kind, column_ids, params, columns):
     output = copy.deepcopy(columns)
     if kind in ("missing_rows", "missing_columns"):
         require(params, ["missing", "rule"], ["resolved_drop_ids"])
-        if params["missing"] not in ("null", "null_nan", "null_nan_blank") or params["rule"] not in (
+        if params["missing"] not in ("null", "null_nan", "null_nan_blank") or params[
+            "rule"
+        ] not in (
             "any",
             "all",
         ):

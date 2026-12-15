@@ -175,8 +175,12 @@ def _box_groups(points, used):
     shown = "; ".join(f"{name}: {_fmt(p.get('y'))}" for name, p, _ in rows[:6])
     more = f" ve {len(rows) - 6} grup daha" if len(rows) > 6 else ""
     widest = max(rows, key=lambda row: row[2])
-    lows = [p.get("whislo") for _, p, _ in rows if isinstance(p.get("whislo"), (int, float))]
-    highs = [p.get("whishi") for _, p, _ in rows if isinstance(p.get("whishi"), (int, float))]
+    lows = [
+        p.get("whislo") for _, p, _ in rows if isinstance(p.get("whislo"), (int, float))
+    ]
+    highs = [
+        p.get("whishi") for _, p, _ in rows if isinstance(p.get("whishi"), (int, float))
+    ]
     return {
         "see": f"Ne görüyorum? {len(rows)} grup, toplam n={n}. Medyanlar: {shown}{more}.",
         "read": (

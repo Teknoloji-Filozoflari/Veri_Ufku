@@ -53,9 +53,33 @@ def test_grouped_box_sentence_covers_every_group_not_only_the_first():
             "spec": {"kind": "box"},
             "used_n": 891,
             "points": [
-                {"label": "1", "n": 216, "y": 60.0, "q1": 30.0, "q3": 90.0, "whislo": 1, "whishi": 200},
-                {"label": "3", "n": 491, "y": 8.0, "q1": 7.0, "q3": 15.0, "whislo": 0, "whishi": 30},
-                {"label": "2", "n": 184, "y": 14.0, "q1": 13.0, "q3": 26.0, "whislo": 0, "whishi": 60},
+                {
+                    "label": "1",
+                    "n": 216,
+                    "y": 60.0,
+                    "q1": 30.0,
+                    "q3": 90.0,
+                    "whislo": 1,
+                    "whishi": 200,
+                },
+                {
+                    "label": "3",
+                    "n": 491,
+                    "y": 8.0,
+                    "q1": 7.0,
+                    "q3": 15.0,
+                    "whislo": 0,
+                    "whishi": 30,
+                },
+                {
+                    "label": "2",
+                    "n": 184,
+                    "y": 14.0,
+                    "q1": 13.0,
+                    "q3": 26.0,
+                    "whislo": 0,
+                    "whishi": 60,
+                },
             ],
         }
     )
