@@ -207,10 +207,10 @@ def run(args):
             data.selectRow(0)
             wait(app, charts, record)
             assert charts.selection["point_ids"] == [0]
-            workspace = window.findChild(QObject, "workspace")
-            flick = workspace.property("contentItem")
+            # Sayfa kaydırması `pageScroll`; `workspace` yalnız içeriğin kabıdır.
+            scroll = window.findChild(QObject, "pageScroll")
+            flick = scroll.property("contentItem")
             image = window.findChild(QObject, "chartImage")
-            mouse = window.findChild(QObject, "chartMouse")
             location = image.mapToItem(flick.property("contentItem"), QPointF(0, 0))
             flick.setProperty("contentY", max(0, location.y() - 20))
             app.processEvents()
@@ -218,7 +218,9 @@ def run(args):
             meta = charts.result["render"]
             p = meta["pixels"][0]
             pw, ph = image.property("paintedWidth"), image.property("paintedHeight")
-            pos = mouse.mapToScene(
+            # Fare alanı tuvalin tamamını kaplar, görüntü ise ortalanmıştır: konumu
+            # görüntünün kendi koordinatından sahneye çeviriyoruz.
+            pos = image.mapToScene(
                 QPointF(
                     (image.property("width") - pw) / 2 + p["x"] / meta["width"] * pw,
                     (image.property("height") - ph) / 2 + p["y"] / meta["height"] * ph,
@@ -240,7 +242,7 @@ def run(args):
             field("chartMode", "currentIndex", 1)
 
             def position(fx, fy):
-                return mouse.mapToScene(
+                return image.mapToScene(
                     QPointF(
                         (image.property("width") - pw) / 2 + fx * pw,
                         (image.property("height") - ph) / 2 + fy * ph,

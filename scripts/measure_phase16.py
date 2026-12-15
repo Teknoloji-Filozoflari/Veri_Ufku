@@ -97,7 +97,7 @@ def run(args):
                 if "result" in label
                 else panel
             )
-            flick = window.findChild(QObject, "workspace").property("contentItem")
+            flick = window.findChild(QObject, "pageScroll").property("contentItem")
             position = target.mapToItem(flick, QPointF(0, 0)).y() + flick.property(
                 "contentY"
             )
@@ -174,7 +174,8 @@ def run(args):
                 )
                 window.setProperty("selectedSection", 5)
                 app.processEvents()
-                panel = window.findChild(QObject, "validationPanel")
+                # Kullanılabilirlik notları bölme protokolünde durur; sonuç kartında değil.
+                panel = window.findChild(QObject, "validationProtocol")
                 panel.setProperty(
                     "availability",
                     {
