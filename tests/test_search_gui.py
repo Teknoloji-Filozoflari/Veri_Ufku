@@ -85,6 +85,9 @@ def test_real_search_controls_and_model_handoff(
             assert not validation.errorText, validation.errorText
             use = validation.testHistory[-1]
             assert use["status"] == "completed"
+            # Proje kaydı (projects.busy) sürerken arama başlamaz; CI'da yarış çıkmasın diye
+            # düğmeyi değil denetleyicinin canRun durumunu bekle.
+            spin(app, lambda: search.canRun, timeout=90000)
             run.clicked.emit()
             spin(app, lambda: not search.busy, timeout=90000)
             assert not search.errorText, search.errorText
@@ -137,6 +140,7 @@ def test_real_cancel_resume_preserves_previous_result_and_optional_disabled(
         spin(app, lambda: not search.busy, timeout=90000)
         assert not search.errorText, search.errorText
         previous = json.dumps(search.result, sort_keys=True)
+        spin(app, lambda: search.canRun, timeout=90000)
         run.clicked.emit()
         spin(
             app,
@@ -156,6 +160,7 @@ def test_real_cancel_resume_preserves_previous_result_and_optional_disabled(
         saved = window.findChild(QObject, "searchSaved")
         saved.setProperty("currentIndex", len(search.savedSearches) - 1)
         assert saved.property("currentValue") == latest
+        spin(app, lambda: search.canRun, timeout=90000)
         window.findChild(QObject, "searchResume").clicked.emit()
         spin(app, lambda: not search.busy, timeout=90000)
         assert not search.errorText, search.errorText
@@ -195,6 +200,7 @@ def test_real_early_stopping_and_pruning_controls(tmp_path, monkeypatch):
             for f in t["folds"]
         )
         previous = json.dumps(search.result, sort_keys=True)
+        spin(app, lambda: search.canRun, timeout=90000)
         window.findChild(QObject, "searchEarlyStopping").setProperty("checked", False)
         window.findChild(QObject, "searchPruning").setProperty("checked", True)
         window.findChild(QObject, "searchPruneThreshold").setProperty("text", "-1")
