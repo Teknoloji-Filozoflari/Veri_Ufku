@@ -39,13 +39,13 @@ ApplicationWindow {
             Repeater { model: library.lesson.steps; delegate: UiLabel { required property string modelData; required property int index; text: (index+1)+". "+modelData; Layout.fillWidth: true; wrapMode: Text.WordWrap } }
             UiLabel { text: library.lesson.control.label+": "+Math.round(slider.value); Layout.fillWidth: true; wrapMode: Text.WordWrap }
             Slider { id: slider; objectName: "lessonSlider"; Layout.fillWidth: true; from: library.lesson.control.minimum; to: library.lesson.control.maximum; stepSize: library.lesson.control.step; snapMode: Slider.SnapAlways; value: library.lesson.control.default; Accessible.name: "Kontrollü ders parametresi" }
-            UiSpinBox { id: seed; objectName: "lessonSeed"; Accessible.name: "Sentetik veri seed"; from: 0; to: 1000000; value: 42 }
+            UiSpinBox { id: seed; objectName: "lessonSeed"; Accessible.name: "Yapay veri rastgelelik numarası"; from: 0; to: 1000000; value: 42 }
             UiButton { objectName: "lessonCalculate"; text: "Ayrı örnekte gerçek hesabı çalıştır"; helpContext: "learn.lab.ci"; enabled: !lab.busy && !lab.starting; onClicked: lab.calculateLesson(Math.round(slider.value),seed.value) }
             UiButton { objectName: "lessonCancel"; text: "Hesabı iptal et"; enabled: lab.busy; onClicked: lab.cancel() }
             UiLabel { objectName: "lessonLabError"; text: lab.errorText; color: Theme.warning; Layout.fillWidth: true; wrapMode: Text.WordWrap }
             UiLabel { text: "Beklenen davranış: "+library.lesson.expected+"\nYanlış yorum: "+library.lesson.misinterpretation+"\nKendi verime nasıl uygularım: "+library.lesson.own_data; Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
             UiLabel { objectName: "lessonStale"; text: lab.report.spec && (lab.report.spec.lesson!==library.lesson.id || lab.report.spec.value!==Math.round(slider.value) || lab.report.spec.seed!==seed.value) ? "Ayar/ders değişti: aşağıdaki sonuç önceki ayara ait; yeniden Hesapla." : ""; Layout.fillWidth: true; color: Theme.warning; wrapMode: Text.WordWrap }
-            UiLabel { objectName: "lessonMetrics"; text: lab.report.metrics ? "Gerçek sonuç · "+lab.report.spec.lesson+" · seed="+lab.report.spec.seed+" · ayar="+lab.report.spec.value+"\n"+JSON.stringify(lab.report.metrics,null,2) : "Henüz hesaplanmadı; görsel sayı uydurulmaz."; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText }
+            UiLabel { objectName: "lessonMetrics"; text: lab.report.metrics ? "Gerçek sonuç · "+lab.report.spec.lesson+" · rastgelelik numarası="+lab.report.spec.seed+" · ayar="+lab.report.spec.value+"\n"+JSON.stringify(lab.report.metrics,null,2) : "Henüz hesaplanmadı; görsel sayı uydurulmaz."; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText }
             LabPlot { Layout.fillWidth: true; curves: lab.report.curves || [] }
             UiLabel { text: lab.report.details ? "Hesap/split ayrıntısı: "+JSON.stringify(lab.report.details)+"\n"+JSON.stringify(lab.report.split) : ""; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText }
             UiCheckBox { id: advanced; text: "İleri açıklama, denklem ve review kaydı" }
@@ -58,7 +58,7 @@ ApplicationWindow {
             UiButton { objectName: "lessonWindowComplete"; text: "Bu ders sürümünü tamamlandı işaretle (isteğe bağlı)"; enabled: library.marksEnabled; onClicked: library.completeLesson() }
             UiLabel { text: library.lessonProgressText; Layout.fillWidth: true; wrapMode: Text.WordWrap }
             UiCombo { id: saved; objectName: "lessonSaved"; accessibleLabel: "Geçici workspace kayıtlı hesapları"; model: lab.saved; textRole: "label"; valueRole: "id"; Layout.fillWidth: true }
-            UiButton { objectName: "lessonReopen"; text: "Kayıtlı hesabı hash kontrolüyle aç"; enabled: !lab.busy && !!saved.currentValue; onClicked: lab.openReport(saved.currentValue) }
+            UiButton { objectName: "lessonReopen"; text: "Kayıtlı hesabı özet kontrolüyle aç"; enabled: !lab.busy && !!saved.currentValue; onClicked: lab.openReport(saved.currentValue) }
             UiButton { objectName: "lessonClose"; text: "Okumayı kapat ve işime dön"; onClicked: labWindow.close() }
         }
     }

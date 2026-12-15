@@ -47,7 +47,7 @@ ColumnLayout {
         }
     }
     UiCombo { id:group;objectName:"missingGroup";visible:methodId==="sample_stratified"||methodId==="sample_cluster";accessibleLabel:"Strata veya cluster grubu";model:statistics.columns;textRole:"name";valueRole:"id";Layout.fillWidth:true;onActivated:statistics.invalidate() }
-    UiLabel { visible:sample;text:"Yerine koymadan seçim. Basit rastgelede satır adedi; stratified'da her stratadan adet; cluster'da küme adedi. Seçili RowId ve SourceRecordId ile dahil edilme olasılıkları saklanır. Temsil garantisi değildir.";Layout.fillWidth:true;wrapMode:Text.Wrap }
+    UiLabel { visible:sample;text:"Yerine koymadan seçim. Basit rastgele seçimde satır adedi; sınıf oranlarını koruyan seçimde her gruptan adet; küme seçiminde küme adedi girilir. Seçilen satırların numaraları ve kaynak kayıt kimlikleriyle dahil edilme olasılıkları saklanır. Temsil garantisi değildir.";Layout.fillWidth:true;wrapMode:Text.Wrap }
     UiSpinBox { id:size;objectName:"missingSampleSize";visible:sample;from:1;to:10000;value:10;Accessible.name:"Satır / strata başına adet / küme sayısı";onValueModified:statistics.invalidate() }
     UiCombo { id:weightType;objectName:"missingWeightType";visible:weighted;accessibleLabel:"Ağırlık türü — açık seçim";model:["Tür seç (gerekli)","Frekans — tamsayı tekrar sayısı","Analitik — göreli ters varyans","Survey — dahil edilme olasılığının tersi","sample_weight — kayıp katkısı"];Layout.fillWidth:true;onActivated:statistics.invalidate() }
     UiCombo { id:weight;objectName:"missingWeight";visible:weighted;accessibleLabel:"Ağırlık sütunu";model:statistics.columns;textRole:"name";valueRole:"id";Layout.fillWidth:true;onActivated:statistics.invalidate() }
@@ -63,7 +63,7 @@ ColumnLayout {
     }
     UiTextField { id:deltas;objectName:"missingDeltas";visible:mi;text:"-1,0,1";Accessible.name:"MNAR duyarlılık deltaları — ölçüm biriminde";maximumLength:100;Layout.fillWidth:true;onTextEdited:statistics.invalidate() }
     UiLabel { visible:mi;text:"MI ayrı sayısal posterior realizasyonları saklar; yalnız ortalama/OLS katsayı ve kovaryansları Rubin/Barnard–Rubin ile havuzlanır. Delta yalnız özgün eksik ölçüm hücrelerine, aynı posterior çekilişlerle uygulanır. Yöntem MAR çalışma modeli kullanır; MNAR seçimi deltayla duyarlılık analizidir. Gaussian varsayım, yakınsama ve yardımcı özellikleri inceleyin. Bu yol predictive CV değildir; KNN/tek iterative doldurma Model hazırlığında fold içinde uygulanır.";Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiSpinBox { id:seed;objectName:"missingSeed";from:0;to:2147483647;value:42;Accessible.name:"Örnekleme / MI seed";onValueModified:statistics.invalidate() }
+    UiSpinBox { id:seed;objectName:"missingSeed";from:0;to:2147483647;value:42;Accessible.name:"Örnekleme / çoklu doldurma rastgelelik numarası";onValueModified:statistics.invalidate() }
     UiTextField { id:unit;objectName:"missingUnit";Accessible.name:"Ölçüm ve delta birimi";placeholderText:"Ölçüm birimi (kg / TL / birimsiz)";maximumLength:1000;Layout.fillWidth:true;onTextEdited:statistics.invalidate() }
     UiTextField { id:observation;objectName:"missingObservation";Accessible.name:"Gözlem birimi";placeholderText:"Gözlem birimi / bağımsız PSU";maximumLength:1000;Layout.fillWidth:true;onTextEdited:statistics.invalidate() }
     UiCombo { id:scope;objectName:"missingScope";accessibleLabel:"Hesap kapsamı";model:["Tam dataset","Mevcut filtre — survey domain çıkarımı desteklenmez"];Layout.fillWidth:true;onActivated:statistics.invalidate() }

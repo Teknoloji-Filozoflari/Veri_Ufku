@@ -16,7 +16,7 @@ Card {
     property var report: lifecycle.experimentReport
     function refresh() { filtered=lifecycle.findExperiments(query.text,status.currentText==="all"?"":status.currentText,tag.text) }
     Connections { target:lifecycle;function onLifecycleChanged(){panel.refresh()} }
-    UiLabel { text:"Run eğitim/değerlendirme kaydıdır; model version güvenli artifact üreten run kimliğidir. Aynı dataset farklı split aynı protokol değildir. Eski kayıtların bilinmeyen hash ve erişim zamanları türetilmez. Test defteri proje geneli; dış kullanım bilinmez.";wrapMode:Text.Wrap;Layout.fillWidth:true }
+    UiLabel { text:"Çalıştırma, eğitim ve değerlendirme kaydıdır; model sürümü ise güvenli çıktı üreten çalıştırmanın kimliğidir. Aynı veri farklı bölünmeyle aynı protokol sayılmaz. Eski kayıtların bilinmeyen özet kodları ve erişim zamanları türetilmez. Test defteri projenin geneline aittir; dış kullanım bilinmez.";wrapMode:Text.Wrap;Layout.fillWidth:true }
     UiButton { visible: false; text:"Run, sürüm ve reproducibility yardımı";helpContext:"experiment.registry";onClicked:panel.helpRequested(this,helpContext) }
     UiTextField { id:query;objectName:"experimentQuery";Accessible.name:"Run kimliği veya yöntem ara";placeholderText:"Run ara";Layout.fillWidth:true;onTextEdited:panel.refresh() }
     UiCombo { id:status;objectName:"experimentStatusFilter";accessibleLabel:"Run durum filtresi";model:["all","completed","canceled","failed","pending","running","budget_exhausted"];Layout.fillWidth:true;onActivated:panel.refresh() }
@@ -42,11 +42,11 @@ Card {
     RegistryFolds { runs:panel.report.rows||[];metric:panel.report.metric||"";Layout.fillWidth:true;Layout.preferredHeight:220 }
     RegistryPareto { objectName:"experimentPareto";points:panel.report.points||[];metric:panel.report.metric||"";comparable:!!panel.report.comparable&&!!panel.report.cost_comparable;Layout.fillWidth:true;Layout.preferredHeight:220 }
     UiLabel { text:panel.report.note||"";wrapMode:Text.Wrap;Layout.fillWidth:true }
-    UiCheckBox { id:technical;text:"Model kartı, lineage ve hash metadata ayrıntısını göster" }
+    UiCheckBox { id:technical;text:"Model kartı, köken ve özet kaydı ayrıntısını göster" }
     UiLabel { visible:technical.checked;text:technical.checked?JSON.stringify(panel.report.rows||[],null,2):"";wrapMode:Text.Wrap;Layout.fillWidth:true }
     UiTextField { id:quota;Accessible.name:"Artifact disk kotası MiB";text:"4096";Layout.fillWidth:true;validator:IntValidator {bottom:16;top:1048576} }
     UiButton { text:"Artifact disk kotasını revision olarak kaydet";Layout.fillWidth:true;enabled:!projects.readOnly&&!projects.busy;onClicked:lifecycle.reviseExperiment("","quota",JSON.stringify(Number(quota.text)*1048576)) }
-    UiLabel { text:"Quota tüm eski sources/snapshots artifact baytlarını sayar; metadata/geçici disk için ayrıca boş alan kontrolü vardır. Aşımda kayıt durur, otomatik silme yok. Arşivleme disk boşaltmaz. Fiziksel silme bu panelde kapalı: dataset/model/yeniden üretilebilirlik ve tarihçe kaybına yol açabilir. Ayrı proje export veya yedek kullanın. Tracking backend bağlı değil; entegrasyon bu ortamda doğrulanmadı. Bu panel ağ isteği yapmaz.";wrapMode:Text.Wrap;color:Theme.warning;Layout.fillWidth:true }
+    UiLabel { text:"Kota, eski kaynakların ve veri kopyalarının dosya boyutunu sayar; üst veri ve geçici disk için ayrıca boş alan denetlenir. Sınır aşılırsa kayıt durur, kendiliğinden silme yoktur. Arşivlemek disk boşaltmaz. Kalıcı silme bu panelde kapalıdır: veri, model, yeniden üretilebilirlik ve geçmiş kaybına yol açabilir. Ayrı bir proje dışa aktarımı ya da yedek kullanın. İzleme sunucusu bağlı değildir; bu bağlantı bu ortamda doğrulanmadı. Bu panel ağ isteği yapmaz.";wrapMode:Text.Wrap;color:Theme.warning;Layout.fillWidth:true }
     FileDialog { id:exportDialog;title:"Yeni maskeli registry JSON";fileMode:FileDialog.SaveFile;nameFilters:["JSON (*.json)"];onAccepted:lifecycle.exportExperiments(JSON.stringify(panel.selected),metric.currentText,selectedFile.toString()) }
     UiButton { objectName:"experimentExport";text:"Seçili runları maskeli JSON olarak dışa aktar";Layout.fillWidth:true;enabled:panel.selected.length>0&&!projects.busy;onClicked:exportDialog.open() }
 }

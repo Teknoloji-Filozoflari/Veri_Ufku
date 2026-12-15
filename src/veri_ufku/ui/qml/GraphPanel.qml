@@ -24,7 +24,7 @@ Card {
         UiLabel {text:"Node/edge · bağlantı ve yapısal ölçüler";font.bold:true;Layout.fillWidth:true}
         UiTextField {id:input;objectName:"graphSourceFile";Accessible.name:"Yerel GraphML veya GEXF dosyası";placeholderText:"Mutlak .graphml / .gexf";Layout.fillWidth:true}
         UiButton {objectName:"graphChoose";text:"GraphML/GEXF önizle";enabled:!imports.busy&&!projects.busy&&!graphs.busy;onClicked:imports.choose(input.text);Layout.fillWidth:true}
-        UiButton {objectName:"graphImport";text:"Önizlenen graph snapshot'ını içe aktar";enabled:imports.ready&&!projects.busy&&!graphs.busy;onClicked:imports.importData(true);Layout.fillWidth:true}
+        UiButton {objectName:"graphImport";text:"Önizlenen ağ verisini içe aktar";enabled:imports.ready&&!projects.busy&&!graphs.busy;onClicked:imports.importData(true);Layout.fillWidth:true}
         StateNotice {heading:"Graph import durumu";detail:imports.errorText||imports.message;kind:imports.errorText?"error":"info";Layout.fillWidth:true}
         UiLabel {text:"Statik düz GraphML/GEXF1.2;2MiB/256node/2000edge. Mixed/dynamic/nested/port/hyperedge/viz desteklenmez, sessiz düşürülmez. XML attributes metin olarak korunur, weight numeric. Node/edge satırları ve disconnected/isolated node'lar kaydedilir. Mevcut CSV/Parquet edge tablosunu da kullanabilirsiniz; ayrı node tablosu seçerek izole düğümleri koruyun.";Layout.fillWidth:true;wrapMode:Text.Wrap}
         ColumnLayout {enabled:!graphs.busy;Layout.fillWidth:true
@@ -48,8 +48,8 @@ Card {
             UiCombo {id:meaning;objectName:"graphMeaning";accessibleLabel:"Weight anlamı";model:["Unweighted — bir edge bir bağ","Distance / maliyet — pozitif","Strength / güç — pozitif"];Layout.fillWidth:true}
             UiCheckBox {id:reciprocal;objectName:"graphReciprocal";text:"Shortest için strength'i açıkça1/strength distance'a çevir; orijinal weight korunur";Layout.fillWidth:true}
             UiLabel {text:"PageRank distance ağırlığıyla çalıştırılmaz. Degree edge-incidence sayar: parallel ayrı, undirected loop2; ağırlıklı degree seçili weight toplamıdır. Shortest minimum toplam pozitif distance; parallel edge minimum distance, seçilen edge kimliği sonuçta. Reciprocal bir model varsayımıdır, otomatik fiziksel mesafe değildir.";Layout.fillWidth:true;wrapMode:Text.Wrap}
-            UiTextField {id:start;objectName:"graphPathSource";Accessible.name:"Shortest kaynak typed JSON kimliği";text:'"a"';Layout.fillWidth:true}
-            UiTextField {id:end;objectName:"graphPathTarget";Accessible.name:"Shortest hedef typed JSON kimliği";text:'"b"';Layout.fillWidth:true}
+            UiTextField {id:start;objectName:"graphPathSource";Accessible.name:"En kısa yol kaynağı kimliği (JSON)";text:'"a"';Layout.fillWidth:true}
+            UiTextField {id:end;objectName:"graphPathTarget";Accessible.name:"En kısa yol hedefi kimliği (JSON)";text:'"b"';Layout.fillWidth:true}
             UiCombo {id:projection;objectName:"graphProjection";accessibleLabel:"Community parallel edge basitleştirme politikası";model:["Simple projection gerekiyorsa reddet","Açık topology: parallel multiplicity ve weight kaybını kabul et","Açık sum_strength: parallel weight toplamı, edge sayısı kaybını kabul et"];Layout.fillWidth:true}
             UiLabel {text:"Community yalnız undirected strength/unweighted. Simple projection orijinal graph'ı değiştirmez; kimlikli tam export korunur. Greedy modularity resolution1; topluluk gerçek sınıf değildir. Directed/distance dönüşümü otomatik yapılmaz. PageRank/centrality önem veya nedensel etki kanıtı değildir.";Layout.fillWidth:true;wrapMode:Text.Wrap}
             UiCombo {id:layout;objectName:"graphLayout";accessibleLabel:"Graph view layout";model:["Circular","Spring —32bounded iteration"];Layout.fillWidth:true}
@@ -57,7 +57,7 @@ Card {
             UiTextField {id:nodeBudget;objectName:"graphNodeBudget";Accessible.name:"Görsel node bütçesi";text:"64";Layout.fillWidth:true}
             UiTextField {id:edgeBudget;objectName:"graphEdgeBudget";Accessible.name:"Görsel edge bütçesi";text:"256";Layout.fillWidth:true}
             UiCheckBox {id:sample;objectName:"graphSample";text:"Görsel bütçe aşılırsa açık seeded sample; analiz tüm graph üzerinde";Layout.fillWidth:true}
-            UiTextField {id:seed;objectName:"graphSeed";Accessible.name:"Graph view seed";text:"61";Layout.fillWidth:true}
+            UiTextField {id:seed;objectName:"graphSeed";Accessible.name:"Ağ görünümü rastgelelik numarası";text:"61";Layout.fillWidth:true}
             UiButton {objectName:"graphRun";text:"Graph hesabını CPU'da başlat";primary:true;enabled:graphs.canGraphRun;onClicked:{try{graphs.startGraph(JSON.stringify(panel.config()))}catch(e){localError.text="Graph parametre/JSON biçimini kontrol edin"}}Layout.fillWidth:true}
         }
         UiLabel {id:localError;text:"";color:Theme.warning;Layout.fillWidth:true;wrapMode:Text.Wrap}
@@ -72,12 +72,12 @@ Card {
         Repeater {model:panel.view.edges||[];UiLabel {required property var modelData;text:panel.display(modelData.source)+((panel.result.graph_spec||{}).directed?" → ":" ↔ ")+panel.display(modelData.target)+" · edge ID="+panel.display(modelData.id)+" · weight="+modelData.weight;Layout.fillWidth:true;wrapMode:Text.Wrap}}
         Repeater {model:panel.result.warnings||[];UiLabel {required property string modelData;text:modelData;color:Theme.warning;Layout.fillWidth:true;wrapMode:Text.Wrap}}
         UiCombo {id:saved;objectName:"graphSaved";accessibleLabel:"Kalıcı graph kayıtları";model:graphs.savedRuns;textRole:"label";valueRole:"id";Layout.fillWidth:true}
-        UiButton {objectName:"graphOpen";text:"Kalıcı graph snapshot aç";enabled:!graphs.busy&&saved.currentIndex>=0;onClicked:graphs.openRun(saved.currentValue);Layout.fillWidth:true}
+        UiButton {objectName:"graphOpen";text:"Kayıtlı ağ verisini aç";enabled:!graphs.busy&&saved.currentIndex>=0;onClicked:graphs.openRun(saved.currentValue);Layout.fillWidth:true}
         UiTextField {id:destination;objectName:"graphDestination";Accessible.name:"Yeni tam graph export dosyası";placeholderText:"Yeni mutlak dosya yolu";Layout.fillWidth:true}
         UiCombo {id:exportFormat;objectName:"graphExportFormat";accessibleLabel:"Kimlik koruyan graph export formatı";model:["json","graphml","gexf"];Layout.fillWidth:true}
         UiCheckBox {id:exportConsent;objectName:"graphExportConsent";text:"Tam graph kimlik ve kaynak kayıt bağlarını açıkça export edeceğim; hassas veri içerebilir";Layout.fillWidth:true}
         UiButton {objectName:"graphExport";text:"Tam graph'ı yeni yerel dosyaya yaz";enabled:exportConsent.checked&&!graphs.busy&&panel.result.status==="completed";onClicked:graphs.exportGraph(destination.text,exportFormat.currentText);Layout.fillWidth:true}
         UiLabel {text:"Export görünüm filtresini/sample'ı uygulamaz; tam graph, multi-edge ID ve kaynak kökeni korunur. Integer/string kimlik ayrımı JSON'da korunur; XML için string ID gerekir, tip kaybı varsa reddedilir. Link prediction ve network embedding burada unavailable: negative edge, temporal split/unseen-node ve training scope ayrı doğrulanmadan başarı iddiası yok. Community clustering, embedding eğitimi değildir.";Layout.fillWidth:true;wrapMode:Text.Wrap}
-        UiButton { visible: false;objectName:"graphHelp";text:"Node/edge, centrality/community ve graph leakage öğren";helpContext:"model.graph";onClicked:panel.helpRequested(this,helpContext);Layout.fillWidth:true}
+        UiButton { visible: false;objectName:"graphHelp";text:"Düğüm ve bağlantı, merkezilik ve topluluk, ağ sızıntısını öğren";helpContext:"model.graph";onClicked:panel.helpRequested(this,helpContext);Layout.fillWidth:true}
     }
 }

@@ -83,8 +83,8 @@ Card {
             UiTextField {Accessible.name:placeholderText;id:targetPower;objectName:"experimentPower";Layout.fillWidth:true;placeholderText:"A priori power";text:"0.8";onTextEdited:panel.invalidate()}
             UiLabel {text:"Mutlak MDE · oran için puan farkı"}
             UiTextField {Accessible.name:placeholderText;id:mde;objectName:"experimentMde";Layout.fillWidth:true;placeholderText:"Mutlak MDE";text:"0.2";onTextEdited:panel.invalidate()}
-            UiLabel {text:"Planlanan baseline · observed power yok"}
-            UiTextField {Accessible.name:placeholderText;id:baselineValue;objectName:"experimentBaselineValue";Layout.fillWidth:true;placeholderText:"Baseline varsayımı";text:"0.3";onTextEdited:panel.invalidate()}
+            UiLabel {text:"Planlanan başlangıç · gözlenen güç hesaplanmaz"}
+            UiTextField {Accessible.name:placeholderText;id:baselineValue;objectName:"experimentBaselineValue";Layout.fillWidth:true;placeholderText:"Başlangıç varsayımı";text:"0.3";onTextEdited:panel.invalidate()}
             UiLabel {text:"Planlanan ortak SD · mean power"}
             UiTextField {Accessible.name:placeholderText;id:sd;objectName:"experimentSd";Layout.fillWidth:true;placeholderText:"Planlanan SD";text:"1";onTextEdited:panel.invalidate()}
             UiLabel {text:"Allocation · bağımsız Bernoulli P(B)"}
@@ -95,8 +95,8 @@ Card {
             UiTextField {Accessible.name:placeholderText;id:designEffect;objectName:"experimentDesignEffect";Layout.fillWidth:true;placeholderText:"Design effect";text:"1";onTextEdited:panel.invalidate()}
             UiLabel {text:"Sabit ufuk toplam randomize birim"}
             UiSpinBox {id:plannedTotal;objectName:"experimentPlannedTotal";from:4;to:100000;value:20;Accessible.name:"Planlanan toplam birim";onValueModified:panel.invalidate()}
-            UiLabel {text:"Yerel taslak seed · analizde randomization üretmez"}
-            UiSpinBox {id:seed;objectName:"experimentSeed";from:0;to:2147483647;value:42;Accessible.name:"Assignment seed";onValueModified:panel.invalidate()}
+            UiLabel {text:"Yerel taslak rastgelelik numarası · analizde rastgele atama üretmez"}
+            UiSpinBox {id:seed;objectName:"experimentSeed";from:0;to:2147483647;value:42;Accessible.name:"Atama rastgelelik numarası";onValueModified:panel.invalidate()}
             UiLabel {visible:!panel.power;text:"Benzersiz randomizasyon/analiz birim kimliği"}
             UiCombo {id:person;objectName:"experimentPerson";visible:!panel.power;Layout.fillWidth:true;model:panel.optionalColumns;textRole:"name";valueRole:"id";accessibleLabel:"Benzersiz birim sütunu";onActivated:panel.invalidate()}
             UiLabel {visible:panel.analysis;text:panel.proportion?"Outcome · kişi başına0/1 event":"Outcome · sayısal ölçüm"}
@@ -114,7 +114,7 @@ Card {
         }
         ColumnLayout {
             visible:panel.analysis;Layout.fillWidth:true
-            UiLabel {text:"Baseline · önceden seçilen en fazla5 sayısal pretreatment sütun"}
+            UiLabel {text:"Başlangıç · önceden seçilen en fazla 5 sayısal ön ölçüm sütunu"}
             Repeater {model:statistics.columns;UiCheckBox {required property var modelData;text:modelData.name;checked:panel.baselineIds.indexOf(modelData.id)>=0;onToggled:{let a=panel.baselineIds.slice();if(checked&&a.indexOf(modelData.id)<0)a.push(modelData.id);if(!checked)a=a.filter(v=>v!==modelData.id);panel.baselineIds=a;panel.invalidate()}}}
             UiLabel {text:"Guardrail · en fazla5 betimsel ölçü; otomatik başarı kararı veya çoklu-test çıkarımı yok";Layout.fillWidth:true;wrapMode:Text.WordWrap}
             UiCombo {id:guardColumn;objectName:"experimentGuardColumn";Layout.fillWidth:true;model:panel.optionalColumns;textRole:"name";valueRole:"id";accessibleLabel:"Guardrail sütunu"}
@@ -131,7 +131,7 @@ Card {
             UiCheckBox {id:randomized;objectName:"experimentRandomized";text:"Gerçek bağımsız Bernoulli randomizasyon tasarımını onaylıyorum; gözlemsel veriyi randomize saymıyorum";onToggled:panel.invalidate()}
             UiCheckBox {id:horizon;objectName:"experimentHorizon";text:"Önceden planlanan sabit ufuk ve ölçüm penceresi tamamlandı; peeking ile durdurmadım";onToggled:panel.invalidate()}
         }
-        UiLabel {text:"Tam roster kapsamı zorunlu: outcome/PP sonrası filtre uygulanmaz. Oran paydası kişi sayısıdır; null sonuç0 sayılmaz.";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        UiLabel {text:"Tüm katılımcı listesi kapsanmalı: sonuçtan ya da protokole uyumdan sonra süzme yapılmaz. Oranın paydası kişi sayısıdır; boş sonuç 0 sayılmaz.";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         UiCheckBox {id:measurement;objectName:"experimentMeasurement";text:"Metrik/birim/ölçüm penceresi ve kolon rollerini doğruladım";onToggled:panel.invalidate()}
         UiCheckBox {id:independent;objectName:"experimentIndependent";text:"Bir satır bir bağımsız randomizasyon/analiz birimi; cluster/repeated yok";onToggled:panel.invalidate()}
         UiButton {objectName:"experimentPreflight";text:"Ölçüm planı ve roster önkontrol";enabled:!statistics.busy;onClicked:statistics.create(JSON.stringify(panel.spec()),true)}

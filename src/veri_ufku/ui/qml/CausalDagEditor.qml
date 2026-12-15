@@ -12,7 +12,7 @@ ColumnLayout {
     function change(g){graph=g;edited();canvas.requestPaint()}
     function nodeNames(){return graph.nodes.map(n=>({id:n.id,name:label(n.id)}))}
     onGraphChanged: canvas.requestPaint()
-    UiLabel {text:"DAG editor · roller ve oklar kullanıcı hipotezidir; çizim kanıt değildir. Node/edge gerekçesi zorunlu.";wrapMode:Text.WordWrap;Layout.fillWidth:true}
+    UiLabel {text:"Neden-sonuç çizimi düzenleyicisi · roller ve oklar sizin varsayımınızdır; çizim kanıt değildir. Her düğüm ve ok için gerekçe yazmak zorunludur.";wrapMode:Text.WordWrap;Layout.fillWidth:true}
     RowLayout {
         Layout.fillWidth:true
         UiCombo {id:node;objectName:"causalDagNode";model:editor.columns;textRole:"name";valueRole:"id";accessibleLabel:"DAG ölçülen node";Layout.fillWidth:true}

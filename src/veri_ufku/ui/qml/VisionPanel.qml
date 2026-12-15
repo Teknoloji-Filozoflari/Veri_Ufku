@@ -18,20 +18,20 @@ Card {
     Connections {target:visionAnalysis;function onSelectVision(value){panel.expanded=true;task.currentIndex=panel.tasks.indexOf(value)}}
     ColumnLayout {visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.sm
         UiLabel {text:"Yerel görüntü · insan etiketi · subject/video split";font.bold:true;Layout.fillWidth:true;wrapMode:Text.Wrap}
-        UiLabel {text:"Veri ekranından görüntü klasörü veya images.json import edin. VisionManifest/v1: classes/mask_labels/images. Sınıf klasöründen gelen etiket proposed kalır; model ön etiketi ground truth değildir. Görüntüler immutable source kopyasına alınır; kaynak değişmez.";Layout.fillWidth:true;wrapMode:Text.Wrap}
+        UiLabel {text:"Veri ekranından görüntü klasörünü ya da images.json dosyasını içe aktarın. VisionManifest/v1: classes, mask_labels, images. Sınıf klasöründen gelen etiket öneri olarak kalır; modelin ön etiketi gerçek etiket değildir. Görüntüler değişmez bir kaynak kopyasına alınır; kaynak değişmez.";Layout.fillWidth:true;wrapMode:Text.Wrap}
         UiTextField {id:source;objectName:"visionSource";Accessible.name:"Yerel görüntü klasörü veya images.json yolu";placeholderText:"Mutlak yerel görüntü klasörü / images.json";Layout.fillWidth:true}
         UiButton {objectName:"visionChoose";text:"Görüntü kaynağını import önizlemesine gönder";multiline:true;Layout.fillWidth:true;enabled:!visionAnalysis.busy&&!imports.busy&&!projects.busy;onClicked:imports.choose(source.text)}
-        UiButton {objectName:"visionImport";text:"Önizlenen görüntü snapshot'ını import et";Layout.fillWidth:true;enabled:imports.ready;onClicked:imports.importData(true)}
+        UiButton {objectName:"visionImport";text:"Önizlenen görüntü verisini içe aktar";Layout.fillWidth:true;enabled:imports.ready;onClicked:imports.importData(true)}
         StateNotice {heading:"Görüntü import durumu";detail:imports.errorText||imports.message;kind:imports.errorText?"error":"info";Layout.fillWidth:true}
-        UiLabel {text:"4M pixel /16MiB dosya /256 görüntü; RGB/L tek frame PNG/JPEG/WebP. EXIF orientation kopyada uygulanır; bbox/mask oriented olmalı. Bozuk/alpha/CMYK/animated/aşırı büyük resimde durur. Exact hash+dHash/RGB heuristic tüm semantik kopyaları bulma garantisi değildir.";Layout.fillWidth:true;wrapMode:Text.Wrap}
+        UiLabel {text:"4M piksel / 16 MiB dosya / 256 görüntü; RGB/L tek kareli PNG/JPEG/WebP. EXIF yönü kopyada uygulanır; çerçeve ve maske yönlendirilmiş olmalı. Bozuk, saydam, CMYK, hareketli ya da çok büyük görüntüde durur. Birebir özet + dHash/RGB sezgisi tüm anlamsal kopyaları bulacağını garanti etmez.";Layout.fillWidth:true;wrapMode:Text.Wrap}
         ColumnLayout {enabled:!visionAnalysis.busy;Layout.fillWidth:true
             UiCombo {id:task;objectName:"visionTask";accessibleLabel:"Görüntü alt aşaması";model:["1 — manifest/duplicate/transform preview","2 — küçük RGB CNN classification","3 — safe yerel CNN frozen transfer","4 — bounded RGB pixel detection","5 — bounded RGB pixel segmentation"];Layout.fillWidth:true}
-            UiLabel {text:"Detection/segmentation genel YOLO/U-Net değildir: renk-piksel logistic template, detection bbox supervision weak ve 4-neighbor components. CPU zorunlu; GPU kapalı. Final test değerlendirilmez; validation holdout kapsamı.";color:Theme.warning;Layout.fillWidth:true;wrapMode:Text.Wrap}
-            UiLabel {text:"Resize4..16 / normalized crop XYXY / epoch1..50 / seed";Layout.fillWidth:true}
+            UiLabel {text:"Nesne bulma ve bölütleme genel YOLO/U-Net değildir: renk-piksel lojistik şablonu, zayıf denetimli çerçeve ve 4 komşulu bileşenler kullanılır. Yalnız CPU; GPU kapalı. Son sınav değerlendirilmez; doğrulama ayrılmış kısmı kapsar.";color:Theme.warning;Layout.fillWidth:true;wrapMode:Text.Wrap}
+            UiLabel {text:"Yeniden boyutlama 4..16 / normalleştirilmiş kırpma XYXY / tur 1..50 / rastgelelik numarası";Layout.fillWidth:true}
             UiTextField {id:size;objectName:"visionSize";Accessible.name:"Görüntü resize kenarı";text:"8";Layout.fillWidth:true}
             UiTextField {id:crop;objectName:"visionCrop";Accessible.name:"Görüntü crop XYXY JSON";text:"[0,0,1,1]";Layout.fillWidth:true}
             UiTextField {id:epochs;objectName:"visionEpochs";Accessible.name:"Görüntü training epoch";text:"6";Layout.fillWidth:true}
-            UiTextField {id:seed;objectName:"visionSeed";Accessible.name:"Görüntü split seed";text:"57";Layout.fillWidth:true}
+            UiTextField {id:seed;objectName:"visionSeed";Accessible.name:"Görüntü bölme rastgelelik numarası";text:"57";Layout.fillWidth:true}
             UiCheckBox {id:flip;objectName:"visionFlip";text:"Horizontal flip anlamlı: yalnız CNN train augmentation";Layout.fillWidth:true}
             UiTextField {id:folder;objectName:"visionModelFolder";Accessible.name:"Safe pretrained VisionWeights yerel klasörü";placeholderText:"Transfer: yerel model.json klasörü";Layout.fillWidth:true}
             UiTextField {id:score;objectName:"visionScore";Accessible.name:"Detection pixel score threshold";text:"0.5";Layout.fillWidth:true}
@@ -42,7 +42,7 @@ Card {
         UiLabel {id:localError;text:"";color:Theme.warning;Layout.fillWidth:true;wrapMode:Text.Wrap}
         UiButton {objectName:"visionCancel";visible:visionAnalysis.busy;text:"Görüntü işini iptal et";onClicked:visionAnalysis.cancel();Layout.fillWidth:true}
         StateNotice {heading:"Görüntü hesap durumu";detail:visionAnalysis.errorText||visionAnalysis.message;kind:visionAnalysis.errorText?"error":visionAnalysis.busy?"loading":"info";Layout.fillWidth:true}
-        UiLabel {objectName:"visionSummary";text:panel.result.status?panel.result.status+" · "+((panel.result.vision_spec||{}).task||"")+" · görüntü="+(panel.result.images||[]).length+" · model="+(panel.result.model_kind||"fit yok")+"\n"+panel.metricText():"Henüz image run yok";Layout.fillWidth:true;wrapMode:Text.Wrap}
+        UiLabel {objectName:"visionSummary";text:panel.result.status?panel.result.status+" · "+((panel.result.vision_spec||{}).task||"")+" · görüntü="+(panel.result.images||[]).length+" · model="+(panel.result.model_kind||"öğrenme yok")+"\n"+panel.metricText():"Henüz image run yok";Layout.fillWidth:true;wrapMode:Text.Wrap}
         Repeater {model:(panel.result.transform||{}).preview||[];ColumnLayout {required property var modelData;Layout.fillWidth:true
             UiLabel {text:"Transform preview · "+modelData.partition+" · "+modelData.annotation_status+" · "+modelData.row_id+" · original="+modelData.original_size.join("×");Layout.fillWidth:true;wrapMode:Text.Wrap}
             Canvas {objectName:"visionPreview";Layout.preferredWidth:160;Layout.preferredHeight:160;property var pixels:modelData.transformed;onPixelsChanged:requestPaint();onPaint:{var c=getContext("2d"),n=pixels.length;for(var y=0;y<n;y++)for(var x=0;x<n;x++){var p=pixels[y][x];c.fillStyle="rgb("+p[0]+","+p[1]+","+p[2]+")";c.fillRect(x*width/n,y*height/n,width/n+1,height/n+1)}c.strokeStyle="#ff8a35";c.lineWidth=2;for(var b of modelData.boxes||[]){var z=b.xyxy;c.strokeRect(z[0]*width/n,z[1]*height/n,(z[2]-z[0])*width/n,(z[3]-z[1])*height/n)}}}
@@ -63,21 +63,21 @@ Card {
         UiButton {objectName:"visionExport";text:"Annotation/review/identity ve split export";enabled:!visionAnalysis.busy&&!!panel.result.status;onClicked:visionAnalysis.exportAnnotations(exportPath.text);Layout.fillWidth:true}
         UiTextField {id:weightPath;objectName:"visionWeightPath";Accessible.name:"Safe VisionWeights export dosyası";placeholderText:"Yeni mutlak model.json";Layout.fillWidth:true}
         UiTextField {id:license;objectName:"visionLicense";Accessible.name:"Model lisans beyanı";placeholderText:"Model/data lisansı";Layout.fillWidth:true}
-        UiTextField {id:datasetNote;objectName:"visionDatasetNote";Accessible.name:"Training dataset beyanı";placeholderText:"Training dataset/varsayımlar";Layout.fillWidth:true}
+        UiTextField {id:datasetNote;objectName:"visionDatasetNote";Accessible.name:"Eğitim verisi beyanı";placeholderText:"Eğitim verisi ve varsayımlar";Layout.fillWidth:true}
         UiButton {objectName:"visionWeights";text:"Kapalı CNN safe weights export";enabled:!visionAnalysis.busy&&panel.result.model_kind==="tiny_rgb_cnn/v1";onClicked:visionAnalysis.exportWeights(weightPath.text,license.text,datasetNote.text);Layout.fillWidth:true}
         UiCombo {id:saved;objectName:"visionSaved";accessibleLabel:"Kalıcı vision kayıtları";model:visionAnalysis.savedRuns;textRole:"label";valueRole:"id";Layout.fillWidth:true}
-        UiButton {objectName:"visionOpen";text:"Kalıcı vision model/review/snapshot aç";enabled:!visionAnalysis.busy&&saved.currentIndex>=0;onClicked:visionAnalysis.openRun(saved.currentValue);Layout.fillWidth:true}
-        UiButton {objectName:"visionPredict";text:"Aktif yeni image snapshot'ında prediction";enabled:!visionAnalysis.busy&&!!panel.result.model_kind&&panel.result.mode!=="annotation_revision";onClicked:visionAnalysis.predictData();Layout.fillWidth:true}
-        UiLabel {objectName:"visionPrediction";text:(visionAnalysis.predictionReport.predictions||[]).length?"Yeni görüntü prediction: "+visionAnalysis.predictionReport.predictions.length+" kayıt · fit yapılmadı · model önerisi\n"+JSON.stringify((visionAnalysis.predictionReport.predictions||[]).slice(0,2)):"Yeni görüntü prediction yok";Layout.fillWidth:true;wrapMode:Text.Wrap}
+        UiButton {objectName:"visionOpen";text:"Kayıtlı görüntü modelini, incelemeyi ya da verisini aç";enabled:!visionAnalysis.busy&&saved.currentIndex>=0;onClicked:visionAnalysis.openRun(saved.currentValue);Layout.fillWidth:true}
+        UiButton {objectName:"visionPredict";text:"Etkin yeni görüntü verisinde tahmin";enabled:!visionAnalysis.busy&&!!panel.result.model_kind&&panel.result.mode!=="annotation_revision";onClicked:visionAnalysis.predictData();Layout.fillWidth:true}
+        UiLabel {objectName:"visionPrediction";text:(visionAnalysis.predictionReport.predictions||[]).length?"Yeni görüntü prediction: "+visionAnalysis.predictionReport.predictions.length+" kayıt · öğrenme yapılmadı · model önerisin"+JSON.stringify((visionAnalysis.predictionReport.predictions||[]).slice(0,2)):"Yeni görüntü prediction yok";Layout.fillWidth:true;wrapMode:Text.Wrap}
         UiCheckBox {id:network;objectName:"visionNetwork";text:"Optional public HTTPS model indirmeyi göster";Layout.fillWidth:true}
         ColumnLayout {visible:network.checked;Layout.fillWidth:true
-            UiLabel {text:"Yalnız safe VisionWeights/v1; arbitrary .pt/pickle/remote-code yok. Auth/query URL desteklenmez. Exact boyut/SHA256 ve lisans/dataset beyanı;3same-origin TLS redirect ve offline cache. Startup/açma/prediction download yapmaz.";Layout.fillWidth:true;wrapMode:Text.Wrap}
+            UiLabel {text:"Yalnız güvenli VisionWeights/v1; rastgele .pt/pickle ya da uzak kod yoktur. Kimlik doğrulamalı ya da sorgulu adres desteklenmez. Tam boyut, dosya özeti, lisans ve veri beyanı gerekir; aynı kaynakta 3 TLS yönlendirmesi ve çevrimdışı önbellek. Başlangıçta, açarken ve tahminde indirme yapılmaz.";Layout.fillWidth:true;wrapMode:Text.Wrap}
             UiTextField {id:url;objectName:"visionURL";Accessible.name:"Model public HTTPS URL";Layout.fillWidth:true}
-            UiTextField {id:sha;objectName:"visionSHA";Accessible.name:"Vision model SHA256";Layout.fillWidth:true}
+            UiTextField {id:sha;objectName:"visionSHA";Accessible.name:"Görüntü modeli dosya özeti";Layout.fillWidth:true}
             UiTextField {id:bytes;objectName:"visionBytes";Accessible.name:"Model download byte boyutu";Layout.fillWidth:true}
             UiCheckBox {id:terms;objectName:"visionTerms";text:"Kaynak/model lisansı ve servis koşullarını inceledim; indirmeyi açıkça başlatıyorum";Layout.fillWidth:true}
             UiButton {objectName:"visionDownload";text:"Optional doğrulanmış modeli indir";enabled:terms.checked&&!visionAnalysis.busy;onClicked:visionAnalysis.downloadModel(url.text,sha.text,Number(bytes.text),terms.checked);Layout.fillWidth:true}
         }
-        UiButton { visible: false;objectName:"visionHelp";text:"BBox/mask, IoU ve duplicate leakage öğren";helpContext:"model.vision";onClicked:panel.helpRequested(this,helpContext);Layout.fillWidth:true}
+        UiButton { visible: false;objectName:"visionHelp";text:"Çerçeve/maske, IoU ve kopya sızıntısını öğren";helpContext:"model.vision";onClicked:panel.helpRequested(this,helpContext);Layout.fillWidth:true}
     }
 }

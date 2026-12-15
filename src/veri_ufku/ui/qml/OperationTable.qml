@@ -72,5 +72,5 @@ ColumnLayout {
         ScrollBar.horizontal: ScrollBar {}
         ScrollBar.vertical: ScrollBar {}
     }
-    UiLabel { text: "Seçili RowId: " + root.selectedIdentity; visible: root.selectedIdentity.length > 0; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere }
+    UiLabel { text: "Seçili satır numarası: " + root.selectedIdentity; visible: root.selectedIdentity.length > 0; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere }
 }

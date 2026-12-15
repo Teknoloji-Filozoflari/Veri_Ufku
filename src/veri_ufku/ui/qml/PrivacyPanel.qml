@@ -19,11 +19,11 @@ Card {
         UiButton { objectName:"privacyScan";text:"Yerel PII adaylarını tara";enabled:!privacy.busy && !!dataset.currentValue;onClicked:privacy.scan(dataset.currentValue) }
         UiLabel { text:"JSON kuralları: classification pii/not-pii/uncertain; strategy mask/drop/pseudonym/keep. Keep yalnız gerekçeli not-pii kararıyla. Eksik kolonlar dışa aktarılmaz; iç satır kimlikleri export edilmez. Reviewer yerel beyandır, doğrulanmış kimlik değildir.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
         UiButton { text:"Son taramadan maskeli karar taslağı";onClicked:{policy.text=privacy.template();human.checked=false} }
-        UiTextArea { id:policy;objectName:"privacyPolicy";Accessible.name:"ColumnId PII insan kararları JSON";property string helpContext:"privacy.review";textFormat:TextEdit.PlainText;wrapMode:Text.WrapAnywhere;Layout.fillWidth:true;Layout.preferredHeight:210 }
+        UiTextArea { id:policy;objectName:"privacyPolicy";Accessible.name:"Sütun kimliği ve kişisel veri kararları (JSON)";property string helpContext:"privacy.review";textFormat:TextEdit.PlainText;wrapMode:Text.WrapAnywhere;Layout.fillWidth:true;Layout.preferredHeight:210 }
         UiCheckBox { id:human;objectName:"privacyHuman";text:"Kolon kararlarını ve gerekçeyi kendim inceledim" }
         UiButton { objectName:"privacySave";text:"Sürüme bağlı insan kararlarını kaydet";enabled:!privacy.busy && human.checked;onClicked:privacy.savePolicy(policy.text,human.checked) }
         UiCombo { id:review;objectName:"privacyReview";accessibleLabel:"Kayıtlı PII review";model:privacy.saved;textRole:"label";valueRole:"id";Layout.fillWidth:true }
-        UiButton { objectName:"privacyPreview";text:"Kayıtlı kararla redaction önizlemesi";enabled:!privacy.busy && !!review.currentValue;onClicked:{approved.checked=false;privacy.preview(review.currentValue)} }
+        UiButton { objectName:"privacyPreview";text:"Kayıtlı kararla gizleme önizlemesi";enabled:!privacy.busy && !!review.currentValue;onClicked:{approved.checked=false;privacy.preview(review.currentValue)} }
         ScrollView { id:pv;Layout.fillWidth:true;Layout.preferredHeight:220;contentWidth:availableWidth
             UiLabel { width:pv.availableWidth;text:privacy.previewText;textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere }
         }
@@ -47,7 +47,7 @@ Card {
             UiLabel { objectName:"privacyOutput";width:out.availableWidth;text:privacy.outputText+"\n\nKaynak PII ilişkileri\n"+privacy.dependenciesText;textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere }
         }
         UiLabel { text:privacy.limitations;wrapMode:Text.WordWrap;Layout.fillWidth:true }
-        UiLabel { text:"Güven sınırları: veri import safe parser/hash/budget ile; kod yalnız açık çalıştırma ve ayrı process (OS sandbox değil); plugin otomatik kod yükleme yok; ağ kullanıcı başlatır. Bu panel pentest veya üçüncü taraf kod güvenlik garantisi değildir. DP unavailable: sensitivity/accountant yok.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
+        UiLabel { text:"Güven sınırları: veri içe aktarma güvenli ayrıştırıcı, özet ve bütçeyle yapılır; kod yalnız açık çalıştırmada ve ayrı bir süreçte çalışır (işletim sistemi korumalı alanı değildir); eklenti kodu kendiliğinden yüklenmez; ağı siz başlatırsınız. Bu panel sızma testi ya da üçüncü taraf kodu için güvenlik garantisi değildir. Diferansiyel gizlilik kullanılamaz: duyarlılık ve hesap defteri yoktur.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
         UiLabel { objectName:"privacyError";text:privacy.errorText;color:Theme.warning;wrapMode:Text.WordWrap;Layout.fillWidth:true }
     }
 }

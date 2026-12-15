@@ -97,8 +97,8 @@ Card {
             UiTextField {id:level;objectName:"causalLevel";Accessible.name:"CI düzeyi (desteklenen yöntem)";text:"0.95";placeholderText:"CI düzeyi (desteklenen yöntem)";Layout.fillWidth:true;onTextEdited:panel.invalidate()}
             UiLabel {text:"Cross-fitting folds"}
             UiSpinBox {id:folds;objectName:"causalFolds";from:2;to:5;value:3;Accessible.name:"Nuisance fold sayısı";onValueModified:panel.invalidate()}
-            UiLabel {text:"Seed"}
-            UiSpinBox {id:seed;objectName:"causalSeed";from:0;to:1000000000;value:42;Accessible.name:"Nedensel split seed";onValueModified:panel.invalidate()}
+            UiLabel {text:"Rastgelelik numarası"}
+            UiSpinBox {id:seed;objectName:"causalSeed";from:0;to:1000000000;value:42;Accessible.name:"Nedensel bölme rastgelelik numarası";onValueModified:panel.invalidate()}
         }
         RowLayout {
             visible:panel.observational;Layout.fillWidth:true
@@ -133,7 +133,7 @@ Card {
             Layout.fillWidth:true
             UiButton {objectName:"causalSave";text:"Varsayımlar / kaynak eşlemeyle kaydet";enabled:statistics.current&&!statistics.busy&&statistics.analysisResult.causal===true;onClicked:statistics.save()}
             UiTextField {id:exportPath;objectName:"causalExportPath";Accessible.name:placeholderText;placeholderText:"Yeni mutlak export klasörü";Layout.fillWidth:true}
-            UiButton {objectName:"causalExport";text:"Rapor / RowId export";enabled:statistics.current&&!statistics.busy&&statistics.analysisResult.causal===true;onClicked:statistics.exportAdvanced(exportPath.text)}
+            UiButton {objectName:"causalExport";text:"Rapor / satır numarasıyla dışa aktar";enabled:statistics.current&&!statistics.busy&&statistics.analysisResult.causal===true;onClicked:statistics.exportAdvanced(exportPath.text)}
         }
         RowLayout {
             Layout.fillWidth:true

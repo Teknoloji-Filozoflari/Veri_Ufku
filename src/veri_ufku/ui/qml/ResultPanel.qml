@@ -70,7 +70,10 @@ Card {
                         }
                     }
                 }
-                Image { visible: modelData.kind === "chart"; source: modelData.uri || ""; Layout.fillWidth: true; Layout.preferredHeight: visible ? 300 : 0; fillMode: Image.PreserveAspectFit; sourceSize.width: 1200; cache: false }
+                // Altındaki teknik künye şeridi ekranda gösterilmez (dosyaya aktarılan çıktıda durur).
+                Item { visible: modelData.kind === "chart"; clip: true; Layout.fillWidth: true; Layout.preferredHeight: visible ? 300 * 0.88 : 0
+                    Image { width: parent.width; height: 300; source: modelData.uri || ""; fillMode: Image.PreserveAspectFit; verticalAlignment: Image.AlignTop; sourceSize.width: 1200; cache: false }
+                }
             }
         }
         UiCheckBox { id: environment; text: "Hesap ortamını göster"; Layout.fillWidth: true }

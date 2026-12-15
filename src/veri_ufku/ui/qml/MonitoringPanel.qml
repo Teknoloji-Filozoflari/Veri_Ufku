@@ -53,10 +53,10 @@ Card {
     ColumnLayout {
         Layout.fillWidth: true
         UiLabel { text: "Referans/pencere ve eşikler kayıtlıdır. Drift performans kaybı kanıtı değildir; labels yoksa başarı metriği sunulmaz. Otomatik eğitim/deploy yok. API kapalı varsayılan; açılışta ağ isteği yok."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-        UiLabel { text: "Kayıtlı dataset/ColumnId'ler (açık eşleme için)"; Layout.fillWidth: true }
+        UiLabel { text: "Kayıtlı veri ve sütun kimlikleri (açık eşleme için)"; Layout.fillWidth: true }
         UiCombo { id: dataset; objectName: "monitoringDataset"; accessibleLabel: "Monitoring kaynak şeması"; model: monitoring.datasets; textRole: "label"; valueRole: "id"; Layout.fillWidth: true }
-        UiLabel { text: dataset.currentIndex >= 0 ? JSON.stringify(monitoring.datasets[dataset.currentIndex].columns) : "Dataset yok"; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere }
-        UiLabel { text: "Declarative monitoring recipe: reference/window DatasetVersion, features [{reference:ColumnId,window:ColumnId,kind:numeric|categorical,continuous:false}], window_start/window_end/as_of timezone ile. İsteğe bağlı champion/challenger record id veya use_champion_route:true; ColumnId mapping, labels/key/arrival. Bütün kaynak ≤10000 satır; sessiz sample yok."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+        UiLabel { text: dataset.currentIndex >= 0 ? JSON.stringify(monitoring.datasets[dataset.currentIndex].columns) : "Veri yok"; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere }
+        UiLabel { text: "Bildirimli izleme tarifi: referans ve pencere veri sürümü, sütunlar [{reference:sütun kimliği, window:sütun kimliği, kind:numeric|categorical, continuous:false}], pencere başı/sonu ve zaman dilimiyle birlikte. İsteğe bağlı olarak şampiyon/meydan okuyan kayıt kimliği ya da use_champion_route:true; sütun eşlemesi, etiketler, anahtar ve geliş zamanı. Kaynağın tamamı en çok 10000 satır olmalı; sessizce örnekleme yapılmaz."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
         UiTextArea { id: recipe; objectName: "monitoringRecipe"; Accessible.name: "Monitoring referans pencere eşik recipe JSON"; wrapMode: Text.WrapAnywhere; textFormat: TextEdit.PlainText; property string helpContext: "model.monitor.batch"; text: '{"reference":"","window":"","features":[],"window_start":"2026-01-01T00:00:00Z","window_end":"2026-02-01T00:00:00Z","as_of":"2026-02-02T00:00:00Z"}'; Layout.fillWidth: true; Layout.preferredHeight: 180 }
         Flow {
             Layout.fillWidth: true; spacing: Theme.sm
@@ -70,7 +70,7 @@ Card {
         UiButton { objectName: "monitoringRollback"; text: "Önceki model referansına geri dön"; enabled: !monitoring.busy && !!monitoring.currentRoute.value && !!monitoring.currentRoute.value.previous_record_id; onClicked: monitoring.selectChampion(monitoring.currentRoute.value.previous_record_id, true) }
         UiLabel { text: monitoring.currentRoute.value ? "Yerel champion: " + monitoring.currentRoute.value.record_id + " · önceki: " + (monitoring.currentRoute.value.previous_record_id || "yok") + " · rollback=" + monitoring.currentRoute.value.rollback : "Yerel champion seçilmedi"; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere }
         UiCombo { id: saved; objectName: "monitoringSaved"; accessibleLabel: "Kaydedilmiş monitoring run"; model: monitoring.saved; textRole: "label"; valueRole: "id"; Layout.fillWidth: true }
-        UiButton { objectName: "monitoringOpen"; text: "Kayıtlı raporu hash kontrolüyle aç"; enabled: !monitoring.busy && !!saved.currentValue; onClicked: monitoring.openReport(saved.currentValue) }
+        UiButton { objectName: "monitoringOpen"; text: "Kayıtlı raporu özet kontrolüyle aç"; enabled: !monitoring.busy && !!saved.currentValue; onClicked: monitoring.openReport(saved.currentValue) }
         UiLabel { objectName: "monitoringError"; text: monitoring.errorText; color: Theme.warning; Layout.fillWidth: true; wrapMode: Text.WordWrap }
         ScrollView {
             id: monitorReportScroll

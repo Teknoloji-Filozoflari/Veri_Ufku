@@ -41,7 +41,7 @@ Card {
         visible: expanded.checked
         Layout.fillWidth: true
         spacing: Theme.md
-        UiLabel { text: "Önce soruyu belirleyin. Widget'lar kayıtlı veri sürümünü kullanır; filtre ve seçim kapsamı her kartta gösterilir."; Layout.fillWidth:true; wrapMode:Text.Wrap }
+        UiLabel { text: "Önce soruyu belirleyin. Kartlar kayıtlı veri sürümünü kullanır; filtre ve seçim kapsamı her kartta gösterilir."; Layout.fillWidth:true; wrapMode:Text.Wrap }
         Flow { Layout.fillWidth:true; spacing:Theme.sm
             UiButton { objectName:"dashboardNew"; text:"Yeni görünüm"; enabled:!dashboard.busy && !projects.busy; onClicked:{dashboard.newView();panel.updateFigure()} }
             UiButton { visible: false; objectName:"dashboardHelp"; helpContext:"dashboard.canvas"; text:"Bu ne işe yarar?"; onClicked:panel.helpRequested(this,helpContext) }
@@ -59,7 +59,7 @@ Card {
             UiCombo { id:chart; objectName:"dashboardChart"; accessibleLabel:"Kayıtlı grafik sonucu"; model:dashboard.savedCharts; textRole:"name"; valueRole:"id"; Layout.fillWidth:true; visible:kind.currentIndex===0 }
         }
         UiTextField { Accessible.name:placeholderText; id:note; objectName:"dashboardNewNote"; placeholderText:"Yeni not metni"; Layout.fillWidth:true; visible:kind.currentIndex===3 }
-        UiButton { objectName:"dashboardAddWidget"; text:"Widget ekle"; enabled:dataset.currentIndex>=0 && !dashboard.busy && !projects.busy; onClicked:{ let version=kind.currentIndex===0 && chart.currentIndex>=0?dashboard.savedCharts[chart.currentIndex].version:panel.value(dataset); dashboard.addWidget(["chart","table","kpi","note"][kind.currentIndex],version,panel.value(column),panel.value(chart),note.text) } }
+        UiButton { objectName:"dashboardAddWidget"; text:"Kart ekle"; enabled:dataset.currentIndex>=0 && !dashboard.busy && !projects.busy; onClicked:{ let version=kind.currentIndex===0 && chart.currentIndex>=0?dashboard.savedCharts[chart.currentIndex].version:panel.value(dataset); dashboard.addWidget(["chart","table","kpi","note"][kind.currentIndex],version,panel.value(column),panel.value(chart),note.text) } }
         UiLabel { text:"Filtre kapsamı ve kaynaklar arası eşleme"; font.bold:true; Layout.fillWidth:true }
         UiCombo { id:inspector; objectName:"dashboardInspector"; accessibleLabel:"Düzenlenecek / yerel filtre uygulanacak widget"; model:dashboard.viewSpec.widgets; textRole:"title"; valueRole:"id"; Layout.fillWidth:true; onActivated:panel.updateInspector() }
         GridLayout { columns:panel.width>750*Theme.scale?3:1; Layout.fillWidth:true
@@ -83,26 +83,26 @@ Card {
             UiButton { text:"Eşlemeleri temizle"; enabled:!dashboard.busy && !projects.busy; onClicked:dashboard.clearMappings() }
         }
         UiLabel { text:"Global filtre sayısı: "+dashboard.viewSpec.global_filters.length+" · Açık kaynak eşlemesi: "+Object.keys(dashboard.viewSpec.filter_mappings).length; Layout.fillWidth:true; wrapMode:Text.Wrap }
-        UiCheckBox { id:editing; objectName:"dashboardWidgetSettings"; text:"Seçili widget: başlık, grid ve KPI tanımı"; enabled:inspector.currentIndex>=0; onClicked:panel.updateInspector(); Layout.fillWidth:true }
+        UiCheckBox { id:editing; objectName:"dashboardWidgetSettings"; text:"Seçili kart: başlık, ızgara ve ölçüt tanımı"; enabled:inspector.currentIndex>=0; onClicked:panel.updateInspector(); Layout.fillWidth:true }
         ColumnLayout { visible:editing.checked && inspector.currentIndex>=0; Layout.fillWidth:true
-            UiTextField { Accessible.name:placeholderText; id:widgetTitle; objectName:"dashboardWidgetTitle"; placeholderText:"Widget başlığı"; Layout.fillWidth:true }
-            UiTextField { Accessible.name:placeholderText; id:widgetNote; objectName:"dashboardWidgetNote"; placeholderText:"Widget not metni"; Layout.fillWidth:true }
+            UiTextField { Accessible.name:placeholderText; id:widgetTitle; objectName:"dashboardWidgetTitle"; placeholderText:"Kart başlığı"; Layout.fillWidth:true }
+            UiTextField { Accessible.name:placeholderText; id:widgetNote; objectName:"dashboardWidgetNote"; placeholderText:"Kart not metni"; Layout.fillWidth:true }
             Flow { Layout.fillWidth:true; spacing:Theme.sm
                 UiSpinBox { id:gridRow; objectName:"dashboardGridRow"; from:0; to:44; Accessible.name:"Grid satırı"; editable:true }
                 UiSpinBox { id:gridCol; objectName:"dashboardGridColumn"; from:0; to:11; Accessible.name:"Grid sütunu"; editable:true }
                 UiSpinBox { id:gridHeight; objectName:"dashboardGridHeight"; from:1; to:12; value:4; Accessible.name:"Grid satır genişliği"; editable:true }
                 UiSpinBox { id:gridWidth; objectName:"dashboardGridWidth"; from:1; to:12; value:6; Accessible.name:"Grid sütun genişliği"; editable:true }
             }
-            UiLabel { text:"KPI: agregasyon / payda / önceki dönem (none = karşılaştırma kapalı)"; Layout.fillWidth:true; wrapMode:Text.Wrap }
+            UiLabel { text:"Ölçüt: toplama yöntemi / payda / önceki dönem (yok = karşılaştırma kapalı)"; Layout.fillWidth:true; wrapMode:Text.Wrap }
             UiCombo { id:aggregate; objectName:"dashboardKpiAggregation"; accessibleLabel:"KPI agregasyonu"; model:["count","sum","mean","min","max"]; Layout.fillWidth:true }
             UiCombo { id:denominatorMode; objectName:"dashboardKpiDenominatorMode"; accessibleLabel:"KPI payda işlemi"; model:["none","rows","non-null","column-sum"]; Layout.fillWidth:true }
             UiCombo { id:denominatorColumn; objectName:"dashboardKpiDenominatorColumn"; accessibleLabel:"KPI payda sütunu"; model:column.model; textRole:"name"; valueRole:"id"; Layout.fillWidth:true }
-            UiTextField { Accessible.name:placeholderText; id:denominatorText; objectName:"dashboardKpiDenominator"; placeholderText:"KPI payda tanımı"; text:"included rows"; Layout.fillWidth:true }
+            UiTextField { Accessible.name:placeholderText; id:denominatorText; objectName:"dashboardKpiDenominator"; placeholderText:"Ölçüt paydası tanımı"; text:"included rows"; Layout.fillWidth:true }
             UiTextField { Accessible.name:placeholderText; id:periodText; objectName:"dashboardKpiPeriod"; placeholderText:"Önceki dönem tanımı"; text:"none"; Layout.fillWidth:true }
             UiCombo { id:periodColumn; objectName:"dashboardKpiPeriodColumn"; accessibleLabel:"Önceki dönem filtre sütunu"; model:column.model; textRole:"name"; valueRole:"id"; Layout.fillWidth:true }
             UiTextField { Accessible.name:placeholderText; id:periodValue; objectName:"dashboardKpiPeriodValue"; placeholderText:"Önceki dönem eşit filtre değeri"; Layout.fillWidth:true }
-            UiButton { objectName:"dashboardApplyWidget"; text:"Widget ayarlarını uygula"; enabled:!dashboard.busy && !projects.busy; onClicked:dashboard.updateWidget(panel.value(inspector),JSON.stringify({title:widgetTitle.text,text:widgetNote.text,grid:[gridRow.value,gridCol.value,gridHeight.value,gridWidth.value],aggregation:aggregate.currentText,denominator_mode:denominatorMode.currentText,denominator:denominatorText.text,denominator_column:denominatorMode.currentIndex===3?panel.value(denominatorColumn):"",previous_period:periodText.text,previous_filters:periodText.text==="none"?[]:[{column_id:panel.value(periodColumn),operator:"eq",value:periodValue.text,scope:"local",dataset_version:panel.selectedWidget().dataset_version}]})) }
-            UiButton { visible: false; text:"KPI tanımını öğren"; helpContext:"dashboard.kpi"; onClicked:panel.helpRequested(this,helpContext) }
+            UiButton { objectName:"dashboardApplyWidget"; text:"Kart ayarlarını uygula"; enabled:!dashboard.busy && !projects.busy; onClicked:dashboard.updateWidget(panel.value(inspector),JSON.stringify({title:widgetTitle.text,text:widgetNote.text,grid:[gridRow.value,gridCol.value,gridHeight.value,gridWidth.value],aggregation:aggregate.currentText,denominator_mode:denominatorMode.currentText,denominator:denominatorText.text,denominator_column:denominatorMode.currentIndex===3?panel.value(denominatorColumn):"",previous_period:periodText.text,previous_filters:periodText.text==="none"?[]:[{column_id:panel.value(periodColumn),operator:"eq",value:periodValue.text,scope:"local",dataset_version:panel.selectedWidget().dataset_version}]})) }
+            UiButton { visible: false; text:"Ölçüt tanımını öğren"; helpContext:"dashboard.kpi"; onClicked:panel.helpRequested(this,helpContext) }
         }
         Flow { Layout.fillWidth:true; spacing:Theme.sm
             UiButton { objectName:"dashboardEvaluate"; text:"Dashboard hesapla"; enabled:projects.opened && !dashboard.busy && !projects.busy; onClicked:dashboard.evaluate() }
@@ -134,8 +134,11 @@ Card {
                         UiLabel { visible:card.modelData.kind==="note"; text:card.modelData.text; Layout.fillWidth:true; wrapMode:Text.Wrap }
                         UiLabel { visible:!!card.modelData.kpi; text:card.modelData.kpi?(card.modelData.kpi.value||"Tanımsız")+"\n"+card.modelData.kpi.definition+"\nPay="+card.modelData.kpi.numerator+" / payda="+(card.modelData.kpi.denominator_value??"ham agregasyon")+" · önceki="+(card.modelData.kpi.previous?card.modelData.kpi.previous.value:"none")+" · fark="+(card.modelData.kpi.difference||"—")+"\n"+card.modelData.kpi.warning:""; Layout.fillWidth:true; wrapMode:Text.Wrap }
                         UiLabel { visible:!!card.modelData.empty; text:card.modelData.empty||""; Layout.fillWidth:true; wrapMode:Text.Wrap }
-                        Image { id:plot; visible:!!card.modelData.image_url; source:card.modelData.image_url||""; cache:false; fillMode:Image.PreserveAspectFit; Layout.fillWidth:true; Layout.fillHeight:true
-                            MouseArea { anchors.centerIn:parent; width:plot.paintedWidth; height:plot.paintedHeight; enabled:!dashboard.busy && !projects.busy; property real sx:0; property real sy:0; onPressed:function(mouse){sx=mouse.x/width;sy=mouse.y/height} onReleased:function(mouse){dashboard.brush(card.modelData.id,sx,sy,mouse.x/width,mouse.y/height)} }
+                        // Grafik görüntüsünün altındaki teknik künye şeridi ekranda gösterilmez (dosyaya aktarılan çıktıda durur).
+                        Item { id:plotBox; visible:!!card.modelData.image_url; clip:true; Layout.fillWidth:true; Layout.fillHeight:true
+                            Image { id:plot; width:parent.width; height:parent.height/0.88; source:card.modelData.image_url||""; cache:false; fillMode:Image.PreserveAspectFit; verticalAlignment:Image.AlignTop
+                                MouseArea { x:(plot.width-plot.paintedWidth)/2; y:0; width:plot.paintedWidth; height:plot.paintedHeight; enabled:!dashboard.busy && !projects.busy; property real sx:0; property real sy:0; onPressed:function(mouse){sx=mouse.x/width;sy=mouse.y/height} onReleased:function(mouse){dashboard.brush(card.modelData.id,sx,sy,mouse.x/width,mouse.y/height)} }
+                            }
                         }
                         ScrollView { visible:card.modelData.kind==="table"; Layout.fillWidth:true; Layout.fillHeight:true; clip:true
                             ColumnLayout { width:parent.width
@@ -146,7 +149,7 @@ Card {
                             }
                         }
                         UiLabel { visible:card.modelData.kind==="table"; text:card.modelData.page_notice||""; Layout.fillWidth:true; wrapMode:Text.Wrap }
-                        UiButton { text:"Widget kaldır"; enabled:!dashboard.busy && !projects.busy; onClicked:dashboard.removeWidget(card.modelData.id) }
+                        UiButton { text:"Kart kaldır"; enabled:!dashboard.busy && !projects.busy; onClicked:dashboard.removeWidget(card.modelData.id) }
                     }
                     MouseArea { anchors.top:parent.top; anchors.left:parent.left; anchors.right:parent.right; height:24; drag.target:card; enabled:!dashboard.busy && !projects.busy; cursorShape:Qt.SizeAllCursor
                         onReleased:{let col=Math.max(0,Math.min(12-card.modelData.grid[3],Math.round(card.x/canvas.width*12)));let row=Math.max(0,Math.min(48-card.modelData.grid[2],Math.round(card.y/105)));dashboard.updateWidget(card.modelData.id,JSON.stringify({grid:[row,col,card.modelData.grid[2],card.modelData.grid[3]]}))}
@@ -156,7 +159,7 @@ Card {
         }
         UiCheckBox { id:figureExpanded; objectName:"figureExpanded"; text:"Figure Composer ayarları"; Layout.fillWidth:true }
         ColumnLayout { visible:figureExpanded.checked; Layout.fillWidth:true
-            UiLabel { text:"Grafik widget'ları subplot panellerine yerleşir; kaynak grafikteki facet korunur. Ortak legend aynı grup renklerini birleştirir. SVG/PDF gerçek vektör çizimi; statik çıktı etkileşimi korumaz. HTML yerel ağsız SVG adapter ile sabit snapshot seçimlerini bağlar."; Layout.fillWidth:true; wrapMode:Text.Wrap }
+            UiLabel { text:"Grafik kartları alt grafik panellerine yerleşir; kaynak grafikteki grup ayrımı korunur. Ortak gösterge aynı grup renklerini birleştirir. SVG ve PDF gerçek vektör çizimdir; statik çıktı etkileşimi korumaz. HTML çıktısı ağ kullanmayan yerel bir SVG bileşeniyle sabit veri seçimlerini bağlar."; Layout.fillWidth:true; wrapMode:Text.Wrap }
             GridLayout { columns:2; Layout.fillWidth:true
                 UiSpinBox { id:figureRows; objectName:"figureRows"; from:1; to:4; value:1; Accessible.name:"Figure subplot satırları" }
                 UiSpinBox { id:figureCols; objectName:"figureColumns"; from:1; to:4; value:2; Accessible.name:"Figure subplot sütunları" }

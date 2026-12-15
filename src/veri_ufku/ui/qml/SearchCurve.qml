@@ -4,7 +4,7 @@ Canvas {
     id: chart
     objectName: "searchCurve"
     property var points: []
-    property string title: "İç validation eğrisi"
+    property string title: "İç doğrulama eğrisi"
     property string xLabel: "Parametre"
     property string yLabel: "Metric"
     onPointsChanged:requestPaint()

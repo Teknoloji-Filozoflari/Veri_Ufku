@@ -49,7 +49,7 @@ Card {
         visible: panel.expanded
         Layout.fillWidth: true
         spacing: Theme.md
-        UiLabel { Layout.fillWidth:true; wrapMode:Text.WordWrap; text:"Çıkarım / prediction ayrı: p-değeri nedensellik kanıtı değildir. Bu ekran in-sample fit üretir; prediction başarısı için ayrı held-out doğrulama gerekir. Formül serbest kod çalıştırmaz; seçili kimliklerden matrix oluşturulur." }
+        UiLabel { Layout.fillWidth:true; wrapMode:Text.WordWrap; text:"Çıkarım ve tahmin ayrıdır: p değeri nedensellik kanıtı değildir. Bu ekran eldeki veriye uyan bir model üretir; tahmin başarısı için ayrı bir sınav verisi gerekir. Formül serbest kod çalıştırmaz; matris seçili kimliklerden kurulur." }
         RowLayout {
             Layout.fillWidth:true
             UiCombo { id:methodChoice; objectName:"modelsMethod"; Layout.fillWidth:true; model:statistics.methods("models"); textRole:"label";valueRole:"id";accessibleLabel:"Model ve alt aşama";onActivated:panel.changedConfig() }
@@ -57,7 +57,7 @@ Card {
             UiButton { visible: false; objectName:"modelsMethodHelp";text:"Yöntem yardımı"; helpContext:panel.methodHelp;onClicked:panel.helpRequested(this,helpContext) }
         }
         UiCombo { id:response; objectName:"modelsResponse";Layout.fillWidth:true;model:statistics.columns;textRole:"name";valueRole:"id";accessibleLabel:"Response / yanıt sütunu";onActivated:panel.changedConfig() }
-        UiLabel { text: panel.method==="repeated"?"Within faktörleri: en fazla300 hücre /100 kişi; tam dengeli kişi × faktör grid; between effects / GG-HF correction yok.":"Predictors · Kategori ise baseline açıkça yazın; sayısal kategoriler de açık seçim ister."; Layout.fillWidth:true;wrapMode:Text.WordWrap }
+        UiLabel { text: panel.method==="repeated"?"Within faktörleri: en fazla300 hücre /100 kişi; tam dengeli kişi × faktör grid; between effects / GG-HF correction yok.":"Yordayıcılar · Kategori ise başlangıç düzeyini açıkça yazın; sayısal kategoriler de açık seçim ister."; Layout.fillWidth:true;wrapMode:Text.WordWrap }
         Repeater {
             model:statistics.columns
             delegate: RowLayout {
@@ -77,7 +77,7 @@ Card {
             UiButton { objectName:"modelsAddInteraction";text:"Interaction ekle";onClicked:{panel.interactions=panel.interactions.concat([[panel.key(interactionA),panel.key(interactionB)]]);panel.changedConfig()} }
             UiButton { text:"Interaction temizle";onClicked:{panel.interactions=[];panel.changedConfig()} }
         }
-        UiLabel { Layout.fillWidth:true;wrapMode:Text.WordWrap;text:"Interaction çiftleri: "+panel.interactionText()+". Etki, diğer predictor/baseline sabitken yorumlanır." }
+        UiLabel { Layout.fillWidth:true;wrapMode:Text.WordWrap;text:"Interaction çiftleri: "+panel.interactionText()+". Etki, diğer yordayıcılar ve başlangıç düzeyi sabitken yorumlanır." }
         GridLayout {
             columns:2;Layout.fillWidth:true
             UiLabel { text:"SE / covariance" }
@@ -101,15 +101,15 @@ Card {
         UiLabel { Layout.fillWidth:true;wrapMode:Text.WordWrap;text:"Cluster SE: en az5 bağımsız küme uygulama alt sınırıdır; güvenilirlik garantisi değildir.50 altı küçük-küme yanlılığına dikkat; CR2 / wild bootstrap yok. Desteklenmeyen SE yöntem listesinde yer almaz." }
         RowLayout {
             UiCombo { id:confidence;objectName:"modelsConfidence";model:[{id:.95,label:"%95 CI"},{id:.90,label:"%90 CI"},{id:.99,label:"%99 CI"}];textRole:"label";valueRole:"id";accessibleLabel:"Katsayı güven düzeyi";onActivated:panel.changedConfig() }
-            UiSpinBox { id:iterations;objectName:"modelsIterations";from:1;to:2000;value:1000;Accessible.name:"Maksimum fit iterasyonu";onValueModified:panel.changedConfig() }
+            UiSpinBox { id:iterations;objectName:"modelsIterations";from:1;to:2000;value:1000;Accessible.name:"En fazla öğrenme yinelemesi";onValueModified:panel.changedConfig() }
             UiCheckBox { id:complete;objectName:"modelsComplete";text:"Complete-case dışlamasına izin ver";onToggled:panel.changedConfig() }
-            UiCheckBox { id:full;objectName:"modelsFull";text:"Tam dataset (tablo filtresi yerine)";onToggled:panel.changedConfig() }
+            UiCheckBox { id:full;objectName:"modelsFull";text:"Tüm veri (tablo filtresi yerine)";onToggled:panel.changedConfig() }
         }
         UiTextField { id:question;objectName:"modelsQuestion";Layout.fillWidth:true;placeholderText:"Araştırma sorusu";Accessible.name:placeholderText;onTextEdited:panel.changedConfig() }
         UiTextField { id:hypothesis;objectName:"modelsHypothesis";Layout.fillWidth:true;placeholderText:"Önceden seçilmiş hipotez / etki";Accessible.name:placeholderText;onTextEdited:panel.changedConfig() }
         UiTextField { id:unit;objectName:"modelsUnit";Layout.fillWidth:true;placeholderText:"Response birimi";Accessible.name:placeholderText;onTextEdited:panel.changedConfig() }
         UiTextField { id:observation;objectName:"modelsObservation";Layout.fillWidth:true;placeholderText:"Bağımsız gözlem birimi veya kişi/grup";Accessible.name:placeholderText;onTextEdited:panel.changedConfig() }
-        UiCheckBox { id:measurement;objectName:"modelsMeasurement";text:"Ölçüm, category baseline ve response anlamını doğruladım";onToggled:panel.changedConfig() }
+        UiCheckBox { id:measurement;objectName:"modelsMeasurement";text:"Ölçümü, kategori başlangıç düzeyini ve yanıtın anlamını doğruladım";onToggled:panel.changedConfig() }
         UiCheckBox { id:independent;objectName:"modelsIndependent";text:"Gözlemler / mixed-repeated-cluster için gruplar arasında bağımsızlık tasarımını doğruladım";onToggled:panel.changedConfig() }
         RowLayout {
             UiButton { objectName:"modelsPreflight";text:"Design / VIF önkontrol";enabled:!statistics.busy;onClicked:statistics.create(JSON.stringify(panel.spec()),true) }

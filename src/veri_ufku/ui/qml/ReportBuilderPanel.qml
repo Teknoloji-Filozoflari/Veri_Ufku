@@ -49,7 +49,7 @@ Card {
             UiButton { visible: false; objectName: "reportBuilderHelp"; text: "Bilimsel rapor yardımı"; helpContext: "report.builder"; onClicked: helpRequested(this,"report.builder") }
         }
         UiCombo { id: dataset; objectName: "reportBuilderDataset"; accessibleLabel: "Rapora bağlanacak dataset sürümü"; model: reportBuilder.datasets; textRole: "label"; valueRole: "id"; Layout.fillWidth: true }
-        UiLabel { text: dataset.currentIndex>=0 && reportBuilder.datasets[dataset.currentIndex] ? JSON.stringify(reportBuilder.datasets[dataset.currentIndex].columns) : "Dataset yok"; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
+        UiLabel { text: dataset.currentIndex>=0 && reportBuilder.datasets[dataset.currentIndex] ? JSON.stringify(reportBuilder.datasets[dataset.currentIndex].columns) : "Veri yok"; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
         UiCombo { id: record; objectName: "reportBuilderRecord"; accessibleLabel: "Rapora bağlanacak kayıtlı analiz grafik veya model"; model: reportBuilder.records; textRole: "label"; valueRole: "id"; Layout.fillWidth: true }
         UiCombo { id: kind; objectName: "reportBuilderKind"; accessibleLabel: "Rapor bölüm türü"; model: reportBuilder.kinds; Layout.fillWidth: true }
         UiButton { objectName: "reportBuilderAppend"; text: "Seçili bağ ile bölümü tarife ekle"; onClicked: recipe.text=reportBuilder.appendBlock(recipe.text,kind.currentText,dataset.currentValue||"",record.currentValue||"") }
@@ -62,18 +62,18 @@ Card {
         UiButton { objectName: "reportBlockApply"; text: qsTr("Bölümü güncelle"); enabled: blockChoice.currentIndex >= 0; onClicked: { reviewed.checked=false; recipe.text=reportBuilder.editText(recipe.text,blockChoice.currentIndex,blockTitle.text,blockText.text) } }
         UiLabel { text: qsTr("Başlık ve açıklama düzenlemek sayısal sonuçları yeniden hesaplamaz. Veri ve kayıt bağlantıları korunur."); color: Theme.secondary; Layout.fillWidth: true; wrapMode: Text.Wrap }
         UiCheckBox { id: advancedRecipe; objectName: "reportAdvancedRecipe"; text: qsTr("Bölüm sırası, hassas alanlar ve gelişmiş tarif"); Layout.fillWidth: true }
-        UiLabel { visible: advancedRecipe.checked; text: "Bölüm sırası blocks dizisidir; ColumnId seçimini tarifte düzenleyin. masked_columns açık hassas kolon listesidir. Grafik için allow_graphics=true yalnız görseli inceledikten sonra; grafik metni otomatik maskelenmez. Kaydedilen rapor tarifi yeniden kullanılabilir preset'tir. code_column yalnız dictionary numeric profile script/notebook paketi ekler."; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-        UiTextArea { id: recipe; visible: advancedRecipe.checked; objectName: "reportBuilderRecipe"; Accessible.name: "Rapor bölüm ve redaction JSON tarifi"; property string helpContext: "report.builder"; textFormat: TextEdit.PlainText; wrapMode: Text.WrapAnywhere; text: reportBuilder.template("scientific"); Layout.fillWidth: true; Layout.preferredHeight: 260 }
+        UiLabel { visible: advancedRecipe.checked; text: "Bölüm sırası blocks dizisindedir; sütun seçimini tarifte düzenleyin. masked_columns açık hassas sütun listesidir. Grafik için allow_graphics=true yalnız görseli inceledikten sonra verilir; grafikteki metin kendiliğinden maskelenmez. Kaydedilen rapor tarifi yeniden kullanılabilir hazır ayardır. code_column yalnız sözlük, sayısal profil ve betik/defter paketini ekler."; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        UiTextArea { id: recipe; visible: advancedRecipe.checked; objectName: "reportBuilderRecipe"; Accessible.name: "Rapor bölümü ve gizleme tarifi (JSON)"; property string helpContext: "report.builder"; textFormat: TextEdit.PlainText; wrapMode: Text.WrapAnywhere; text: reportBuilder.template("scientific"); Layout.fillWidth: true; Layout.preferredHeight: 260 }
         Flow {
             spacing: Theme.sm; Layout.fillWidth: true
-            UiButton { objectName: "reportBuilderRedact"; text: "Tarif redaction önizlemesi ve maskele"; onClicked: {reviewed.checked=false; recipe.text=reportBuilder.redactRecipe(recipe.text)} }
+            UiButton { objectName: "reportBuilderRedact"; text: "Tarifin gizleme önizlemesini göster ve maskele"; onClicked: {reviewed.checked=false; recipe.text=reportBuilder.redactRecipe(recipe.text)} }
             UiButton { objectName: "reportBuilderRun"; text: "Raporu açıkça oluştur ve kaydet"; helpContext: "report.builder"; enabled: !reportBuilder.busy; onClicked: {reviewed.checked=false; reportBuilder.run(recipe.text)} }
             UiButton { objectName: "reportBuilderCancel"; text: "İptal"; enabled: reportBuilder.busy; onClicked: reportBuilder.cancel() }
         }
         UiCombo { id: saved; objectName: "reportBuilderSaved"; accessibleLabel: "Kayıtlı rapor ve preset"; model: reportBuilder.saved; textRole: "label"; valueRole: "id"; Layout.fillWidth: true; onCurrentValueChanged: reviewed.checked=false }
         Flow {
             spacing: Theme.sm; Layout.fillWidth: true
-            UiButton { objectName: "reportBuilderOpen"; text: "Raporu hash kontrolüyle incele"; enabled: !!saved.currentValue && !reportBuilder.busy; onClicked: {reviewed.checked=false;reportBuilder.openReport(saved.currentValue)} }
+            UiButton { objectName: "reportBuilderOpen"; text: "Raporu özet kontrolüyle incele"; enabled: !!saved.currentValue && !reportBuilder.busy; onClicked: {reviewed.checked=false;reportBuilder.openReport(saved.currentValue)} }
             UiButton { text: "Kaydedilen tarifi preset olarak yükle"; enabled: !!saved.currentValue; onClicked: recipe.text=reportBuilder.reuse(saved.currentValue) }
         }
         UiLabel { objectName: "reportBuilderFreshness"; text: reportBuilder.freshnessText; wrapMode: Text.WrapAnywhere; color: Theme.warning; Layout.fillWidth: true }
@@ -81,11 +81,11 @@ Card {
         ScrollView {
             id: previewScroll
             Layout.fillWidth: true; Layout.preferredHeight: 420; contentWidth: availableWidth
-            Accessible.name: "Rapor bulgu referans ve redaction önizlemesi"
+            Accessible.name: "Rapor bulgu referansı ve gizleme önizlemesi"
             UiLabel { objectName: "reportBuilderPreview"; width: previewScroll.availableWidth; text: reportBuilder.preview; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere }
         }
         UiLabel { text: "İnceleyin: sayısal alan→run bağı, manuel yorum, maskelenen alanlar, grafiklerin hassas içeriği, test geçmişi ve kaynakça. Dosyalar çevrimdışıdır. Bağlı grafik SVG/PDF ve tablo CSV/Parquet için ZIP paketini aynı dizine açın. Word çıktısı DOCX'tir; etkileşimli HTML ve HTML slayt paketi de üretilir. Yerel LLM desteklenmiyor. Eski kayıt için güncelleme yeni açık rapor eylemidir; analiz/model recompute kendi aracından ayrıca başlatılır."; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-        UiCheckBox { id: reviewed; objectName: "reportBuilderReviewed"; text: "Redaction, grafikler, kaynaklar ve bulgu referanslarını inceledim"; Layout.fillWidth: true }
+        UiCheckBox { id: reviewed; objectName: "reportBuilderReviewed"; text: "Gizlemeyi, grafikleri, kaynakları ve bulgu referanslarını inceledim"; Layout.fillWidth: true }
         UiCombo { id: format; objectName: "reportBuilderFormat"; accessibleLabel: "Doğrulanan rapor formatı"; model: ["zip","md","html","pdf","docx","interactive","slides"]; Layout.fillWidth: true }
         UiTextField { id: destination; objectName: "reportBuilderDestination"; Accessible.name: "Yeni rapor çıktı dosyası tam yolu"; placeholderText: "Proje dışında yeni /tam/yol/rapor.zip"; Layout.fillWidth: true }
         UiButton { objectName: "reportBuilderExport"; text: "İncelenen raporu dışa aktar"; enabled: !reportBuilder.busy && reviewed.checked && !!saved.currentValue; onClicked: reportBuilder.exportReport(saved.currentValue, format.currentText, destination.text, reviewed.checked) }

@@ -32,7 +32,7 @@ ColumnLayout {
         UiLabel { text: "Amaç" }
         UiCombo { accessibleLabel: "Analiz amacı"; id: purpose; model: ["Veriyi incelemek", "Temizliğe hazırlanmak", "Modellemeye hazırlanmak"]; Layout.fillWidth: true; Layout.minimumWidth: 0 }
     }
-    UiLabel { text: "Tablo filtreleri: "+(dataView.filters.length ? dataView.filters.map(f => panel.columnLabel(f.column_id)+" "+f.operator+" "+f.value).join("; ") : "yok")+". Tüm dataset seçimi bu filtreleri uygulamaz."; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
+    UiLabel { text: "Tablo filtreleri: "+(dataView.filters.length ? dataView.filters.map(f => panel.columnLabel(f.column_id)+" "+f.operator+" "+f.value).join("; ") : "yok")+". Tüm veriyi seçmek bu filtreleri uygulamaz."; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
     UiLabel { text: "Tekrar anahtarı: aşağıdan sütunları seçin. Tam satır tekrarları ayrıca taranır; tekrar grubunun tüm üyeleri sayılır. Seçim boşsa yalnız tam satır tekrarları taranır."; Layout.fillWidth: true; wrapMode: Text.Wrap }
     Flow {
         Layout.fillWidth: true; spacing: Theme.sm
@@ -41,7 +41,7 @@ ColumnLayout {
             UiCheckBox { required property var modelData; text: modelData.name; enabled: !projects.busy; checked: panel.duplicates.indexOf(modelData.id)>=0; onToggled: { let ids=panel.duplicates.slice(); if(checked) ids.push(modelData.id); else ids=ids.filter(x=>x!==modelData.id); panel.duplicates=ids } }
         }
     }
-    UiLabel { text: "Kullanıcı kuralları (en fazla32). Null, gerekli değer kuralı olmadıkça dönüşüm/aralık ihlali sayılmaz. İzin verilen etiketler birebir karşılaştırılır."; Layout.fillWidth: true; wrapMode: Text.Wrap }
+    UiLabel { text: "Kullanıcı kuralları (en fazla 32). Gerekli değer kuralı yoksa boş değer dönüşüm ya da aralık ihlali sayılmaz. İzin verilen etiketler birebir karşılaştırılır."; Layout.fillWidth: true; wrapMode: Text.Wrap }
     UiCombo { accessibleLabel: "Kural sütunu"; id: column; objectName: "qualityRuleColumn"; model: dataView.datasetColumns; textRole: "name"; valueRole: "id"; Layout.fillWidth: true; Layout.minimumWidth: 0 }
     UiCombo { accessibleLabel: "Kural türü"; id: kind; objectName: "qualityRuleKind"; model: ["Gerekli değer", "Benzersiz (null hariç)", "Sayısal aralık", "İzin verilen etiketler", "Sonlu sayıya dönüşebilir", "Geçerli tarih", "Hedef türe kayıpsız dönüşebilir"]; Layout.fillWidth: true; Layout.minimumWidth: 0 }
     UiTextField { id: value; objectName: "qualityRuleValue"; placeholderText: "Alt sınır / A|B|C / int64,float64,boolean,date / ISO, %Y-%m-%d, %d.%m.%Y, %d/%m/%Y"; Layout.fillWidth: true; Layout.minimumWidth: 0; maximumLength: 1000; Accessible.name: "Kural değeri veya tarih biçimi" }
@@ -69,7 +69,7 @@ ColumnLayout {
         text: "Son tamamlanan tarama · Kapsam: "+({full:"Tüm veri",filtered:"Filtreli kapsam",sample:"Örneklem"}[dataView.qualityResult.scope])+" · taranan "+dataView.qualityResult.used_n+" / kapsam "+dataView.qualityResult.population_n+" / toplam veri "+dataView.qualityResult.dataset_n+"\nSürüm: "+dataView.qualityResult.dataset_version+"\nÖrneklemde oran yalnız taranan kayıtları anlatır. Bulgular örtüşebilir; sayıları toplanmaz."
         Layout.fillWidth: true; wrapMode: Text.Wrap
     }
-    UiLabel { visible: !!dataView.qualityResult.import_exclusions; text: "Import dışında bırakılan kayıt: "+(dataView.qualityResult.import_exclusions || {}).count+". Karantina kayıtları dataset taramasına dahil değildir; import raporundan incelenir."; Layout.fillWidth: true; wrapMode: Text.Wrap }
+    UiLabel { visible: !!dataView.qualityResult.import_exclusions; text: "Import dışında bırakılan kayıt: "+(dataView.qualityResult.import_exclusions || {}).count+". Karantinadaki kayıtlar veri taramasına dahil değildir; içe aktarma raporundan incelenir."; Layout.fillWidth: true; wrapMode: Text.Wrap }
     Repeater { model: dataView.qualityResult.warnings || []; UiLabel { required property string modelData; text: modelData; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.warning } }
     UiLabel { text: qsTr("Eksik satır silme — etki önizlemesi"); font.pixelSize: Theme.subheading; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
     UiLabel { text: qsTr("Otomatik silme yok. Önizleme karar uygulamaz; not alıp Hazırla aşamasında açıkça Uygula dersin."); color: Theme.secondary; Layout.fillWidth: true; wrapMode: Text.Wrap }
