@@ -133,7 +133,6 @@ def main():
 
         # 2 İlk bakış: sütun kartları, tekrar ve aykırı taraması kendiliğinden.
         item("moduleIncele").clicked.emit()
-        spin(lambda: item("columnCard_3") is not None)
         spin(lambda: (data.qualityResult or {}).get("dataset_version"), 60000)
         spin(lambda: not data.busy, 60000)
         findings.addNote("incele", "Yaşın beşte biri eksik; kabin çoğunlukla boş.")
