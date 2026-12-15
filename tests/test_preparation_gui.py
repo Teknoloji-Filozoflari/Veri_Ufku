@@ -65,7 +65,7 @@ def test_real_qml_purposes_save_reopen_and_help(tmp_path, monkeypatch, purpose, 
         assert controller.result["worker_pid"] != os.getpid()
         assert controller.result["spec"]["family"] == family
         assert controller.result["dataset_n"] == 6
-        assert "Fit edilmedi" in window.findChild(
+        assert "Model henüz eğitilmedi" in window.findChild(
             QObject, "preparationSummary"
         ).property("text")
         window.findChild(QObject, "preparationSave").clicked.emit()

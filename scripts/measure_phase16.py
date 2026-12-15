@@ -68,7 +68,8 @@ def run(args):
 
         def wait(obj):
             start = last = time.monotonic()
-            while obj.busy:
+            # Kayıt ve içe aktarma sonrası proje işi bitmeden yeni iş başlatılamaz.
+            while obj.busy or projects.busy:
                 app.processEvents()
                 QTest.qWait(10)
                 now = time.monotonic()
@@ -97,7 +98,7 @@ def run(args):
                 if "result" in label
                 else panel
             )
-            flick = window.findChild(QObject, "workspace").property("contentItem")
+            flick = window.findChild(QObject, "pageScroll").property("contentItem")
             position = target.mapToItem(flick, QPointF(0, 0)).y() + flick.property(
                 "contentY"
             )
@@ -125,6 +126,7 @@ def run(args):
                 ("group_time", "classification", "auto", 240),
                 ("independent", "regression", "random", 100000),
             ]:
+                print("PHASE16 senaryo", structure, purpose, n, flush=True)
                 frame = pl.DataFrame(
                     dict(
                         x=[float(i) for i in range(n)],
@@ -174,7 +176,8 @@ def run(args):
                 )
                 window.setProperty("selectedSection", 5)
                 app.processEvents()
-                panel = window.findChild(QObject, "validationPanel")
+                # Kullanılabilirlik notları bölme protokolünde durur; sonuç kartında değil.
+                panel = window.findChild(QObject, "validationProtocol")
                 panel.setProperty(
                     "availability",
                     {
@@ -261,4 +264,14 @@ if __name__ == "__main__":
     parser.add_argument(
         "--output", type=Path, default=Path("docs/evidence/phase16/headless.json")
     )
-    run(parser.parse_args())
+    try:
+        run(parser.parse_args())
+    except Exception:
+        # Hata sonrası kapanışta bekleyen işçi süreçleri CI adımını saatlerce asılı bırakmasın.
+        import multiprocessing
+        import traceback
+
+        traceback.print_exc()
+        for child in multiprocessing.active_children():
+            child.kill()
+        os._exit(1)

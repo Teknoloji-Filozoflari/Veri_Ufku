@@ -100,11 +100,12 @@ def test_clean_step_offers_first_look_fixes_and_focuses_the_column(
         assert not window.property("toolsOpen")
         spin(app, lambda: item("prepareSuggestion_0") is not None, 30000)
         assert item("prepareSuggestionDedup").property("visible")
-        item("prepareSuggestionFill_0").clicked.emit()
+        item("prepareSuggestion_0").clicked.emit()
         spin(app, lambda: not ops.busy and ops.canApply, 60000)
-        after = item("prepareAfterTable")
-        spin(app, lambda: after.property("focusIndex") >= 0)
-        assert evaluate(after, "headerName(focusIndex)") == "yas"
+        # Önce/sonra tablosu önerilen sütunu "önce" ve "sonra" diye iki sütuna açar.
+        spin(app, lambda: item("prepareDiffTable").property("visible"))
+        titles = [c["title"] for c in ops.previewDiff["columns"]]
+        assert "yas (önce)" in titles and "yas (sonra)" in titles
         item("operationApply").clicked.emit()
         spin(
             app, lambda: not ops.busy and data.dataset()["version_id"] != before, 60000

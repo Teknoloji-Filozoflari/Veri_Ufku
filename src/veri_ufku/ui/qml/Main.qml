@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtQuick.Dialogs
 import "RoadmapSteps.js" as Roadmap
 import "UxStages.js" as UxStages
+import "Format.js" as Format
 
 ApplicationWindow {
     id: window
@@ -30,12 +31,42 @@ ApplicationWindow {
     palette.mid: Theme.controlBorder
     palette.dark: Theme.secondary
     palette.placeholderText: Theme.secondary
+    // İpucu balonları (rayın dar halindeki adlar, simge düğmeleri) temanın rengini alır.
+    palette.toolTipBase: Theme.raised
+    palette.toolTipText: Theme.text
     // Açılış ekranı Projelerim; proje açılınca yolculuk Aktar'dan başlar.
     property int selectedSection: 0
+    // Defterim kendi ekranıdır (alt çekmece yok); açıkken adım sayfaları gizlenir.
+    property bool notebookOpen: false
+    property string notebookStage: ""
     property int prepareTool: 0
     property int chartTool: 0
+    // examineTool bir istek kanalıdır: sıfırdan büyük bir değer, ilgili ileri araç kartını açar
+    // (1 boyut, 2 sağkalım, 3 neden-sonuç, 4 önceki bilgi, 5 deney, 6 yeniden örnekleme, 7 model).
     property int examineTool: 0
+    onExamineToolChanged: {
+        if (examineTool > 0) {
+            openExamineTool(examineTool)
+            Qt.callLater(function() { window.examineTool = 0 })
+        }
+    }
+    // Sonuç sayfasındaki ileri araç kartlarından birini açma isteği (1 yeniden üret, 2 kod,
+    // 3 ortam, 4 eklentiler, 5 paylaşım). Kart açılınca istek sıfırlanır.
     property int reportTool: 0
+    onReportToolChanged: {
+        if (reportTool > 0) {
+            const names = ["", "reproPanel", "codePanel", "environmentPanel", "pluginsPanel", "sharingPanel"]
+            const name = names[reportTool] || ""
+            Qt.callLater(function() {
+                const card = window.findVisibleItem(window.contentItem, name)
+                if (card) {
+                    card.expanded = true
+                    card.forceActiveFocus()
+                }
+                window.reportTool = 0
+            })
+        }
+    }
     property bool sawProject: false
     property bool dockDismissed: false
     readonly property bool veriEmpty: {
@@ -49,9 +80,7 @@ ApplicationWindow {
             return true
         if (selectedSection >= 2 && selectedSection <= 6)
             return true
-        // Aktar boşken tam ekran içe aktarma ana ekranı var; sağda panel çıkmaz.
-        if (selectedSection === 1)
-            return !veriEmpty
+        // Aktar ve İlk bakış kendi sayfalarıdır (tablo sayfanın içine yerleşir); araç alanı çıkmaz.
         return false
     }
     // Her iki görünümde de adım ekranlarında araç paneli kapalı başlar;
@@ -60,7 +89,7 @@ ApplicationWindow {
     // İlk bakış görünümü: "cards" (sütun kartları) ya da "rows" (tablo).
     property string inspectView: "cards"
     readonly property bool hubOpen: selectedSection === 0
-    readonly property bool dockOpen: dockRequested && !dockDismissed && (!journeyWaiting || selectedSection === 1)
+    readonly property bool dockOpen: !notebookOpen && dockRequested && !dockDismissed && (!journeyWaiting || selectedSection === 1)
     readonly property bool inceleOpen: {
         if (selectedSection !== 1 || dataPane !== "quality")
             return false
@@ -84,7 +113,7 @@ ApplicationWindow {
     }
     readonly property bool prepareWorkspaceDock: hazirlaOpen
     readonly property bool istatistikOpen: {
-        if (selectedSection !== 4 || examineTool !== 0)
+        if (selectedSection !== 4)
             return false
         let sets = dataView && dataView.datasets ? dataView.datasets.length : 0
         return sets > 0
@@ -99,7 +128,7 @@ ApplicationWindow {
         return sets > 0
     }
     readonly property bool modelWorkspaceDock: modelStageOpen
-    readonly property bool raporlaOpen: selectedSection === 6 && reportTool === 0 && projects.opened
+    readonly property bool raporlaOpen: selectedSection === 6 && projects.opened
     readonly property bool reportWorkspaceDock: raporlaOpen
     readonly property bool slimToolDock: veriWorkspaceDock || inspectWorkspaceDock || visualizeWorkspaceDock || prepareWorkspaceDock || statisticsWorkspaceDock || modelWorkspaceDock || reportWorkspaceDock
     readonly property bool quietHeader: selectedSection === 1 || gorsellestirOpen || hazirlaOpen || istatistikOpen || modelStageOpen || raporlaOpen
@@ -156,7 +185,7 @@ ApplicationWindow {
         navigate(modelInstalled ? 5 : 6, origin)
     }
     readonly property bool showTable: {
-        if (selectedSection !== 1 || dataPane !== "rows")
+        if (selectedSection !== 1 || dataPane === "quality")
             return false
         let sets = dataView && dataView.datasets ? dataView.datasets.length : 0
         return sets > 0
@@ -166,10 +195,10 @@ ApplicationWindow {
     // çalışma alanı henüz açılamıyorsa (veri yok) "önce veri getir" kartı çıkar.
     readonly property bool primaryToolSelected: selectedSection === 2 ? prepareTool === 0
         : selectedSection === 3 ? chartTool === 0
-        : selectedSection === 4 ? examineTool === 0
-        : selectedSection === 6 ? reportTool === 0 : true
+        : selectedSection === 4 ? true
+        : true
     readonly property bool journeyWaiting: selectedSection > 0 && selectedSection < 7 && !stepWorkspaceOpen && (!advanced || primaryToolSelected)
-    readonly property bool centerOpen: stepWorkspaceOpen || journeyWaiting
+    readonly property bool centerOpen: !notebookOpen && (stepWorkspaceOpen || journeyWaiting)
     // Tamamlanan adımlar (şeritte ve Projelerim'de ✓): veri geldi, temizlik
     // uygulandı, ilk bakış taraması yapıldı ya da o adımda deftere bir şey yazıldı.
     readonly property var doneSteps: {
@@ -212,64 +241,17 @@ ApplicationWindow {
             parts.push(src)
         return parts.join(" · ")
     }
+    // Adım başlığının altındaki tek satır: "891 satır · 10 sütun". Tarama kapsamı, sürüm
+    // kimliği, örneklem oranı gibi teknik ayrıntılar kullanıcıya gösterilmez.
     readonly property string veriScopeLine: {
-        if ((!window.showTable && !window.inceleOpen && !window.gorsellestirOpen && !window.hazirlaOpen && !window.istatistikOpen) || !dataView)
+        if ((!window.showTable && !window.inceleOpen && !window.gorsellestirOpen && !window.hazirlaOpen && !window.istatistikOpen && !window.modelStageOpen) || !dataView)
             return ""
         let content = dataView.dataContent || ({})
         let total = dataView.totalRows || content.rows || 0
         let cols = content.columns || 0
-        let start = total === 0 ? 0 : dataView.pageOffset + 1
-        let end = Math.min(total, dataView.pageOffset + dataView.pageRowCount)
-        let ver = (false) ? (qsTr("sürüm ") + String(content.version).slice(-8)) : ""
-        let line = total + qsTr(" satır · ") + cols + qsTr(" sütun")
-              + (ver ? (" · " + ver) : "")
-        // Veri tablosu: mockup sakin satır (sayfa aralığı yok). Diğer modüller sayfa penceresini korur.
-        let veriTableOnly = window.showTable && !window.inceleOpen && !window.gorsellestirOpen && !window.hazirlaOpen && !window.istatistikOpen
-        // Sayfa henüz yüklenmediyse (end < start) "satır 1–0" gibi bir aralık gösterme.
-        if (!veriTableOnly && total > 0 && end >= start)
-            line += " · " + qsTr("satır ") + start + "–" + end + " / " + total
-        if (window.inceleOpen) {
-            let q = dataView.qualityResult || ({})
-            if (q.dataset_version) {
-                let scope = ({ full: qsTr("tam veri"), filtered: qsTr("filtreli"), sample: qsTr("örneklem") })[q.scope] || q.scope
-                line += " · " + qsTr("tarama ") + scope + " " + q.used_n + "/" + q.population_n
-            } else {
-                if (false) line += " · " + qsTr("tarama yok")
-            }
-        }
-        if (window.gorsellestirOpen) {
-            let c = charts.chartResult || ({})
-            if (c.dataset_version) {
-                let scope = ({ full: qsTr("tam veri"), view: qsTr("filtreli"), sample: qsTr("örneklem") })[c.scope] || c.scope
-                if (c.scope === "sample")
-                    line += " · " + qsTr("grafik örneklem ") + c.used_n + "/" + c.population_n
-                else
-                    line += " · " + qsTr("grafik ") + scope + " " + c.used_n + "/" + c.population_n
-            } else {
-                if (false) line += " · " + qsTr("grafik yok")
-            }
-        }
-        if (window.hazirlaOpen) {
-            let impact = (operations.previewResult && operations.previewResult.impact) ? operations.previewResult.impact : null
-            if (impact && impact.before_rows !== undefined) {
-                let scope = ({ full: qsTr("tam veri"), view: qsTr("görünüm"), sample: qsTr("örneklem") })[impact.scope] || impact.scope || qsTr("tam veri")
-                line += " · " + qsTr("önizleme ") + scope + " · " + qsTr("etkilenen ") + (impact.changed_rows || 0)
-            } else {
-                if (false) line += " · " + qsTr("önizleme yok")
-            }
-        }
-        if (window.istatistikOpen) {
-            let a = statistics.analysisResult || ({})
-            if (a.primary) {
-                line += " · " + qsTr("analiz n=") + JSON.stringify(a.n) + qsTr(" · dışlanan ") + (a.excluded_rows || 0)
-            } else if (statistics.preflightCurrent) {
-                let p = statistics.preflightResult || ({})
-                line += " · " + qsTr("önkontrol ") + (p.used_rows || 0) + "/" + (p.population_n || 0)
-            } else {
-                if (false) line += " · " + qsTr("analiz yok")
-            }
-        }
-        return line
+        if (total === 0 && cols === 0)
+            return ""
+        return Format.integer(total) + qsTr(" satır · ") + Format.integer(cols) + qsTr(" sütun")
     }
     property int uxStage: 0
     property bool contextPanelOpen: false
@@ -319,7 +301,7 @@ ApplicationWindow {
     property bool showDemo: false
     property bool infoOpen: false
     property bool readingOpen: false
-    readonly property bool dockInfo: width >= 1100 * Theme.scale
+    readonly property bool dockInfo: false
     // Tek seviye: başlangıç/uzman ayrımı yok, her şey ekranda.
     readonly property bool advanced: true
     readonly property bool darkTheme: Theme.dark
@@ -345,7 +327,62 @@ ApplicationWindow {
         qsTr("Temizlenmiş veriyi dışa aktarın ve yerel HTML/PDF raporunu kaydedin."),
         "Veri yolculuğunun her adımı için kısa okuma yolları; terimleri çevrimdışı ara."
     ]
+    function openNotebook(stage) {
+        notebookStage = stage || ""
+        notebookOpen = true
+        if (pageScroll.contentItem)
+            pageScroll.contentItem.contentY = 0
+    }
+    // Bir kartın "not al" isteği: bulunulan adımın not kartını doldurur ve ona götürür.
+    function startNote(text) {
+        notebookOpen = false
+        Qt.callLater(function() {
+            let card = window.findVisibleItem(window.contentItem, "stepNoteCard")
+            if (card) {
+                card.prefill(text)
+                if (pageScroll.contentItem)
+                    pageScroll.contentItem.contentY = Math.max(0, Math.min(pageScroll.contentItem.contentHeight - pageScroll.height, card.mapToItem(pageScroll.contentItem.contentItem, 0, 0).y - Theme.lg))
+            }
+        })
+    }
+    // Sayfanın altındaki bir araç kartını görünür kılar (kaydırır).
+    function revealItem(item) {
+        if (!item || !pageScroll.contentItem)
+            return
+        Qt.callLater(function() {
+            let flick = pageScroll.contentItem
+            let y = item.mapToItem(flick.contentItem, 0, 0).y
+            flick.contentY = Math.max(0, Math.min(flick.contentHeight - pageScroll.height, y - Theme.lg))
+        })
+    }
+    // İstatistik sayfasının altındaki ileri araç kartını açar ve görünür kılar.
+    function openExamineTool(index) {
+        let loaders = [null, dimensionTools, survivalTools, causalTools, bayesTools, experimentTools, resamplingTools, statisticalModels]
+        let loader = loaders[index]
+        if (!loader)
+            return
+        loader.visited = true
+        Qt.callLater(function() {
+            if (loader.item) {
+                loader.item.expanded = true
+                window.revealItem(loader.item)
+            }
+        })
+    }
+    function findDeep(item, name) {
+        if (!item)
+            return null
+        if (item.objectName === name)
+            return item
+        for (let child of item.children) {
+            let found = findDeep(child, name)
+            if (found)
+                return found
+        }
+        return null
+    }
     function navigate(index, origin) {
+        notebookOpen = false
         selectedSection = index
         window.syncUxStageFromSection()
         if (infoOpen) learning.openContext(learning.screenContexts[index])
@@ -359,6 +396,7 @@ ApplicationWindow {
             return
         }
         dockDismissed = false
+        notebookOpen = false
         if (pageScroll.contentItem)
             pageScroll.contentItem.contentY = 0
         window.syncUxStageFromSection()
@@ -375,6 +413,7 @@ ApplicationWindow {
         readingOpen = true
         infoOpen = true
         articleReader.open()
+        focusHelpDialog()
     }
     function openInformation(origin, articleId, context) {
         if (readingOpen) closeInformation()
@@ -383,8 +422,14 @@ ApplicationWindow {
         if (articleId) learning.openArticle(articleId)
         else learning.openContext(context || learning.screenContexts[selectedSection])
         infoOpen = true
-        if (!dockInfo) infoDrawer.open()
-        else dockPanel.focusFirst()
+        infoDrawer.open()
+        focusHelpDialog()
+    }
+    // Açık yardım penceresi odağı yeniden alır (Escape her zaman onu kapatsın).
+    function focusHelpDialog() {
+        const dialog = readingOpen ? articleReader : infoDrawer
+        if (dialog.contentItem)
+            dialog.contentItem.forceActiveFocus()
     }
     function focusedHelpContext() {
         let item = activeFocusItem
@@ -400,6 +445,16 @@ ApplicationWindow {
         return findVisibleItem(window.contentItem, "nav" + section)
             || (steps[section] ? findVisibleItem(window.contentItem, steps[section]) : null)
     }
+    // Kapalı bir ileri araç kartını adıyla bulur, açar ve odağı ona verir.
+    function openCard(name) {
+        Qt.callLater(function() {
+            const card = window.findVisibleItem(window.contentItem, name)
+            if (card) {
+                card.expanded = true
+                card.forceActiveFocus()
+            }
+        })
+    }
     function findVisibleItem(item, name) {
         if (!item || !item.visible) return null
         if (item.objectName === name) return item
@@ -410,10 +465,14 @@ ApplicationWindow {
         return null
     }
     function restoreHelpFocus() {
+        if (infoOpen) {
+            focusHelpDialog()
+            return
+        }
         let origin = helpOriginName ? findVisibleItem(window.contentItem, helpOriginName) : helpOrigin
         if (!origin && helpOriginName) origin = findVisibleItem(window.header, helpOriginName) || findVisibleItem(window.footer, helpOriginName)
         if (!origin && selectedSection === 7) origin = findVisibleItem(window.contentItem, "learningSearch")
-        if (!origin || !origin.visible || !origin.enabled) origin = helpButton.visible ? helpButton : displayButton
+        if (!origin || !origin.visible || !origin.enabled) origin = topBar.displayButtonItem
         if (origin) origin.forceActiveFocus()
     }
     function closeInformation() {
@@ -423,14 +482,7 @@ ApplicationWindow {
         infoDrawer.close()
         restoreHelpFocus()
     }
-    onDockInfoChanged: {
-        if (infoOpen && !readingOpen) {
-            if (dockInfo) infoDrawer.close()
-            else infoDrawer.open()
-        }
-    }
     Shortcut { sequence: "F1"; onActivated: window.openInformation(window.activeFocusItem || helpButton, "", window.focusedHelpContext()) }
-    Shortcut { sequence: "Escape"; enabled: window.infoOpen && window.dockInfo; onActivated: window.closeInformation() }
     Shortcut { sequence: "Ctrl+K"; onActivated: { expertWorkspace.search(""); commandPalette.open() } }
     Dialog {
         id: commandPalette
@@ -452,51 +504,38 @@ ApplicationWindow {
             if (capability.indexOf("learn.") !== 0) preferences.setView("advanced")
             window.selectedSection = section
             if(capability.indexOf("learn.lab.")===0)learningLab.startLesson(capability.substring("learn.lab.".length))
-            if(capability.indexOf("environment.")===0) {
-                Qt.callLater(function(){let control=window.findVisibleItem(window.contentItem,"environmentExpanded");if(control){control.checked=true;control.forceActiveFocus()}})
-            }
-            if(capability.indexOf("plugin.")===0) {
-                Qt.callLater(function(){let control=window.findVisibleItem(window.contentItem,"pluginsExpanded");if(control){control.checked=true;control.forceActiveFocus()}})
-            }
-            if(capability.indexOf("privacy.")===0) {
-                Qt.callLater(function(){let control=window.findVisibleItem(window.contentItem,"privacyExpanded");if(control){control.checked=true;control.forceActiveFocus()}})
-            }
-            if(capability.indexOf("share.")===0) {
-                Qt.callLater(function(){let control=window.findVisibleItem(window.contentItem,"sharingExpanded");if(control){control.checked=true;control.forceActiveFocus()}})
-            }
-            if(capability.indexOf("report.")===0) {
-                Qt.callLater(function(){let control=window.findVisibleItem(window.contentItem,"reportBuilderExpanded");if(control){control.checked=true;control.forceActiveFocus()}})
-            }
-            if(capability.indexOf("scenario.")===0) {
-                modelPath.currentIndex=0
-                Qt.callLater(function(){
-                    let control=window.findVisibleItem(window.contentItem,"scenarioExpanded")
-                    if(control){control.checked=true;control.forceActiveFocus()}
-                })
-            }
-            if(capability.indexOf("model.monitor.")===0) {
-                modelPath.currentIndex=0
-                Qt.callLater(function(){
-                    let control=window.findVisibleItem(window.contentItem,"monitoringExpanded")
-                    if(control){control.checked=true;control.forceActiveFocus()}
-                })
-            }
-            if(capability.indexOf("text.nlp.")===0)modelPath.currentIndex=2
-            if(capability.indexOf("model.temporal.")===0||capability.indexOf("model.signal.")===0)modelPath.currentIndex=1
+            if(capability.indexOf("environment.")===0) window.openCard("environmentPanel")
+            if(capability.indexOf("plugin.")===0) window.openCard("pluginsPanel")
+            if(capability.indexOf("privacy.")===0) window.openCard("privacyPanel")
+            if(capability.indexOf("share.")===0) window.openCard("sharingPanel")
+            if(capability.indexOf("report.")===0) window.openCard("reportBuilderPanel")
+            if(capability.indexOf("scenario.")===0) { modelWorkspace.selectBlock(10); window.openCard("scenarioPanel") }
+            if(capability.indexOf("model.monitor.")===0) { modelWorkspace.selectBlock(10); window.openCard("monitoringPanel") }
+            if(capability.indexOf("text.nlp.")===0) { modelWorkspace.selectBlock(9); window.openCard("textPanel") }
+            if(capability.indexOf("model.temporal.")===0||capability.indexOf("model.signal.")===0) { modelWorkspace.selectBlock(9); window.openCard("timeSeriesPanel") }
+            // Özel veri türleri (blok 9) ve ileri yollar (blok 10): yöntem seçilince ilgili kart görünür ve açık gelir.
+            let specialCards={"model.stream.":"streamPanel","model.special.":"streamPanel","model.graph.":"graphPanel","model.audio.":"audioPanel","model.vision.":"visionPanel"}
+            let advancedCards={"model.neural.":"neuralPanel","model.pattern.":"patternPanel","model.recommendation.":"recommendationPanel"}
+            for(let prefix in specialCards) if(capability.indexOf(prefix)===0) { modelWorkspace.selectBlock(9); window.openCard(specialCards[prefix]) }
+            for(let prefix in advancedCards) if(capability.indexOf(prefix)===0) { modelWorkspace.selectBlock(10); window.openCard(advancedCards[prefix]) }
             let clusterIds=["model.kmeans","model.dbscan","model.agglomerative","model.gmm","model.optics","model.hdbscan"]
             let anomalyIds=["model.isolation-forest","model.iqr","model.lof","model.one-class-svm","model.robust-covariance"]
-            if(section===5&&(clusterIds.indexOf(capability)>=0||anomalyIds.indexOf(capability)>=0))Qt.callLater(function(){
-                modelPath.currentIndex=0
-                let settings=window.findVisibleItem(window.contentItem,"preparationSettings")
-                if(settings)settings.checked=true
+            if(section===5&&(clusterIds.indexOf(capability)>=0||anomalyIds.indexOf(capability)>=0)) {
+                // Amaç "benzer kayıtları grupla" ya da "sıra dışı kayıtları bul" olarak seçilir,
+                // sonra o yolun kartında istenen yöntem işaretlenir.
+                modelWorkspace.selectBlock(1)
                 Qt.callLater(function(){
-                    let purpose=window.findVisibleItem(window.contentItem,"preparationPurpose")
-                    let clustering=clusterIds.indexOf(capability)>=0
-                    if(purpose){purpose.currentIndex=clustering?2:3;purpose.activated(purpose.currentIndex)}
-                    Qt.callLater(function(){let choice=window.findVisibleItem(window.contentItem,"unsupervisedMethod");if(choice){choice.currentIndex=(clustering?clusterIds:anomalyIds).indexOf(capability);choice.forceActiveFocus()}})
+                    window.openCard("preparationPanel")
+                    Qt.callLater(function(){
+                        let purpose=window.findVisibleItem(window.contentItem,"preparationPurpose")
+                        let clustering=clusterIds.indexOf(capability)>=0
+                        if(purpose){purpose.currentIndex=clustering?2:3;purpose.activated(purpose.currentIndex)}
+                        modelWorkspace.selectBlock(5)
+                        Qt.callLater(function(){let choice=window.findVisibleItem(window.contentItem,"unsupervisedMethod");if(choice){choice.currentIndex=(clustering?clusterIds:anomalyIds).indexOf(capability);choice.forceActiveFocus()}})
+                    })
                 })
-            })
-            if (capability === "dashboard.canvas" || capability === "figure.compose") Qt.callLater(function() { let control = window.findVisibleItem(window.contentItem,"dashboardExpanded"); if(control)control.checked=true })
+            }
+            if (capability === "dashboard.canvas" || capability === "figure.compose") window.openCard("dashboardPanel")
             if (section === 1) window.openDataPane(capability.startsWith("import.") ? "import" : "profile")
             if (["operation.schema-contract", "operation.contract-check", "operation.entity-candidates", "operation.entity-merge", "operation.category-candidates", "operation.category-map"].indexOf(capability) >= 0) datasetViewPanel.contractExpanded = true
             commandPalette.close()
@@ -539,35 +578,64 @@ ApplicationWindow {
     Dialog {
         id: displayDialog
         objectName: "displayDialog"
-        title: qsTr("Görünüm ve dil")
+        title: qsTr("Ayarlar")
         modal: true
         x: Math.max(0, (window.width - width) / 2)
         y: Math.max(0, (window.height - height) / 2)
         width: Math.min(window.width - 32, 460)
         height: Math.min(window.height - 32, implicitHeight)
         onOpened: displayTheme.forceActiveFocus()
-        onClosed: displayButton.forceActiveFocus()
+        onClosed: topBar.displayButtonItem.forceActiveFocus()
         contentItem: ScrollView {
             contentWidth: availableWidth
             clip: true
             ColumnLayout {
                 width: parent.width
-                spacing: Theme.md
-                UiLabel { text: qsTr("Tema"); Layout.fillWidth: true; wrapMode: Text.Wrap }
-                UiCombo { id: displayTheme; objectName: "displayTheme"; accessibleLabel: qsTr("Tema"); model: [qsTr("Koyu"), qsTr("Açık")]; currentIndex: preferences && preferences.theme === "light" ? 1 : 0; Layout.fillWidth: true; onActivated: preferences.setTheme(currentIndex === 1 ? "light" : "dark") }
-                UiLabel { text: qsTr("Arayüz dili"); Layout.fillWidth: true; wrapMode: Text.Wrap }
-                UiCombo {
-                    id: displayLocale
-                    objectName: "displayLocale"
-                    accessibleLabel: qsTr("Arayüz dili")
-                    model: ["Türkçe", "English", "Azərbaycan", "Türkmençe", "Қазақша", "Oʻzbekcha", "Русский", "Español"]
-                    readonly property var localeCodes: ["tr", "en", "az", "tk", "kk", "uz", "ru", "es"]
-                    currentIndex: Math.max(0, localeCodes.indexOf(preferences ? preferences.locale : "tr"))
-                    Layout.fillWidth: true
-                    onActivated: preferences.setLocale(localeCodes[currentIndex])
+                spacing: Theme.lg
+                LabeledField {
+                    label: qsTr("Tema")
+                    UiCombo {
+                        id: displayTheme
+                        objectName: "displayTheme"
+                        labelInside: false
+                        accessibleLabel: qsTr("Tema")
+                        model: [qsTr("Koyu"), qsTr("Açık")]
+                        currentIndex: preferences && preferences.theme === "light" ? 1 : 0
+                        Layout.fillWidth: true
+                        onActivated: preferences.setTheme(currentIndex === 1 ? "light" : "dark")
+                    }
                 }
-                UiLabel { objectName: "localeBoundaryNotice"; text: qsTr("Menü, tablo, içe aktarma, kalite, grafik, hazırlık, istatistik, rapor ve proje metinleri seçilen dile çevrilir. Uzman analiz formları ve öğrenme yazıları Türkçe kalır. Dil, dosyanın sayı ve tarih okuma ayarlarını değiştirmez."); Layout.fillWidth: true; wrapMode: Text.Wrap }
-                UiButton { objectName: "displayClose"; text: qsTr("Kapat"); onClicked: displayDialog.close() }
+                LabeledField {
+                    label: qsTr("Arayüz dili")
+                    hint: qsTr("Menüler, tablolar ve ana ekranlar seçilen dile çevrilir. Derin analiz formları ve Öğren yazıları Türkçe kalır. Dil, dosyadaki sayı ve tarih okumasını değiştirmez.")
+                    UiCombo {
+                        id: displayLocale
+                        objectName: "displayLocale"
+                        labelInside: false
+                        accessibleLabel: qsTr("Arayüz dili")
+                        model: ["Türkçe", "English", "Azərbaycan", "Türkmençe", "Қазақша", "Oʻzbekcha", "Русский", "Español"]
+                        readonly property var localeCodes: ["tr", "en", "az", "tk", "kk", "uz", "ru", "es"]
+                        currentIndex: Math.max(0, localeCodes.indexOf(preferences ? preferences.locale : "tr"))
+                        Layout.fillWidth: true
+                        onActivated: preferences.setLocale(localeCodes[currentIndex])
+                    }
+                }
+                UiLabel { objectName: "localeBoundaryNotice"; visible: false; text: qsTr("Menüler, tablolar ve ana ekranlar seçilen dile çevrilir."); Layout.fillWidth: true; wrapMode: Text.Wrap }
+                LabeledField {
+                    label: qsTr("Hesaplama kaynakları")
+                    hint: qsTr("Bellek ve işlemci payını görür, sınırlarını değiştirirsin.")
+                    UiButton {
+                        objectName: "computeBudgetButton"
+                        text: qsTr("Aç")
+                        helpContext: "compute.resources"
+                        onClicked: { displayDialog.close(); computeDialog.open() }
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Item { Layout.fillWidth: true }
+                    UiButton { objectName: "displayClose"; text: qsTr("Kapat"); onClicked: displayDialog.close() }
+                }
             }
         }
     }
@@ -588,208 +656,52 @@ ApplicationWindow {
             bridge.shutdown()
         }
     }
-    header: Rectangle {
-        color: Theme.chrome
-        implicitHeight: headerBody.implicitHeight + 2 * Theme.sm
-        ColumnLayout {
-            id: headerBody
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: Theme.md
-            spacing: Theme.sm
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.lg
-                UiIconButton {
-                    objectName: "navigationToggle"
-                    visible: true
-                    symbol: "sidebar"
-                    accessibleLabel: window.compactNavigation ? qsTr("Gezinme menüsünü genişlet") : qsTr("Gezinme menüsünü daralt")
-                    onClicked: window.navigationMode = window.compactNavigation ? 0 : 1
-                }
-                RowLayout {
-                    spacing: Theme.sm
-
-                    Layout.fillWidth: window.width < 1000 * Theme.scale
-                    BrandMark { objectName: "applicationLogo"; Layout.preferredWidth: 36; Layout.preferredHeight: 36 }
-                    UiLabel { text: "Veri_Ufku"; font.pixelSize: Theme.body + 2; font.bold: true; color: Theme.accent }
-                }
-                UiLabel {
-                    objectName: "datasetContext"
-                    visible: window.width >= 1000 * Theme.scale
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    text: (window.selectedSection === 1 || window.gorsellestirOpen || window.hazirlaOpen || window.istatistikOpen || window.modelOpen || window.raporlaOpen) ? window.veriContextLine : window.projectLine
-                    color: Theme.secondary
-                    wrapMode: Text.WordWrap
-                    elide: Text.ElideMiddle
-                }
-                RowLayout {
-                    spacing: Theme.sm
-                    UiIconButton {
-                        objectName: "commandSearchButton"
-                        visible: true
-                        symbol: "search"
-                        accessibleLabel: qsTr("Yöntem ve amaç ara (Ctrl+K)")
-                        onClicked: { expertWorkspace.search(""); commandPalette.open() }
-                    }
-                    UiButton {
-                        objectName: "headerBack"
-                        text: qsTr("Geri")
-                        quiet: true
-                        onClicked: {
-                            if (window.selectedSection === 1)
-                                window.navigate(0, null)
-                            else if (window.selectedSection > 0)
-                                window.openVeri(null)
-                            else
-                                window.navigate(0, null)
-                        }
-                    }
-                    UiButton {
-                        // Üst çubuk her ekranda aynı; proje açmak Projelerim'deki
-                        // "Klasörden aç" ile yapılır, burada yalnız uzman görünümde.
-                        objectName: "headerOpenProject"
-                        visible: window.advanced
-                        text: qsTr("Aç")
-                        quiet: true
-                        onClicked: {
-                            window.navigate(0, null)
-                            Qt.callLater(function() {
-                                let button = window.findVisibleItem(window.contentItem, "openProjectButton")
-                                if (button) button.clicked()
-                            })
-                        }
-                    }
-                    UiButton {
-                        objectName: "headerSaveProject"
-                        text: qsTr("Kaydet")
-                        quiet: true
-                        enabled: projects.opened && !projects.readOnly
-                        onClicked: projects.request("save")
-                    }
-                    UiButton {
-                        id: helpButton
-                        objectName: "helpButton"
-                        // Kullanıcı isteğiyle üst çubuktan kaldırıldı; yardım F1 ile açılır.
-                        visible: false
-                        quiet: true
-                        tone: "mint"
-                        text: qsTranslate("Shell", "What is this for?")
-                        glyph: "?"
-                        onClicked: window.openInformation(this)
-                    }
-                    UiIconButton {
-                        id: displayButton
-                        objectName: "displayButton"
-                        visible: true
-                        symbol: "settings"
-                        accessibleLabel: qsTr("Görünüm ve dil")
-                        onClicked: displayDialog.open()
-                    }
-                    UiIconButton {
-                        objectName: "closeButton"
-                        visible: true
-                        symbol: "close"
-                        accessibleLabel: qsTr("Uygulamayı kapat")
-                        onClicked: window.close()
-                    }
-                }
-            }
+    header: ColumnLayout {
+        spacing: 0
+        TopBar {
+            id: topBar
+            Layout.fillWidth: true
+            compactNavigation: window.compactNavigation
+            projectName: projects.name
+            projectOpened: projects.opened
+            onSidebarToggled: window.navigationMode = window.compactNavigation ? 0 : 1
+            onHomeRequested: window.navigate(0, null)
+            onSearchRequested: { expertWorkspace.search(""); commandPalette.open() }
+            onSettingsRequested: displayDialog.open()
+        }
+        Rectangle {
+            visible: !!startupError
+            Layout.fillWidth: true
+            implicitHeight: startupLabel.implicitHeight + 16
+            color: Theme.errorSurface
             UiLabel {
-                visible: window.width < 1000 * Theme.scale
-                text: (window.selectedSection === 1 || window.gorsellestirOpen || window.hazirlaOpen || window.istatistikOpen || window.modelOpen || window.raporlaOpen) ? window.veriContextLine : window.projectLine
-                color: Theme.secondary
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                wrapMode: Text.WordWrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
-            }
-            UiLabel {
+                id: startupLabel
                 objectName: "startupWarning"
-                visible: !!startupError
+                x: Theme.lg
+                y: 8
+                width: parent.width - 2 * Theme.lg
                 text: startupError
                 color: Theme.error
-                Layout.fillWidth: true
                 wrapMode: Text.WordWrap
             }
         }
-        Rectangle { height: 1; anchors.bottom: parent.bottom; width: parent.width; color: Theme.border }
     }
-
-    footer: Rectangle {
-        color: Theme.chrome
-        implicitHeight: statusRow.implicitHeight + 2 * Theme.sm
-        Rectangle { width: parent.width; height: 1; color: Theme.border }
-        RowLayout {
-            id: statusRow
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: Theme.sm
-            spacing: Theme.md
-            UiLabel {
-                objectName: "workspaceStatus"
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                text: projects.busy ? qsTr("Proje işlemi sürüyor…") : (projects.opened && projects.dirty) ? qsTr("Kaydedilmemiş değişiklikler") : projects.opened ? qsTr("Proje açık") : qsTr("Proje açık değil")
-                font.pixelSize: Theme.small
-                color: projects.opened && projects.dirty ? Theme.warning : Theme.secondary
-                elide: Text.ElideRight
-            }
-            UiButton {
-                objectName: "statusSaveProject"
-                visible: projects.opened && projects.dirty && !projects.readOnly && !projects.busy
-                text: qsTr("Kaydet")
-                primary: true
-                onClicked: projects.request("save")
-            }
-            UiLabel {
-                objectName: "datasetPageScope"
-                visible: (window.showTable || window.inceleOpen || window.gorsellestirOpen || window.hazirlaOpen || window.istatistikOpen) && window.veriScopeLine.length > 0
-                text: window.veriScopeLine
-                font.pixelSize: Theme.small
-                color: Theme.secondary
-                elide: Text.ElideRight
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-            }
-            UiLabel {
-                objectName: "datasetScopeStatus"
-                visible: window.width >= 1100 * Theme.scale
-                         && (window.inceleOpen || window.gorsellestirOpen || window.hazirlaOpen || window.istatistikOpen)
-                         && !window.showTable
-                text: qsTr("Sayfa en fazla 200 satır.")
-                font.pixelSize: Theme.small
-                color: Theme.secondary
-                elide: Text.ElideRight
-                Layout.maximumWidth: window.width * 0.28
-            }
-            UiLabel {
-                visible: window.width >= 1000 * Theme.scale && !window.showTable
-                text: qsTr("Yardım F1 · Yöntem ara Ctrl+K")
-                font.pixelSize: Theme.small
-                color: Theme.secondary
-            }
-        }
-    }
+    // Üst çubuktan kaldırılan yardım düğmesinin yerini F1 tutar; kimlik eski odak kodu içindir.
+    Item { id: helpButton; objectName: "helpButton"; visible: false }
 
     RowLayout {
         anchors.fill: parent
-        // The finding drawer is a layout row, not an overlay: workspace content
-        // keeps its own space and the drawer never covers a control.
-        anchors.bottomMargin: findingDrawer.height
         spacing: 0
         Rectangle {
             objectName: "navigationRail"
             Layout.fillHeight: true
-            Layout.preferredWidth: window.compactNavigation ? 68 : 184 * Math.min(Theme.scale, 1.25)
+            Layout.preferredWidth: window.compactNavigation ? 72 : Theme.railWidth
             color: Theme.chrome
+            Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.border }
             ScrollView {
                 anchors.fill: parent
-                anchors.margins: Theme.sm
+                anchors.margins: Theme.md
+                anchors.rightMargin: Theme.md + 1
                 clip: true
                 contentWidth: availableWidth
                 ColumnLayout {
@@ -800,9 +712,8 @@ ApplicationWindow {
                         compact: window.compactNavigation
                         Layout.fillWidth: true
                         symbol: "home"
-                        tone: window.sectionTones[0]
                         text: window.sections[0]
-                        checked: window.selectedSection === 0
+                        checked: !window.notebookOpen && window.selectedSection === 0
                         Accessible.description: window.sections[0]
                         onClicked: window.navigate(0, this)
                         Keys.onDownPressed: nextItemInFocusChain().forceActiveFocus()
@@ -810,7 +721,7 @@ ApplicationWindow {
                     }
                     ModuleRail {
                         compact: window.compactNavigation
-                        currentSection: window.selectedSection
+                        currentSection: window.notebookOpen ? 0 : window.selectedSection
                         currentKey: window.moduleKey
                         modelInstalled: window.modelInstalled
                         doneSteps: window.doneSteps
@@ -821,11 +732,12 @@ ApplicationWindow {
                         visible: !window.compactNavigation
                         text: qsTr("DİĞER")
                         color: Theme.muted
-                        font.pixelSize: Theme.small
+                        font.family: Theme.monoFont
+                        font.pixelSize: Theme.eyebrow
                         font.letterSpacing: 1
                         Layout.leftMargin: Theme.md
-                        Layout.topMargin: Theme.md
-                        Layout.bottomMargin: Theme.sm
+                        Layout.topMargin: Theme.lg
+                        Layout.bottomMargin: Theme.xs
                     }
                     Repeater {
                         model: window.sections
@@ -834,16 +746,13 @@ ApplicationWindow {
                             required property int index
                             required property string modelData
                             objectName: index === 0 ? "navProjectsDuplicate" : "nav" + index
-                            // İki görünümde de aşamalar yukarıdaki yolculuk şeridinde;
-                            // burada yalnız Öğren kalır (çift menü yok).
+                            // Aşamalar yukarıdaki yolculuk şeridinde; burada yalnız Öğren kalır.
                             visible: index === 7
                             compact: window.compactNavigation
                             Layout.fillWidth: true
-                            symbol: ["home", "table", "prepare", "chart", "compare", "model", "report", "book"][index]
-                            tone: window.sectionTones[index]
-                            symbolColor: index === 6 ? Theme.reportTone : Theme.toneColor(tone)
+                            symbol: "book"
                             text: modelData
-                            checked: window.selectedSection === index
+                            checked: !window.notebookOpen && window.selectedSection === index
                             Accessible.description: modelData
                             onClicked: window.navigate(index, this)
                             Keys.onDownPressed: nextItemInFocusChain().forceActiveFocus()
@@ -854,16 +763,15 @@ ApplicationWindow {
                         objectName: "notebookToggle"
                         compact: window.compactNavigation
                         Layout.fillWidth: true
-                        symbol: "report"
-                        tone: "mint"
+                        symbol: "notebook-pen"
                         text: qsTr("Defterim")
-                        hint: window.compactNavigation ? "" : (findingDrawer.shown ? qsTr("Çubuğu gizle") : qsTr("Çubuğu göster"))
-                        checked: findingDrawer.shown
-                        Accessible.name: findingDrawer.shown ? qsTr("Defterim çubuğunu gizle") : qsTr("Defterim çubuğunu göster")
-                        onClicked: {
-                            if (findingDrawer.shown) { findingDrawer.expanded = false; preferences.setNotebookVisible(false) }
-                            else preferences.setNotebookVisible(true)
-                        }
+                        hint: window.compactNavigation || findings.count === 0 ? "" : findings.summaryText
+                        checked: window.notebookOpen
+                        Accessible.name: qsTr("Defterim")
+                        Accessible.description: findings.summaryText
+                        onClicked: window.openNotebook()
+                        Keys.onDownPressed: nextItemInFocusChain().forceActiveFocus()
+                        Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus()
                     }
                 }
             }
@@ -896,19 +804,11 @@ ApplicationWindow {
                     section: window.selectedSection
                     stepKey: window.moduleKey === "ogren" ? "" : window.moduleKey
                     modelAvailable: window.modelInstalled
-                    toolsOpen: window.dockOpen
-                    toolsAvailable: window.dockRequested
-                    onToolsToggled: { window.dockDismissed = false; window.toolsOpen = !window.dockOpen }
+                    scopeLine: window.veriScopeLine
                     Layout.fillWidth: true
                     onLearnRequested: function(articleId, origin) { window.selectedSection=7; window.openReading(origin, articleId) }
                     onNavigateStep: function(key) { window.openStep(key, null) }
-                    onNavigate: function(section) {
-                        window.navigate(section, null)
-                        if (section === 0) Qt.callLater(function() {
-                            let target=window.findVisibleItem(window.contentItem, projects.opened ? "saveProjectButton" : "newProjectButton")
-                            if (target) target.forceActiveFocus()
-                        })
-                    }
+                    onNavigate: function(section) { window.navigate(section, null) }
                 }
                 ColumnLayout {
                     objectName: "journeyWaiting"
@@ -945,119 +845,80 @@ ApplicationWindow {
                 DataEmptyCard {
                     visible: window.veriEmpty
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.preferredHeight: Math.max(420, pageScroll.height - 40)
+                    onNotebookRequested: function(stage) { window.openNotebook(stage) }
                 }
-                ColumnLayout {
-                    id: tableHost
-                    visible: window.showTable || window.inceleOpen
+                DataWorkspacePanel {
+                    id: dataWorkspacePanel
+                    visible: window.showTable
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.preferredHeight: Math.max(420, pageScroll.height - 140)
-                    spacing: Theme.sm
-                    InspectScanStrip {
-                        id: inspectScanStrip
-                        visible: window.inceleOpen
-                        Layout.fillWidth: true
-                        selectedBlock: inspectWorkspacePanel.selectedBlock
-                        onCardChosen: function(block) {
-                            inspectWorkspacePanel.selectedBlock = block
-                            // "Satır × sütun" kartı satırları açar; diğer kartlar sütun kartlarına döner.
-                            window.inspectView = block === 1 ? "rows" : "cards"
-                        }
+                    onNotebookRequested: function(stage) { window.openNotebook(stage) }
+                }
+                InspectWorkspacePanel {
+                    id: inspectWorkspacePanel
+                    visible: window.inceleOpen
+                    Layout.fillWidth: true
+                    view: window.inspectView
+                    onViewRequested: function(view) { window.inspectView = view }
+                    onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
+                    onPrepareRequested: {
+                        window.navigate(2, null)
+                        window.prepareTool = 0
+                        window.dockDismissed = false
                     }
-                    RowLayout {
-                        objectName: "inspectViewSwitch"
-                        visible: false
-                        spacing: Theme.sm
-                        UiButton {
-                            objectName: "inspectViewCards"
-                            text: qsTr("Sütun kartları")
-                            tone: "cyan"
-                            checkable: true
-                            checked: window.inspectView === "cards"
-                            onClicked: window.inspectView = "cards"
-                        }
-                        UiButton {
-                            objectName: "inspectViewRows"
-                            text: qsTr("Satırlar")
-                            tone: "cyan"
-                            checkable: true
-                            checked: window.inspectView === "rows"
-                            onClicked: window.inspectView = "rows"
-                        }
-                    }
-                    ColumnCards {
-                        id: columnCards
-                        visible: window.inceleOpen && window.inspectView === "cards"
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.minimumHeight: 160
-                        onShowRows: window.inspectView = "rows"
-                        onNoteRequested: function(text) { findingDrawer.startNote(text) }
-                    }
-                    Item {
-                        id: tableBody
-                        visible: !(window.inceleOpen && window.inspectView === "cards")
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.minimumHeight: 160
-                    }
+                    onNavigateRequested: function(section) { window.navigate(section, null) }
+                    onNotebookRequested: function(stage) { window.openNotebook(stage) }
                 }
                 VisualizeWorkspace {
                     id: visualizeWorkspace
                     visible: window.gorsellestirOpen
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
                     chartControls: deferredChartPanel.item
                     onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
+                    onNotebookRequested: function(stage) { window.openNotebook(stage) }
                 }
                 PrepareWorkspace {
                     id: prepareWorkspace
                     visible: window.hazirlaOpen
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    catalogControls: deferredOperationsPanel.item
                     onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
+                    onNotebookRequested: function(stage) { window.openNotebook(stage) }
                 }
                 StatisticsWorkspace {
                     id: statisticsWorkspace
                     visible: window.istatistikOpen
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
                     catalogControls: deferredStatisticsPanel.item
                     onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
+                    onNotebookRequested: function(stage) { window.openNotebook(stage) }
                 }
                 ModelWorkspace {
                     id: modelWorkspace
                     visible: window.modelStageOpen
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    catalogControls: deferredModelCatalogPanel.item
                     onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
                     onSectionRequested: function(section) { window.selectedSection = section }
+                    onNotebookRequested: function(stage) { window.openNotebook(stage) }
                 }
                 ReportWorkspace {
                     id: reportWorkspace
                     visible: window.raporlaOpen
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    catalogControls: deferredReportCatalogPanel.item
                     onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                    onToolsRequested: { window.dockDismissed = false; window.toolsOpen = true }
-                    onNoteRequested: findingDrawer.startNote("")
+                    onNotebookRequested: function(stage) { window.openNotebook(stage) }
                 }
             }
         }
         RowLayout {
             objectName: "toolsDivider"
-            visible: window.dockOpen && window.centerOpen
+            // Model sayfasının kartları sayfanın içindedir; altında ek araç alanı yoktur.
+            visible: window.dockOpen && window.centerOpen && window.selectedSection !== 1 && window.selectedSection !== 5
             Layout.fillWidth: true
             Layout.leftMargin: Theme.xl
             Layout.rightMargin: Theme.xl
             Layout.topMargin: Theme.lg
             spacing: Theme.md
-            UiLabel { text: qsTr("ARAÇLAR"); font.pixelSize: Theme.small; font.bold: true; font.letterSpacing: 1.4; color: Theme.muted }
+            UiLabel { text: qsTr("DAHA FAZLA ARAÇ"); font.family: Theme.monoFont; font.pixelSize: Theme.eyebrow; font.letterSpacing: 1; color: Theme.muted }
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
         }
         Item {
@@ -1116,61 +977,6 @@ ApplicationWindow {
                     Layout.rightMargin: Theme.xl
                     onClicked: { window.dockDismissed = true; window.toolsOpen = false }
                 }
-                ToolTabs {
-                    objectName: "chartToolPicker"
-                    visible: window.selectedSection === 3 && !window.slimToolDock
-                    accessibleLabel: qsTr("Grafik aracı")
-                    model: [qsTr("Grafik"), qsTr("Pano")]
-                    currentIndex: window.chartTool
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.xl
-                    Layout.rightMargin: Theme.xl
-                    onActivated: window.chartTool = currentIndex
-                }
-                ToolTabs {
-                    objectName: "chartToolPickerSlim"
-                    visible: window.gorsellestirOpen
-                    accessibleLabel: qsTr("Grafik aracı")
-                    model: [qsTr("Grafik"), qsTr("Pano")]
-                    currentIndex: window.chartTool
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.xl
-                    Layout.rightMargin: Theme.xl
-                    onActivated: window.chartTool = currentIndex
-                }
-                ToolTabs {
-                    objectName: "examineToolPicker"
-                    visible: window.selectedSection === 4
-                    accessibleLabel: qsTr("İnceleme aracı")
-                    model: [qsTr("İstatistik"), qsTr("Boyut"), qsTr("Sağkalım"), qsTr("Nedensel"), qsTr("Bayes"), qsTr("Deney"), qsTr("Yeniden örnekleme"), qsTr("Modeller")]
-                    currentIndex: window.examineTool
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.xl
-                    Layout.rightMargin: Theme.xl
-                    onActivated: window.examineTool = currentIndex
-                }
-                ToolTabs {
-                    objectName: "prepareToolPicker"
-                    visible: window.selectedSection === 2
-                    accessibleLabel: qsTr("Hazırlık aracı")
-                    model: [qsTr("İşlemler"), qsTr("İş akışı"), qsTr("Tarif")]
-                    currentIndex: window.prepareTool
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.xl
-                    Layout.rightMargin: Theme.xl
-                    onActivated: window.prepareTool = currentIndex
-                }
-                ToolTabs {
-                    objectName: "reportToolPicker"
-                    visible: window.selectedSection === 6
-                    accessibleLabel: qsTr("Rapor aracı")
-                    model: [qsTr("Rapor"), qsTr("Yeniden üretilebilirlik"), qsTr("Kod"), qsTr("Ortam"), qsTr("Eklentiler"), qsTr("Paylaşım")]
-                    currentIndex: window.reportTool
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.xl
-                    Layout.rightMargin: Theme.xl
-                    onActivated: window.reportTool = currentIndex
-                }
                 Connections { target:launchRequests; function onNavigate(section,tab) { window.selectedSection=section; if(section===1) dataTabs.currentIndex=tab } }
                 Connections {
                     target: guide
@@ -1179,7 +985,7 @@ ApplicationWindow {
                         if (section === 1) dataTabs.currentIndex = tab
                         else if (section === 2) window.prepareTool = tab
                         else if (section === 3) window.chartTool = tab
-                        else if (section === 4) window.examineTool = tab
+                        else if (section === 4 && tab > 0) Qt.callLater(function() { window.openExamineTool(tab) })
                         else if (section === 6) window.reportTool = tab
                         window.navigate(section, null)
                     }
@@ -1187,7 +993,7 @@ ApplicationWindow {
                 UiLabel {
                     objectName: "reportWithoutModel"
                     visible: window.selectedSection === 6 && !window.modelInstalled
-                    text: "Model modülü kurulu değil. Kayıtlı istatistik bulguları rapora gelir. Model metriği uydurulmaz."
+                    text: qsTr("Model eklentisi kurulu değil. Kayıtlı analiz bulguları rapora gelir; model ölçüsü uydurulmaz.")
                     color: Theme.warning
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
@@ -1195,40 +1001,23 @@ ApplicationWindow {
                     wrapMode: Text.Wrap
                 }
                 WorkspacePanel {
-                    id: deferredReportCatalogPanel
-                    objectName: "deferredReportCatalogPanel"
-                    requested: window.raporlaOpen
-                    sourceComponent: ReportCatalogPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                        onOpenTool: function(tool, advanced) {
-                            if (advanced)
-                                preferences.setView("advanced")
-                            window.selectedSection = 6
-                            window.reportTool = tool
-                        }
-                        onOpenDrawer: function() { findingDrawer.reveal(); findingDrawer.expanded = true }
-                    }
-                }
-                WorkspacePanel {
                     objectName: "deferredReportBuilderPanel"
-                    requested: window.selectedSection===6 && (window.advanced || window.reportTool===0)
-                    visible: requested && (!window.raporlaOpen || window.advanced)
+                    requested: window.selectedSection===6
                     sourceComponent: ReportBuilderPanel {
                         onHelpRequested:function(origin,context){window.openInformation(origin,"",context)}
                     }
                 }
                 WorkspacePanel {
                     objectName: "deferredReportPanel"
-                    requested: window.selectedSection===6 && (window.advanced || window.reportTool===0)
-                    visible: requested && (!window.raporlaOpen || window.advanced)
+                    requested: window.selectedSection===6
                     sourceComponent: ReportPanel {
                         onHelpRequested:function(origin,context){window.openInformation(origin,"",context)}
                     }
                 }
                 WorkspacePanel {
                     objectName: "deferredReproPanel"
-                    requested: window.selectedSection===6 && (window.advanced || window.reportTool===1)
-                    // Rapor bölümü açılınca panel hazırlanır; görünürlük araç seçimine bağlıdır.
+                    requested: window.selectedSection===6
+                    // Sonuç sayfası açılınca panel hazırlanır; kart kapalı gelir.
                     construct: window.selectedSection===6
                     sourceComponent: ReproPanel {
                         onHelpRequested:function(origin,context){window.openInformation(origin,"",context)}
@@ -1236,127 +1025,41 @@ ApplicationWindow {
                 }
                 WorkspacePanel {
                     objectName: "deferredCodePanel"
-                    requested: window.selectedSection===6 && (window.advanced || window.reportTool===2)
+                    requested: window.selectedSection===6
                     sourceComponent: CodePanel {
                         onHelpRequested:function(origin,context){window.openInformation(origin,"",context)}
                     }
                 }
                 WorkspacePanel {
                     objectName: "deferredEnvironmentPanel"
-                    requested: window.selectedSection===6 && (window.advanced || window.reportTool===3)
+                    requested: window.selectedSection===6
                     sourceComponent: EnvironmentPanel {
                         onHelpRequested:function(origin,context){window.openInformation(origin,"",context)}
                     }
                 }
                 WorkspacePanel {
                     objectName: "deferredPluginsPanel"
-                    requested: window.selectedSection===6 && (window.advanced || window.reportTool===4)
+                    requested: window.selectedSection===6
                     sourceComponent: PluginsPanel {
                         onHelpRequested:function(origin,context){window.openInformation(origin,"",context)}
                     }
                 }
                 WorkspacePanel {
                     objectName: "deferredPrivacyPanel"
-                    requested: window.selectedSection===6 && (window.advanced || window.reportTool===0)
-                    visible: requested && (!window.raporlaOpen || window.advanced)
+                    requested: window.selectedSection===6
                     sourceComponent: PrivacyPanel {
                         onHelpRequested:function(origin,context){window.openInformation(origin,"",context)}
                     }
                 }
                 WorkspacePanel {
                     objectName: "deferredSharingPanel"
-                    requested: window.selectedSection===6 && (window.advanced || window.reportTool===5)
+                    requested: window.selectedSection===6
                     sourceComponent: SharingPanel {
                         onHelpRequested:function(origin,context){window.openInformation(origin,"",context)}
                     }
                 }
 
 
-                GridLayout {
-                    id: dataSections
-                    objectName: "dataSectionHeadings"
-                    columns: window.dataPane && width > 650 * Theme.scale ? 3 : 1
-                    function body(pane) {
-                        for (let i = 0; i < dataHeadings.count; i++) {
-                            let entry = dataHeadings.itemAt(i)
-                            if (entry && entry.modelData.id === pane) return entry.body
-                        }
-                        return hiddenBody
-                    }
-                    Item { id: hiddenBody; visible: false; Layout.fillWidth: true }
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.xl
-                    Layout.rightMargin: Theme.xl
-                    visible: window.selectedSection === 1
-                    columnSpacing: Theme.sm
-                    rowSpacing: Theme.sm
-                    Repeater {
-                        id: dataHeadings
-                        model: [
-                            {id:"rows", title:"Veri tablosu", detail:"Ana yüzey: kayıtları satır satır incele; sütun seç, sırala, filtrele."},
-                            {id:"import", title:"Veriyi projeye aktar", detail:"Dosyanı seç, önizle ve projenle birlikte sakla."},
-                            {id:"quality", title:"İncele", detail:"Tarama şeridi ve kalite bulguları İncele modülündedir."}
-                        ]
-                        ColumnLayout {
-                            id: entry
-                            required property var modelData
-                            required property int index
-                            property alias body: bodyLayout
-                            Layout.fillWidth: true
-                            Layout.columnSpan: window.dataPane === modelData.id ? dataSections.columns : 1
-                            spacing: Theme.md
-                            Button {
-                                id: sectionHeading
-                                objectName: "dataHeading_" + entry.modelData.id
-                                text: entry.modelData.title
-                                checkable: true
-                                checked: window.dataPane === entry.modelData.id
-                                Accessible.name: text
-                                Accessible.description: entry.modelData.detail
-                                Layout.fillWidth: true
-                                implicitHeight: headingContent.implicitHeight + 2 * (window.dataPane ? Theme.sm : Theme.lg)
-                                leftPadding: Theme.lg
-                                rightPadding: Theme.lg
-                                topPadding: window.dataPane ? Theme.sm : Theme.lg
-                                bottomPadding: window.dataPane ? Theme.sm : Theme.lg
-                                background: Rectangle {
-                                    color: sectionHeading.checked ? Theme.cyanSurface : sectionHeading.hovered ? Theme.raised : Theme.surface
-                                    radius: Theme.radius
-                                    border.width: sectionHeading.visualFocus ? 2 : 1
-                                    border.color: sectionHeading.checked || sectionHeading.visualFocus ? Theme.dataTone : Theme.border
-                                    Rectangle { anchors.left: parent.left; anchors.leftMargin: 1; anchors.verticalCenter: parent.verticalCenter; width: 3; height: parent.height - 24; radius: 2; color: Theme.dataTone; visible: sectionHeading.checked }
-                                }
-                                contentItem: RowLayout {
-                                    id: headingContent
-                                    spacing: Theme.lg
-                                    Rectangle {
-                                        Layout.preferredWidth: (window.dataPane ? 28 : 38) * Theme.scale
-                                        Layout.preferredHeight: (window.dataPane ? 28 : 38) * Theme.scale
-                                        radius: Theme.radius
-                                        color: sectionHeading.checked ? Theme.field : Theme.cyanSurface
-                                        UiLabel { anchors.centerIn: parent; text: "0" + (entry.index + 1); font.bold: true; color: Theme.dataTone }
-                                    }
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: Theme.xs
-                                        UiLabel { text: entry.modelData.title; font.pixelSize: window.dataPane ? Theme.body : Theme.subheading; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                                        UiLabel { visible: !window.dataPane; text: entry.modelData.detail; color: Theme.secondary; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                                    }
-                                    UiLabel { text: sectionHeading.checked ? "−" : "+"; color: Theme.dataTone; font.pixelSize: Theme.heading }
-                                }
-                                onClicked: window.openDataPane(window.dataPane === entry.modelData.id ? "" : entry.modelData.id)
-                            }
-                            ColumnLayout {
-                                id: bodyLayout
-                                visible: window.dataPane === entry.modelData.id
-                                Layout.fillWidth: true
-                                Layout.leftMargin: Theme.lg
-                                Layout.rightMargin: Theme.lg
-                                Layout.bottomMargin: Theme.lg
-                            }
-                        }
-                    }
-                }
                 QtObject {
                     id: dataTabs
                     objectName: "datasetTabs"
@@ -1369,9 +1072,18 @@ ApplicationWindow {
                     }
                 }
                 Connections { target: imports; function onChanged() { if (imports.busy) dataTabs.currentIndex = 1 } }
+                // İçe aktarma bitip veri gelince Aktar sayfası tabloyu gösterir.
+                Connections {
+                    target: dataView
+                    function onChanged() {
+                        if (window.selectedSection === 1 && window.dataPane !== "quality" && window.dataPane !== "rows"
+                                && dataView.datasets && dataView.datasets.length > 0 && !imports.busy)
+                            window.openDataPane("rows")
+                    }
+                }
                 DatasetPanel {
                     id: datasetViewPanel
-                    parent: tableBody
+                    parent: window.inceleOpen ? inspectWorkspacePanel.tableSlot : dataWorkspacePanel.tableSlot
                     pane: "rows"
                     autoLoad: window.selectedSection === 1
                     inspectMode: window.inceleOpen
@@ -1380,30 +1092,8 @@ ApplicationWindow {
                         inspectWorkspacePanel.selectedBlock = 1
                     }
                     anchors.fill: parent
-                    visible: window.showTable || window.inceleOpen
+                    visible: window.showTable || (window.inceleOpen && window.inspectView === "rows")
                     onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                }
-                InspectWorkspacePanel {
-                    id: inspectWorkspacePanel
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.leftMargin: Theme.xl
-                    Layout.rightMargin: Theme.xl
-                    visible: window.inceleOpen
-                    onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                    onPrepareRequested: {
-                        window.navigate(2, null)
-                        window.prepareTool = 0
-                        window.dockDismissed = false
-                    }
-                }
-                DataWorkspacePanel {
-                    id: dataWorkspacePanel
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.leftMargin: Theme.xl
-                    Layout.rightMargin: Theme.xl
-                    visible: window.selectedSection === 1 && window.dataPane !== "quality" && dataView.datasets.length > 0
                 }
                 ImportPanel {
                     onProjectRequested: { window.selectedSection = 0; Qt.callLater(function() { let control = window.findVisibleItem(window.contentItem, "newProjectButton"); if (control) control.forceActiveFocus() }) }
@@ -1415,23 +1105,15 @@ ApplicationWindow {
                 WorkspacePanel {
                     id: deferredChartPanel
                     objectName: "deferredChartPanel"
-                    requested: window.selectedSection === 3 && (window.advanced || window.chartTool === 0)
+                    requested: window.selectedSection === 3
                     sourceComponent: ChartPanel {
                         onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
                     }
                 }
                 WorkspacePanel {
                     objectName: "deferredDashboardPanel"
-                    requested: window.selectedSection === 3 && (window.advanced || window.chartTool === 1)
+                    requested: window.selectedSection === 3
                     sourceComponent: DashboardPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                    }
-                }
-                WorkspacePanel {
-                    id: deferredOperationsPanel
-                    objectName: "deferredOperationsPanel"
-                    requested: window.selectedSection === 2 && (window.advanced || window.prepareTool === 0)
-                    sourceComponent: PrepareCatalogPanel {
                         onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
                     }
                 }
@@ -1449,19 +1131,25 @@ ApplicationWindow {
                         onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
                     }
                 }
+                WorkspacePanel {
+                    id: deferredStatisticsPanel
+                    objectName: "deferredStatisticsPanel"
+                    requested: window.selectedSection === 4
+                    sourceComponent: StatisticsCatalogPanel {
+                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
+                    }
+                }
                 Loader {
                     id: dimensionTools
                     property bool visited: false
                     readonly property bool expanded: item ? item.expanded : false
                     active: visited
-                    Connections { target: window; function onAdvancedChanged() { if (window.advanced && window.selectedSection === 4) dimensionTools.visited = true } }
-                    Component.onCompleted: if (window.advanced && window.selectedSection === 4) visited = true
-                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4 && (window.advanced || window.examineTool === 1)) dimensionTools.visited = true } }
-                    Connections { target: window; function onExamineToolChanged() { if (window.selectedSection === 4 && window.examineTool === 1) dimensionTools.visited = true } }
+                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4) dimensionTools.visited = true } }
+                    Component.onCompleted: if (window.selectedSection === 4) visited = true
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
-                    visible: window.selectedSection === 4 && ((window.advanced && !survivalTools.expanded && !causalTools.expanded && !bayesTools.expanded && !statisticalModels.expanded && !resamplingTools.expanded && !experimentTools.expanded) || (!window.advanced && window.examineTool === 1))
+                    visible: window.selectedSection === 4
                     sourceComponent: DimensionsPanel { onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) } }
                 }
                 Loader {
@@ -1469,116 +1157,95 @@ ApplicationWindow {
                     property bool visited: false
                     readonly property bool expanded: item ? item.expanded : false
                     active: visited
-                    Connections { target: window; function onAdvancedChanged() { if (window.advanced && window.selectedSection === 4) survivalTools.visited = true } }
-                    Component.onCompleted: if (window.advanced && window.selectedSection === 4) visited = true
-                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4 && (window.advanced || window.examineTool === 2)) survivalTools.visited = true } }
-                    Connections { target: window; function onExamineToolChanged() { if (window.examineTool === 2) survivalTools.visited = true } }
+                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4) survivalTools.visited = true } }
+                    Component.onCompleted: if (window.selectedSection === 4) visited = true
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
-                    visible: window.selectedSection === 4 && ((window.advanced && !dimensionTools.expanded && !causalTools.expanded && !bayesTools.expanded && !statisticalModels.expanded && !resamplingTools.expanded && !experimentTools.expanded) || (!window.advanced && window.examineTool === 2))
-                    sourceComponent: SurvivalPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                    }
+                    visible: window.selectedSection === 4
+                    sourceComponent: SurvivalPanel { onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) } }
                 }
                 Loader {
                     id: causalTools
                     property bool visited: false
                     readonly property bool expanded: item ? item.expanded : false
                     active: visited
-                    Connections { target: window; function onAdvancedChanged() { if (window.advanced && window.selectedSection === 4) causalTools.visited = true } }
-                    Component.onCompleted: if (window.advanced && window.selectedSection === 4) visited = true
-                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4 && (window.advanced || window.examineTool === 3)) causalTools.visited = true } }
-                    Connections { target: window; function onExamineToolChanged() { if (window.examineTool === 3) causalTools.visited = true } }
+                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4) causalTools.visited = true } }
+                    Component.onCompleted: if (window.selectedSection === 4) visited = true
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
-                    visible: window.selectedSection === 4 && ((window.advanced && !dimensionTools.expanded && !survivalTools.expanded && !bayesTools.expanded && !statisticalModels.expanded && !resamplingTools.expanded && !experimentTools.expanded) || (!window.advanced && window.examineTool === 3))
-                    sourceComponent: CausalPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                    }
+                    visible: window.selectedSection === 4
+                    sourceComponent: CausalPanel { onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) } }
                 }
                 Loader {
                     id: bayesTools
                     property bool visited: false
                     readonly property bool expanded: item ? item.expanded : false
                     active: visited
-                    Connections { target: window; function onAdvancedChanged() { if (window.advanced && window.selectedSection === 4) bayesTools.visited = true } }
-                    Component.onCompleted: if (window.advanced && window.selectedSection === 4) visited = true
-                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4 && (window.advanced || window.examineTool === 4)) bayesTools.visited = true } }
-                    Connections { target: window; function onExamineToolChanged() { if (window.examineTool === 4) bayesTools.visited = true } }
+                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4) bayesTools.visited = true } }
+                    Component.onCompleted: if (window.selectedSection === 4) visited = true
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
-                    visible: window.selectedSection === 4 && ((window.advanced && !dimensionTools.expanded && !survivalTools.expanded && !causalTools.expanded && !statisticalModels.expanded && !resamplingTools.expanded && !experimentTools.expanded) || (!window.advanced && window.examineTool === 4))
-                    sourceComponent: BayesPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                    }
+                    visible: window.selectedSection === 4
+                    sourceComponent: BayesPanel { onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) } }
                 }
                 Loader {
                     id: experimentTools
                     property bool visited: false
                     readonly property bool expanded: item ? item.expanded : false
                     active: visited
-                    Connections { target: window; function onAdvancedChanged() { if (window.advanced && window.selectedSection === 4) experimentTools.visited = true } }
-                    Component.onCompleted: if (window.advanced && window.selectedSection === 4) visited = true
-                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4 && (window.advanced || window.examineTool === 5)) experimentTools.visited = true } }
-                    Connections { target: window; function onExamineToolChanged() { if (window.examineTool === 5) experimentTools.visited = true } }
+                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4) experimentTools.visited = true } }
+                    Component.onCompleted: if (window.selectedSection === 4) visited = true
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
-                    visible: window.selectedSection === 4 && ((window.advanced && !dimensionTools.expanded && !survivalTools.expanded && !causalTools.expanded && !statisticalModels.expanded && !resamplingTools.expanded && !bayesTools.expanded) || (!window.advanced && window.examineTool === 5))
-                    sourceComponent: ExperimentPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                    }
+                    visible: window.selectedSection === 4
+                    sourceComponent: ExperimentPanel { onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) } }
                 }
                 Loader {
                     id: resamplingTools
                     property bool visited: false
                     readonly property bool expanded: item ? item.expanded : false
                     active: visited
-                    Connections { target: window; function onAdvancedChanged() { if (window.advanced && window.selectedSection === 4) resamplingTools.visited = true } }
-                    Component.onCompleted: if (window.advanced && window.selectedSection === 4) visited = true
-                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4 && (window.advanced || window.examineTool === 6)) resamplingTools.visited = true } }
-                    Connections { target: window; function onExamineToolChanged() { if (window.examineTool === 6) resamplingTools.visited = true } }
+                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4) resamplingTools.visited = true } }
+                    Component.onCompleted: if (window.selectedSection === 4) visited = true
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
-                    visible: window.selectedSection === 4 && ((window.advanced && !dimensionTools.expanded && !survivalTools.expanded && !causalTools.expanded && !statisticalModels.expanded && !experimentTools.expanded && !bayesTools.expanded) || (!window.advanced && window.examineTool === 6))
-                    sourceComponent: ResamplingPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                    }
+                    visible: window.selectedSection === 4
+                    sourceComponent: ResamplingPanel { onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) } }
                 }
                 Loader {
                     id: statisticalModels
                     property bool visited: false
                     readonly property bool expanded: item ? item.expanded : false
                     active: visited
-                    Connections { target: window; function onAdvancedChanged() { if (window.advanced && window.selectedSection === 4) statisticalModels.visited = true } }
-                    Component.onCompleted: if (window.advanced && window.selectedSection === 4) visited = true
-                    Connections {
-                        target: window
-                        function onSelectedSectionChanged() {
-                            if (window.selectedSection === 4 && (window.advanced || window.examineTool === 7)) statisticalModels.visited = true
-                        }
-                        function onExamineToolChanged() {
-                            if (window.examineTool === 7) statisticalModels.visited = true
-                        }
-                    }
+                    Connections { target: window; function onSelectedSectionChanged() { if (window.selectedSection === 4) statisticalModels.visited = true } }
+                    Component.onCompleted: if (window.selectedSection === 4) visited = true
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
-                    visible: window.selectedSection === 4 && ((window.advanced && !dimensionTools.expanded && !survivalTools.expanded && !causalTools.expanded && !resamplingTools.expanded && !experimentTools.expanded && !bayesTools.expanded) || (!window.advanced && window.examineTool === 7))
-                    sourceComponent: StatisticalModelsPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                    }
+                    visible: window.selectedSection === 4
+                    sourceComponent: StatisticalModelsPanel { onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) } }
                 }
-                WorkspacePanel {
-                    id: deferredStatisticsPanel
-                    objectName: "deferredStatisticsPanel"
-                    requested: window.selectedSection === 4 && ((!window.advanced && window.examineTool === 0) || (window.advanced && (!dimensionTools.expanded && !survivalTools.expanded && !causalTools.expanded && !statisticalModels.expanded && !resamplingTools.expanded && !experimentTools.expanded && !bayesTools.expanded)))
-                    sourceComponent: StatisticsCatalogPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
+                Card {
+                    id: advancedCard
+                    objectName: "advancedCard"
+                    visible: window.selectedSection === 4
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.xl
+                    Layout.rightMargin: Theme.xl
+                    collapsible: true
+                    expanded: false
+                    title: qsTr("Ölçek, faktör, meta-analiz ve eğri uydurma")
+                    icon: "microscope"
+                    Loader {
+                        objectName: "advancedLoader"
+                        active: advancedCard.expanded
+                        Layout.fillWidth: true
+                        sourceComponent: Component { AdvancedAnalysis {} }
                     }
                 }
                 ResultPanel {
@@ -1586,17 +1253,9 @@ ApplicationWindow {
                     Layout.leftMargin: Theme.xl
                     Layout.rightMargin: Theme.xl
                     expert: window.advanced
-                    visible: (window.advanced && window.selectedSection >= 1 && window.selectedSection <= 6) || (window.selectedSection === 4 && !!expertWorkspace.selected.id)
+                    // Kayıtlı sonuç ayrıntıları yalnız Sonuç adımında, kendi kartında görünür.
+                    visible: window.selectedSection === 6
                     onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                }
-                WorkspacePanel {
-                    id: deferredModelCatalogPanel
-                    objectName: "deferredModelCatalogPanel"
-                    requested: window.modelStageOpen
-                    sourceComponent: ModelCatalogPanel {
-                        onHelpRequested: function(origin, context) { window.openInformation(origin, "", context) }
-                        onSectionRequested: function(section) { window.selectedSection = section }
-                    }
                 }
                 StateNotice { objectName: "availabilityNotice"; visible: false; heading: "Henüz mevcut değil" }
                 ProjectHub {
@@ -1626,7 +1285,7 @@ ApplicationWindow {
                         }
                         const route = origin && origin.route ? origin.route : ""
                         if (section === 2 && route) Qt.callLater(function() {
-                            let catalog = deferredOperationsPanel.item
+                            let catalog = prepareWorkspace.catalogControls
                             if (catalog && catalog.selectBlock) {
                                 let block = route === "join" ? 5 : route === "transform" ? 4 : 1
                                 catalog.selectBlock(block)
@@ -1640,9 +1299,10 @@ ApplicationWindow {
                         })
                         if (section === 5 && route) Qt.callLater(function() {
                             if (route === "scenario" || route === "monitoring") {
+                                modelWorkspace.selectBlock(10)
                                 Qt.callLater(function() {
-                                    let control = window.findVisibleItem(window.contentItem, route + "Expanded")
-                                    if (control) { control.checked = true; control.forceActiveFocus() }
+                                    let card = window.findVisibleItem(window.contentItem, route + "Panel")
+                                    if (card) { card.expanded = true; card.forceActiveFocus() }
                                 })
                             }
                         })
@@ -1745,14 +1405,6 @@ ApplicationWindow {
                             }
                         }
                     }
-                    UiButton {
-                        objectName: "computeBudgetButton"
-                        visible: !window.hubOpen
-                        text: qsTr("Hesaplama bütçesi ve ölçümler")
-                        helpContext: "compute.resources"
-                        Layout.fillWidth: true
-                        onClicked: computeDialog.open()
-                    }
                     Frame {
                         objectName: "technicalSettings"
                         Layout.fillWidth: true
@@ -1779,33 +1431,28 @@ ApplicationWindow {
                 Item { Layout.preferredHeight: Theme.xl }
             }
         }
+        StepFooter {
+            visible: !window.notebookOpen && window.selectedSection > 0 && window.selectedSection < 7
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.xl
+            Layout.rightMargin: Theme.xl
+            Layout.topMargin: Theme.md
+            Layout.bottomMargin: Theme.xxl
+            stepKey: window.moduleKey
+            modelAvailable: window.modelInstalled
+            onStepRequested: function(key) { window.openStep(key, null) }
+            onProjectsRequested: window.navigate(0, null)
+        }
+        NotebookPage {
+            visible: window.notebookOpen
+            stage: window.notebookStage
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.xl
+            Layout.rightMargin: Theme.xl
+            Layout.topMargin: Theme.xl
+            Layout.bottomMargin: Theme.xxl
         }
         }
-        ContextSidePanel {
-            id: contextPanel
-            objectName: "contextSidePanelHost"
-            Layout.fillHeight: true
-            Layout.preferredWidth: Math.min(300 * Theme.scale, Math.max(220, window.width * 0.22))
-            visible: window.contextPanelOpen && !(window.dockInfo && window.infoOpen && !window.readingOpen)
-            uxStage: window.uxStage
-            stageTitle: window.uxStageInfo.title
-            stageQuestion: window.uxStageQuestions[window.uxStage] || ""
-            onCloseRequested: window.contextPanelOpen = false
-            onLearnRequested: function(origin) { window.openInformation(origin) }
-            onColumnChosen: function(columnId) {
-                if (window.selectedSection !== 1) window.navigate(1, null)
-                if (!window.dataPane || window.dataPane === "import") window.openDataPane("rows")
-            }
-        }
-        InfoPanel {
-            id: dockPanel
-            objectName: "dockedInformation"
-            Layout.fillHeight: true
-            Layout.preferredWidth: 320 * Theme.scale
-            visible: window.dockInfo && window.infoOpen && !window.readingOpen
-            heading: window.sections[window.selectedSection]
-            detail: window.descriptions[window.selectedSection]
-            onCloseRequested: window.closeInformation()
         }
     }
     Dialog {
@@ -1893,23 +1540,21 @@ ApplicationWindow {
             if (uxContent.tourOpen && !firstRunTour.opened) firstRunTour.open()
         }
     }
-    Drawer {
+    // Yardım (F1): ortada açılan pencere; yan panel yoktur.
+    Dialog {
         id: infoDrawer
         objectName: "informationDrawer"
-        edge: Qt.RightEdge
-        y: window.header.height
-        width: Math.min(400 * Theme.scale, window.width - 32)
-        height: window.height - y
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(600, window.width - 48)
+        height: Math.min(680, window.height - 48)
         modal: true
         focus: true
-        dim: false
-        interactive: true
-        dragMargin: 0
-        closePolicy: Popup.CloseOnEscape
         padding: 0
-        onClosed: { if (!window.dockInfo && window.infoOpen) window.closeInformation() }
-        InfoPanel {
-            anchors.fill: parent
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        onClosed: { if (window.infoOpen) window.closeInformation() }
+        background: Rectangle { color: Theme.surface; radius: Theme.radiusCard; border.color: Theme.controlBorder }
+        contentItem: InfoPanel {
             heading: window.sections[window.selectedSection]
             detail: window.descriptions[window.selectedSection]
             onCloseRequested: window.closeInformation()
@@ -1925,29 +1570,9 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+7"; enabled: !startupError; onActivated: window.navigate(6, null) }
     Shortcut { sequence: "Ctrl+8"; enabled: !startupError; onActivated: window.navigate(7, null) }
 
-    // Bulgu defteri omurgası: her aşamada erişilebilir kalıcı yüzey (alta çekmece).
-    FindingDrawer {
-        id: findingDrawer
-        objectName: "findingDrawerHost"
-        noteStage: window.moduleKey === "ogren" ? "" : window.moduleKey
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        z: 20
-        Connections {
-            target: findings
-            function onDrawerRequested(stage) {
-                findingDrawer.stage = stage
-                findingDrawer.reveal()
-                findingDrawer.expanded = true
-            }
-        }
-    }
+    // Defter notları: bir kart "defteri aç" derse Defterim ekranı açılır.
     Connections {
         target: findings
-        function onChanged() {
-            if (findings.count > 0 && !findingDrawer.expanded)
-                findingDrawer.expanded = false
-        }
+        function onDrawerRequested(stage) { window.openNotebook(stage) }
     }
 }

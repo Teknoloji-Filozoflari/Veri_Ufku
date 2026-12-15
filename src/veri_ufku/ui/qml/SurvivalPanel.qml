@@ -2,18 +2,20 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
-    id:panel
+Card {
+    id: panel
+    collapsible: true
+    expanded: false
+    title: "Bir olayın ne zaman olduğunu incele"
+    icon: "clock"
     objectName:"survivalPanel"
     property string helpContext:"survival"
-    property bool expanded:expand.checked
     property bool restoring:false
     property var features:[]
     property var columns:[{id:"",name:"Seçin"}].concat(statistics.columns)
     readonly property string method:methodChoice.currentValue||"survival_km"
     readonly property bool modelMethod:method==="survival_cox"||method==="survival_aft"
     signal helpRequested(var origin,string context)
-    spacing:Theme.md
     function invalidate(){if(!restoring){assumptions.checked=false;statistics.invalidate()}}
     function numbers(text){return text.trim()?text.split(",").map(Number):[]}
     function plan(){return {censoring:censoring.currentValue||"right",entry:entry.currentValue||"",ties:ties.currentText,event_definition:eventDefinition.text,origin:origin.text,censoring_assumption:censorReason.text,unit_confirmation:sameUnit.checked,cause_labels:method==="survival_cif"?JSON.parse(causeLabels.text):({}),risk_times:numbers(riskTimes.text),prediction_times:numbers(predTimes.text),prediction_profile:modelMethod?numbers(profile.text):[],prediction_group:method==="survival_cox"?predGroup.text:""}}
@@ -41,7 +43,7 @@ ColumnLayout {
         unit.currentIndex=unit.model.indexOf(s.unit);ties.currentIndex=ties.model.indexOf(p.ties);features=s.features;iterations.value=s.max_iterations;sameUnit.checked=p.unit_confirmation;measurement.checked=s.measurement_confirmed;independent.checked=s.independent;assumptions.checked=false;restoring=false
     }
     Connections {target:expertWorkspace;function onSelectMethod(path,name){if(path!=="survival"){expand.checked=false;return}expand.checked=true;for(let i=0;i<methodChoice.model.length;i++)if(methodChoice.model[i].id===name)methodChoice.currentIndex=i;panel.invalidate()}function onRestorePreset(value){panel.restore(JSON.parse(value))}}
-    UiCheckBox {id:expand;objectName:"survivalExpanded"; Layout.fillWidth: true;text:"Sağkalım, olay zamanı ve risk kümesi"}
+    QtObject {id:expand;objectName:"survivalExpanded";property alias checked:panel.expanded}
     ColumnLayout {
         visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.md
         RowLayout {

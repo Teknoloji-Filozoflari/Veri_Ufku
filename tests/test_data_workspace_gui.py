@@ -33,10 +33,12 @@ def test_empty_veri_shows_card_without_dock(tmp_path, monkeypatch):
         assert hint is not None and not hint.property("visible")
         assert item("dataEmptyLibrary").property("text") == "Verilerim"
         assert item("dataEmptySample").property("text") == "Örnek"
-        assert item("headerBack") is not None
-        assert item("headerSaveProject") is not None
-        assert not item("commandSearchButton").property("visible")
-        assert not item("closeButton").property("visible")
+        # Kapat, Geri ve Kaydet düğmeleri kalktı: kayıt kendiliğinden olur ve durumu
+        # üst çubuktaki rozet gösterir; Ctrl+K her sayfada açıktır.
+        assert item("headerBack") is None
+        assert item("headerSaveProject") is None
+        assert item("closeButton") is None
+        assert item("commandSearchButton") is not None
         drop = item("csvDropArea")
         assert drop is None or not drop.property("visible")
         reason = item("importBlockReason")
@@ -63,14 +65,15 @@ def test_loaded_veri_shows_table_and_ten_chips(tmp_path, monkeypatch):
         item("moduleVeri").clicked.emit()
         spin(app, lambda: window.property("showTable"))
         assert item("datasetTable").property("visible")
-        assert item("toolDock").property("visible")
+        # Yan panel yoktur; araçlar sayfanın içindeki kartlardır.
+        assert not item("toolDock").property("visible")
         panel = item("dataWorkspacePanel")
         assert panel is not None and panel.property("visible")
-        assert item("dataWorkspaceTitle") is not None
-        assert item("dataWorkspaceTitle").property("text") == "Veri"
+        assert item("journeyQuestion").property("text") == "Veri nereden geliyor?"
         assert item("dataHealthSummary") is not None
         assert item("dataNextBlock") is not None
-        assert item("dataNextBlock").property("visible")
+        # Blok kartı bir araç seçilince açılır; "sonraki" düğmesi o kartın içindedir.
+        assert not item("dataNextBlock").property("visible")
         assert not item("dockClose").property("visible")
         for index in range(1, 11):
             chip = item(f"dataBlockChip_{index}")
@@ -78,6 +81,7 @@ def test_loaded_veri_shows_table_and_ten_chips(tmp_path, monkeypatch):
         item("dataBlockChip_2").clicked.emit()
         app.processEvents()
         assert panel.property("selectedBlock") == 2
+        assert item("dataNextBlock").property("visible")
         assert item("dataBlockChooseFile") is not None
         assert item("dataBlockPreviewTable") is not None
         item("dataBlockChip_3").clicked.emit()
@@ -88,8 +92,8 @@ def test_loaded_veri_shows_table_and_ten_chips(tmp_path, monkeypatch):
         primary = item("dataPrimaryAction")
         assert primary is not None
         assert "satır" in (window.property("veriScopeLine") or "")
-        assert item("headerBack") is not None
-        assert item("headerSaveProject") is not None
+        assert item("headerBack") is None
+        assert item("headerSaveProject") is None
         assert item("datasetHeader") is not None
         assert data.dataset()["version_id"] == before
         assert source.is_file()
@@ -132,6 +136,6 @@ def test_import_from_empty_project_saves_dataset(tmp_path, monkeypatch):
         status = visible_item(window.contentItem(), "workspaceStatus")
         assert status is not None
         assert "Kaydedilmemiş" not in status.property("text")
-        assert "Proje açık" in status.property("text")
+        assert status.property("text") == "Kaydedildi"
     finally:
         teardown(app, window)

@@ -34,7 +34,7 @@ def test_logo_loads_in_both_qml_windows(tmp_path, monkeypatch):
         assert not app.windowIcon().isNull() and not window.icon().isNull()
         logo = window.findChild(QObject, "applicationLogo")
         spin(app, lambda: logo.property("ready"))
-        assert logo.property("width") == 36
+        assert logo.property("width") == 30
         engine = app._veri_ufku_resources[0]
         example = engine.rootObjects()[0].findChild(QObject, "learningExampleWindow")
         assert example is not None

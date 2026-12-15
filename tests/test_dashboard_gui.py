@@ -8,7 +8,7 @@ from contextlib import closing
 import polars as pl
 from PySide6.QtCore import QObject, Qt
 from PySide6.QtTest import QTest
-from test_import_gui import setup, spin, teardown
+from test_import_gui import assert_help_focus_restored, setup, spin, teardown
 
 from veri_ufku.analytics.contracts import metadata_version
 from veri_ufku.storage.project_store import ProjectStore
@@ -169,7 +169,7 @@ def test_dashboard_qml_worker_linkage_save_reopen_export_help(
         QTest.keyClick(window, Qt.Key_Escape)
         app.processEvents()
         assert not window.property("infoOpen")
-        assert help_button.property("activeFocus")
+        assert_help_focus_restored(window, help_button)
         before = copy.deepcopy(dashboard.result)
         dashboard.evaluate()
         dashboard.cancel()

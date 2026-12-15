@@ -3,12 +3,15 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
 
-ColumnLayout {
+Card {
     id: panel
     objectName: "dashboardPanel"
     property string helpContext: "dashboard.canvas"
     signal helpRequested(var origin, string context)
-    spacing: Theme.md
+    collapsible: true
+    expanded: false
+    title: qsTr("Pano")
+    icon: "layers"
     function value(picker) { return picker.currentIndex >= 0 ? picker.currentValue || "" : "" }
     function selectedWidget() { return inspector.currentIndex >= 0 ? dashboard.viewSpec.widgets[inspector.currentIndex] : null }
     function updateInspector() {
@@ -32,7 +35,8 @@ ColumnLayout {
         fontSize.value=f.font_size||11;sharedLegend.checked=f.shared_legend!==false
         caption.text=f.caption||"";unit.text=f.unit||"";source.text=f.source||""
     }
-    UiCheckBox { id: expanded; objectName: "dashboardExpanded"; text: "Dashboard canvas ve Figure Composer"; Layout.fillWidth: true }
+    // Eski onay kutusu adı: açma/kapama artık kart başlığındadır.
+    Item { id: expanded; objectName: "dashboardExpanded"; property alias checked: panel.expanded }
     ColumnLayout {
         visible: expanded.checked
         Layout.fillWidth: true

@@ -4,7 +4,10 @@ import QtQuick.Layouts
 import QtQuick.Dialogs
 import "FocusScroll.js" as FocusScroll
 
-Item {
+// Aktar adımının ilk hâli (veri yokken): kaynağı seç, önizlemeyi gör, projeye ekle.
+// Sayfa düzeni diğer adımlarla aynıdır (docs/DESIGN.md §5): ana sütunda iş kartları,
+// yanında bağlam kartları; dar pencerede tek sütun. Kendi kaydırma alanı yoktur.
+ColumnLayout {
     id: root
     objectName: "dataEmptyCard"
     property string draftName: "Yeni proje"
@@ -16,6 +19,8 @@ Item {
     property bool importAfterCreate: false
     property bool createRequested: false
     readonly property bool showAdvanced: detailsOpen
+    signal notebookRequested(string stage)
+    spacing: Theme.lg
     onVisibleChanged: if (visible) {
         detailsOpen = false
         // importAfterCreate burada sıfırlanmaz; create/import yarışında bayrak düşmesin.
@@ -98,103 +103,71 @@ Item {
         }
     }
 
-    // Aktar ana ekranı: tüm genişlik, sağda panel yok. İçerik sola yaslı,
-    // okunaklı bir sütunda; kaynaklar kart ızgarası.
-    Item {
-        id: card
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        anchors.topMargin: Theme.lg
-        width: Math.min(parent.width - 2 * Theme.xl, 1040)
-        height: parent.height - 2 * Theme.lg
+    StepLayout {
+        Layout.fillWidth: true
 
-        ScrollView {
-            anchors.fill: parent
-            clip: true
-            contentWidth: availableWidth
+        // 1 · Kaynak
+        Card {
+            title: qsTr("Kaynağını seç")
+            icon: "folder-open"
+            GridLayout {
+                id: sources
+                objectName: "dataEmptySources"
+                Layout.fillWidth: true
+                // 4 seçenek: geniş alanda tek satır, orta alanda 2×2, dar alanda alt alta.
+                columns: width >= 4 * 200 + 3 * columnSpacing ? 4 : (width >= 2 * 200 + columnSpacing ? 2 : 1)
+                columnSpacing: Theme.sm
+                rowSpacing: Theme.sm
+                uniformCellWidths: true
+                uniformCellHeights: true
+                ChoiceTile {
+                    objectName: "chooseCsvButton"
+                    text: qsTr("Dosya seç")
+                    description: qsTr("CSV, Excel, JSON ya da Parquet")
+                    leadIcon: "file-up"
+                    enabled: !imports.busy && !projects.busy
+                    onClicked: picker.open()
+                }
+                ChoiceTile {
+                    objectName: "dataEmptyLibrary"
+                    text: qsTr("Verilerim")
+                    description: qsTr("Daha önce eklediğin veriler")
+                    leadIcon: "database"
+                    enabled: !imports.busy
+                    checkable: true
+                    checked: root.libraryOpen
+                    onClicked: root.libraryOpen = !root.libraryOpen
+                }
+                ChoiceTile {
+                    objectName: "dataEmptySample"
+                    text: qsTr("Örnek")
+                    description: qsTr("Hazır örnek veriyle dene")
+                    leadIcon: "sparkle"
+                    enabled: !imports.busy
+                    onClicked: root.libraryOpen = true
+                }
+                ChoiceTile {
+                    objectName: "dataEmptyRemote"
+                    text: qsTr("Adresten ya da bağlantıdan")
+                    description: qsTr("Açık veri, internet adresi, veritabanı")
+                    leadIcon: "globe"
+                    checkable: true
+                    checked: root.remoteOpen
+                    enabled: !imports.busy
+                    onClicked: root.remoteOpen = !root.remoteOpen
+                }
+            }
             ColumnLayout {
-                id: column
-                width: parent.width
-                spacing: Theme.lg
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.xs
-                    UiLabel {
-                        text: qsTr("Verinle çalışmaya başla")
-                        font.pixelSize: Theme.heading
-                        font.bold: true
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                    }
-                    UiLabel {
-                        text: qsTr("Kaynağı seç; önizlemeyi gör, sonra içe aktar. Kaynak dosya hiç değişmez.")
-                        color: Theme.secondary
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                    }
-                }
-
-                GridLayout {
-                    id: sources
-                    objectName: "dataEmptySources"
-                    Layout.fillWidth: true
-                    columns: Math.max(1, Math.min(4, Math.floor((width + columnSpacing) / (220 + columnSpacing))))
-                    columnSpacing: Theme.sm
-                    rowSpacing: Theme.sm
-                    uniformCellWidths: true
-                    SourceTile {
-                        objectName: "chooseCsvButton"
-                        text: qsTr("Dosya seç")
-                        description: qsTr("CSV, Excel, JSON ya da Parquet")
-                        primary: true
-                        enabled: !imports.busy && !projects.busy
-                        onClicked: picker.open()
-                    }
-                    SourceTile {
-                        objectName: "dataEmptyLibrary"
-                        text: qsTr("Verilerim")
-                        description: qsTr("Daha önce eklediğin veri setleri")
-                        enabled: !imports.busy
-                        checkable: true
-                        checked: root.libraryOpen
-                        onClicked: root.libraryOpen = !root.libraryOpen
-                    }
-                    SourceTile {
-                        objectName: "dataEmptySample"
-                        text: qsTr("Örnek")
-                        description: qsTr("Hazır örnek veriyle dene")
-                        enabled: !imports.busy
-                        onClicked: root.libraryOpen = true
-                    }
-                    SourceTile {
-                        objectName: "dataEmptyRemote"
-                        text: qsTr("Adresten / bağlantıdan")
-                        description: qsTr("Açık veri, adres, veritabanı, API")
-                        checkable: true
-                        checked: root.remoteOpen
-                        enabled: !imports.busy
-                        onClicked: root.remoteOpen = !root.remoteOpen
-                    }
-                }
-                ColumnLayout {
-                    objectName: "dataEmptyRemotePanel"
-                    visible: root.remoteOpen
-                    Layout.fillWidth: true
-                    spacing: Theme.sm
-                    OpenDataCatalog { Layout.fillWidth: true }
-                    UiLabel {
-                        text: qsTr("Adresten indir")
-                        font.bold: true
-                        Layout.fillWidth: true
-                    }
-                    UiLabel {
-                        text: qsTr("Açık veri portalı, GitHub ya da Kaggle'dan indirdiğin gibi: CSV, JSON, Parquet, XLSX dosyasının doğrudan adresini yapıştır. Web sayfalarından tablo kazınmaz. Dosya %1 klasörüne kaydedilir, sonra her zamanki gibi önizlenir.").arg(imports.downloadFolder)
-                        color: Theme.secondary
-                        font.pixelSize: Theme.small
-                        wrapMode: Text.Wrap
-                        Layout.fillWidth: true
-                    }
+                objectName: "dataEmptyRemotePanel"
+                visible: root.remoteOpen
+                Layout.fillWidth: true
+                spacing: Theme.md
+                OpenDataCatalog { Layout.fillWidth: true }
+                LabeledField {
+                    label: qsTr("Veri dosyasının adresi")
+                    hint: qsTr("CSV, JSON, Parquet ya da Excel dosyasının doğrudan adresini yapıştır. Web sayfalarından tablo alınmaz. Dosya %1 klasörüne kaydedilir, sonra her zamanki gibi önizlenir.").arg(imports.downloadFolder)
+                    fieldWidth: 520
+                    Layout.maximumWidth: 640
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Theme.sm
@@ -216,302 +189,375 @@ Item {
                             onClicked: imports.downloadUrl(remoteUrl.text, false)
                         }
                     }
-                    UiLabel {
-                        text: qsTr("Veritabanı, REST API ya da bulut depolama")
-                        font.bold: true
-                        Layout.topMargin: Theme.sm
-                        Layout.fillWidth: true
-                    }
-                    Loader {
-                        active: root.remoteOpen
-                        Layout.fillWidth: true
-                        sourceComponent: Component { ConnectorPanel { Layout.fillWidth: true } }
-                    }
+                }
+                UiLabel {
+                    text: qsTr("Veritabanı, internet servisi ya da bulut depolama")
+                    font.weight: Font.DemiBold
+                    Layout.fillWidth: true
                 }
                 Loader {
-                    active: root.libraryOpen
-                    visible: active
+                    active: root.remoteOpen
                     Layout.fillWidth: true
-                    sourceComponent: Component {
-                        DataLibraryPanel {
-                            onHelpRequested: function(origin, context) {}
-                        }
-                    }
+                    sourceComponent: Component { ConnectorPanel { Layout.fillWidth: true } }
                 }
-
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: projects.opened ? 1 : (card.width >= 720 ? 3 : 1)
-                    columnSpacing: Theme.md
-                    rowSpacing: Theme.sm
-                    ColumnLayout {
-                        // Proje Projelerim'de kuruldu; açıkken burada tekrar sorulmaz.
-                        visible: !projects.opened
-                        Layout.fillWidth: true
-                        spacing: Theme.xs
-                        UiLabel { text: qsTr("Proje adı"); Layout.fillWidth: true }
-                        UiTextField {
-                            id: nameField
-                            objectName: "dataEmptyProjectName"
-                            property bool nameTouched: false
-                            text: projects.opened ? projects.name : root.draftName
-                            Layout.fillWidth: true
-                            Layout.maximumWidth: 360 * Theme.scale
-                            Accessible.name: qsTr("Proje adı")
-                            onTextEdited: nameTouched = true
-                            onEditingFinished: {
-                                if (!nameTouched)
-                                    return
-                                nameTouched = false
-                                if (projects.opened) {
-                                    if (text !== projects.name)
-                                        projects.setName(text)
-                                } else if (text.length > 0) {
-                                    root.draftName = text
-                                }
-                            }
-                        }
+            }
+            Loader {
+                active: root.libraryOpen
+                visible: active
+                Layout.fillWidth: true
+                sourceComponent: Component {
+                    DataLibraryPanel {
+                        onHelpRequested: function(origin, context) {}
                     }
-                    ColumnLayout {
-                        // Proje Projelerim'de kuruldu; açıkken burada tekrar sorulmaz.
-                        visible: !projects.opened
-                        Layout.fillWidth: true
-                        spacing: Theme.xs
-                        UiLabel { text: qsTr("Proje klasörü"); Layout.fillWidth: true }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            UiTextField {
-                                objectName: "dataEmptyProjectFolderPath"
-                                text: projects.opened ? projects.path : root.draftFolder
-                                readOnly: true
-                                Layout.fillWidth: true
-                                Accessible.name: qsTr("Proje klasörü")
-                                placeholderText: qsTr("İsteğe bağlı")
-                            }
-                            UiButton {
-                                objectName: projects.opened ? "dataEmptyBrowseProject" : "importProjectButton"
-                                text: qsTr("Gözat")
-                                onClicked: projectFolder.open()
-                            }
-                        }
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.xs
-                        UiLabel { text: qsTr("Kaynak"); Layout.fillWidth: true }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            UiLabel {
-                                objectName: "dataEmptySourceLabel"
-                                text: imports.sourcePath || qsTr("henüz seçilmedi")
-                                Layout.fillWidth: true
-                                elide: Text.ElideMiddle
-                                color: Theme.secondary
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            UiButton {
-                                objectName: "dataEmptyBrowseSource"
-                                visible: false
-                                text: qsTr("Gözat")
-                                quiet: true
-                                enabled: !imports.busy && !projects.busy
-                                onClicked: picker.open()
-                            }
-                        }
-                    }
-                }
-
-                ColumnLayout {
-                    visible: imports.sourcePath.length > 0
-                    Layout.fillWidth: true
-                    spacing: Theme.md
-                    UiLabel {
-                        visible: imports.errorText.length > 0
-                        text: imports.errorText
-                        color: Theme.error
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                    }
-                    UiLabel {
-                        objectName: "dataEmptyStatus"
-                        visible: imports.statusText.length > 0
-                        text: imports.statusText
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        color: Theme.secondary
-                    }
-                    // İçe aktar düğmesi önizlemenin üstünde: ilk bakışta görünsün.
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.sm
-                        UiButton {
-                            objectName: "importCsvButton"
-                            text: qsTr("İçe aktar")
-                            primary: true
-                            Layout.preferredWidth: 220
-                            enabled: root.canImport || root.needsProjectForImport
-                            Accessible.description: root.canImport || root.needsProjectForImport ? qsTr("İçe aktar") : root.importBlockReason
-                            onClicked: root.beginImport()
-                        }
-                        UiLabel {
-                            visible: imports.columns.length > 0
-                            text: qsTr("Sütun türleri yanlışsa önce «Okuma ayarları»ndan düzelt.")
-                            color: Theme.secondary
-                            font.pixelSize: Theme.small
-                            wrapMode: Text.WordWrap
-                            Layout.fillWidth: true
-                        }
-                    }
-                    UiButton {
-                        objectName: "importAdvancedButton"
-                        text: root.showAdvanced ? qsTr("Okuma ayarları · açık") : qsTr("Okuma ayarları")
-                        checked: root.showAdvanced
-                        quiet: true
-                        Layout.fillWidth: true
-                        onClicked: root.detailsOpen = !root.detailsOpen
-                    }
-                    ColumnLayout {
-                        visible: root.showAdvanced
-                        Layout.fillWidth: true
-                        spacing: Theme.sm
-                        UiCombo {
-                            objectName: "importDelimiter"
-                            accessibleLabel: qsTr("Ayraç")
-                            visible: imports.formatId === "csv" || imports.formatId === "tsv"
-                            model: [",", ";", "Sekme", "|"]
-                            currentIndex: [",", ";", "\t", "|"].indexOf(imports.settings.delimiter)
-                            Layout.fillWidth: true
-                            onActivated: imports.setOption("delimiter", [",", ";", "\t", "|"][currentIndex])
-                        }
-                        StructuredOptions {
-                            Layout.fillWidth: true
-                            visible: imports.formatId !== "csv" && imports.formatId !== "tsv"
-                        }
-                        // Şema V-04: sütun türü içe aktarmadan önce elle atanır.
-                        UiLabel {
-                            visible: imports.columns.length > 0
-                            text: qsTr("Sütun türleri")
-                            Layout.fillWidth: true
-                            wrapMode: Text.Wrap
-                            font.bold: true
-                        }
-                        ListView {
-                            objectName: "importTypeList"
-                            visible: imports.columns.length > 0
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: Math.min(contentHeight, 180 * Theme.scale)
-                            clip: true
-                            model: imports.columns
-                            ScrollBar.vertical: ScrollBar {}
-                            delegate: RowLayout {
-                                id: typeDelegate
-                                required property var modelData
-                                required property int index
-                                width: ListView.view.width
-                                UiLabel {
-                                    Layout.minimumWidth: 0
-                                    Layout.fillWidth: true
-                                    text: modelData.name + " · öneri: " + modelData.suggestion
-                                    elide: Text.ElideRight
-                                    font.pixelSize: Theme.small
-                                }
-                                UiCombo {
-                                    objectName: "importType_" + modelData.name
-                                    Accessible.name: qsTr("Sütun türü: ") + modelData.name
-                                    accessibleLabel: qsTr("Sütun türleri")
-                                    Layout.preferredWidth: Math.max(120, 160 * Theme.scale)
-                                    model: imports.columnTypes
-                                    currentIndex: model.indexOf(modelData.type)
-                                    enabled: !imports.busy && imports.typeEditable
-                                    onActivated: {
-                                        FocusScroll.retainPickerFocus(this)
-                                        imports.setType(typeDelegate.index, currentText)
-                                    }
-                                }
-                            }
-                        }
-                        UiButton {
-                            objectName: "importResetTypes"
-                            visible: imports.columns.length > 0
-                            text: qsTr("Sütun türlerini sıfırla")
-                            Layout.fillWidth: true
-                            enabled: !imports.busy
-                            onClicked: imports.resetTypes()
-                        }
-                        UiButton {
-                            objectName: "previewCsvButton"
-                            text: qsTr("Önizlemeyi güncelle")
-                            enabled: !imports.busy && imports.sourcePath.length > 0
-                            Layout.fillWidth: true
-                            onClicked: imports.refreshPreview()
-                        }
-                    }
-                    HorizontalHeaderView {
-                        visible: imports.columns.length > 0
-                        id: previewHeader
-                        Layout.fillWidth: true
-                        syncView: previewTable
-                        clip: true
-                    }
-                    TableView {
-                        id: previewTable
-                        visible: imports.columns.length > 0
-                        objectName: "csvPreviewTable"
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Math.max(72, Math.min(rows, 8) * 28 + 8)
-                        clip: true
-                        model: imports.previewModel
-                        columnWidthProvider: function(c) { return Math.max(72, width / Math.max(1, columns)) }
-                        rowHeightProvider: function(r) { return 28 }
-                        ScrollBar.horizontal: ScrollBar {}
-                        delegate: Rectangle {
-                            required property string display
-                            implicitWidth: 72
-                            implicitHeight: 28
-                            color: Theme.surface
-                            border.color: Theme.border
-                            UiLabel {
-                                anchors.fill: parent
-                                anchors.margins: 4
-                                text: parent.display
-                                elide: Text.ElideRight
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                        }
-                    }
-                }
-                // Boş kahramanda gizli; kaynak seçilince gösterilir. objectName test için kalır.
-                UiLabel {
-                    objectName: "importBlockReason"
-                    visible: imports.sourcePath.length > 0 && root.importBlockReason.length > 0
-                    text: root.importBlockReason
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    color: root.importGateIsHint ? Theme.secondary : Theme.warning
-                }
-
-                // Mockup’ta yok; objectName test için ağaçta kalır.
-                UiLabel {
-                    objectName: "dataEmptyHint"
-                    visible: false
-                    text: qsTr("Kaynak seçildiğinde aynı alanda önizleme açılır. Kaynak dosya değiştirilemez.")
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    color: Theme.secondary
-                    font.pixelSize: Theme.small
-                }
-                UiLabel {
-                    objectName: "dataEmptyFooter"
-                    visible: false
-                    text: (imports.sourcePath ? qsTr("Kaynak seçildi") : qsTr("Kaynak yok"))
-                          + " · "
-                          + (projects.opened ? (projects.dirty ? qsTr("Proje kaydedilmedi") : qsTr("Proje açık")) : qsTr("Proje kaydedilmedi"))
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    color: Theme.secondary
-                    font.pixelSize: Theme.small
                 }
             }
         }
+
+        // 2 · Önizleme
+        Card {
+            objectName: "dataPreviewCard"
+            visible: imports.sourcePath.length > 0
+            title: qsTr("Önizleme")
+            icon: "table-2"
+            headerRight: Chip {
+                text: imports.errorText.length > 0 ? qsTr("Okunamadı")
+                      : imports.busy ? qsTr("Okunuyor…")
+                      : root.previewReady ? qsTr("%1 sütun okundu").arg(imports.columns.length) : qsTr("Bekliyor")
+                tone: imports.errorText.length > 0 ? "error" : root.previewReady ? "success" : "neutral"
+                icon: imports.errorText.length > 0 ? "circle-alert" : root.previewReady ? "circle-check" : ""
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                UiLabel {
+                    text: qsTr("Kaynak")
+                    color: Theme.secondary
+                    font.pixelSize: Theme.label
+                    font.weight: Font.DemiBold
+                }
+                UiLabel {
+                    objectName: "dataEmptySourceLabel"
+                    text: imports.sourcePath || qsTr("henüz seçilmedi")
+                    Layout.fillWidth: true
+                    elide: Text.ElideMiddle
+                    font.family: Theme.monoFont
+                    font.pixelSize: Theme.small + 1
+                }
+                UiButton {
+                    objectName: "dataEmptyBrowseSource"
+                    visible: false
+                    text: qsTr("Gözat")
+                    quiet: true
+                    enabled: !imports.busy && !projects.busy
+                    onClicked: picker.open()
+                }
+            }
+            UiLabel {
+                visible: imports.errorText.length > 0
+                text: imports.errorText
+                color: Theme.error
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+            }
+            Item {
+                visible: imports.columns.length > 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: previewHeader.height + previewTable.height + 2
+                Rectangle {
+                    anchors.fill: parent
+                    radius: Theme.radius
+                    color: "transparent"
+                    border.color: Theme.border
+                    z: 2
+                }
+                HorizontalHeaderView {
+                    id: previewHeader
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 1
+                    syncView: previewTable
+                    clip: true
+                    delegate: Rectangle {
+                        required property var display
+                        implicitWidth: 96
+                        implicitHeight: 30
+                        color: Theme.raised
+                        UiLabel {
+                            anchors.fill: parent
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 6
+                            text: parent.display === undefined ? "" : String(parent.display)
+                            elide: Text.ElideRight
+                            verticalAlignment: Text.AlignVCenter
+                            font.family: Theme.monoFont
+                            font.pixelSize: Theme.small
+                            font.weight: Font.DemiBold
+                        }
+                    }
+                }
+                TableView {
+                    id: previewTable
+                    objectName: "csvPreviewTable"
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: previewHeader.bottom
+                    anchors.margins: 1
+                    height: Math.max(72, Math.min(rows, 8) * 30)
+                    clip: true
+                    model: imports.previewModel
+                    columnWidthProvider: function(c) { return Math.max(96, width / Math.max(1, columns)) }
+                    rowHeightProvider: function(r) { return 30 }
+                    ScrollBar.horizontal: ScrollBar {}
+                    delegate: Rectangle {
+                        required property string display
+                        required property int row
+                        implicitWidth: 96
+                        implicitHeight: 30
+                        color: row % 2 ? Theme.alternateRow : Theme.surface
+                        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border; opacity: 0.5 }
+                        UiLabel {
+                            anchors.fill: parent
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 6
+                            text: parent.display
+                            elide: Text.ElideRight
+                            verticalAlignment: Text.AlignVCenter
+                            font.family: Theme.monoFont
+                            font.pixelSize: Theme.small
+                        }
+                    }
+                }
+            }
+            UiLabel {
+                objectName: "dataEmptyStatus"
+                visible: imports.statusText.length > 0 && imports.errorText.length === 0
+                text: imports.statusText
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.secondary
+                font.pixelSize: Theme.small + 1
+            }
+            UiLabel {
+                objectName: "importBlockReason"
+                visible: imports.sourcePath.length > 0 && root.importBlockReason.length > 0
+                text: root.importBlockReason
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: root.importGateIsHint ? Theme.secondary : Theme.warning
+            }
+            actions: [
+                UiButton {
+                    objectName: "importCsvButton"
+                    text: qsTr("İçe aktar")
+                    primary: true
+                    enabled: root.canImport || root.needsProjectForImport
+                    Accessible.description: root.canImport || root.needsProjectForImport ? qsTr("İçe aktar") : root.importBlockReason
+                    onClicked: root.beginImport()
+                },
+                UiButton {
+                    objectName: "importAdvancedButton"
+                    text: qsTr("Okuma ayarları")
+                    quiet: true
+                    checked: root.showAdvanced
+                    trailIcon: root.showAdvanced ? "chevron-up" : "chevron-down"
+                    onClicked: root.detailsOpen = !root.detailsOpen
+                },
+                Item { Layout.fillWidth: true },
+                UiLabel {
+                    visible: imports.columns.length > 0
+                    text: qsTr("Sütun türleri yanlışsa okuma ayarlarından düzelt.")
+                    color: Theme.secondary
+                    font.pixelSize: Theme.small
+                    wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignRight
+                    Layout.maximumWidth: 280
+                }
+            ]
+        }
+
+        // 3 · Okuma ayarları (açılınca)
+        Card {
+            objectName: "dataReadingCard"
+            visible: root.showAdvanced && imports.sourcePath.length > 0
+            title: qsTr("Okuma ayarları")
+            icon: "sliders-horizontal"
+            GridLayout {
+                Layout.fillWidth: true
+                columns: width >= 520 ? 2 : 1
+                columnSpacing: Theme.lg
+                rowSpacing: Theme.md
+                LabeledField {
+                    visible: imports.formatId === "csv" || imports.formatId === "tsv"
+                    label: qsTr("Ayraç")
+                    UiCombo {
+                        objectName: "importDelimiter"
+                        labelInside: false
+                        accessibleLabel: qsTr("Ayraç")
+                        model: [",", ";", qsTr("Sekme"), "|"]
+                        currentIndex: [",", ";", "\t", "|"].indexOf(imports.settings.delimiter)
+                        Layout.fillWidth: true
+                        onActivated: imports.setOption("delimiter", [",", ";", "\t", "|"][currentIndex])
+                    }
+                }
+            }
+            StructuredOptions {
+                Layout.fillWidth: true
+                visible: imports.formatId !== "csv" && imports.formatId !== "tsv"
+            }
+            UiLabel {
+                visible: imports.columns.length > 0
+                text: qsTr("Sütun türleri")
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                font.weight: Font.DemiBold
+            }
+            ListView {
+                objectName: "importTypeList"
+                visible: imports.columns.length > 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(contentHeight, 220 * Theme.scale)
+                clip: true
+                spacing: 4
+                model: imports.columns
+                ScrollBar.vertical: ScrollBar {}
+                delegate: RowLayout {
+                    id: typeDelegate
+                    required property var modelData
+                    required property int index
+                    width: ListView.view.width
+                    spacing: Theme.md
+                    UiLabel {
+                        Layout.minimumWidth: 0
+                        Layout.fillWidth: true
+                        text: modelData.name
+                        font.family: Theme.monoFont
+                        font.pixelSize: Theme.small + 1
+                        elide: Text.ElideRight
+                    }
+                    UiLabel {
+                        text: qsTr("öneri: ") + modelData.suggestion
+                        color: Theme.secondary
+                        font.pixelSize: Theme.small
+                    }
+                    UiCombo {
+                        objectName: "importType_" + modelData.name
+                        labelInside: false
+                        Accessible.name: qsTr("Sütun türü: ") + modelData.name
+                        accessibleLabel: qsTr("Sütun türü: ") + modelData.name
+                        Layout.preferredWidth: Math.max(130, 150 * Theme.scale)
+                        model: imports.columnTypes
+                        currentIndex: model.indexOf(modelData.type)
+                        enabled: !imports.busy && imports.typeEditable
+                        onActivated: {
+                            FocusScroll.retainPickerFocus(this)
+                            imports.setType(typeDelegate.index, currentText)
+                        }
+                    }
+                }
+            }
+            actions: [
+                UiButton {
+                    objectName: "previewCsvButton"
+                    text: qsTr("Önizlemeyi güncelle")
+                    enabled: !imports.busy && imports.sourcePath.length > 0
+                    onClicked: imports.refreshPreview()
+                },
+                UiButton {
+                    objectName: "importResetTypes"
+                    visible: imports.columns.length > 0
+                    text: qsTr("Sütun türlerini sıfırla")
+                    quiet: true
+                    enabled: !imports.busy
+                    onClicked: imports.resetTypes()
+                }
+            ]
+        }
+
+        NoteCard {
+            stage: "veri"
+            onNotebookRequested: root.notebookRequested("veri")
+        }
+
+        side: [
+            Card {
+                title: qsTr("Aktarırken neler olur?")
+                icon: "info"
+                InfoLine { text: qsTr("Kaynak dosyan değişmez; projeye bir kopyası eklenir.") }
+                InfoLine { text: qsTr("Ayraç, kodlama ve sütun türleri önizlemede görünür.") }
+                InfoLine { text: qsTr("Türler yanlışsa «Okuma ayarları»ndan düzeltirsin.") }
+                InfoLine { text: qsTr("Eksik ve tuhaf değerleri bir sonraki adımda göreceksin."); icon: "circle-dashed"; tone: "neutral" }
+            },
+            Card {
+                // Proje Projelerim'de kuruldu; açıkken burada tekrar sorulmaz.
+                visible: !projects.opened
+                title: qsTr("Proje")
+                icon: "folder"
+                LabeledField {
+                    label: qsTr("Proje adı")
+                    UiTextField {
+                        id: nameField
+                        objectName: "dataEmptyProjectName"
+                        property bool nameTouched: false
+                        text: projects.opened ? projects.name : root.draftName
+                        Layout.fillWidth: true
+                        Accessible.name: qsTr("Proje adı")
+                        onTextEdited: nameTouched = true
+                        onEditingFinished: {
+                            if (!nameTouched)
+                                return
+                            nameTouched = false
+                            if (projects.opened) {
+                                if (text !== projects.name)
+                                    projects.setName(text)
+                            } else if (text.length > 0) {
+                                root.draftName = text
+                            }
+                        }
+                    }
+                }
+                LabeledField {
+                    label: qsTr("Proje klasörü")
+                    RowLayout {
+                        Layout.fillWidth: true
+                        UiTextField {
+                            objectName: "dataEmptyProjectFolderPath"
+                            text: projects.opened ? projects.path : root.draftFolder
+                            readOnly: true
+                            Layout.fillWidth: true
+                            Accessible.name: qsTr("Proje klasörü")
+                            placeholderText: qsTr("İsteğe bağlı")
+                        }
+                        UiButton {
+                            objectName: projects.opened ? "dataEmptyBrowseProject" : "importProjectButton"
+                            text: qsTr("Gözat")
+                            onClicked: projectFolder.open()
+                        }
+                    }
+                }
+            }
+        ]
+    }
+
+    // Mockup'ta yok; objectName test için ağaçta kalır.
+    UiLabel {
+        objectName: "dataEmptyHint"
+        visible: false
+        text: qsTr("Kaynak seçildiğinde aynı alanda önizleme açılır. Kaynak dosya değiştirilemez.")
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        color: Theme.secondary
+        font.pixelSize: Theme.small
+    }
+    UiLabel {
+        objectName: "dataEmptyFooter"
+        visible: false
+        text: (imports.sourcePath ? qsTr("Kaynak seçildi") : qsTr("Kaynak yok"))
+              + " · "
+              + (projects.opened ? (projects.dirty ? qsTr("Proje kaydedilmedi") : qsTr("Proje açık")) : qsTr("Proje kaydedilmedi"))
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        color: Theme.secondary
+        font.pixelSize: Theme.small
     }
 }

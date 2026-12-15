@@ -1,58 +1,75 @@
-"""Bulgu defteri yüzeyi: alta çekmece, aşama eylemi, kalıcılık ve güncellik."""
+"""Bulgu defteri yüzeyi: Defterim sayfası, adım not kartı, kalıcılık ve güncellik."""
 
 from PySide6.QtCore import QObject
 from test_dataset_gui import load
 from test_import_gui import spin, teardown
+from test_learning_gui import visual_item
 
 
 def item(window, name):
-    found = window.findChild(QObject, name)
+    found = window.findChild(QObject, name) or visual_item(window.contentItem(), name)
     assert found is not None, name
     return found
 
 
-def test_finding_drawer_is_reachable_from_every_stage(tmp_path, monkeypatch):
+def note_card(window, stage):
+    """Sayfada görünen, verilen adımın not kartı; diğer adımların kartları gizli kalır."""
+
+    def walk(node):
+        if (
+            node.objectName() == "stepNoteCard"
+            and node.property("stage") == stage
+            and node.property("visible")
+        ):
+            return node
+        for child in node.childItems():
+            found = walk(child)
+            if found is not None:
+                return found
+        return None
+
+    return walk(window.contentItem())
+
+
+def test_notebook_is_reachable_from_every_stage(tmp_path, monkeypatch):
     app, window, projects, data, source = load(tmp_path, monkeypatch, 40)
     engine = app._veri_ufku_resources[0]
     findings = engine._findings_resources
     try:
-        drawer = item(window, "findingDrawerHost")
-        # Defterim çubuğu varsayılan gizli; kenar çubuğundaki düğmeyle açılır, kalıcıdır.
-        assert not drawer.property("visible")
-        item(window, "notebookToggle").clicked.emit()
-        spin(app, lambda: drawer.property("visible"))
-        item(window, "notebookToggle").clicked.emit()
-        spin(app, lambda: not drawer.property("visible"))
-        item(window, "notebookToggle").clicked.emit()
-        spin(app, lambda: drawer.property("visible"))
+        # Defterim kendi sayfasıdır; sol şeritteki düğmeyle açılır ve kapanır.
+        toggle = item(window, "notebookToggle")
+        assert not window.property("notebookOpen")
+        toggle.clicked.emit()
+        spin(app, lambda: window.property("notebookOpen"))
+        assert visual_item(window.contentItem(), "notebookPage") is not None
+        # Defterim'den çıkmak için sol şeritteki bir adım seçilir.
+        item(window, "moduleVeri").clicked.emit()
+        spin(app, lambda: not window.property("notebookOpen"))
 
-        # Veri aşaması: kalıcı yüzey ve bulgu ekleme eylemi.
-        window.setProperty("selectedSection", 1)
-        window.setProperty("dataPane", "rows")
-        spin(app, lambda: window.property("showTable"))
-        assert item(window, "findingAddVeri") is not None
-        item(window, "findingAddVeri").clicked.emit()
-        spin(app, lambda: findings.currentStage == "veri")
-        assert drawer.property("expanded")
+        # Her adımın sayfasında not kartı vardır; not o adıma bağlanır.
+        stages = (
+            (1, "rows", "veri"),
+            (1, "quality", "incele"),
+            (2, "", "hazirla"),
+            (3, "", "gorsellestir"),
+            (4, "", "istatistik"),
+            (6, "", "raporla"),
+        )
+        for section, pane, stage in stages:
+            window.setProperty("selectedSection", section)
+            if pane:
+                window.setProperty("dataPane", pane)
+            app.processEvents()
+            card = None
 
-        # İncele aşaması kendi eylemini taşır.
-        window.setProperty("selectedSection", 1)
-        window.setProperty("dataPane", "quality")
-        spin(app, lambda: window.property("inceleOpen"))
-        assert item(window, "findingAddIncele") is not None
+            def ready(stage=stage):
+                nonlocal card
+                card = note_card(window, stage)
+                return card is not None
 
-        # Hazırla, İstatistik, Model ve Raporla eylemleri de erişilebilirdir.
-        window.setProperty("selectedSection", 2)
-        spin(app, lambda: window.property("hazirlaOpen"))
-        assert item(window, "findingAddHazirla") is not None
-
-        window.setProperty("selectedSection", 4)
-        spin(app, lambda: window.property("istatistikOpen"))
-        assert item(window, "findingAddIstatistik") is not None
-
-        window.setProperty("selectedSection", 6)
-        spin(app, lambda: window.property("raporlaOpen"))
-        assert item(window, "findingAddRaporla") is not None
+            spin(app, ready)
+            assert card.property("visible"), stage
+        assert findings.count == 0
     finally:
         teardown(app, window)
 
@@ -106,15 +123,19 @@ def test_quick_note_is_saved_to_the_current_journey_step(tmp_path, monkeypatch):
         window.setProperty("selectedSection", 1)
         window.setProperty("dataPane", "quality")
         spin(app, lambda: window.property("inceleOpen"))
-        drawer = item(window, "findingDrawerHost")
-        assert drawer.property("effectiveNoteStage") == "incele"
-        drawer.setProperty("expanded", True)
-        app.processEvents()
+        card = None
 
-        field = item(window, "notebookNoteInput")
+        def ready():
+            nonlocal card
+            card = note_card(window, "incele")
+            return card is not None
+
+        spin(app, ready)
+
+        field = visual_item(card, "stepNoteInput")
         field.setProperty("text", "Yaş sütununda çok eksik var\nTemizle'de karar ver.")
         app.processEvents()
-        add = item(window, "notebookNoteAdd")
+        add = visual_item(card, "stepNoteAdd")
         assert add.property("enabled")
         add.clicked.emit()
         spin(app, lambda: not projects.busy and findings.count == 1)
@@ -134,7 +155,7 @@ def test_quick_note_is_saved_to_the_current_journey_step(tmp_path, monkeypatch):
         teardown(app, window)
 
 
-def test_drawer_lists_the_finding_and_marks_it_out_of_date(tmp_path, monkeypatch):
+def test_notebook_lists_the_finding_and_marks_it_out_of_date(tmp_path, monkeypatch):
     app, window, projects, data, source = load(tmp_path, monkeypatch, 40)
     engine = app._veri_ufku_resources[0]
     findings = engine._findings_resources
@@ -147,11 +168,18 @@ def test_drawer_lists_the_finding_and_marks_it_out_of_date(tmp_path, monkeypatch
         spin(app, lambda: not projects.busy)
         assert findings.count == 1
 
-        drawer = item(window, "findingDrawerHost")
-        drawer.setProperty("expanded", True)
-        app.processEvents()
-        listview = item(window, "findingDrawerList")
-        assert listview.property("count") == 1
+        # Defterim sayfası bulguyu kendi satırında listeler.
+        item(window, "notebookToggle").clicked.emit()
+        spin(app, lambda: window.property("notebookOpen"))
+        spin(
+            app,
+            lambda: (
+                visual_item(
+                    window.contentItem(), "findingRow_" + findings.findings[0]["id"]
+                )
+                is not None
+            ),
+        )
 
         # Yeni bir hazırlama sürümü eski bulguyu "güncel değil" yapar.
         import json

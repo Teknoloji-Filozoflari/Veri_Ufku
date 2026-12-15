@@ -2,14 +2,18 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id: root
+    objectName:"sharingPanel"
+    title: qsTr("Projeyi paylaş")
+    icon: "share-2"
+    collapsible: true
+    expanded: false
+    toggleName: "sharingExpanded"
     signal helpRequested(var origin,string context)
-    spacing: Theme.md
-    UiCheckBox { id: expanded;objectName:"sharingExpanded";text:"Yerel review / paylaşım paketi";Layout.fillWidth:true }
     ColumnLayout {
-        visible:expanded.checked;Layout.fillWidth:true
-        UiLabel { text:"Yerel dosya aktarımı; otomatik yayınlama veya ekip sunucusu yok. Tek yazıcı kilidi korunur; ağ klasöründeki SQLite ortak çok kullanıcı veritabanı değildir. Full copy yalnız taranabilir mevcut mantıksal proje; opaque binary/model artifact varsa kapalıdır. Tam kopyanın native proje doğrulaması daha fazla RAM ister; varsayılan bütçe yetmezse önceki sonuç korunur. Ayarlar üzerinden daha yüksek bütçeyi açıkça seçin.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
+        Layout.fillWidth:true
+        UiLabel { text:"Projeni dosya olarak başkasına aktar. Otomatik yayın ya da ekip sunucusu yoktur. Ağ klasöründeki SQLite dosyası ortak çok kullanıcılı veritabanı değildir. Tam kopya yalnızca taranabilen projelerde mümkündür; büyük kopyalar daha çok bellek ister.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
         UiButton { visible: false; objectName:"sharingHelp";text:"Review, diff ve redaction yardımı";helpContext:"share.bundle";onClicked:helpRequested(this,"share.bundle") }
         UiCombo { id:mode;objectName:"sharingMode";accessibleLabel:"Paylaşım inclusion modu";model:["metadata-only","redacted-sample","full-copy"];Layout.fillWidth:true }
         UiButton { text:"Seçili mod tarifini yükle";onClicked:recipe.text=sharing.template(mode.currentText) }

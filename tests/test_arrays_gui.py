@@ -8,7 +8,7 @@ import pytest
 from phase34_fixtures import fixture
 from PySide6.QtCore import QObject, Qt
 from PySide6.QtTest import QTest
-from test_import_gui import setup, spin, teardown
+from test_import_gui import assert_help_focus_restored, setup, spin, teardown
 
 from veri_ufku.importers.arrays import ARRAY_FORMATS
 
@@ -80,7 +80,7 @@ def test_qml_array_slice_cost_cancel_import_plot_reopen(
             assert learning.article["id"] == topic
             QTest.keyClick(window, Qt.Key.Key_Escape)
             spin(app, lambda: not window.property("infoOpen"))
-            assert control.hasActiveFocus()
+            assert_help_focus_restored(window, control)
             assert json.dumps(imports.result, sort_keys=True) == current
         imports.importData()
         imports.cancel()

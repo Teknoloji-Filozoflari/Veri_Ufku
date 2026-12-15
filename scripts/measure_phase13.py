@@ -36,6 +36,7 @@ import veri_ufku  # noqa: E402
 from veri_ufku.app import create_application  # noqa: E402
 from veri_ufku.exports.data import read_rows  # noqa: E402
 from veri_ufku.exports.reports import ASSETS  # noqa: E402
+from veri_ufku.ui.visuals import SANS_FAMILY  # noqa: E402
 
 
 def run(args):
@@ -99,7 +100,8 @@ def run(args):
 
         def wait(controller):
             start = last = time.monotonic()
-            while controller.busy:
+            # Denetleyici bitince proje yayımı da bitmeli; yoksa sonraki işlem "meşgul" diye reddedilir.
+            while controller.busy or projects.busy:
                 app.processEvents()
                 QTest.qWait(10)
                 now = time.monotonic()
@@ -131,8 +133,31 @@ def run(args):
             assert obj, name
             obj.clicked.emit()
 
+        def visual(node, name):
+            # Repeater temsilcileri findChild ile bulunmaz; görsel ağaçta aranır.
+            if node.objectName() == name:
+                return node
+            for child in node.childItems():
+                found = visual(child, name)
+                if found:
+                    return found
+            return None
+
+        def open_prepare_tool():
+            # Temizle hızlı kipte açılır; eski işlem formları yalnız "Kendin düzenle" kipinde işler.
+            deadline = time.monotonic() + 20
+            chip = None
+            while chip is None and time.monotonic() < deadline:
+                app.processEvents()
+                QTest.qWait(10)
+                chip = visual(window.contentItem(), "prepareCatalogChip_3")
+            assert chip is not None, "prepareCatalogChip_3"
+            chip.clicked.emit()
+            app.processEvents()
+
         try:
-            assert not projects.opened and "DejaVu Sans" in app.font().family()
+            # Arayüz yazısı pakete gömülü IBM Plex Sans; DejaVu yalnız rapor çıktılarında kalır.
+            assert not projects.opened and SANS_FAMILY in app.font().family()
             record["first_launch_packaged_font"] = app.font().family()
             guide.createExample("problem", str(base))
             wait(guide)
@@ -150,6 +175,7 @@ def run(args):
             wait(data)
             data.saveQuality()
             guide.go(3)
+            open_prepare_tool()
             field("operationKind", "currentIndex", 3)
             field("cleaningMethod", "currentIndex", 4)
             field("cleaningColumn", "currentIndex", 2)
@@ -296,4 +322,14 @@ if __name__ == "__main__":
     parser.add_argument(
         "--output", type=Path, default=Path("docs/evidence/phase13-headless.json")
     )
-    run(parser.parse_args())
+    try:
+        run(parser.parse_args())
+    except Exception:
+        # Hata sonrası kapanışta bekleyen işçi süreçleri CI adımını saatlerce asılı bırakmasın.
+        import multiprocessing
+        import traceback
+
+        traceback.print_exc()
+        for child in multiprocessing.active_children():
+            child.kill()
+        os._exit(1)

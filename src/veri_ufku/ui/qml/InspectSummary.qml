@@ -44,7 +44,7 @@ ColumnLayout {
     }
     UiLabel {
         objectName: "inspectContract"
-        text: "Veri burada değişmez. Not karar değildir; silme ve doldurma Hazırla’da Önizle ve ayrı Uygula ister. Sıfır geçerli bir değerdir. Boş metin null değildir. 999 gibi işaretler kendiliğinden eksik sayılmaz. Korelasyon matrisi burada uydurulmaz; ayrıntı Görselleştir’dedir."
+        text: "Veri burada değişmez. Not bir karar değildir; silme ve doldurma Temizle adımında önce önizlenir, sonra uygulanır. Sıfır geçerli bir değerdir. Boş metin boş değer sayılmaz. 999 gibi işaretler kendiliğinden eksik sayılmaz. Korelasyon tablosu burada yoktur; ayrıntısı Keşfet adımındadır."
         color: Theme.secondary
         Layout.fillWidth: true
         wrapMode: Text.Wrap
@@ -81,7 +81,7 @@ ColumnLayout {
         model: dataView.inventoryResult.dataset_version ? (dataView.inventoryResult.columns || []) : []
         UiLabel {
             required property var modelData
-            text: modelData.name + " · " + modelData.physical_type + " · dolu " + modelData.non_null + " · null " + modelData.null + " · nan " + modelData.nan
+            text: modelData.name + " · " + modelData.physical_type + " · dolu " + modelData.non_null + " · boş " + modelData.null + " · geçersiz sayı " + modelData.nan
             Layout.fillWidth: true
             wrapMode: Text.Wrap
         }

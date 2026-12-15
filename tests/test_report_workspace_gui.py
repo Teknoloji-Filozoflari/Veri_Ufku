@@ -39,7 +39,7 @@ def test_report_workspace_shell_sections_and_build(tmp_path, monkeypatch):
         assert item("reportWorkspace").property("visible")
         panel = item("reportCatalogPanel")
         assert panel is not None and panel.property("visible")
-        assert item("reportCatalogTitle").property("text") == "Raporla"
+        assert panel.property("title") == "Raporu hazırla ve dışa aktar"
         for index in range(1, 9):
             assert item(f"reportBlockChip_{index}") is not None
         assert item("reportExportHtml") is not None

@@ -1,8 +1,13 @@
 import QtQuick
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id:panel
+    title: qsTr("Ağ ve graf")
+    icon: "share-2"
+    collapsible: true
+    expanded: false
+    toggleName: "graphExpanded"
     objectName:"graphPanel"
     property string helpContext:"model.graph"
     signal helpRequested(var origin,string context)
@@ -14,9 +19,8 @@ ColumnLayout {
     function num(value){return typeof value==="number"?value.toFixed(6):"NA"}
     function analyticalText(){var a=panel.result.analysis||{};if(a.reachable!==undefined)return a.reachable?"Yol: "+a.path.map(panel.display).join(" → ")+" · toplam distance="+num(a.distance)+"\nSeçilen edge kimlikleri: "+a.edge_ids.map(panel.display).join(", "):"Hedefe ulaşılamıyor · distance=NA";if(a.values)return a.values.map(function(v){return panel.display(v.node)+(v.pagerank!==undefined?" · PageRank="+num(v.pagerank):" · degree="+v.degree+(v.in_degree!==null?" · in="+v.in_degree+" out="+v.out_degree:"")+(v.weighted_degree!==null?" · weighted="+num(v.weighted_degree):""))}).join("\n")+(a.converged!==undefined?"\nConverged="+a.converged+" · iteration="+a.iterations+" · residual="+num(a.residual):"");if(a.communities)return "Community method: greedy modularity · resolution1 · projection="+a.projection+" · Q="+num(a.modularity)+"\n"+a.communities.map(function(c,i){return (i+1)+": "+c.map(panel.display).join(", ")}).join("\n");if(a.connected)return "Connected components: "+a.connected.map(function(c){return c.map(panel.display).join(", ")}).join(" | ");if(a.weak)return "Weak: "+a.weak.map(function(c){return c.map(panel.display).join(", ")}).join(" | ")+"\nStrong: "+a.strong.map(function(c){return c.map(panel.display).join(", ")}).join(" | ");return "Görünüm işlemi; ek analitik metrik üretilmedi"}
     function config(){return {task:tasks[task.currentIndex],source:key(source),target:key(target),node:unified.checked?key(node):"",record_type:unified.checked?key(type):"",edge_id:useEdge.checked?key(edge):"",weight:useWeight.checked?key(weight):"",attributes:useAttributes.checked?key(attributes):"",node_column:key(nodeColumn),directed:directed.checked,multi_edges:multi.checked?"preserve":"reject",self_loops:loops.checked?"preserve":"reject",weight_meaning:["unweighted","distance","strength"][meaning.currentIndex],strength_to_distance:reciprocal.checked?"reciprocal":"reject",projection:["reject","topology","sum_strength"][projection.currentIndex],path_source:start.text,path_target:end.text,layout:layout.currentIndex===0?"circular":"spring",filter_nodes:JSON.parse(filter.text),view_nodes:Number(nodeBudget.text),view_edges:Number(edgeBudget.text),sample_view:sample.checked,seed:Number(seed.text)}}
-    Connections {target:graphs;function onSelectGraph(value){expanded.checked=true;task.currentIndex=panel.tasks.indexOf(value)}}
-    UiCheckBox {id:expanded;objectName:"graphExpanded";text:"Ağ ve graf çalışma alanı";Layout.fillWidth:true}
-    ColumnLayout {visible:expanded.checked;Layout.fillWidth:true;spacing:Theme.sm
+    Connections {target:graphs;function onSelectGraph(value){panel.expanded=true;task.currentIndex=panel.tasks.indexOf(value)}}
+    ColumnLayout {visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.sm
         UiLabel {text:"Node/edge · bağlantı ve yapısal ölçüler";font.bold:true;Layout.fillWidth:true}
         UiTextField {id:input;objectName:"graphSourceFile";Accessible.name:"Yerel GraphML veya GEXF dosyası";placeholderText:"Mutlak .graphml / .gexf";Layout.fillWidth:true}
         UiButton {objectName:"graphChoose";text:"GraphML/GEXF önizle";enabled:!imports.busy&&!projects.busy&&!graphs.busy;onClicked:imports.choose(input.text);Layout.fillWidth:true}

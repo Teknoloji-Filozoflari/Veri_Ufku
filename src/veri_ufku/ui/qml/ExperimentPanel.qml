@@ -2,10 +2,13 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
-    id:panel
+Card {
+    id: panel
+    collapsible: true
+    expanded: false
+    title: "Deney sonucunu değerlendir"
+    icon: "flask-conical"
     objectName:"experimentPanel"
-    property bool expanded:expand.checked
     property bool restoring:false
     readonly property string method:methodChoice.currentValue||"power_mean"
     readonly property bool power:method.indexOf("power_")===0
@@ -16,7 +19,6 @@ ColumnLayout {
     property var baselineIds:[]
     property var guards:[]
     signal helpRequested(var origin,string context)
-    spacing:Theme.md
     function key(c){return c.currentValue||""}
     function number(v){return typeof v==="number"?Number(v).toPrecision(6):v===null||v===undefined?"sunulmuyor":String(v)}
     function invalidate(){if(restoring)return;assumptions.checked=false;statistics.invalidate()}
@@ -46,7 +48,8 @@ ColumnLayout {
         rows.push("Sequential monitoring KAPALI. Paired/cluster/factorial ayrı, uygulanmamış alt işler.",...(r.warnings||[]));return rows.join("\n")
     }
     Connections {target:expertWorkspace;function onSelectMethod(path,name){if(path!=="experiments"){expand.checked=false;return}expand.checked=true;for(let i=0;i<methodChoice.model.length;i++)if(methodChoice.model[i].id===name)methodChoice.currentIndex=i}function onRestorePreset(value){panel.restore(JSON.parse(value))}}
-    UiCheckBox {id:expand;objectName:"experimentExpanded"; Layout.fillWidth: true;text:"Ölçüm planı, güç ve randomize deney";onToggled:panel.invalidate()}
+    QtObject {id:expand;objectName:"experimentExpanded";property alias checked:panel.expanded}
+    onExpandedChanged: panel.invalidate()
     ColumnLayout {
         visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.md
         UiLabel {Layout.fillWidth:true;wrapMode:Text.WordWrap;text:"Bağımsız iki grup önce tamamlanır. Randomizasyon ve analiz birimi ayrı kaydedilir; bu yol aynı bağımsız birimi ister. Paired/cluster/factorial ve sequential alt işleri kapalı. Sabit ufukta tekrar bakarak durdurmak hata oranını korumaz."}

@@ -98,7 +98,12 @@ def test_registry_real_gui_run_preset_tabs_compare_reopen(
         stats = engine._statistics_resources
         preferences = app._veri_ufku_resources[-2]
         preferences.setView("advanced")
-        window.setProperty("toolsOpen", True)  # araç paneli artık "Araçlar" ile açılır
+        # Yöntem arama paneli (Ctrl+K) kayıt defterindeki yöntemleri listeler.
+        window.findChild(QObject, "commandSearchButton").clicked.emit()
+        spin(
+            app,
+            lambda: window.findChild(QObject, "commandPalette").property("visible"),
+        )
         registry.search(method)
         assert any(m["id"] == "statistics." + method for m in registry.modules)
         app.processEvents()
@@ -140,6 +145,9 @@ def test_registry_real_gui_run_preset_tabs_compare_reopen(
         ident = stats.result["result_version"]
         frozen = copy.deepcopy(stats.result)
         assert registry.selected["id"] == ident
+        # Kayıtlı sonuç ayrıntıları Sonuç adımındaki kartta görünür.
+        window.setProperty("selectedSection", 6)
+        app.processEvents()
         assert window.findChild(QObject, "commonResultId").property("text") == ident
         preferences.setView("beginner")
         app.processEvents()

@@ -180,7 +180,7 @@ ColumnLayout {
     UiLabel { text: root.advice[root.kind]; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.secondary }
     UiLabel { text: "İşlem hedefi" }
     UiCombo { accessibleLabel: "Yeni sürümün yeri"; id: destination; objectName: "cleaningDestination"; Layout.fillWidth: true; model: ["Mevcut zincirde yeni sürüm", "Ayrı kopya dataset'te yeni zincir"]; onActivated: root.invalidate() }
-    UiLabel { text: destination.currentIndex === 0 ? "Eski sürüm korunur; çalışma verisi yeni sürüme geçer." : "Mevcut dataset değişmez; ayrı dataset seçilir. Kopyada geri alma, kopyanın başlangıcına döner."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+    UiLabel { text: destination.currentIndex === 0 ? "Eski sürüm korunur; çalışma verisi yeni sürüme geçer." : "Mevcut veri değişmez; sonuç ayrı bir kopyaya yazılır. Kopyada geri alma, kopyanın başlangıcına döner."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
     UiCheckBox { id: allColumns; objectName: "cleaningAllColumns"; text: "Tüm veri sütunlarını anahtar olarak kullan"; visible: root.kind === "dedup"; onToggled: root.invalidate() }
     UiCheckBox { id: multi; text: "Birden çok sütun seç"; visible: root.kind !== "outlier" && !allColumns.checked; onToggled: root.invalidate() }
     UiCombo { accessibleLabel: "Temizlik sütunu"; id: column; objectName: "cleaningColumn"; model: dataView.datasetColumns; textRole: "name"; valueRole: "id"; Layout.fillWidth: true; visible: !multi.checked && !(allColumns.checked && root.kind === "dedup"); onActivated: root.invalidate() }
@@ -230,7 +230,7 @@ ColumnLayout {
         UiCombo { accessibleLabel: "Sıra sütunu"; id: orderColumn; objectName: "cleaningOrder"; model: dataView.datasetColumns; textRole: "name"; valueRole: "id"; currentIndex: -1; onModelChanged: currentIndex = -1; Layout.fillWidth: true; onActivated: root.invalidate() }
         UiCheckBox { id: descending; text: "Azalan sıra (geleceği kullanma riskini kontrol edin)"; onToggled: root.invalidate() }
         UiCombo { accessibleLabel: "Tekrarda tutulacak kayıt"; id: keep; objectName: "cleaningKeep"; model: ["Seçilen sıranın ilk kaydını tut", "Seçilen sıranın son kaydını tut"]; visible: root.kind === "dedup"; Layout.fillWidth: true; onActivated: root.invalidate() }
-        UiLabel { text: "Eşit sıra anahtarında özgün giriş sırası + RowId. Null/NaN/inf sıra anahtarı reddedilir. Dedup: null=null, NaN=NaN fakat null≠NaN; +0=−0; decimal sayısal; timezone aynı an; metin tam eşitlik, otomatik kırpma yok."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+        UiLabel { text: "Eşit sıralarda özgün giriş sırası ve satır numarası kullanılır. Sıralama anahtarında boş değer ya da geçersiz sayı varsa işlem reddedilir. Yinelenen satır aranırken boş değerler birbirine eşittir, geçersiz sayılar da birbirine eşittir ama boş değere eşit değildir; +0 ile −0 aynıdır; ondalık sayılar sayı olarak, saat dilimli zamanlar aynı an olarak karşılaştırılır; metinler tam eşleşir, otomatik kırpma yapılmaz."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
         UiCombo { accessibleLabel: "Doldurma yönü"; id: direction; objectName: "cleaningDirection"; model: ["İleri — önceki değer", "Geri — sonraki değer"]; visible: root.kind === "ordered_fill"; Layout.fillWidth: true; onActivated: root.invalidate() }
         UiLabel { text: "Grup sütunlarını açıkça seç (en az bir)"; visible: root.kind === "ordered_fill"; Layout.fillWidth: true; wrapMode: Text.WordWrap }
         Repeater {

@@ -42,7 +42,7 @@ def test_model_workspace_shows_prediction_paths_only(tmp_path, monkeypatch):
         assert item(window, "modelWorkspace").property("visible")
         panel = item(window, "modelCatalogPanel")
         assert panel is not None and panel.property("visible")
-        assert item(window, "modelCatalogTitle").property("text") == "Model"
+        assert panel.property("title") == "Hangi yolu deneyeyim?"
         for index in range(1, 11):
             assert item(window, f"modelBlockChip_{index}") is not None
 
@@ -92,7 +92,7 @@ def test_model_workspace_explains_inference_moved_to_statistics(tmp_path, monkey
         spin(app, lambda: window.property("modelStageOpen"))
         note = item(window, "modelCatalogInferenceNote")
         assert note is not None
-        assert "İstatistik" in (note.property("text") or "")
+        assert "Analiz" in (note.property("text") or "")
         pointer = item(window, "modelCatalogOpenStatistics")
         assert pointer is not None
         pointer.clicked.emit()

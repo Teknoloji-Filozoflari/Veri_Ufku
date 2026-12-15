@@ -57,7 +57,7 @@ def test_learning_hierarchy_and_readable_modal(tmp_path, monkeypatch):
         learning.openArticle("analysis-prescriptive")
         app.processEvents()
         assert visual_item(content, "articleSource-0") is None
-        assert "otomatik karar aracı çalıştırılmaz" in learning.article["critical"]
+        assert "kararı sen verirsin" in learning.article["critical"]
         source_toggle.forceActiveFocus()
         QTest.keyClick(window, Qt.Key.Key_Space)
         spin(app, lambda: visual_item(content, "articleSource-0") is not None)

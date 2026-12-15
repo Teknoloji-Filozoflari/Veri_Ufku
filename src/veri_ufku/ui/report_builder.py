@@ -27,6 +27,12 @@ def dump(value):
     return json.dumps(value, ensure_ascii=False, indent=2, default=str)
 
 
+PROTOCOL_NAMES = {
+    "exploratory": "Keşifsel inceleme",
+    "confirmatory": "Doğrulayıcı çalışma",
+}
+
+
 class ReportBuilderController(MonitoringController):
     builderChanged = Signal()
     storage = storage
@@ -78,12 +84,69 @@ class ReportBuilderController(MonitoringController):
     preview = Property(
         str, lambda s: dump(s.result) if s.result else s._review, notify=builderChanged
     )
+    readablePreview = Property(
+        str, lambda s: s.readable_preview(), notify=builderChanged
+    )
     currentRoute = Property("QVariantMap", lambda s: {}, notify=builderChanged)
     models = Property("QVariantList", lambda s: [], notify=builderChanged)
     freshnessText = Property(str, lambda s: s.freshness_text(), notify=builderChanged)
     errorText = Property(
         str, lambda s: s._error.replace("Monitoring", "Rapor"), notify=builderChanged
     )
+
+    def readable_preview(self):
+        """Ekranda gösterilen düz Türkçe rapor özeti; yeni değer üretmez.
+
+        Dışa aktarılan dosyanın ayrıntılı hâli ayrıdır; burada yalnız kayıtlı
+        bulgular ve kullanıcı metinleri okunur biçimde sıralanır.
+        """
+        from veri_ufku.ui.findings import NOTE_METHOD, plain_method, plain_result
+
+        value = self.result
+        if not value:
+            return self._review
+        spec = value.get("spec") or {}
+        out = [str(spec.get("title") or "Rapor"), ""]
+        out.append(
+            "Rapor türü: "
+            + PROTOCOL_NAMES.get(spec.get("protocol"), "Keşifsel inceleme")
+        )
+        records = {f["id"]: f for f in (self.projects.draft.get("findings") or [])}
+        for block in value.get("blocks") or []:
+            out.extend(["", str(block.get("title") or "")])
+            kind = block.get("kind")
+            if kind == "findings":
+                for ident in block.get("findings") or []:
+                    found = records.get(ident)
+                    if not found:
+                        continue
+                    if found.get("method") == NOTE_METHOD:
+                        out.append(
+                            "• "
+                            + str(found.get("interpretation") or found.get("question"))
+                        )
+                        continue
+                    out.append("• " + str(found.get("question") or ""))
+                    out.append("    Yöntem: " + plain_method(found.get("method")))
+                    result = plain_result(found.get("stage"), found.get("result"))
+                    if result:
+                        out.append("    Sonuç: " + result)
+                    if found.get("interpretation"):
+                        out.append("    Yorum: " + str(found["interpretation"]))
+            elif isinstance(block.get("text"), str) and block["text"]:
+                out.append(block["text"].replace("immutable", "değişmez"))
+            elif kind == "chart":
+                out.append("Kayıtlı grafik rapora eklenecek.")
+            elif kind in ("table", "dictionary"):
+                out.append("Veri tablosu rapora eklenecek.")
+            elif kind == "bibliography":
+                out.extend(
+                    "• " + str(ref.get("title") or "")
+                    for ref in block.get("references") or []
+                )
+            else:
+                out.append("Kayıtlı çalışmadan alınan sonuç rapora eklenecek.")
+        return "\n".join(out)
 
     def freshness_text(self):
         if not self.result:

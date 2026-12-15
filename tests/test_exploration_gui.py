@@ -7,6 +7,7 @@ import polars as pl
 import pytest
 from PySide6.QtCore import QObject, Qt
 from PySide6.QtTest import QTest
+from test_gui import select_model_block
 from test_import_gui import setup, spin, teardown
 from test_unsupervised_gui import visual_find
 
@@ -40,7 +41,7 @@ def test_real_exploration_controls(tmp_path, monkeypatch, method, mode):
         imports.importData()
         spin(app, lambda: not imports.busy)
         assert not imports.errorText, imports.errorText
-        window.setProperty("selectedSection", 5)
+        select_model_block(app, window, 5)
         purpose = window.findChild(QObject, "preparationPurpose")
         purpose.setProperty("currentIndex", 2 if method in CLUSTER_METHODS else 3)
         spin(

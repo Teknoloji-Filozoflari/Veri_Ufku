@@ -3,11 +3,15 @@ import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id: panel
     objectName: "recipePanel"
+    title: qsTr("Tekrar kullanılabilir işlem tarifi")
+    icon: "list-checks"
+    collapsible: true
+    expanded: false
+    toggleName: "recipeExpanded"
     signal helpRequested(var origin, string context)
-    spacing: Theme.md
     function format(v) { return v===null||v===undefined ? "tanımsız" : typeof v==="number" ? Number(v.toPrecision(6)).toString() : v }
     function distribution(v) {
         if(!v)return "Kolon eşlenmedi"
@@ -19,8 +23,7 @@ ColumnLayout {
     FileDialog { id:open;title:"İşlem tarifi aç";nameFilters:["İşlem tarifi (*.json)"];onAccepted:recipes.openRecipe(selectedFile.toString()) }
     FileDialog { id:save;title:"Yeni tarif dosyası kaydet";fileMode:FileDialog.SaveFile;nameFilters:["İşlem tarifi (*.json)"];onAccepted:recipes.saveRecipe(selectedFile.toString()) }
     FileDialog { id:report;title:"Yeni etki/izleme raporu kaydet";fileMode:FileDialog.SaveFile;nameFilters:["Rapor (*.json)"];onAccepted:recipes.saveReport(selectedFile.toString()) }
-    UiLabel { text:"Tekrar kullanılabilir işlem akışı";font.bold:true;font.pixelSize:Theme.heading;Layout.fillWidth:true }
-    UiLabel { text:"Analiz tarifi işlemleri yeni veride yeniden hesaplar. Eğitimde öğrenilmiş pipeline ayrı Model ekranında korunur. Dry-run projeyi değiştirmez.";Layout.fillWidth:true;wrapMode:Text.Wrap }
+    UiLabel { text:"Bir işlem zincirini tarif olarak kaydet, yeni bir veri sürümünde aynı işlemleri yeniden uygula. İşlemler yeni veride baştan hesaplanır; modelin eğitimde öğrendikleri Model adımında ayrı korunur. «Önce dene» projeyi değiştirmez.";Layout.fillWidth:true;wrapMode:Text.Wrap }
     UiCombo { accessibleLabel: "İşlem zinciri"; id:chain;objectName:"recipeChain";model:recipes.versions;textRole:"name";valueRole:"id";Layout.fillWidth:true }
     Flow { Layout.fillWidth:true;spacing:Theme.sm
         UiButton { objectName:"recipeSelect";text:"1. Bu sürümün zincirini seç";enabled:chain.currentIndex>=0&&!projects.busy;onClicked:recipes.selectRecipe(chain.currentValue) }
@@ -46,9 +49,9 @@ ColumnLayout {
             }
         } }
     } }
-    UiLabel { text:"Tarif seed’i (mevcut dönüşümler deterministik)";Layout.fillWidth:true }
-    UiTextField { Accessible.name: "Tarif seed’i (mevcut dönüşümler deterministik)"; objectName:"recipeSeed";text:recipes.recipeSeed.toString();validator:IntValidator {bottom:0;top:2147483647 } Layout.fillWidth:true;onEditingFinished:recipes.setSeed(parseInt(text)) }
-    UiButton { objectName:"recipeDryRun";text:"3. Dry-run — tüm adımları dene";Layout.fillWidth:true;enabled:recipes.recipeSources.length>0&&!projects.busy;onClicked:recipes.dryRun() }
+    UiLabel { text:"Tarifin rastgelelik numarası (mevcut dönüşümler her seferinde aynı sonucu verir)";Layout.fillWidth:true }
+    UiTextField { Accessible.name: "Tarifin rastgelelik numarası (mevcut dönüşümler her seferinde aynı sonucu verir)"; objectName:"recipeSeed";text:recipes.recipeSeed.toString();validator:IntValidator {bottom:0;top:2147483647 } Layout.fillWidth:true;onEditingFinished:recipes.setSeed(parseInt(text)) }
+    UiButton { objectName:"recipeDryRun";text:"3. Önce dene — tüm adımları projeyi değiştirmeden dene";Layout.fillWidth:true;enabled:recipes.recipeSources.length>0&&!projects.busy;onClicked:recipes.dryRun() }
     Repeater { model:recipes.steps;UiLabel { required property var modelData;text:modelData.index+". "+modelData.kind+" · "+modelData.status+(modelData.error?"\n"+modelData.error:"")+(modelData.impact?"\nKayıt: "+modelData.impact.before_rows+" → "+modelData.impact.after_rows+" · değişen hücre: "+modelData.impact.changed_cells+" · yeni eksik: "+modelData.impact.new_nulls+" · çıkarılan kayıt: "+modelData.impact.removed_rows:"");Layout.fillWidth:true;wrapMode:Text.Wrap } }
     UiButton { objectName:"recipeApply";text:"İncelediğim akışı uygula ve projeyi kaydet";primary:true;tone:"violet";Layout.fillWidth:true;enabled:recipes.canApply;onClicked:recipes.applyRecipe() }
     UiCheckBox { id:monitor;objectName:"recipeMonitor";text:"Veri değişimini ve sonradan gelen hedefleri incele";Layout.fillWidth:true }

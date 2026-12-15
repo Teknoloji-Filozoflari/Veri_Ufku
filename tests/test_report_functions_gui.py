@@ -1,4 +1,4 @@
-"""Raporla yedi işlevi ve Word (DOCX) dışa aktarımı."""
+"""Sonuç sayfası: üç adımlı rapor kartı, kapalı ileri araç kartları ve Word (DOCX) dışa aktarımı."""
 
 import io
 import zipfile
@@ -21,7 +21,7 @@ def visible(window, name):
     return found
 
 
-def test_report_exposes_the_seven_schema_functions(tmp_path, monkeypatch):
+def test_report_page_flows_in_three_steps_with_closed_deep_cards(tmp_path, monkeypatch):
     app, window, _, projects, imports = setup(tmp_path, monkeypatch)
     source = tmp_path / "report-functions.parquet"
     pl.DataFrame(dict(x=[1, 2, 3], y=[3, 2, 1])).write_parquet(source)
@@ -32,51 +32,40 @@ def test_report_exposes_the_seven_schema_functions(tmp_path, monkeypatch):
         imports.importData()
         spin(app, lambda: not imports.busy)
         window.setProperty("selectedSection", 6)
-        window.setProperty("reportTool", 0)
         spin(app, lambda: window.property("raporlaOpen"))
         panel = item(window, "reportCatalogPanel")
-        assert panel is not None
+        assert panel.property("title") == "Raporu hazırla ve dışa aktar"
 
-        titles = {
-            1: "Bulgu defteri",
-            2: "Rapor yapısı",
-            3: "Rapor öncesi kontrol",
-            4: "Dışa aktar",
-            5: "Yeniden üretim",
-            6: "Gizlilik ve paylaşım",
-            7: "İleri çıktılar",
-        }
-        for index, title in titles.items():
-            row = item(window, f"reportFunction_{index}")
-            assert row is not None
-            assert title in (row.property("text") or "") or any(
-                title in (child.property("text") or "")
-                for child in row.findChildren(QObject)
-                if hasattr(child, "property")
-            )
-            scope = item(window, f"reportFunctionScope_{index}")
-            assert scope is not None
-
-        # Her işlev kendi içeriğini gösterir.
-        pages = {
-            1: "reportNotebookSummary",
-            2: "reportLayoutBuild",
-            3: "reportLimitationsNote",
-            4: "reportExportHtml",
-            5: "reportReproOpen",
-            6: "reportPrivacyOpen",
-            7: "reportAdvancedModuleNote",
-        }
-        for index, marker in pages.items():
-            panel.setProperty("currentFunction", index)
-            app.processEvents()
-            visible(window, marker)
-
-        # Kaynak-aşamaya göre bölümler ikincil kalır.
-        panel.setProperty("currentFunction", 2)
-        app.processEvents()
+        # 1. adım hemen görünür: sekiz bölüm, başlık, tür ve oluşturma düğmesi.
         for index in range(1, 9):
             assert item(window, f"reportBlockChip_{index}") is not None
+        for name in ("reportLayoutTitle", "reportLayoutProtocol", "reportLayoutBuild"):
+            visible(window, name)
+        # 2. ve 3. adımlar rapor oluşturulana kadar gizlidir.
+        for name in (
+            "reportLimitationsNote",
+            "reportLayoutReviewed",
+            "reportExportPdf",
+        ):
+            assert not item(window, name).property("visible"), name
+        visible(window, "reportAfterBuildHint")
+
+        # İleri araçlar sayfada, kapalı kartlar olarak durur.
+        for name in (
+            "reportBuilderPanel",
+            "reportPanel",
+            "reproPanel",
+            "codePanel",
+            "environmentPanel",
+            "pluginsPanel",
+            "privacyPanel",
+            "sharingPanel",
+            "commonResultPanel",
+        ):
+            spin(app, lambda n=name: window.findChild(QObject, n) is not None)
+            card = item(window, name)
+            assert card.property("collapsible") is True, name
+            assert card.property("expanded") is False, name
     finally:
         teardown(app, window)
 
@@ -99,16 +88,12 @@ def test_report_docx_export_writes_a_valid_document(tmp_path, monkeypatch):
         spin(app, lambda: window.property("raporlaOpen"))
 
         panel = item(window, "reportCatalogPanel")
-        panel.setProperty("currentFunction", 2)
-        app.processEvents()
         item(window, "reportLayoutBuild").clicked.emit()
         spin(app, lambda: not builder.busy, timeout=60000)
         assert not builder.errorText, builder.errorText
         assert builder.result and builder.result.get("status") == "completed"
 
         # Dışa aktarım onay ve gözden geçirme kapısına bağlıdır.
-        panel.setProperty("currentFunction", 4)
-        app.processEvents()
         assert not item(window, "reportExportDocx").property("enabled")
         panel.setProperty("reviewed", True)
         item(window, "reportLayoutReviewed").setProperty("checked", True)

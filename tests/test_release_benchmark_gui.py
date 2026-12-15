@@ -6,6 +6,7 @@ import os
 import polars as pl
 from PySide6.QtCore import QObject, Qt
 from PySide6.QtTest import QTest
+from test_gui import open_prepare_tool
 from test_import_gui import setup, spin, teardown
 from test_ui_renewal import evaluate, screenshot
 
@@ -52,7 +53,7 @@ def test_small_table_clean_histogram_export(tmp_path, monkeypatch):
         imports.importData()
         ready()
         assert not imports.errorText
-        window.setProperty("selectedSection", 2)
+        open_prepare_tool(app, window)
         field("operationKind", "currentIndex", 3)
         field("cleaningMethod", "currentIndex", 0)
         field("cleaningColumn", "currentIndex", 0)

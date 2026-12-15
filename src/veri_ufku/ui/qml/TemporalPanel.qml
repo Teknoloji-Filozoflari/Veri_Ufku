@@ -5,6 +5,8 @@ ColumnLayout {
     id:panel
     objectName:"temporalPanel"
     signal helpRequested(var origin,string context)
+    // Ana kart (Card) çocukları kendi gövdesine koyar: `parent` doğrudan sahip olmayabilir, sahibi yukarı doğru ara.
+    function host(){let p=panel.parent;while(p&&typeof p.spec!=="function")p=p.parent;return p}
     property bool enabledMode: expanded.checked
     property var report: timeSeries.report
     function diagnosticSummary(source){let out={};Object.keys(source||{}).forEach(k=>{let d={};Object.keys(source[k]).forEach(name=>{if(["trend","seasonal","residual","values","lags"].indexOf(name)<0)d[name]=source[k][name]});out[k]=d});return JSON.stringify(out,null,2)}
@@ -46,7 +48,7 @@ ColumnLayout {
         UiTextField {id:clusters;objectName:"temporalClusters";Accessible.name:"Whole series kmeans clusters";text:"2";Layout.fillWidth:true;onTextEdited:timeSeries.invalidate()}
         UiTextField {id:seed;objectName:"temporalSeed";Accessible.name:"Temporal seed";text:"53";Layout.fillWidth:true;onTextEdited:timeSeries.invalidate()}
         UiTextField {id:alpha;objectName:"temporalAlpha";Accessible.name:"Predictive alpha";text:"0.2";Layout.fillWidth:true;onTextEdited:timeSeries.invalidate()}
-        UiButton {objectName:"temporalRun";text:"Ayarları doğrula ve temporal işi başlat";primary:true;Layout.fillWidth:true;enabled:!timeSeries.busy&&!projects.busy&&!projects.readOnly;onClicked:{try{let s=panel.parent.spec();s.advanced=panel.config();timeSeries.create(JSON.stringify(s))}catch(e){localError.text="JSON/sayısal alanı kontrol edin"}}}
+        UiButton {objectName:"temporalRun";text:"Ayarları doğrula ve temporal işi başlat";primary:true;Layout.fillWidth:true;enabled:!timeSeries.busy&&!projects.busy&&!projects.readOnly;onClicked:{try{let s=panel.host().spec();s.advanced=panel.config();timeSeries.create(JSON.stringify(s))}catch(e){localError.text="JSON/sayısal alanı kontrol edin"}}}
         UiLabel {id:localError;text:"";color:Theme.warning;wrapMode:Text.Wrap;Layout.fillWidth:true}
     }
     ColumnLayout {visible:(panel.report.advanced||{}).schema==="TemporalRun/v1";Layout.fillWidth:true

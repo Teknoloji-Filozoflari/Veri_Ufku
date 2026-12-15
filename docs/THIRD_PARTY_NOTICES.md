@@ -105,3 +105,13 @@ olarak kaydeder. OS/runtime/native/driver/model-data tam SBOM olduğu iddiası y
 license-expression bulunmayan metadata review ister. Flatpak native dosya hash'leri
 ve exact Platform/BaseApp commitleri ayrıca paket kaydındadır.
 [Gerçek scan ve kapsam](evidence/PHASE74.md#e74-supply-chain).
+
+
+## Arayüz tasarımı v9: yazı tipleri ve simgeler
+
+Arayüz yazı tipi olarak IBM Plex Sans ve IBM Plex Mono (SIL Open Font License 1.1) kullanılır;
+değiştirilmemiş dört ağırlık `src/veri_ufku/assets/fonts/` içinde, lisans metni
+`LICENSE_IBMPLEX` dosyasıyla birlikte taşınır. Ekran simgeleri Lucide (ISC lisansı) kümesinden
+alınan SVG dosyalarıdır; `src/veri_ufku/assets/icons/` içinde, lisans metni `LICENSE_LUCIDE`
+dosyasıyla birlikte durur. İkisi de yerel dosyadır; çalışma sırasında ağdan yazı tipi ya da
+simge indirilmez. Yeni bağımlılık eklenmedi.

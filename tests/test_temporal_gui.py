@@ -87,7 +87,10 @@ def test_real_temporal_gui(tmp_path, monkeypatch, method):
                 + (1 if name == "timeSeriesGroup" else 0),
             )
         engine._workspace_resources.activate("model.temporal." + method)
-        assert window.findChild(QObject, "modelPath").property("currentIndex") == 1
+        # Özel veri türleri: Model sayfasında 9. alt başlık seçili olmalı.
+        assert (
+            window.findChild(QObject, "modelWorkspace").property("selectedBlock") == 9
+        )
         assert window.findChild(QObject, "temporalExpanded").property("checked")
         window.findChild(QObject, "timeSeriesSeason").setProperty("text", "4")
         window.findChild(QObject, "timeSeriesFolds").setProperty("text", "2")

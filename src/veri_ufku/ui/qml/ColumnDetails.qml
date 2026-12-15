@@ -48,7 +48,7 @@ ColumnLayout {
         Layout.fillWidth: true
         UiCombo { accessibleLabel: qsTr("Profil kapsamı"); id: scope; objectName: "profileTarget"; model: ["Tüm dataset profili", "Tablo görünümünün profili"]; Layout.fillWidth: true; Layout.minimumWidth: 0 }
     }
-    UiLabel { text: "Standart sapma: ddof=1 örnek; ddof=0 popülasyon. Sayısal hesap yalnız sonlu değerlerde; null/NaN/∞ ayrı sayılır. Yüzdelik yöntemi linear. Tablo filtresi, Tüm dataset profiline uygulanmaz."; wrapMode: Text.Wrap; Layout.fillWidth: true }
+    UiLabel { text: "Standart sapma örnek üzerinden hesaplanır. Sayısal hesaplar yalnız geçerli sayılarla yapılır; boş değerler ve geçersiz sayılar ayrıca sayılır. Tablo süzgeci bu özeti değiştirmez."; wrapMode: Text.Wrap; Layout.fillWidth: true }
     UiSpinBox { Accessible.name: "Yayılım paydası: örnek 1, popülasyon 0"; id: ddof; objectName: "profileDdof"; property string helpContext: "profile-std"; from: 0; to: 1; value: 1; Layout.fillWidth: true }
     GridLayout {
         columns: panel.width > 600 * Theme.scale ? 2 : 1

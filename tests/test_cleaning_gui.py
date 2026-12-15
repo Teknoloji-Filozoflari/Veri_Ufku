@@ -5,6 +5,7 @@ import json
 
 import polars as pl
 from PySide6.QtCore import QObject
+from test_gui import open_prepare_tool
 from test_import_gui import setup, spin, teardown
 
 from veri_ufku.operations.cleaning_contracts import defaults
@@ -36,6 +37,7 @@ def test_cleaning_qml_methods_copy_leakage_and_atomic_errors(tmp_path, monkeypat
         window.setProperty("prepareTool", 0)
         spin(app, lambda: window.property("hazirlaOpen"))
         spin(app, lambda: window.findChild(QObject, "operationKind") is not None)
+        open_prepare_tool(app, window)
         window.findChild(QObject, "operationKind").setProperty("currentIndex", 3)
         app.processEvents()
 

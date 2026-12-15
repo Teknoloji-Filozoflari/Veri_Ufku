@@ -22,7 +22,8 @@ def test_ux3_stage_opens_table_and_keeps_column_selection(tmp_path, monkeypatch)
         spin(app, lambda: window.property("dataPane") == "rows")
         assert window.property("selectedSection") == 1
         assert window.property("dataPane") == "rows"
-        assert item("toolDock").property("visible")
+        # Yan panel yoktur: araçlar sayfanın içindeki kartlardır.
+        assert not item("toolDock").property("visible")
         assert item("dataWorkspacePanel").property("visible")
         assert item("datasetPageScope").property("visible")
         assert not item("datasetToolsToggle").property("checked")
@@ -35,9 +36,7 @@ def test_ux3_stage_opens_table_and_keeps_column_selection(tmp_path, monkeypatch)
         spin(app, lambda: window.property("inceleOpen"))
         assert window.property("selectedSection") == 1
         assert window.property("inceleOpen")
-        assert item("datasetTable").property("visible")
-        assert item("toolDock").property("visible")
-        assert item("toolDock").property("width") >= 280
+        assert not item("toolDock").property("visible")
         panel = item("inspectWorkspacePanel")
         assert panel is not None and panel.property("visible")
         assert item("inspectScanStrip") is not None
@@ -67,8 +66,11 @@ def test_ux3_stage_opens_table_and_keeps_column_selection(tmp_path, monkeypatch)
 def test_ux3_data_heading_stays_available(tmp_path, monkeypatch):
     app, window, *_ = setup(tmp_path, monkeypatch)
     try:
-        heading = visual_item(window.contentItem(), "dataHeading_rows")
+        # Her adımın sayfası, adın altında soru biçiminde bir başlıkla açılır.
+        window.setProperty("selectedSection", 1)
+        app.processEvents()
+        heading = visual_item(window.contentItem(), "journeyQuestion")
         assert heading is not None
-        assert heading.property("text") == "Veri tablosu"
+        assert heading.property("text") == "Veri nereden geliyor?"
     finally:
         teardown(app, window)

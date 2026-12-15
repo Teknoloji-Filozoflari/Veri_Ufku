@@ -14,7 +14,7 @@ TextArea {
     background: Rectangle {
         radius: Theme.radius
         color: control.enabled ? Theme.field : Theme.background
-        border.color: control.activeFocus ? control.palette.highlight : Theme.controlBorder
+        border.color: control.activeFocus ? Theme.accent : (control.enabled ? Theme.controlBorder : Theme.border)
         border.width: control.activeFocus ? 2 : 1
     }
     Keys.priority: Keys.BeforeItem

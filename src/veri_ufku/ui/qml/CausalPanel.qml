@@ -2,11 +2,14 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
-    id:panel
+Card {
+    id: panel
+    collapsible: true
+    expanded: false
+    title: "Neden-sonuç ara"
+    icon: "git-branch"
     objectName:"causalPanel"
     property string helpContext:"causal"
-    property bool expanded:expand.checked
     property bool restoring:false
     property var features:[]
     property var assumptionsMap:({consistency:"",exchangeability:"",positivity:"",no_interference:"",time_order:"",parallel_trends:"",no_anticipation:"",exclusion:"",instrument_independence:"",monotonicity:""})
@@ -15,7 +18,6 @@ ColumnLayout {
     readonly property string method:methodChoice.currentValue||"causal_randomized"
     readonly property bool observational:["causal_adjustment","causal_ipw","causal_aipw","causal_matching"].includes(method)
     signal helpRequested(var origin,string context)
-    spacing:Theme.md
     function invalidate(){if(!restoring){assumptions.checked=false;statistics.invalidate()}}
     function plan(){return {dag:dag.graph,assumptions:assumptionsMap,randomization_evidence:evidence.text,allocation:Number(allocation.text),alternatives:alternatives.text,folds:folds.value,overlap_epsilon:Number(epsilon.text),extreme_weight:Number(extreme.text),caliper:Number(caliper.text),post_time:post.text,instrument:method==="causal_iv"?(instrument.currentValue||""):"",placebo:placebo.currentValue||"",placebo_reason:placeboReason.text,bias_deltas:bias.text.split(",").map(Number)}}
     function spec(){return {path:"causal",method:method,x:outcome.currentValue||"",y:treatment.currentValue||"",key:unitId.currentValue||"",time_column:time.currentValue||"",features:observational?features:[],question:question.text,unit:unit.text,observation_unit:observation.text,scope:"full",seed:seed.value,confidence:Number(level.text),causal_plan:plan(),measurement_confirmed:measurement.checked,independent:independent.checked,assumptions_confirmed:assumptions.checked}}
@@ -44,7 +46,7 @@ ColumnLayout {
         features=s.features;dag.graph=p.dag;assumptionsMap=p.assumptions;folds.value=p.folds;seed.value=s.seed;measurement.checked=s.measurement_confirmed;independent.checked=s.independent;assumptions.checked=false;restoring=false
     }
     Connections {target:expertWorkspace;function onSelectMethod(path,name){if(path!=="causal"){expand.checked=false;return}expand.checked=true;for(let i=0;i<methodChoice.model.length;i++)if(methodChoice.model[i].id===name)methodChoice.currentIndex=i;panel.invalidate()}function onRestorePreset(value){panel.restore(JSON.parse(value))}}
-    UiCheckBox {id:expand;objectName:"causalExpanded"; Layout.fillWidth: true;text:"Nedensel soru ve tanımlanabilirlik"}
+    QtObject {id:expand;objectName:"causalExpanded";property alias checked:panel.expanded}
     ColumnLayout {
         visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.md
         RowLayout {

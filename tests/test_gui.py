@@ -144,7 +144,7 @@ def test_primary_button_text_is_readable_in_fixed_dark_theme(tmp_path, monkeypat
         button.setProperty("primary", True)
         label = button.property("contentItem")
         # Theme.accentText / actionText (koyu): birincil düğme etiketi okunaklı kontrast.
-        expected = "#0c1b33"
+        expected = "#0d1422"
         app.processEvents()
         assert label.property("color").isValid()
         assert label.property("color").name() == expected
@@ -157,7 +157,7 @@ def test_primary_button_text_is_readable_in_fixed_dark_theme(tmp_path, monkeypat
         # A disabled primary button keeps a readable label in the fixed dark palette.
         button.setProperty("enabled", False)
         app.processEvents()
-        disabled = "#919cad"
+        disabled = "#a89f8f"
         assert label.property("color").name() == disabled
         button.setProperty("enabled", True)
     finally:
@@ -295,6 +295,43 @@ def visual_item(item, name):
     return None
 
 
+def open_prepare_tool(app, window):
+    """Temizle sayfasını "Kendin düzenle" kipine alır.
+
+    Hızlı kipte Önizle düğmesi hızlı temizliği sürer; eski işlem formları (operationKind,
+    cleaningMethod …) yalnız araç kipinde işler. Araç satırı bir Repeater temsilcisidir.
+    """
+    window.setProperty("selectedSection", 2)
+
+    def chip():
+        return window.findChild(QObject, "prepareCatalogChip_3") or visual_item(
+            window.contentItem(), "prepareCatalogChip_3"
+        )
+
+    spin(app, lambda: chip() is not None, 20000)
+    chip().clicked.emit()
+    app.processEvents()
+
+
+def select_model_block(app, window, index):
+    """Model sayfasında verilen numaralı yolu (alt başlığı) seçer.
+
+    Eski sürümde "Model amacı" kutusu hangi panelin görüneceğini belirliyordu; şimdi her
+    yol Model sayfasının üstündeki bir karodur (`modelBlockChip_<n>`, Repeater temsilcisi).
+    """
+    window.setProperty("selectedSection", 5)
+    name = f"modelBlockChip_{index}"
+
+    def chip():
+        return window.findChild(QObject, name) or visual_item(
+            window.contentItem(), name
+        )
+
+    spin(app, lambda: chip() is not None, 20000)
+    chip().clicked.emit()
+    app.processEvents()
+
+
 def test_phase02_resize_help_navigation_and_fixed_dark_theme(tmp_path, monkeypatch):
     from PySide6.QtCore import QPointF, Qt
     from PySide6.QtQuick import QQuickItem
@@ -310,6 +347,8 @@ def test_phase02_resize_help_navigation_and_fixed_dark_theme(tmp_path, monkeypat
         for width, height in [(720, 560), (1366, 900)]:
             window.setWidth(width)
             window.setHeight(height)
+            # Projelerim sayfasında çalışma alanı yoktur; "Veri nereden geliyor?" sayfasında vardır.
+            window.setProperty("selectedSection", 1)
             app.processEvents()
             QTest.qWait(60)
             workspace = window.findChild(QQuickItem, "workspace")
@@ -322,7 +361,9 @@ def test_phase02_resize_help_navigation_and_fixed_dark_theme(tmp_path, monkeypat
             window.setProperty("selectedSection", 1)
             app.processEvents()
             assert not help_button.isVisible()
-            origin = window.findChild(QQuickItem, "moduleVeri")
+            origin = window.findChild(QQuickItem, "moduleVeri") or visual_item(
+                window.contentItem(), "moduleVeri"
+            )
             origin.forceActiveFocus()
             QTest.keyClick(window, Qt.Key.Key_F1)
             spin(app, lambda: window.property("infoOpen"))
@@ -351,36 +392,41 @@ def test_phase02_resize_help_navigation_and_fixed_dark_theme(tmp_path, monkeypat
         notice = window.findChild(QQuickItem, "availabilityNotice")
         assert not notice.isVisible()
         assert window.property("dataPane") == ""
-        window.setProperty("toolsOpen", True)
-        app.processEvents()
-        assert window.findChild(QQuickItem, "dataSectionHeadings").isVisible()
+        # Her adım sayfası soru biçiminde bir başlıkla açılır; veri yokken işi yapan
+        # kartlar yerine "önce veri getir" kartı görünür.
+        questions = {
+            1: "Veri nereden geliyor?",
+            2: "Neyi düzeltmeliyim?",
+            3: "Desen var mı?",
+            4: "Gördüğüm gerçek mi?",
+        }
+        for section, question in questions.items():
+            window.setProperty("selectedSection", section)
+            app.processEvents()
+            assert not notice.isVisible()
+            heading = visual_item(window.contentItem(), "journeyQuestion")
+            assert heading.isVisible() and heading.property("text") == question
         assert window.findChild(QQuickItem, "dataContentPanel") is None
-        window.setProperty("selectedSection", 2)
-        app.processEvents()
-        assert not notice.isVisible()
-        assert window.findChild(QQuickItem, "operationPreview").isVisible()
-        window.setProperty("selectedSection", 3)
-        app.processEvents()
-        assert not notice.isVisible()
-        assert window.findChild(QQuickItem, "chartCreate").isVisible()
-        window.setProperty("selectedSection", 4)
-        app.processEvents()
-        assert not notice.isVisible()
-        assert window.findChild(QQuickItem, "statisticsPreflight").isVisible()
-        window.setProperty("selectedSection", 5)
-        app.processEvents()
-        assert not notice.isVisible()
-        assert window.findChild(QQuickItem, "preparationScan").isVisible()
+        for section in (2, 3, 4):
+            window.setProperty("selectedSection", section)
+            app.processEvents()
+            waiting = visual_item(window.contentItem(), "journeyWaiting")
+            assert waiting is not None and waiting.isVisible()
         QTest.keyClick(window, Qt.Key.Key_1, Qt.KeyboardModifier.ControlModifier)
         spin(app, lambda: window.property("selectedSection") == 0)
-        # A keyboard-focused control below the fold is brought into view.
-        close = window.findChild(QQuickItem, "closeButton")
-        close.forceActiveFocus()
+        # Klavyeyle gelinen kapalı kart, kaydırılan sayfada görünür kalır.
+        QTest.keyClick(window, Qt.Key.Key_8, Qt.KeyboardModifier.ControlModifier)
+        spin(app, lambda: window.property("selectedSection") == 7)
+        window.setHeight(560)
+        app.processEvents()
+        card = visual_item(window.contentItem(), "learningLabCard")
+        assert card is not None
+        card.forceActiveFocus()
         spin(
             app,
             lambda: (
-                0 <= close.mapToScene(QPointF(0, 0)).y()
-                and close.mapToScene(QPointF(0, close.height())).y() <= window.height()
+                0 <= card.mapToScene(QPointF(0, 0)).y()
+                and card.mapToScene(QPointF(0, card.height())).y() <= window.height()
             ),
         )
     finally:

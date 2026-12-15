@@ -2,18 +2,20 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
-    id:panel
+Card {
+    id: panel
+    collapsible: true
+    expanded: false
+    title: "Önceki bilgiyle birlikte hesapla"
+    icon: "sigma"
     objectName:"bayesPanel"
     property string helpContext:"bayes"
-    property bool expanded:expand.checked
     property bool restoring:false
     readonly property string method:methodChoice.currentValue||"bayes_beta_binomial"
     property var features:[]
     property var featureUnits:({})
     property var columns:[{id:"",name:"Seçin"}].concat(statistics.columns)
     signal helpRequested(var origin,string context)
-    spacing:Theme.md
     function invalidate(){if(!restoring){assumptions.checked=false;statistics.invalidate()}}
     function plan(){return {alpha:Number(alpha.text),beta:Number(beta.text),location:Number(location.text),scale:Number(scale.text),noise_scale:Number(noise.text),group_scale:Number(groupScale.text),chains:chains.value,draws:draws.value,warmup:warmup.value,target_accept:Number(accept.text),sensitivity_factor:Number(sensitivity.text)}}
     function spec(){return {path:"bayes",method:method,x:outcome.currentValue||"",bayes_feature_units:method==="bayes_linear"||method==="bayes_hierarchical"?featureUnits:({}),features:method==="bayes_linear"||method==="bayes_hierarchical"?features:[],group:method==="bayes_hierarchical"?(group.currentValue||""):"",question:question.text,unit:unit.text,observation_unit:observation.text,scope:"full",seed:seed.value,confidence:Number(level.text),bayes_plan:plan(),measurement_confirmed:measurement.checked,independent:independent.checked,assumptions_confirmed:assumptions.checked}}
@@ -48,7 +50,7 @@ ColumnLayout {
         chains.value=p.chains;draws.value=p.draws;warmup.value=p.warmup;seed.value=s.seed;features=s.features;featureUnits=s.bayes_feature_units;measurement.checked=s.measurement_confirmed;independent.checked=s.independent;assumptions.checked=false;restoring=false
     }
     Connections {target:expertWorkspace;function onSelectMethod(path,name){if(path!=="bayes"){expand.checked=false;return}expand.checked=true;for(let i=0;i<methodChoice.model.length;i++)if(methodChoice.model[i].id===name)methodChoice.currentIndex=i;panel.invalidate()}function onRestorePreset(value){panel.restore(JSON.parse(value))}}
-    UiCheckBox {id:expand;objectName:"bayesExpanded"; Layout.fillWidth: true;text:"Bayes şablonları (isteğe bağlı yerel arka uç)"}
+    QtObject {id:expand;objectName:"bayesExpanded";property alias checked:panel.expanded}
     ColumnLayout {
         visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.md
         RowLayout {

@@ -2,14 +2,18 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id:root
+    objectName:"privacyPanel"
+    title: qsTr("Kişisel veriyi koru")
+    icon: "lock"
+    collapsible: true
+    expanded: false
+    toggleName: "privacyExpanded"
     signal helpRequested(var origin,string context)
-    spacing:Theme.md
-    UiCheckBox { id:expanded;objectName:"privacyExpanded";text:"PII, redaction ve retention";Layout.fillWidth:true }
     ColumnLayout {
-        visible:expanded.checked;Layout.fillWidth:true
-        UiLabel { text:"Tarama yalnız aday üretir. Her kolon için insan kararı kaydedin. Hash ve pseudonym anonimlik garantisi değildir; nadir kombinasyonlar ve dış veri yeniden tanımlayabilir. Kaynak, geçmiş snapshot, model ve rapor değişmez.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
+        Layout.fillWidth:true
+        UiLabel { text:"Tarama yalnızca kişisel veri adayı bulur; her sütun için kararı sen verirsin. Karma ve takma ad yöntemleri tam gizlilik sağlamaz: nadir birleşimler ve dış veriyle kişi yine tanınabilir. Kaynak veri, geçmiş sürümler, model ve rapor değişmez.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
         UiButton { visible: false; objectName:"privacyHelp";text:"PII, şifreleme ve privacy budget yardımı";helpContext:"privacy.scan";onClicked:helpRequested(this,"privacy.scan") }
         UiCombo { id:dataset;objectName:"privacyDataset";accessibleLabel:"Taranacak dataset sürümü";model:privacy.datasets;textRole:"label";valueRole:"id";Layout.fillWidth:true }
         UiButton { objectName:"privacyScan";text:"Yerel PII adaylarını tara";enabled:!privacy.busy && !!dataset.currentValue;onClicked:privacy.scan(dataset.currentValue) }

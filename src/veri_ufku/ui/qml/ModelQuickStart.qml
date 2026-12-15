@@ -2,16 +2,16 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Model adımının sade girişi: hedefi seç, sütunları işaretle, planı kur.
+// Model adımının sade girişi (docs/DESIGN.md §6): hedefi seç, sütunları işaretle, planı kur.
 // Plan engellenirse nedeni sade dille söylenir ve çözüm düğmesi sunulur.
-Frame {
+Card {
     id: root
     objectName: "modelQuickStart"
     property var protocolSurface: null
     signal sectionRequested(int section)
     signal blockRequested(int index)
-    padding: Theme.md
-    background: Rectangle { color: Theme.surface; border.color: Theme.border; radius: Theme.radius }
+    title: qsTr("Neyi tahmin etmek istiyorsun?")
+    icon: "target"
 
     property int targetIndex: -1
     property var excluded: ({})
@@ -105,41 +105,60 @@ Frame {
     }
     readonly property bool historyBlocked: blockers.some(b => String(b).indexOf("history_") === 0)
 
+    UiLabel {
+        text: qsTr("Hedef sütunu seç. Uygulama diğer sütunlarla bir plan kurar: veri eğitim ve test diye ayrılır, model yalnız eğitimde öğrenir, test yalnız sonunda bir kez kullanılır.")
+        color: Theme.secondary
+        wrapMode: Text.WordWrap
+        Layout.fillWidth: true
+    }
+    GridLayout {
+        Layout.fillWidth: true
+        columns: width >= 640 ? 2 : 1
+        columnSpacing: Theme.lg
+        rowSpacing: Theme.md
+        LabeledField {
+            label: qsTr("Hedef sütun")
+            UiCombo {
+                id: targetPicker
+                objectName: "modelQuickTarget"
+                accessibleLabel: qsTr("Hedef sütun")
+                labelInside: false
+                model: root.columns
+                textRole: "name"
+                property bool touched: false
+                onCountChanged: if (!touched) currentIndex = -1
+                Component.onCompleted: currentIndex = -1
+                displayText: currentIndex < 0 ? qsTr("Sütun seç") : currentText
+                Layout.fillWidth: true
+                onCurrentIndexChanged: root.targetIndex = currentIndex
+                onActivated: touched = true
+            }
+        }
+        RowLayout {
+            visible: !!root.target
+            Layout.alignment: Qt.AlignBottom
+            spacing: Theme.sm
+            Chip {
+                text: root.purpose === "regression" ? qsTr("Sayı tahmini") : qsTr("Sınıf tahmini")
+                tone: "accent"
+                icon: root.purpose === "regression" ? "trending-up" : "tag"
+            }
+            UiLabel {
+                text: root.purpose === "regression"
+                      ? qsTr("Sayısal bir değer tahmin edilecek.")
+                      : qsTr("Bir sınıf (kategori) tahmin edilecek.")
+                color: Theme.secondary
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+            }
+        }
+    }
     ColumnLayout {
-        width: parent.width
+        visible: !!root.target
+        Layout.fillWidth: true
         spacing: Theme.sm
-        UiLabel { text: qsTr("Neyi tahmin etmek istiyorsun?"); font.bold: true; font.pixelSize: Theme.body; Layout.fillWidth: true }
-        UiLabel {
-            text: qsTr("Hedef sütunu seç. Uygulama diğer sütunlarla bir plan kurar: veri eğitim ve test diye ayrılır, model yalnız eğitimde öğrenir, test yalnız sonunda bir kez kullanılır.")
-            color: Theme.secondary
-            wrapMode: Text.WordWrap
-            Layout.fillWidth: true
-        }
-        UiCombo {
-            id: targetPicker
-            objectName: "modelQuickTarget"
-            accessibleLabel: qsTr("Hedef sütun")
-            model: root.columns
-            textRole: "name"
-            property bool touched: false
-            onCountChanged: if (!touched) currentIndex = -1
-            Component.onCompleted: currentIndex = -1
-            displayText: currentIndex < 0 ? qsTr("Hedef: seç") : qsTr("Hedef: ") + currentText
-            Layout.fillWidth: true
-            onCurrentIndexChanged: root.targetIndex = currentIndex
-            onActivated: touched = true
-        }
-        UiLabel {
-            visible: !!root.target
-            text: root.purpose === "regression"
-                  ? qsTr("Sayısal bir değer tahmin edilecek (regresyon).")
-                  : qsTr("Bir sınıf tahmin edilecek (sınıflandırma).")
-            color: Theme.secondary
-            Layout.fillWidth: true
-        }
-        UiLabel { visible: !!root.target; text: qsTr("Hangi sütunlarla?"); font.bold: true; Layout.fillWidth: true }
+        UiLabel { text: qsTr("Hangi sütunlarla?"); font.weight: Font.DemiBold; Layout.fillWidth: true }
         Flow {
-            visible: !!root.target
             Layout.fillWidth: true
             spacing: Theme.sm
             Repeater {
@@ -163,80 +182,72 @@ Frame {
         UiCheckBox {
             id: knownBox
             objectName: "modelQuickKnown"
-            visible: !!root.target
             checked: true
             text: qsTr("Bu sütunların hepsi tahmin anında biliniyor (sonradan oluşan bilgi değil)")
             Layout.fillWidth: true
         }
-        RowLayout {
-            visible: !!root.target
+    }
+    StateNotice {
+        objectName: "modelQuickBlockers"
+        visible: root.planned && root.blockers.length > 0
+        Layout.fillWidth: true
+        kind: "unavailable"
+        heading: qsTr("Plan kurulamadı")
+        detail: root.blockers.map(b => "• " + root.blockerText(b)).join("\n")
+    }
+    RowLayout {
+        objectName: "modelQuickReady"
+        visible: root.planned && root.blockers.length === 0
+        Layout.fillWidth: true
+        spacing: Theme.sm
+        UiSymbol { symbol: "circle-check"; ink: Theme.success; Layout.preferredWidth: 20; Layout.preferredHeight: 20 }
+        UiLabel {
+            text: root.relocating
+                  ? qsTr("Plan hazır. Doldurma artık her eğitim bölümünde yalnız eğitim verisinden öğrenilecek.")
+                  : qsTr("Plan hazır. Şimdi modeli deneyebilirsin.")
+            color: Theme.text
+            wrapMode: Text.WordWrap
             Layout.fillWidth: true
-            UiButton {
-                objectName: "modelQuickPlan"
-                text: qsTr("Planı kur")
-                tone: "mint"
-                primary: true
-                enabled: !!root.target && root.features().length > 0 && !preparation.busy && !projects.busy
-                onClicked: { root.relocating = false; root.build("") }
-            }
-            UiLabel {
-                text: preparation.busy ? qsTr("Plan kuruluyor…") : (preparation.errorText || "")
-                color: preparation.errorText ? Theme.warning : Theme.secondary
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
-            }
-        }
-        ColumnLayout {
-            objectName: "modelQuickBlockers"
-            visible: root.planned && root.blockers.length > 0
-            Layout.fillWidth: true
-            spacing: Theme.xs
-            Repeater {
-                model: root.blockers
-                delegate: UiLabel {
-                    required property var modelData
-                    text: "• " + root.blockerText(modelData)
-                    color: Theme.warning
-                    wrapMode: Text.WordWrap
-                    Layout.fillWidth: true
-                }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                UiButton {
-                    objectName: "modelQuickRelocate"
-                    visible: root.historyBlocked && (preparation.sourceChoices || []).length > 1
-                    text: qsTr("Temizlik öncesinden kur; doldurmayı modelin içinde yap")
-                    tone: "mint"
-                    primary: true
-                    onClicked: root.relocate()
-                }
-                UiButton {
-                    text: qsTr("Temizle'ye dön")
-                    quiet: true
-                    onClicked: root.sectionRequested(2)
-                }
-            }
-        }
-        RowLayout {
-            objectName: "modelQuickReady"
-            visible: root.planned && root.blockers.length === 0
-            Layout.fillWidth: true
-            UiLabel {
-                text: root.relocating
-                      ? qsTr("Plan hazır. Doldurma artık her eğitim katında yalnız eğitim verisinden öğrenilecek.")
-                      : qsTr("Plan hazır. Şimdi modeli deneyebilirsin.")
-                color: Theme.learningTone
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
-            }
-            UiButton {
-                objectName: "modelQuickNext"
-                text: qsTr("Modeli dene →")
-                tone: "mint"
-                primary: true
-                onClicked: root.blockRequested(root.purpose === "regression" ? 3 : 4)
-            }
         }
     }
+    actions: [
+        UiButton {
+            objectName: "modelQuickPlan"
+            text: qsTr("Planı kur")
+            primary: true
+            leadIcon: "list-checks"
+            visible: !!root.target
+            enabled: !!root.target && root.features().length > 0 && !preparation.busy && !projects.busy
+            onClicked: { root.relocating = false; root.build("") }
+        },
+        UiButton {
+            objectName: "modelQuickRelocate"
+            visible: root.planned && root.blockers.length > 0 && root.historyBlocked && (preparation.sourceChoices || []).length > 1
+            text: qsTr("Temizlik öncesinden kur; doldurmayı modelin içinde yap")
+            leadIcon: "rotate-ccw"
+            onClicked: root.relocate()
+        },
+        UiButton {
+            visible: root.planned && root.blockers.length > 0
+            text: qsTr("Temizle'ye dön")
+            quiet: true
+            onClicked: root.sectionRequested(2)
+        },
+        UiLabel {
+            visible: text.length > 0
+            text: preparation.busy ? qsTr("Plan kuruluyor…") : (preparation.errorText || "")
+            color: preparation.errorText ? Theme.warning : Theme.secondary
+            wrapMode: Text.WordWrap
+            Layout.fillWidth: true
+        },
+        Item { Layout.fillWidth: true },
+        UiButton {
+            objectName: "modelQuickNext"
+            visible: root.planned && root.blockers.length === 0
+            text: qsTr("Modeli dene")
+            primary: true
+            leadIcon: "arrow-right"
+            onClicked: root.blockRequested(root.purpose === "regression" ? 3 : 4)
+        }
+    ]
 }

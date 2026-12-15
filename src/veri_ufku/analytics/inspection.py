@@ -41,6 +41,26 @@ def content_types(query, schema, request, control):
     return {name: labels[candidate.resolve()] for name, candidate in candidates.items()}
 
 
+HISTOGRAM_BINS = 24
+
+
+def histogram(query, name, bins=HISTOGRAM_BINS):
+    """Sonlu değerlerin eşit genişlikli dağılımı (Veri nabzı); yetmezse None."""
+    series = query.select(pl.col(name).cast(pl.Float64)).collect(engine="streaming")
+    series = series.to_series()
+    series = series.filter(series.is_finite())
+    if series.len() < 2:
+        return None
+    low, high = series.min(), series.max()
+    if low == high:
+        return None
+    frame = series.hist(bin_count=bins, include_category=False, include_breakpoint=True)
+    return dict(
+        edges=[float(low)] + [float(v) for v in frame["breakpoint"].to_list()],
+        counts=[int(v) for v in frame["count"].to_list()],
+    )
+
+
 def inspect(request, parameters, workspace, control=None):
     control = control or Control()
     checked(request, control)
@@ -83,6 +103,8 @@ def inspect(request, parameters, workspace, control=None):
             entry["numeric"] = result["numeric"]
             entry["role"] = result["role"]
             entry["warnings"] = result["warnings"]
+            if not result["numeric"]["suppressed"]:
+                entry["histogram"] = histogram(query, column["name"])
         elif parameters.get("describe"):
             # İlk bakış kartları için en sık üç değer (yalnız sayısal olmayan sütun).
             top = (

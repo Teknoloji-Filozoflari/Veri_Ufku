@@ -4,9 +4,9 @@ import QtQuick.Layouts
 import QtQuick.Window
 import "FocusScroll.js" as FocusScroll
 
-// Öğren: Veri Yolculuğu'nun yedi adımına göre kısa bir okuma yolu.
-// Varsayılan görünüm: arama + adım seçici + seçili adımın "Önce bunları oku"
-// listesi. Bütün konular ve uygulamalı dersler tek tıkla açılır.
+// Öğren (docs/DESIGN.md §6): tek sütun. Yedi yolculuk adımı sayfanın içinde karolardır; ikinci
+// bir menü sütunu yoktur. Seçili adımın kısa okuma yolu bir kartta, "Kendin dene" ve
+// "Uygulamalı dersler" kapalı kartlardadır. Her şey çevrimdışı çalışır.
 ColumnLayout {
     id: center
     required property var library
@@ -14,11 +14,11 @@ ColumnLayout {
     property string preferredKey: ""
     property string selectedKey: "veri"
     property bool allOpen: false
-    property bool labOpen: false
-    property bool playOpen: false
+    readonly property bool labOpen: labCard.expanded
+    readonly property bool playOpen: playCard.expanded
     readonly property var steps: library.journey
     readonly property var step: steps.find(function(s) { return s.key === selectedKey }) || steps[0]
-    // Düzen penceren genişliğinden kurulur (içerik genişliğinden değil): yinelemeli düzen döngüsü olmaz.
+    // Düzen pencere genişliğinden kurulur (içerik genişliğinden değil): yinelemeli düzen döngüsü olmaz.
     readonly property real winWidth: Window.window ? Window.window.width : 1366
     readonly property bool searching: library.query.trim().length > 0
     signal articleRequested(string articleId, var origin)
@@ -28,44 +28,65 @@ ColumnLayout {
     onVisibleChanged: if (visible && preferredKey.length > 0) selectedKey = preferredKey
     onPreferredKeyChanged: if (preferredKey.length > 0) selectedKey = preferredKey
 
-    GridLayout {
+    // Sayfa başlığı
+    ColumnLayout {
         Layout.fillWidth: true
-        columns: center.winWidth >= 980 ? 2 : 1
-        columnSpacing: Theme.xl
-        rowSpacing: Theme.md
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Theme.xs
-            UiLabel { objectName: "learningHeading"; text: "Öğren"; color: Theme.learningTone; font.pixelSize: Theme.heading; font.bold: true; Layout.fillWidth: true }
-            UiLabel { text: "Her adım için kısa bir okuma yolu. Bulunduğun adımı seç, listeyi sırayla oku; internet gerekmez."; color: Theme.secondary; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+        spacing: 8
+        UiLabel {
+            text: qsTr("ÖĞREN")
+            color: Theme.accent
+            font.family: Theme.monoFont
+            font.pixelSize: Theme.eyebrow + 1
+            font.weight: Font.DemiBold
+            font.letterSpacing: 1
         }
+        UiLabel {
+            objectName: "learningHeading"
+            Layout.fillWidth: true
+            text: qsTr("Ne öğrenmek istiyorsun?")
+            font.pixelSize: Theme.title
+            font.weight: Font.DemiBold
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.Heading
+        }
+        UiLabel {
+            Layout.fillWidth: true
+            Layout.maximumWidth: 700
+            text: qsTr("Her adım için kısa bir okuma yolu var. Bulunduğun adımı seç, listeyi sırayla oku. İnternet gerekmez.")
+            color: Theme.secondary
+            font.pixelSize: Theme.body
+            lineHeight: 1.3
+            wrapMode: Text.Wrap
+        }
+    }
+    LabeledField {
+        label: qsTr("Konu ara")
+        hint: qsTr("Örneğin: medyan, veri sızıntısı, p değeri")
+        fieldWidth: 400
         UiTextField {
             id: searchField
             objectName: "learningSearch"
             onActiveFocusChanged: if (activeFocus) Qt.callLater(function() { FocusScroll.reveal(searchField) })
             Layout.fillWidth: true
-            Layout.maximumWidth: 400 * Theme.scale
-            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
             font.pixelSize: Theme.body
             implicitHeight: Theme.controlHeight
-            placeholderText: "Ara — örneğin medyan, sızıntı, p değeri"
-            Accessible.name: "Çevrimdışı yardım araması"
+            placeholderText: qsTr("Aramak için yaz")
+            Accessible.name: qsTr("Çevrimdışı konu araması")
             text: center.library.query
             maximumLength: 200
             onTextEdited: center.library.setQuery(text)
-            background: Rectangle { color: Theme.surface; radius: Theme.radius; border.color: parent.activeFocus ? Theme.learningTone : Theme.border; border.width: parent.activeFocus ? 2 : 1 }
         }
     }
-    StateNotice { visible: center.library.errorText.length > 0; Layout.fillWidth: true; kind: "error"; heading: "Okuma tercihleri"; detail: center.library.errorText }
+    StateNotice { visible: center.library.errorText.length > 0; Layout.fillWidth: true; kind: "error"; heading: qsTr("Okuma tercihleri kaydedilemedi"); detail: center.library.errorText }
 
     // Arama sonuçları
-    ColumnLayout {
+    Card {
         objectName: "learningResults"
         visible: center.searching
-        Layout.fillWidth: true
-        spacing: Theme.sm
-        UiLabel { text: center.library.results.length + " konu bulundu"; Layout.fillWidth: true; color: Theme.secondary }
-        StateNotice { visible: center.library.results.length === 0; Layout.fillWidth: true; kind: "empty"; heading: "Konu bulunamadı"; detail: "Daha kısa bir sözcük dene." }
+        title: qsTr("Arama sonuçları")
+        icon: "search"
+        headerRight: Chip { text: qsTr("%1 konu").arg(center.library.results.length) }
+        StateNotice { visible: center.library.results.length === 0; Layout.fillWidth: true; kind: "empty"; heading: qsTr("Konu bulunamadı"); detail: qsTr("Daha kısa ya da daha genel bir sözcük dene.") }
         Repeater {
             model: center.searching ? center.library.results.slice(0, 40) : []
             delegate: ArticleRow {
@@ -78,31 +99,24 @@ ColumnLayout {
                 onActivated: function(origin) { center.articleRequested(modelData.id, origin) }
             }
         }
-        UiLabel { visible: center.library.results.length > 40; text: "İlk 40 konu gösteriliyor; aramayı daraltabilirsin."; color: Theme.secondary; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+        UiLabel { visible: center.library.results.length > 40; text: qsTr("İlk 40 konu gösteriliyor; aramayı daraltabilirsin."); color: Theme.secondary; Layout.fillWidth: true; wrapMode: Text.WordWrap }
     }
 
-    // Adım şeridi (solda) ve seçili adımın okuma yolu (sağda)
-    GridLayout {
-        id: journeyGrid
+    // Yolculuk: adım karoları ve seçili adımın okuma yolu
+    ColumnLayout {
         objectName: "learningJourney"
         visible: !center.searching
         Layout.fillWidth: true
-        readonly property bool wide: center.winWidth >= 1040
-        columns: wide ? 2 : 1
-        columnSpacing: Theme.xl
-        rowSpacing: Theme.lg
+        spacing: Theme.lg
 
-        ColumnLayout {
-            Layout.alignment: Qt.AlignTop
-            Layout.preferredWidth: journeyGrid.wide ? 236 * Theme.scale : -1
-            Layout.fillWidth: !journeyGrid.wide
-            spacing: Theme.xs
-            UiLabel { text: "VERİ YOLCULUĞU"; font.pixelSize: Theme.small; font.letterSpacing: 1.2; color: Theme.muted; Layout.leftMargin: Theme.md; Layout.bottomMargin: Theme.xs }
+        Card {
+            title: qsTr("Hangi adımı öğrenmek istiyorsun?")
+            icon: "graduation-cap"
             GridLayout {
                 Layout.fillWidth: true
-                columns: journeyGrid.wide ? 1 : 4
-                columnSpacing: Theme.xs
-                rowSpacing: 2
+                columns: center.winWidth >= 1200 ? 7 : center.winWidth >= 900 ? 4 : 2
+                columnSpacing: Theme.sm
+                rowSpacing: Theme.sm
                 uniformCellWidths: true
                 Repeater {
                     model: center.steps
@@ -119,34 +133,31 @@ ColumnLayout {
             }
         }
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignTop
-            spacing: Theme.lg
+        Card {
+            objectName: "learningStepCard"
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.lg
                 UiLabel {
                     Layout.alignment: Qt.AlignTop
                     text: String(center.step.number).padStart(2, "0")
-                    font.family: "monospace"
-                    font.pixelSize: 34
+                    font.family: Theme.monoFont
+                    font.pixelSize: Theme.title
                     font.bold: true
                     color: Theme.accent
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 2
-                    UiLabel { objectName: "learningStepTitle"; text: "Adım " + center.step.number + " · " + center.step.name; font.pixelSize: Theme.subheading + 2; font.bold: true; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    UiLabel { objectName: "learningStepTitle"; text: qsTr("Adım %1 · %2").arg(center.step.number).arg(center.step.name); font.pixelSize: Theme.subheading + 2; font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                     UiLabel { text: center.step.question; color: Theme.secondary; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                 }
-                UiButton { objectName: "learningOpenStep"; text: "Uygulamada aç"; Layout.alignment: Qt.AlignTop; tone: center.step.tone; primary: true; onClicked: center.stepRequested(center.step.key, this) }
+                UiButton { objectName: "learningOpenStep"; text: qsTr("Uygulamada aç"); Layout.alignment: Qt.AlignTop; primary: true; leadIcon: "arrow-right"; onClicked: center.stepRequested(center.step.key, this) }
             }
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
             RowLayout {
                 Layout.fillWidth: true
-                UiLabel { text: "Önce bunları oku"; font.bold: true; font.pixelSize: Theme.body + 2; Layout.fillWidth: true }
-                UiLabel { visible: center.library.marksEnabled; text: center.step.readCount + "/" + center.step.path.length + " okundu"; color: Theme.secondary }
+                UiLabel { text: qsTr("Önce bunları oku"); font.weight: Font.DemiBold; font.pixelSize: Theme.body + 2; Layout.fillWidth: true }
+                Chip { visible: center.library.marksEnabled; text: qsTr("%1/%2 okundu").arg(center.step.readCount).arg(center.step.path.length); tone: center.step.readCount > 0 && center.step.readCount === center.step.path.length ? "success" : "neutral" }
             }
             GridLayout {
                 Layout.fillWidth: true
@@ -176,18 +187,15 @@ ColumnLayout {
                 spacing: Theme.sm
                 UiButton {
                     objectName: "learningOverview"
-                    text: "Yedi adıma genel bakış"
-                    quiet: true
-                    glyph: "→"
+                    text: qsTr("Yedi adıma genel bakış")
+                    leadIcon: "compass"
                     onClicked: center.articleRequested("journey", this)
                 }
                 // Bütün konular: yalnız istenince açılır.
                 UiButton {
                     objectName: "learningAllToggle"
-                    text: (center.allOpen ? "Konu listesini gizle" : "Bu adımdaki bütün konulara göz at") + " (" + center.step.topicCount + ")"
-                    glyph: center.allOpen ? "⌄" : "›"
-                    multiline: false
-                    implicitWidth: 360
+                    text: (center.allOpen ? qsTr("Konu listesini gizle") : qsTr("Bu adımdaki bütün konulara göz at")) + " (" + center.step.topicCount + ")"
+                    leadIcon: center.allOpen ? "chevron-up" : "chevron-down"
                     onClicked: center.allOpen = !center.allOpen
                 }
             }
@@ -210,13 +218,15 @@ ColumnLayout {
                             padding: Theme.sm
                             hoverEnabled: true
                             focusPolicy: Qt.StrongFocus
-                            Accessible.name: group.modelData.title + ", " + group.modelData.topics.length + " konu"
+                            Accessible.name: group.modelData.title + ", " + qsTr("%1 konu").arg(group.modelData.topics.length)
+                            Accessible.checkable: true
+                            Accessible.checked: group.expanded
                             onActiveFocusChanged: if (activeFocus) Qt.callLater(function() { FocusScroll.reveal(header) })
                             onClicked: group.expanded = !group.expanded
-                            background: Rectangle { radius: Theme.radius; color: header.hovered ? Theme.hover : "transparent"; border.color: header.activeFocus ? Theme.learningTone : "transparent"; border.width: header.activeFocus ? 2 : 0 }
+                            background: Rectangle { radius: Theme.radius; color: header.hovered ? Theme.hover : "transparent"; border.color: header.activeFocus ? Theme.accent : "transparent"; border.width: header.activeFocus ? 2 : 0 }
                             contentItem: RowLayout {
                                 spacing: Theme.sm
-                                UiLabel { text: group.expanded ? "⌄" : "›"; color: Theme.secondary; Layout.preferredWidth: 16 }
+                                UiSymbol { Layout.preferredWidth: 16; Layout.preferredHeight: 16; symbol: group.expanded ? "chevron-down" : "chevron-right"; ink: Theme.secondary }
                                 UiLabel { text: group.modelData.title; font.bold: true; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                                 UiLabel { text: String(group.modelData.topics.length); color: Theme.secondary }
                             }
@@ -243,46 +253,36 @@ ColumnLayout {
     }
 
     // Kendin dene: etkileşimli mini laboratuvarlar (yapay veri, proje gerekmez)
-    ColumnLayout {
-        Layout.fillWidth: true
+    Card {
+        id: playCard
+        objectName: "learningPlayCard"
         visible: !center.searching
-        spacing: Theme.md
-        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
-        UiButton {
-            objectName: "learningPlayToggle"
-            text: center.playOpen ? "Kendin dene laboratuvarlarını gizle" : "Kendin dene: regresyon, k-means, p değeri"
-            glyph: center.playOpen ? "⌄" : "›"
-            tone: "mint"
-            multiline: false
-            implicitWidth: 420
-            onClicked: center.playOpen = !center.playOpen
-        }
+        title: qsTr("Kendin dene: regresyon, k-means, p değeri")
+        icon: "flask-conical"
+        collapsible: true
+        expanded: false
+        toggleName: "learningPlayToggle"
         Loader {
             objectName: "learningPlayLoader"
             Layout.fillWidth: true
-            active: center.playOpen
+            active: playCard.expanded
             sourceComponent: Component { PlayLab {} }
         }
     }
 
     // Uygulamalı dersler: örnek öğrenme projesinde değilsek
-    ColumnLayout {
-        Layout.fillWidth: true
+    Card {
+        id: labCard
+        objectName: "learningLabCard"
         visible: !center.library.sandbox && !center.searching
-        spacing: Theme.md
-        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
-        UiButton {
-            objectName: "learningLabToggle"
-            text: (center.labOpen ? "Uygulamalı dersleri gizle" : "Uygulamalı dersler: yapay veriyle dene")
-            glyph: center.labOpen ? "⌄" : "›"
-            tone: "mint"
-            multiline: false
-            implicitWidth: 420
-            onClicked: center.labOpen = !center.labOpen
-        }
+        title: qsTr("Uygulamalı dersler: yapay veriyle dene")
+        icon: "list-checks"
+        collapsible: true
+        expanded: false
+        toggleName: "learningLabToggle"
         Loader {
             Layout.fillWidth: true
-            active: center.labOpen
+            active: labCard.expanded
             sourceComponent: Component { CoursePanel { library: center.library; onArticleRequested: function(articleId, origin) { center.articleRequested(articleId, origin) } } }
         }
     }

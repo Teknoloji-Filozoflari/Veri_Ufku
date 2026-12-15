@@ -2,14 +2,17 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id:panel
     objectName:"reproPanel"
+    title: qsTr("Sonuçları yeniden üret")
+    icon: "rotate-ccw"
+    collapsible: true
+    expanded: false
+    toggleName: "reproExpanded"
     signal helpRequested(var origin,string context)
-    Layout.fillWidth:true
-    UiCheckBox {id:expanded;objectName:"reproExpanded";text:"Lineage ve bilimsel yeniden üretim";Layout.fillWidth:true}
-    ColumnLayout {visible:expanded.checked;Layout.fillWidth:true;spacing:Theme.sm
-        UiLabel {text:"Kaynak → dataset → operation → analysis/model → report. Yalnız kaydedilmiş kimlikler bağlanır; eksik provenance tamamlanmış gibi sunulmaz. Önce projeyi kaydedin. Graph açmak hesap veya ağ başlatmaz.";wrapMode:Text.Wrap;Layout.fillWidth:true}
+    ColumnLayout {Layout.fillWidth:true;spacing:Theme.sm
+        UiLabel {text:"Verinden sonuca giden yolu görmek ve başkasının aynı sonuca ulaşabilmesi için paket hazırlamak içindir. Yalnızca kaydedilmiş bağlantılar gösterilir; eksik olan tamamlanmış gibi sunulmaz. Önce projeyi kaydet.";wrapMode:Text.Wrap;Layout.fillWidth:true}
         UiCombo {id:focus;objectName:"reproFocus";accessibleLabel:"Lineage rapor run veya dataset seçimi";model:reproducibility.targets;textRole:"label";valueRole:"id";Layout.fillWidth:true}
         UiCheckBox {id:includeData;objectName:"reproIncludeData";text:"Snapshot verisini bundle içine ayrıca ekle: ham/kişisel değer ve RowId içerebilir. İçeriği paylaşmadan önce incele.";Layout.fillWidth:true;enabled:!reproducibility.busy}
         UiButton {objectName:"reproInspect";text:"Lineage ve redaction önizlemesini oluştur";enabled:reproducibility.canAct&&focus.currentIndex>=0;onClicked:reproducibility.inspect(focus.currentValue,includeData.checked);Layout.fillWidth:true}

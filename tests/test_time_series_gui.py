@@ -4,6 +4,7 @@ import json
 import os
 
 from PySide6.QtCore import QObject
+from test_gui import visual_item
 from test_import_gui import setup, spin, teardown
 from test_time_series import example
 
@@ -25,8 +26,13 @@ def test_separate_qml_path_spawn_final_help_reopen(tmp_path, monkeypatch):
         data.selectDataset(projects.draft["datasets"][-1]["dataset_id"])
         spin(app, lambda: not data.busy)
         window.setProperty("selectedSection", 5)
-        path = window.findChild(QObject, "modelPath")
-        path.setProperty("currentIndex", 1)
+        # Özel veri türleri (zaman serisi) Model sayfasının 9. alt başlığıdır.
+        chip = window.findChild(QObject, "modelBlockChip_9") or visual_item(
+            window.contentItem(), "modelBlockChip_9"
+        )
+        assert chip is not None
+        chip.clicked.emit()
+        app.processEvents()
         assert window.findChild(QObject, "timeSeriesPanel").property("visible")
         d = data.dataset()
         cols = d["import_metadata"]["columns"]
@@ -86,7 +92,11 @@ def test_separate_qml_path_spawn_final_help_reopen(tmp_path, monkeypatch):
         assert source.read_bytes() == before
         assert len([r for r in projects.draft["results"] if "time_series" in r]) == 2
         # Dataset/model route remains independent from ordinary regression.
-        path.setProperty("currentIndex", 0)
+        first = window.findChild(QObject, "modelBlockChip_1") or visual_item(
+            window.contentItem(), "modelBlockChip_1"
+        )
+        first.clicked.emit()
+        app.processEvents()
         assert not window.findChild(QObject, "timeSeriesPanel").property("visible")
     finally:
         teardown(app, window)

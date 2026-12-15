@@ -9,7 +9,7 @@ import polars as pl
 import pytest
 from PySide6.QtCore import QObject, Qt
 from PySide6.QtTest import QTest
-from test_import_gui import setup, spin, teardown
+from test_import_gui import assert_help_focus_restored, setup, spin, teardown
 
 from veri_ufku.charts.contracts import DISTRIBUTION_KINDS, PHASE_H_KINDS
 
@@ -84,7 +84,7 @@ def test_qml_distribution_help_worker_exports_and_reopen(
         assert learning.article["id"] == "chart-" + kind
         QTest.keyClick(window, Qt.Key.Key_Escape)
         spin(app, lambda: not window.property("infoOpen"))
-        assert control.hasActiveFocus()
+        assert_help_focus_restored(window, control)
         assert projects.store.commit_id == before
         if kind == "error-bar":
             field("chartYScale", "currentIndex", 1)

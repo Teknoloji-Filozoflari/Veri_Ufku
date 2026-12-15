@@ -18,7 +18,6 @@ ColumnLayout {
         { title: qsTr("Z-skoru ve normal dağılım"), key: "zscore" }
     ]
 
-    UiLabel { text: qsTr("Kendin dene"); font.pixelSize: Theme.subheading; font.bold: true; Layout.fillWidth: true }
     UiLabel {
         Layout.fillWidth: true
         wrapMode: Text.Wrap

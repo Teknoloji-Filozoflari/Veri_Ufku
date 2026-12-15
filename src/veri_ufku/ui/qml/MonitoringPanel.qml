@@ -2,8 +2,14 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
+    id: root
     objectName: "monitoringPanel"
+    title: qsTr("Model izleme")
+    icon: "activity"
+    collapsible: true
+    expanded: false
+    toggleName: "monitoringExpanded"
     signal helpRequested(var origin, string context)
     function number(v) { return v === null || v === undefined ? "sunulmuyor" : typeof v === "number" ? Number(v).toPrecision(5) : String(v) }
     function resultText(r) {
@@ -44,10 +50,7 @@ ColumnLayout {
         for(let warning of r.limitations) rows.push("• " + warning)
         return rows.join("\n")
     }
-    spacing: Theme.md
-    UiCheckBox { id: expanded; objectName: "monitoringExpanded"; text: "Yerel batch model izleme"; Layout.fillWidth: true }
     ColumnLayout {
-        visible: expanded.checked
         Layout.fillWidth: true
         UiLabel { text: "Referans/pencere ve eşikler kayıtlıdır. Drift performans kaybı kanıtı değildir; labels yoksa başarı metriği sunulmaz. Otomatik eğitim/deploy yok. API kapalı varsayılan; açılışta ağ isteği yok."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
         UiLabel { text: "Kayıtlı dataset/ColumnId'ler (açık eşleme için)"; Layout.fillWidth: true }

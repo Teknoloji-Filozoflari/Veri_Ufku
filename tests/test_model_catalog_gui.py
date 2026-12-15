@@ -8,15 +8,15 @@ from test_learning_gui import visual_item
 # Şemanın Model aşamasındaki alt başlıkları (veri_ufku_sema.pdf, Model kutusu).
 SCHEMA_TITLES = [
     "Hedef ve plan",
-    "Hazırla'dan devralınanlar",
-    "Regresyon",
-    "Sınıflandırma",
-    "Kümeleme",
-    "Boyut azaltma",
-    "Doğrulama ve karşılaştırma",
-    "Yorumlama",
-    "Özel veri türü yolları",
-    "İleri yollar",
+    "Temizle'den devralınanlar",
+    "Sayı tahmini",
+    "Sınıf tahmini",
+    "Gruplara ayırma",
+    "Sütunları sadeleştirme",
+    "Sınama ve karşılaştırma",
+    "Modeli yorumlama",
+    "Özel veri türleri",
+    "İleri yöntemler",
 ]
 
 

@@ -37,14 +37,20 @@ Button {
             color: row.read ? Theme.toneColor(row.tone) : "transparent"
             border.color: Theme.toneColor(row.tone)
             border.width: 2
-            UiLabel { anchors.centerIn: parent; text: row.read ? "✓" : String(row.number); font.bold: true; font.pixelSize: Theme.small + 1; color: row.read ? Theme.surface : Theme.toneColor(row.tone) }
+            UiLabel { visible: !row.read; anchors.centerIn: parent; text: String(row.number); font.bold: true; font.pixelSize: Theme.small + 1; color: Theme.toneColor(row.tone) }
+            UiSymbol { visible: row.read; anchors.centerIn: parent; width: 14; height: 14; symbol: "check"; ink: Theme.surface; stroke: 2.6 }
         }
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 2
-            UiLabel { text: (row.number === 0 && row.read ? "✓ " : "") + row.title; textFormat: Text.PlainText; font.bold: true; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                UiSymbol { visible: row.number === 0 && row.read; Layout.preferredWidth: 14; Layout.preferredHeight: 14; symbol: "check"; ink: Theme.success; stroke: 2.4 }
+                UiLabel { text: row.title; textFormat: Text.PlainText; font.bold: true; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+            }
             UiLabel { visible: row.hint.length > 0; text: row.hint; textFormat: Text.PlainText; color: Theme.secondary; font.pixelSize: Theme.small + 1; Layout.fillWidth: true; wrapMode: Text.WordWrap }
         }
-        UiLabel { text: "›"; color: Theme.secondary; font.pixelSize: Theme.subheading; Layout.alignment: Qt.AlignVCenter }
+        UiSymbol { Layout.preferredWidth: 16; Layout.preferredHeight: 16; Layout.alignment: Qt.AlignVCenter; symbol: "chevron-right"; ink: Theme.secondary }
     }
 }

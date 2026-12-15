@@ -377,16 +377,11 @@ def test_panel_registers_a_plan_and_refreshes_the_report(tmp_path, monkeypatch):
         window.setProperty("selectedSection", 6)
         window.setProperty("reportTool", 0)
         spin(app, lambda: window.property("raporlaOpen"))
-        panel = item(window, "reportCatalogPanel")
-        panel.setProperty("currentFunction", 2)
-        app.processEvents()
         item(window, "reportLayoutBuild").clicked.emit()
         spin(app, lambda: not builder.busy, timeout=60000)
         assert builder.result and builder.result.get("status") == "completed"
 
         # The plan is recorded; nothing is started on its own.
-        panel.setProperty("currentFunction", 7)
-        app.processEvents()
         item(window, "reportScheduleSave").clicked.emit()
         app.processEvents()
         assert len(builder.schedules) == 1

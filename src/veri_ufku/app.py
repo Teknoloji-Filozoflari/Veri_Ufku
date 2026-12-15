@@ -52,6 +52,7 @@ def create_application():
     from veri_ufku.ui.time_series import TimeSeriesController
     from veri_ufku.ui.unsupervised import UnsupervisedController
     from veri_ufku.ui.validation import ValidationController
+    from veri_ufku.ui.visuals import SANS_FAMILY, make_icon_provider, register_fonts
 
     if QGuiApplication.instance() is None:
         QQuickStyle.setStyle("Basic")
@@ -76,7 +77,9 @@ def create_application():
         < 0
     ):
         raise RuntimeError("Bundled font is missing")
-    app.setFont(QFont("DejaVu Sans", 11))
+    # Arayüz yazısı pakete gömülü IBM Plex; DejaVu yalnız rapor/grafik çıktıları içindir.
+    register_fonts()
+    app.setFont(QFont(SANS_FAMILY, 11))
     paths, settings, startup_error, log, manager = (
         AppPaths.discover(),
         Settings(),
@@ -120,6 +123,9 @@ def create_application():
 
     apply_locale(active_code)
     engine = QQmlApplicationEngine()
+    icon_provider = make_icon_provider()
+    engine._icon_provider = icon_provider
+    engine.addImageProvider("icons", icon_provider)
     current_locale = active_code
 
     def update_locale():

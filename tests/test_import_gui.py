@@ -42,6 +42,20 @@ def visible_item(item, name):
     return None
 
 
+def assert_help_focus_restored(window, control):
+    """Yardım kapanınca klavye odağı geldiği denetime döner.
+
+    Sadeleşen arayüzde bazı eski denetimler (grafik türü, "Bu ne işe yarar?" düğmesi gibi)
+    karolar ya da başlık düğmesi tarafından sürülen gizli kabuklardır; gizli denetim odak
+    alamaz. O durumda odak, görünür ve etkin başka bir denetimde (üst çubuk gibi) kalmalı.
+    """
+    if control.isVisible() and control.isEnabled():
+        assert control.hasActiveFocus()
+        return
+    focused = window.activeFocusItem()
+    assert focused is not None and focused.isVisible() and focused.isEnabled()
+
+
 def release_gui_heap():
     gc.collect()
     pa.default_memory_pool().release_unused()

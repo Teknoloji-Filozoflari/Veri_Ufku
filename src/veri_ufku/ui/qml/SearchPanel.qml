@@ -2,8 +2,13 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id:panel
+    title: qsTr("Ayar arama (bütçeli)")
+    icon: "search"
+    collapsible: true
+    expanded: false
+    toggleName: "searchExpanded"
     objectName:"searchPanel"
     property var protocol
     property bool protocolBlocked:false
@@ -14,10 +19,8 @@ ColumnLayout {
     readonly property var methods:modelSearch.methods
     function config(){return {method:method.currentValue||"random",space:JSON.parse(space.text),options:JSON.parse(options.text),trials:Number(trials.text),attempts:Number(attempts.text),inner_folds:Number(inner.text),seed:Number(seed.text),metric:metric.currentValue||"auto",constraints:JSON.parse(constraints.text),wall_seconds:Number(wall.text),ram_bytes:Number(ram.text)*1024*1024,concurrency:Number(concurrency.text),prune_after_folds:pruning.checked?1:0,prune_loss_above:Number(pruneThreshold.text),early_stopping:stopping.checked,patience:1,curves:curves.checked,calibration:false}}
     function run(resume){try{modelSearch.start(JSON.stringify(protocol),JSON.stringify(config()),resume||"")}catch(error){localError.text="Declarative JSON/number alanlarını kontrol edin: "+error}}
-    Connections { target:modelSearch;function onSelectMethod(value){method.currentIndex=panel.methods.findIndex(m=>m.id===value);expanded.checked=true} }
-    spacing:Theme.md
-    UiCheckBox { id:expanded;objectName:"searchExpanded";text:"Bütçeli hiperparametre aramasını göster";Layout.fillWidth:true }
-    ColumnLayout { visible:expanded.checked;Layout.fillWidth:true;spacing:Theme.sm
+    Connections { target:modelSearch;function onSelectMethod(value){method.currentIndex=panel.methods.findIndex(m=>m.id===value);panel.expanded=true} }
+    ColumnLayout { visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.sm
         UiLabel { text:"İç CV tuning · dış CV evaluation · final test ayrı";font.bold:true;Layout.fillWidth:true;wrapMode:Text.Wrap }
         UiLabel { text:"AutoML başlangıç önerisidir; optimum garantisi yok. Dış fold skoru trial seçmez. Grup/zaman/hedef ufku tüm inner folds, pruning ve resume yollarında korunur. Hazırlık/variance selection/bagging yeniden örnekleme yalnız eğitim katında fit edilir. İleri selection/indicator/MI/categorical native variance veya calibration desteklenmiyorsa reddedilir.";Layout.fillWidth:true;wrapMode:Text.Wrap }
         ColumnLayout { enabled:!modelSearch.busy;Layout.fillWidth:true

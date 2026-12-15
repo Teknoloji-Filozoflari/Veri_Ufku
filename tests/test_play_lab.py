@@ -129,10 +129,11 @@ def test_play_labs_in_learning_center(tmp_path, monkeypatch):
     app, window, _ = create_application()
     try:
         window.setProperty("selectedSection", 7)
-        toggle = visual_item(window.contentItem(), "learningPlayToggle")
-        spin(app, lambda: toggle is not None and toggle.isVisible())
+        # "Kendin dene" kapalı bir karttır; klavyeyle açılınca laboratuvarlar yüklenir.
+        card = visual_item(window.contentItem(), "learningPlayCard")
+        spin(app, lambda: card is not None and card.isVisible())
         assert window.findChild(QObject, "playLab") is None
-        toggle.forceActiveFocus()
+        card.forceActiveFocus()
         QTest.keyClick(window, Qt.Key.Key_Space)
         spin(app, lambda: window.findChild(QObject, "playLab") is not None)
 

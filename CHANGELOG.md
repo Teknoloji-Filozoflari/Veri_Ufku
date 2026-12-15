@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Arayüz v9 (önizleme)
+
+Arayüz baştan tasarlandı. Defter teması: koyu tema varsayılandır, açık tema üst çubuktaki anahtarla seçilir; yazı tipi IBM Plex (Sans ve Mono), simgeler Lucide. Her adım tek sütunlu bir sayfadır: sayfanın başında adımın sorusu, ardından işi yapan kartlar; geniş pencerede yanda yalnız bilgi ve not kartları (veri nabzı, öneriler, gözlem notu) durur, dar pencerede hepsi alt alta dizilir. İki bölmeli düzen, Geri/Aç/Kaydet düğmeleri, alt durum çubuğu ve tekrar eden düğmeler kaldırıldı; ileri araçlar kapalı kartlar olarak aynı sayfadadır. Her kutunun görünür bir etiketi vardır. Metinler sade Türkçe oldu; eski teknik ifadeler `scripts/check_plain_language.py` kapısıyla yeniden girmekten korunur (derin panellerde kalan eski metinler `scripts/plain_language_baseline.json` içinde sayılır). Ayrıntı: `docs/DESIGN.md`.
+
 ## Eklentiler (önizleme)
 
 Ağır ve sürekli kullanılmayan paketler çekirdek kurulumdan ayrıldı; Modüller ekranından sonradan indirilir: Sinir ağı (PyTorch), Harita ve mekânsal, Bayes analizi, Veri bağlayıcıları, İleri istatistik. Arşivler CI'da platform başına üretilir (scripts/build_addons.py), SHA-256 ile doğrulanır, kullanıcı veri dizinine açılır ve çevrimdışı çalışır. Eksik eklenti gereken ekranda adıyla ve boyutuyla bildirilir.

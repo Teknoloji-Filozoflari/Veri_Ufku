@@ -31,7 +31,7 @@ UiButton {
             Layout.preferredWidth: 20
             Layout.preferredHeight: 20
             symbol: control.symbol
-            ink: control.checked ? control.toneColor : control.symbolColor
+            ink: control.checked ? Theme.accent : control.symbolColor
         }
         Item {
             objectName: "navigationStep"
@@ -41,12 +41,23 @@ UiButton {
             Layout.preferredHeight: 20
             UiLabel {
                 objectName: "navigationStepMark"
+                visible: !(control.done && !control.checked)
                 anchors.centerIn: parent
-                text: control.done && !control.checked ? "✓" : (control.step.length < 2 ? "0" + control.step : control.step)
-                color: control.done && !control.checked ? Theme.learningTone : (control.checked ? control.toneColor : Theme.muted)
+                text: control.step.length < 2 ? "0" + control.step : control.step
+                color: control.checked ? Theme.accent : Theme.muted
                 font.family: Theme.monoFont
                 font.pixelSize: Theme.small
                 font.bold: control.checked
+            }
+            UiSymbol {
+                objectName: "navigationStepDone"
+                visible: control.done && !control.checked
+                anchors.centerIn: parent
+                width: 18
+                height: 18
+                symbol: "check"
+                ink: Theme.success
+                stroke: 2.2
             }
         }
         ColumnLayout {
@@ -59,9 +70,9 @@ UiButton {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 text: control.text
-                color: control.checked ? control.toneColor : Theme.text
+                color: control.checked ? Theme.text : Theme.secondary
                 font.pixelSize: Theme.body
-                font.bold: control.checked
+                font.weight: control.checked ? Font.DemiBold : Font.Normal
                 horizontalAlignment: Text.AlignLeft
                 verticalAlignment: Text.AlignVCenter
                 wrapMode: Text.Wrap
@@ -81,25 +92,15 @@ UiButton {
     }
     background: Rectangle {
         radius: Theme.radius
-        color: control.checked ? control.toneSurface : (control.hovered ? Theme.hover : "transparent")
-        // Odak halkası yalnız klavye odağında: fareyle tıklanan eski adım seçili görünmesin.
-        border.color: control.visualFocus ? control.toneColor : (control.checked ? control.toneSurface : Theme.border)
-        border.width: control.visualFocus ? 2 : (control.checked ? 1 : 0)
-        Rectangle {
-            x: 0
-            y: 10
-            width: 3
-            height: parent.height - 20
-            radius: 1.5
-            visible: control.checked
-            color: control.toneColor
-        }
+        color: control.checked ? Theme.surface : (control.hovered ? Theme.raised : "transparent")
+        border.color: control.checked ? Theme.border : "transparent"
+        border.width: 1
         Rectangle {
             anchors.fill: parent
             anchors.margins: -3
             radius: Theme.radius + 3
             color: "transparent"
-            border.color: control.toneColor
+            border.color: Theme.accent
             border.width: control.visualFocus ? 2 : 0
         }
     }

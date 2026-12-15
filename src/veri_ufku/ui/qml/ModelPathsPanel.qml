@@ -2,27 +2,21 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id: panel
+    title: qsTr("Temizle'den devralınanlar")
+    icon: "wrench"
     objectName: "modelPathsPanel"
     signal helpRequested(var origin, string context)
     signal sectionRequested(int section)
-    spacing: Theme.md
     Layout.fillWidth: true
 
-    UiLabel {
-        text: qsTr("Hazırla'dan devralınanlar")
-        font.pixelSize: Theme.heading
-        font.bold: true
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-    }
     UiLabel {
         objectName: "modelPathsScope"
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.secondary
-        text: qsTr("Mod 2 ile planlanan adımlar burada uygulanır. Doldurma · standardizasyon · kodlama yalnız eğitim katında öğrenilir; test verisine bilgi sıkmaz. Mod 2 hiçbir zaman yeni veri sürümü üretmez.")
+        text: qsTr("Temizle adımında «Model için planla» ile hazırlanan adımlar burada uygulanır. Doldurma, ölçekleme ve kodlama yalnız eğitim verisinden öğrenilir; test verisine bilgi sızmaz. Bu adımlar hiçbir zaman yeni bir veri sürümü üretmez.")
     }
     UiLabel {
         objectName: "modelPathsLeakage"
@@ -45,7 +39,7 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.secondary
-        text: qsTr("Kayıtlı tarif yok. Hazırla aşamasında «Öğrenilen dönüşümler» için Mod 2 seçip «Model için planla» deyin; ya da Model aşamasındaki «Hedef ve plan» bloğundan pipeline planını oluşturun.")
+        text: qsTr("Kayıtlı tarif yok. Temizle adımında «Öğrenilen dönüşümler» için «Model için planla» de; ya da yukarıdaki «Hedef ve plan» yolundan planı kur.")
     }
     Repeater {
         model: modelPaths.recipeList || []
@@ -78,7 +72,7 @@ ColumnLayout {
             }
             UiButton {
                 objectName: "modelPathsOpenRecipe_" + modelData.id
-                text: qsTr("Tarifi «Hedef ve plan» formunda aç")
+                text: qsTr("Tarifi «Hedef ve plan» yolunda aç")
                 Layout.fillWidth: true
                 visible: modelData.kind === "preparation"
                 enabled: !projects.busy
@@ -100,7 +94,7 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.secondary
-        text: qsTr("Hazırlık planı yok. «Hedef ve plan» bloğunda hedefi ve özellikleri seçip uygunluk raporu ve plan üretin.")
+        text: qsTr("Hazırlık planı yok. «Hedef ve plan» yolunda hedefi ve sütunları seçip planı kur.")
     }
     Repeater {
         model: preparation.report.plan ? (preparation.report.plan.steps || []) : []
@@ -118,7 +112,7 @@ ColumnLayout {
     }
     UiButton {
         objectName: "modelPathsOpenPrepare"
-        text: qsTr("Hazırla aşamasında öğrenilen dönüşümleri düzenle")
+        text: qsTr("Temizle adımında öğrenilen dönüşümleri düzenle")
         Layout.fillWidth: true
         onClicked: panel.sectionRequested(2)
     }

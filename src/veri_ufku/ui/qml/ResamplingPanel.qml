@@ -2,10 +2,13 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
-    id:panel
+Card {
+    id: panel
+    collapsible: true
+    expanded: false
+    title: "Sonucun sağlamlığını yinele"
+    icon: "shuffle"
     objectName:"resamplingPanel"
-    property bool expanded:expand.checked
     property string helpContext:"resampling"
     property string methodHelp:"statistics."+method.split("_").join("-")
     readonly property string method:methodChoice.currentValue||"bootstrap_percentile"
@@ -15,7 +18,6 @@ ColumnLayout {
     property var scenarioList:[]
     property var optionalColumns:[{id:"",name:"Seçin"}].concat(statistics.columns)
     signal helpRequested(var origin,string context)
-    spacing:Theme.md
     function key(p){return p.currentValue||""}
     function number(v){return typeof v==="number"?Number(v).toPrecision(6):v===null||v===undefined?"sunulmuyor":String(v)}
     function invalidate(){if(restoring)return;assumptions.checked=false;statistics.invalidate()}
@@ -28,7 +30,8 @@ ColumnLayout {
         question.text=s.question;hypothesis.text=s.hypothesis;measurementUnit.text=s.unit;observation.text=s.observation_unit;before.text=s.before;after.text=s.after;trim.text=String(s.trim_fraction);nullValue.text=String(s.null_value);block.value=s.block_length;replicates.value=s.resamples;seed.value=s.seed;confidence.currentIndex=[.95,.90,.99].indexOf(s.confidence);complete.checked=s.missing_policy==="complete";full.checked=s.scope==="full";familyName.text=s.family_name;familyIds.text=s.family_ids.join("\n");scenarioList=s.scenarios;exchangeable.checked=s.exchangeability_confirmed;symmetric.checked=s.symmetry_confirmed;measurement.checked=s.measurement_confirmed;independent.checked=s.independent;assumptions.checked=false;restoring=false
     }
     Connections {target:expertWorkspace;function onSelectMethod(path,name){if(path!=="resampling"){expand.checked=false;return}expand.checked=true;for(let i=0;i<methodChoice.model.length;i++)if(methodChoice.model[i].id===name)methodChoice.currentIndex=i}function onRestorePreset(value){panel.restore(JSON.parse(value))}}
-    UiCheckBox {id:expand;objectName:"resamplingExpanded"; Layout.fillWidth: true;text:"Yeniden örnekleme, sağlam ölçüler ve test ailesi";onToggled:panel.invalidate()}
+    QtObject {id:expand;objectName:"resamplingExpanded";property alias checked:panel.expanded}
+    onExpandedChanged: panel.invalidate()
     ColumnLayout {
         visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.md
         UiLabel {Layout.fillWidth:true;wrapMode:Text.WordWrap;text:"Bağımlı ölçüm tek satır örneklenmez. Grup bütünlüğü ve zaman sırası açık seçilir. Exchangeability ve null hypothesis tasarım varsayımlarıdır; p-değeri nedensellik kanıtı değildir. Filtre/yöntem/aileyi p gördükten sonra seçmek p-hacking yaratır."}

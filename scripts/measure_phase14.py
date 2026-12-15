@@ -122,7 +122,8 @@ def run(args):
 
         def wait(obj):
             start = last = time.monotonic()
-            while obj.busy:
+            # Denetleyici bitince proje yayımı da bitmeli; yoksa sonraki işlem "meşgul" diye reddedilir.
+            while obj.busy or projects.busy:
                 app.processEvents()
                 QTest.qWait(10)
                 now = time.monotonic()
@@ -221,11 +222,14 @@ def run(args):
                     assert checkbox.property("checked")
                     if method == "paired_t":
                         shot("paired-preflight-720", 720)
-                    button = window.findChild(QObject, "statisticsRun")
-                    assert button.property("enabled")
-                    button.forceActiveFocus()
-                    QTest.qWait(100)
-                    QTest.keyClick(window, Qt.Key_Space)
+                    # Onay kutusunu işaretlemek tam analizi kendisi başlatır; başlamadıysa
+                    # sözleşme düğmesi (gizli) aynı işi yapar.
+                    if not controller.busy and not controller.current:
+                        button = window.findChild(QObject, "statisticsRun")
+                        assert button.property("enabled")
+                        button.forceActiveFocus()
+                        QTest.qWait(100)
+                        QTest.keyClick(window, Qt.Key_Space)
                     ms = wait(controller)
                     result = controller.result
                     assert result["worker_pid"] != os.getpid() and controller.current
@@ -341,4 +345,14 @@ if __name__ == "__main__":
     parser.add_argument(
         "--output", type=Path, default=Path("docs/evidence/phase14/headless.json")
     )
-    run(parser.parse_args())
+    try:
+        run(parser.parse_args())
+    except Exception:
+        # Hata sonrası kapanışta bekleyen işçi süreçleri CI adımını saatlerce asılı bırakmasın.
+        import multiprocessing
+        import traceback
+
+        traceback.print_exc()
+        for child in multiprocessing.active_children():
+            child.kill()
+        os._exit(1)

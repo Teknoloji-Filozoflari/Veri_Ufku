@@ -2,9 +2,14 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id: panel
     objectName: "workflowPanel"
+    title: qsTr("Dallanan işlem akışı")
+    icon: "git-branch"
+    collapsible: true
+    expanded: false
+    toggleName: "workflowExpanded"
     signal helpRequested(var origin, string context)
     function summary(n) {
         if(n.error)return n.error
@@ -19,12 +24,10 @@ ColumnLayout {
         return "Bağımlılık ve kaynak doğrulaması çalıştırmada yapılır."
     }
     Layout.fillWidth: true
-    UiCheckBox {id: expanded;objectName:"workflowExpanded";text:"Typed DAG · dallanan işlem akışı";Layout.fillWidth:true}
     ColumnLayout {
-        visible: expanded.checked
         Layout.fillWidth: true
         spacing: Theme.sm
-        UiLabel {text:"Source → transform / quality → analysis / train → predict → export. Veri portu dataset, model portu model taşır; cycle ve uyumsuz bağlantı reddedilir. Düğümler mevcut OperationSpec/RowId/provenance/ComputeBudget sözleşmesini kullanır. Kaynaklara yazma kapalıdır.";wrapMode:Text.Wrap;Layout.fillWidth:true}
+        UiLabel {text:"Kaynak → dönüşüm ya da kalite denetimi → analiz ya da model eğitimi → tahmin → dışa aktarma adımlarını bir akış olarak bağla. Tablo bağlantısı veri, model bağlantısı model taşır; döngü ya da uyumsuz bağlantı kabul edilmez. Her adımın ne yaptığı çalıştırınca görünür.";wrapMode:Text.Wrap;Layout.fillWidth:true}
         Flow {Layout.fillWidth:true;spacing:Theme.sm
             UiButton {objectName:"workflowReset";text:"Seçili snapshot ile yeni DAG";enabled:workflowRunner.canAct;onClicked:workflowRunner.reset()}
             UiButton {objectName:"workflowChain";text:"Mevcut zinciri DAG'a al";enabled:workflowRunner.canAct;onClicked:workflowRunner.fromChain()}
@@ -95,7 +98,7 @@ ColumnLayout {
         ColumnLayout {visible:advanced.checked;Layout.fillWidth:true
             UiLabel {text:"Data-only JSON: inputs ile portları, after ile kontrol bağımlılığını düzenleyin. Batch cases: {id,sources:{source:dv:UUID},columns:{source:{eskiColumnId:yeniColumnId}}}; farklı dataset için açık tür/metadata uyumlu eşleme. Sweep: {node,parameter:ddof,values:[0,1]}. En çok24 node,8 case×sweep,10000 satır/64 kolon/kaynak,500000 row×node. Rename/drop/filter transform desteklenir; diğer yöntemler hazır gösterilmez.";wrapMode:Text.Wrap;Layout.fillWidth:true}
             UiButton {text:"Güncel tarifi editöre getir";onClicked:editor.text=workflowRunner.graphText;Layout.fillWidth:true}
-            UiTextArea {id:editor;objectName:"workflowEditor";Accessible.name:"Typed DAG declarative JSON64KiB";text:"{}";textFormat:TextEdit.PlainText;wrapMode:TextEdit.Wrap;Layout.fillWidth:true;Layout.preferredHeight:250;enabled:!workflowRunner.busy}
+            UiTextArea {id:editor;objectName:"workflowEditor";Accessible.name:"İşlem akışı tarifi (JSON, en çok 64 KiB)";text:"{}";textFormat:TextEdit.PlainText;wrapMode:TextEdit.Wrap;Layout.fillWidth:true;Layout.preferredHeight:250;enabled:!workflowRunner.busy}
             UiButton {objectName:"workflowApply";text:"Tarifi doğrula ve kullan";enabled:workflowRunner.canAct;onClicked:workflowRunner.setGraph(editor.text);Layout.fillWidth:true}
         }
         UiTextField {id:savePath;objectName:"workflowSavePath";Accessible.name:"Yeni DAG JSON dosya yolu";placeholderText:"Yeni DAG dosya yolu";Layout.fillWidth:true}
@@ -104,7 +107,7 @@ ColumnLayout {
         UiTextField {id:output;objectName:"workflowOutput";Accessible.name:"Var olan yerel export dizini";placeholderText:"Var olan export dizini (proje/cache dışında)";Layout.fillWidth:true}
         UiTextField {id:token;objectName:"workflowToken";Accessible.name:"Opsiyonel önceki export idempotency UUID kimliği";placeholderText:"Boş: yeni export UUID; tekrar için önceki token";Layout.fillWidth:true}
         Flow {Layout.fillWidth:true;spacing:Theme.sm
-            UiButton {objectName:"workflowDryRun";text:"Dry-run / maliyet önkontrol";enabled:workflowRunner.canAct&&workflowRunner.nodes.length>0;onClicked:workflowRunner.start(true,false,"","")}
+            UiButton {objectName:"workflowDryRun";text:"Önce dene / maliyet ön kontrolü";enabled:workflowRunner.canAct&&workflowRunner.nodes.length>0;onClicked:workflowRunner.start(true,false,"","")}
             UiButton {objectName:"workflowRun";text:"DAG'ı açıkça çalıştır";enabled:workflowRunner.canAct&&workflowRunner.nodes.length>0;onClicked:workflowRunner.start(false,exportConsent.checked,output.text,token.text)}
             UiButton {objectName:"workflowCancel";text:"DAG iptal";visible:workflowRunner.busy;onClicked:workflowRunner.cancel()}
         }

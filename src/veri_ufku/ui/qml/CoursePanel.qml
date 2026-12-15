@@ -11,7 +11,6 @@ ColumnLayout {
     property bool optionsOpen: false
     signal articleRequested(string articleId, var origin)
     spacing: Theme.md
-    UiLabel { text: "Uygulamalı dersler"; font.pixelSize: Theme.subheading; font.bold: true; Layout.fillWidth: true; wrapMode: Text.WordWrap }
     UiLabel { text: "Yapay bir veriyle küçük bir laboratuvarda dene. Laboratuvar ayrı bir projede açılır; kendi projen ve verin değişmez. Hiçbir ders zorunlu değildir."; color: Theme.secondary; Layout.fillWidth: true; wrapMode: Text.WordWrap }
     UiCombo { id: path; objectName: "lessonPath"; accessibleLabel: "Ders grubu"; model: root.library.lessonPaths; textRole: "title"; valueRole: "id"; Layout.fillWidth: true; currentIndex: root.library.lessonPaths.findIndex(function(p){return p.id===root.library.lessonPath}); onActivated: root.library.setLessonPath(currentValue) }
     Repeater {

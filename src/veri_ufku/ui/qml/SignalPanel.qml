@@ -5,6 +5,8 @@ ColumnLayout {
     id:panel
     objectName:"signalPanel"
     signal helpRequested(var origin,string context)
+    // Ana kart (Card) çocukları kendi gövdesine koyar: `parent` doğrudan sahip olmayabilir, sahibi yukarı doğru ara.
+    function host(){let p=panel.parent;while(p&&typeof p.spec!=="function")p=p.parent;return p}
     property bool enabledMode: expanded.checked
     property var report:timeSeries.report.advanced||{}
     function processingSummary(source){let out={};Object.keys(source).forEach(k=>{if(k!=="filter")out[k]=source[k]});if(source.filter){out.filter={};Object.keys(source.filter).forEach(k=>{if(["frequency_hz","gain","group_delay_seconds"].indexOf(k)<0)out.filter[k]=source.filter[k]})}return JSON.stringify(out)}
@@ -54,7 +56,7 @@ ColumnLayout {
         UiTextField {id:seed;objectName:"signalSeed";text:"54";Accessible.name:"Sinyal classifier seed";Layout.fillWidth:true;onTextEdited:timeSeries.invalidate()}
         UiLabel {text:"Split tüm kayıtlar üzerinde window üretiminden önce: seçilen her kişi/cihaz/oturum kimliği iki tarafta ayrık. Aynı kaydın overlap pencereleri asla iki tarafa dağılmaz. Train-only scaler/LogisticRegression; window n bağımsız kişi n değildir. Validation final test diye sunulmaz; tuning ve yeni dosyada fitted prediction kapalı.";wrapMode:Text.Wrap;Layout.fillWidth:true}
         UiButton { visible: false;objectName:"signalHelp";property string helpContext:"signal.sampling";text:"Sample rate, spektrum ve filtre yardımı";onClicked:panel.helpRequested(this,"signal.sampling")}
-        UiButton {objectName:"signalRun";text:"Sinyali doğrula ve hesapla";primary:true;Layout.fillWidth:true;enabled:!timeSeries.busy&&!projects.busy&&!projects.readOnly;onClicked:{try{timeSeries.create(JSON.stringify(panel.parent.spec()))}catch(e){error.text="JSON ve sayısal alanları kontrol edin"}}}
+        UiButton {objectName:"signalRun";text:"Sinyali doğrula ve hesapla";primary:true;Layout.fillWidth:true;enabled:!timeSeries.busy&&!projects.busy&&!projects.readOnly;onClicked:{try{timeSeries.create(JSON.stringify(panel.host().spec()))}catch(e){error.text="JSON ve sayısal alanları kontrol edin"}}}
         UiLabel {id:error;text:"";color:Theme.warning;Layout.fillWidth:true;wrapMode:Text.Wrap}
     }
     ColumnLayout {

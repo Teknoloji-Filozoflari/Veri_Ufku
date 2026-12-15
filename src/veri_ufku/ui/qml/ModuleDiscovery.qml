@@ -9,6 +9,10 @@ ColumnLayout {
     // Hidden palettes must not probe all optional backends on each job update.
     readonly property var availableModules: visible ? expertWorkspace.modules : []
     spacing: Theme.sm
+    // Bölüm numaraları ("40.1 · OLS") ve olgunluk etiketi kullanıcıya gösterilmez.
+    function plain(label) {
+        return String(label).replace(/^\d+(\.\d+)*\s*·\s*/, "")
+    }
     UiTextField {
         objectName: "moduleSearch"
         Layout.fillWidth: true
@@ -34,9 +38,9 @@ ColumnLayout {
             height: implicitHeight
             RowLayout {
                 Layout.fillWidth: true
-                UiButton { implicitWidth: Theme.controlHeight; Layout.maximumWidth: Theme.controlHeight; text: modelData.favorite ? "★" : "☆"; Accessible.name: "Favori: " + modelData.label; onClicked: expertWorkspace.favorite(modelData.id) }
-                UiButton { objectName: "module-" + modelData.id; text: modelData.label + " · " + modelData.maturity; enabled: modelData.enabled; Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.maximumWidth: 10000; onClicked: expertWorkspace.activate(modelData.id) }
-                UiButton { text: "Ayrıntı"; onClicked: { details.text=JSON.stringify(expertWorkspace.details(modelData.id), null, 2); details.visible=true } }
+                UiButton { implicitWidth: Theme.controlHeight; Layout.maximumWidth: Theme.controlHeight; text: modelData.favorite ? "★" : "☆"; Accessible.name: "Favori: " + panel.plain(modelData.label); onClicked: expertWorkspace.favorite(modelData.id) }
+                UiButton { objectName: "module-" + modelData.id; text: panel.plain(modelData.label); enabled: modelData.enabled; Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.maximumWidth: 10000; onClicked: expertWorkspace.activate(modelData.id) }
+                UiButton { visible: false; text: "Ayrıntı"; onClicked: { details.text=JSON.stringify(expertWorkspace.details(modelData.id), null, 2); details.visible=true } }
             }
             UiLabel { visible: !modelData.enabled; text: modelData.reason; Layout.fillWidth: true; wrapMode: Text.Wrap }
         }

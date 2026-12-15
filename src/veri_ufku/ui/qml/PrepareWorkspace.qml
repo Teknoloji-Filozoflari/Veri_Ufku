@@ -1,84 +1,291 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Format.js" as Format
 
+// Temizle (docs/DESIGN.md §5–6): sorun seçilir, önce önizlenir, sonra yeni sürüm olarak uygulanır.
+// Ana sütun: düzeltme kartı + "Önce ve sonra" tablosu. Bağlam sütunu: veri nabzı, önerilen
+// düzeltmeler, el araçları ve gözlem notu. Önizleme sürüm yazmaz; Uygula yeni sürüm ekler.
 ColumnLayout {
     id: root
     objectName: "prepareWorkspace"
-    property var catalogControls: null
-    property string viewingVersionId: ""
-    spacing: Theme.sm
-    Layout.fillWidth: true
-    Layout.fillHeight: true
+    // El araçları ("Kendin düzenle") bu sayfanın içindedir; eski ad uyumluluk için durur.
+    readonly property var catalogControls: catalog
     signal helpRequested(var origin, string context)
+    signal notebookRequested(string stage)
+    spacing: Theme.lg
+    Layout.fillWidth: true
 
+    // --- Önizleme ---
     readonly property var impact: (operations.previewResult && operations.previewResult.impact) ? operations.previewResult.impact : ({})
-    readonly property bool hasPreview: impact !== undefined && impact.before_rows !== undefined
-    readonly property string scopeLabel: {
-        if (!root.hasPreview)
-            return qsTr("önizleme yok")
-        let s = impact.scope || "full"
-        return ({ full: qsTr("tam veri"), view: qsTr("görünüm"), sample: qsTr("örneklem") })[s] || s
-    }
-
-    // Sürüm kimliği yerine okunur ad: "Ham veri", "Temizlik 1", "Temizlik 2"…
-    function versionName(id) {
-        let history = operations.history || []
-        for (let i = 0; i < history.length; ++i)
-            if (history[i].id === id)
-                return i === 0 ? qsTr("Ham veri") : qsTr("Temizlik %1").arg(i)
-        return qsTr("Şu anki veri")
-    }
-    function shortId(id) {
-        if (!id)
-            return "—"
-        let t = String(id)
-        return t.length > 8 ? t.slice(-8) : t
-    }
+    readonly property bool hasPreview: impact.before_rows !== undefined
+    readonly property var diff: operations.previewDiff || ({})
+    readonly property bool diffReady: !!(diff.rows && diff.rows.length > 0)
+    readonly property bool canWork: !projects.busy && !projects.readOnly && dataView.datasets.length > 0 && !operations.busy
 
     // --- İlk bakıştan gelen öneriler ---
     readonly property var summary: dataView.describeResult || ({})
     readonly property string version: (dataView.dataContent || {}).version || ""
     readonly property bool summaryReady: !!summary.dataset_version && summary.dataset_version === version
+    readonly property int population: summaryReady ? (summary.population_n || 0) : 0
     property string autoRequested: ""
-    // Önizlenen işlemin sütun adları: önce/sonra tablosu bu sütuna kayar.
-    readonly property var focusNames: {
-        let spec = (operations.previewResult || {}).spec || {}
-        let ids = spec.column_ids || []
-        let names = []
-        let cols = dataView.datasetColumns || []
-        for (let i = 0; i < cols.length; ++i)
-            if (ids.indexOf(cols[i].id) >= 0)
-                names.push(cols[i].name)
-        return names
+
+    // "quick": önerilerden biri seçili (Sütun · Yöntem · Hedef). "tool": bir el aracı seçili.
+    property string mode: "quick"
+    // Hızlı kipte: "column" (sütun düzeltmesi) ya da "dedup" (tekrarlayan satırlar).
+    property string kind: "column"
+    property string columnId: ""
+    property string methodId: ""
+    property int retries: 0
+
+    function isNumeric(c) {
+        return !!c && /int|float|decimal|double/i.test(String(c.physical_type || ""))
     }
+    readonly property var columnInfo: {
+        if (!summaryReady)
+            return null
+        let cols = summary.columns || []
+        for (let i = 0; i < cols.length; ++i)
+            if (cols[i].id === root.columnId)
+                return cols[i]
+        return null
+    }
+    readonly property int duplicateCount: {
+        let findings = (dataView.qualityResult || ({})).findings || []
+        let count = 0
+        for (let i = 0; i < findings.length; ++i)
+            if (findings[i].code === "duplicates_full")
+                count += findings[i].count || 0
+        return count
+    }
+    readonly property bool scanned: !!(dataView.qualityResult || ({})).dataset_version
+
     readonly property var suggestions: {
         if (!summaryReady)
             return []
         let out = []
         let cols = summary.columns || []
-        let total = summary.population_n || 0
+        let total = Math.max(1, population)
         for (let i = 0; i < cols.length; ++i) {
             let c = cols[i]
             let missing = (c.null || 0) + (c.nan || 0)
             if (missing <= 0)
                 continue
-            let numeric = /int|float|decimal|double/i.test(String(c.physical_type || ""))
-            let share = total > 0 ? Math.round(100 * missing / total) : 0
+            let share = missing / total
+            let heavy = share >= 0.4
             out.push({
                 key: "missing_" + c.id,
                 column: c.id,
                 name: c.name,
-                title: c.name + qsTr(" · ") + missing + qsTr(" eksik (%") + share + ")",
-                detail: numeric
-                    ? qsTr("Ortadaki değerle (medyan) doldurmak satırları korur; uç değerlerden etkilenmez. Eksik satırları çıkarmak veriyi küçültür.")
-                    : qsTr("En sık değerle doldurmak satırları korur. Eksik satırları çıkarmak veriyi küçültür."),
-                fill: numeric ? "median" : "mode",
-                fillLabel: numeric ? qsTr("Medyanla doldur") : qsTr("En sık değerle doldur")
+                missing: missing,
+                share: share,
+                preset: heavy ? "column" : (root.isNumeric(c) ? "median" : "mode"),
+                title: (heavy ? qsTr("Çok boş sütunu çıkar") : qsTr("Boş değerleri doldur")) + " · " + c.name,
+                trailing: heavy
+                    ? qsTr("%1 boş").arg(Format.integer(missing))
+                    : qsTr("%1 hücre").arg(Format.integer(missing))
             })
         }
+        out.sort((a, b) => b.missing - a.missing)
         return out
     }
+
+    readonly property var methodChoices: {
+        if (root.kind === "dedup")
+            return [{ id: "dedup", label: qsTr("İlk satırı tut, tekrarları çıkar"), kind: "dedup", learned: true }]
+        let c = root.columnInfo
+        let n = c && c.numeric && !c.numeric.suppressed ? c.numeric : null
+        let out = []
+        if (!c || root.isNumeric(c)) {
+            out.push({ id: "median", label: n ? qsTr("Ortanca (%1)").arg(Format.compact(n.median)) : qsTr("Ortanca"), kind: "fill", method: "median", learned: true })
+            out.push({ id: "mean", label: n ? qsTr("Ortalama (%1)").arg(Format.compact(n.mean)) : qsTr("Ortalama"), kind: "fill", method: "mean", learned: true })
+        }
+        let top = c && c.top_values && c.top_values.length > 0 ? c.top_values[0].value : ""
+        out.push({ id: "mode", label: top ? qsTr("En sık değer (%1)").arg(top) : qsTr("En sık değer"), kind: "fill", method: "mode", learned: true })
+        out.push({ id: "rows", label: qsTr("Boş satırları çıkar"), kind: "missing_rows", learned: true })
+        out.push({ id: "column", label: qsTr("Sütunu çıkar"), kind: "missing_columns", learned: true })
+        return out
+    }
+    readonly property var currentMethod: {
+        let list = root.methodChoices
+        for (let i = 0; i < list.length; ++i)
+            if (list[i].id === root.methodId)
+                return list[i]
+        return list.length > 0 ? list[0] : null
+    }
+    readonly property int methodIndex: {
+        let list = root.methodChoices
+        for (let i = 0; i < list.length; ++i)
+            if (list[i].id === root.methodId)
+                return i
+        return 0
+    }
+    readonly property var columnChoices: root.kind === "dedup"
+        ? [{ id: "", name: qsTr("Tüm sütunlar") }]
+        : (dataView.datasetColumns || [])
+    readonly property int columnIndex: {
+        if (root.kind === "dedup")
+            return 0
+        let cols = dataView.datasetColumns || []
+        for (let i = 0; i < cols.length; ++i)
+            if (cols[i].id === root.columnId)
+                return i
+        return -1
+    }
+
+    readonly property bool learnedNow: root.mode === "tool"
+        ? catalog.isLearnedCleaning()
+        : (!!root.currentMethod && root.currentMethod.learned === true)
+    readonly property bool showMod2Warning: catalog.prepareScopeMode === 1 && root.learnedNow
+    readonly property int nextVersion: (operations.history || []).length + 1
+
+    readonly property string fixTitle: {
+        if (root.mode === "tool")
+            return catalog.titleOf(catalog.selectedBlock)
+        let m = root.currentMethod
+        if (!m)
+            return qsTr("Neyi düzeltmeli?")
+        return m.kind === "dedup" ? qsTr("Tekrarlayan satırları çıkar")
+            : m.kind === "fill" ? qsTr("Boş değerleri doldur")
+            : m.kind === "missing_rows" ? qsTr("Boş satırları çıkar")
+            : qsTr("Boş sütunu çıkar")
+    }
+    readonly property string hintText: {
+        if (root.mode === "tool")
+            return ""
+        let m = root.currentMethod
+        if (!m)
+            return ""
+        let share = root.columnInfo && root.population > 0
+            ? ((root.columnInfo.null || 0) + (root.columnInfo.nan || 0)) / root.population : 0
+        if (m.id === "median")
+            return qsTr("Boş hücreler ortadaki değerle (ortanca) doldurulur. Uç değerlerden etkilenmez; dağılım biraz daralabilir.")
+        if (m.id === "mean")
+            return qsTr("Boş hücreler ortalamayla doldurulur. Uç değerler ortalamayı kaydırabilir.")
+        if (m.id === "mode")
+            return qsTr("Boş hücreler en sık görülen değerle doldurulur.")
+        if (m.id === "rows")
+            return qsTr("Bu sütunda boş değeri olan satırlar çıkarılır; veri küçülür.")
+        if (m.id === "column")
+            return share >= 0.4
+                ? qsTr("Bu sütunun %1 kadarı boş; doldurmak yerine çıkarmak daha dürüst olabilir. Kaynak dosya değişmez.").arg(Format.percent(share, 0))
+                : qsTr("Bu sütun yeni sürümden çıkarılır. Kaynak dosya değişmez.")
+        return qsTr("Bütün sütunları aynı olan satırlardan yalnız ilki kalır.")
+    }
+    readonly property string impactText: {
+        if (!root.hasPreview)
+            return ""
+        let before = impact.before_rows || 0
+        let removed = impact.removed_rows || 0
+        let cells = impact.changed_cells || 0
+        let droppedColumns = (impact.before_columns || 0) - (impact.after_columns || 0)
+        if (removed > 0)
+            return qsTr("%1 satır çıkacak (%2)").arg(Format.integer(removed)).arg(Format.percent(before > 0 ? removed / before : 0))
+        if (droppedColumns > 0)
+            return qsTr("%1 sütun çıkacak").arg(Format.integer(droppedColumns))
+        if (cells > 0)
+            return qsTr("%1 hücre değişecek (%2)").arg(Format.integer(cells)).arg(Format.percent(before > 0 ? cells / (before * Math.max(1, impact.changed_columns || 1)) : 0))
+        return qsTr("Değişiklik yok")
+    }
+    readonly property bool impactChanges: root.hasPreview && root.impactText !== qsTr("Değişiklik yok")
+
+    function versionLabel(index) {
+        return index === 0 ? qsTr("Sürüm 1 · Ham veri") : qsTr("Sürüm %1").arg(index + 1)
+    }
+
+    // --- Seçim ---
+    function ensureMethod() {
+        let list = root.methodChoices
+        for (let i = 0; i < list.length; ++i)
+            if (list[i].id === root.methodId)
+                return
+        root.methodId = list.length > 0 ? list[0].id : ""
+    }
+    function chooseSuggestion(s, preview) {
+        root.mode = "quick"
+        root.kind = "column"
+        root.columnId = s.column
+        root.methodId = s.preset
+        root.ensureMethod()
+        if (preview)
+            root.schedulePreview()
+    }
+    function chooseDedup(preview) {
+        root.mode = "quick"
+        root.kind = "dedup"
+        root.methodId = "dedup"
+        if (preview)
+            root.schedulePreview()
+    }
+    function selectDefault() {
+        if (root.mode !== "quick")
+            return
+        let list = root.suggestions
+        if (root.kind === "dedup")
+            return
+        for (let i = 0; i < list.length; ++i)
+            if (list[i].column === root.columnId)
+                return
+        if (list.length > 0)
+            root.chooseSuggestion(list[0], false)
+        else if (summaryReady)
+            root.chooseDedup(false)
+    }
+    onSuggestionsChanged: root.selectDefault()
+
+    function schedulePreview() {
+        root.retries = 0
+        quickTimer.restart()
+    }
+    function quickPreview() {
+        if (root.mode !== "quick")
+            return
+        let m = root.currentMethod
+        if (!m || (m.kind !== "dedup" && root.columnId.length === 0))
+            return
+        let ids = m.kind === "dedup" ? (dataView.datasetColumns || []).map(c => c.id) : [root.columnId]
+        let params
+        if (m.kind === "fill")
+            params = { method: m.method, missing: "null_nan", value: "", tie_policy: "choose" }
+        else if (m.kind === "dedup")
+            params = { order_columns: [], descending: false, tie_policy: "input_order_then_rowid", null_order: "reject", keep: "first",
+                       equality: "v1:null_equal;nan_equal;zero_equal;decimal_numeric;timezone_instant;text_exact" }
+        else
+            params = { missing: "null_nan", rule: "any" }
+        operations.previewCleaning(m.kind, JSON.stringify(ids), JSON.stringify(params), "chain")
+    }
+    Timer {
+        id: quickTimer
+        interval: 150
+        onTriggered: {
+            if (root.mode !== "quick" || !root.visible)
+                return
+            if (!root.canWork && root.retries < 40 && (operations.busy || projects.busy)) {
+                root.retries += 1
+                quickTimer.restart()
+                return
+            }
+            if (root.canWork)
+                root.quickPreview()
+        }
+    }
+
+    function runPreview() {
+        if (root.mode === "quick")
+            root.quickPreview()
+        else
+            catalog.runPreview()
+    }
+    function runApply() {
+        catalog.runApply()
+    }
+    function runCancel() {
+        if (operations.busy)
+            catalog.runCancel()
+        else
+            operations.discardPreview()
+    }
+
     function ensureSummary() {
         if (!visible || summaryReady || dataView.busy || projects.busy || !version.length)
             return
@@ -89,332 +296,389 @@ ColumnLayout {
     }
     onVisibleChanged: Qt.callLater(ensureSummary)
     onVersionChanged: Qt.callLater(ensureSummary)
-    Component.onCompleted: Qt.callLater(ensureSummary)
-
-    function previewSuggestion(kind, column, method) {
-        let params = kind === "fill"
-            ? { method: method, missing: "null_nan", value: "", tie_policy: "choose" }
-            : { missing: "null_nan", rule: "any" }
-        operations.previewCleaning(kind, JSON.stringify([column]), JSON.stringify(params), "copy")
-    }
-    function previewDedup() {
-        let ids = (dataView.datasetColumns || []).map(c => c.id)
-        let params = { order_columns: [], descending: false, tie_policy: "input_order_then_rowid", null_order: "reject", keep: "first",
-                       equality: "v1:null_equal;nan_equal;zero_equal;decimal_numeric;timezone_instant;text_exact" }
-        operations.previewCleaning("dedup", JSON.stringify(ids), JSON.stringify(params), "copy")
-    }
-    function applyCurrent() {
-        if (root.catalogControls && root.catalogControls.runApply)
-            root.catalogControls.runApply()
-        else
-            operations.apply()
+    Component.onCompleted: {
+        Qt.callLater(ensureSummary)
+        Qt.callLater(selectDefault)
     }
 
-    function runPreview() {
-        if (root.catalogControls && root.catalogControls.runPreview)
-            root.catalogControls.runPreview()
-    }
-    function runApply() {
-        if (root.catalogControls && root.catalogControls.runApply)
-            root.catalogControls.runApply()
-    }
-    function runCancel() {
-        if (root.catalogControls && root.catalogControls.runCancel)
-            root.catalogControls.runCancel()
-    }
-
-    // --- Etki rozetleri ---
-    Flow {
-        id: badges
-        objectName: "prepareImpactBadges"
-        Layout.fillWidth: true
-        spacing: Theme.sm
-        readonly property var items: root.hasPreview ? [
-            { key: "rows", text: qsTr("etkilenen satır ") + (impact.changed_rows || 0) },
-            { key: "nulls", text: qsTr("yeni null ") + (impact.new_nulls || 0) },
-            { key: "ver", text: root.versionName(dataView.dataContent.version) + " → " + qsTr("önizleme") },
-            { key: "scope", text: qsTr("kapsam ") + root.scopeLabel }
-        ] : []
-        Repeater {
-            model: badges.items
-            delegate: Rectangle {
-                required property var modelData
-                radius: Theme.radius
-                color: Theme.violetSurface
-                border.color: Theme.border
-                implicitHeight: 28 * Theme.scale
-                implicitWidth: badgeLabel.implicitWidth + 2 * Theme.md
-                UiLabel {
-                    id: badgeLabel
-                    anchors.centerIn: parent
-                    text: modelData.text
-                    font.pixelSize: Theme.small
-                }
-            }
+    // --- Gelen taslak (İlk bakıştan) ---
+    Card {
+        objectName: "inspectDraftFrame"
+        visible: operations.hasInspectDraft
+        title: qsTr("İlk bakıştan gelen öneri")
+        icon: "lightbulb"
+        UiLabel {
+            objectName: "inspectDraftOrigin"
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            color: Theme.secondary
+            text: (operations.inspectDraft.origin || "") + "\n" + qsTr("Gerekçe: ") + (operations.inspectDraft.rationale || "")
+                  + "\n" + qsTr("Beklenen etki: ") + (operations.inspectDraft.expected_impact || "")
+                  + "\n" + qsTr("Öneri sürüm oluşturmaz; önce önizleyip sonra uygularsın.")
         }
-    }
-
-    UiLabel {
-        objectName: "prepareImpactDetail"
-        visible: root.hasPreview
-        Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-        color: Theme.secondary
-        text: qsTr("Tam veri: ") + (impact.before_rows || 0) + " → " + (impact.after_rows || 0) + qsTr(" satır; ")
-              + (impact.before_columns || 0) + " → " + (impact.after_columns || 0) + qsTr(" sütun. Çıkarılan: ")
-              + (impact.removed_rows || 0) + qsTr("; değişen hücre: ") + (impact.changed_cells || 0) + "."
-    }
-
-    StepEmptyState {
-        objectName: "prepareEmptyState"
-        visible: !root.hasPreview
-        Layout.fillWidth: true
-        tone: "violet"
-        title: qsTr("Bir sorun seç, önce önizle, sonra uygula")
-        steps: [
-            qsTr("Aşağıdaki önerilerden birini seç; başka bir düzeltme için aşağıdaki araçları kullan."),
-            qsTr("Ayarları yap ve Önizle'ye bas. Önce ve sonra tabloları burada yan yana görünür."),
-            qsTr("Beğendiysen Uygula ve kaydet. Yeni bir veri sürümü oluşur; kaynak dosyan değişmez.")
+        actions: [
+            UiButton {
+                objectName: "inspectDraftAccept"
+                text: qsTr("Öneriyi aç")
+                primary: true
+                onClicked: catalog.acceptInspectDraft()
+            },
+            UiButton {
+                objectName: "inspectDraftClear"
+                text: qsTr("Reddet")
+                quiet: true
+                onClicked: operations.clearInspectDraft()
+            },
+            Item { Layout.fillWidth: true }
         ]
     }
 
-    ColumnLayout {
-        objectName: "prepareSuggestions"
-        visible: !root.hasPreview && dataView.datasets.length > 0
-        Layout.fillWidth: true
-        spacing: Theme.sm
-        UiLabel {
-            text: qsTr("İlk bakışta görülenler")
-            font.bold: true
-            font.pixelSize: Theme.body
-            Layout.fillWidth: true
-        }
-        UiLabel {
-            objectName: "prepareSuggestionsStatus"
-            visible: !root.summaryReady || root.suggestions.length === 0
-            text: !root.summaryReady ? qsTr("Sütun özeti hesaplanıyor…") : qsTr("Eksik değer görünmüyor. Tekrarlayan satırlara bakabilir ya da Araçlar'dan başka bir düzeltme seçebilirsin.")
-            color: Theme.secondary
-            wrapMode: Text.WordWrap
-            Layout.fillWidth: true
-        }
-        Repeater {
-            model: root.suggestions
-            delegate: Rectangle {
-                required property var modelData
-                required property int index
-                objectName: "prepareSuggestion_" + index
-                Layout.fillWidth: true
-                implicitHeight: suggestionBody.implicitHeight + 2 * Theme.md
-                radius: Theme.radius
-                color: Theme.surface
-                border.color: Theme.border
-                RowLayout {
-                    id: suggestionBody
-                    anchors.fill: parent
-                    anchors.margins: Theme.md
-                    spacing: Theme.md
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
-                        UiLabel { text: modelData.title; font.bold: true; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                        UiLabel { text: modelData.detail; color: Theme.secondary; font.pixelSize: Theme.small; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                    }
-                    UiButton {
-                        objectName: "prepareSuggestionFill_" + index
-                        tone: "violet"
-                        text: modelData.fillLabel
-                        enabled: !projects.busy && !projects.readOnly && !operations.busy
-                        onClicked: root.previewSuggestion("fill", modelData.column, modelData.fill)
-                    }
-                    UiButton {
-                        objectName: "prepareSuggestionDrop_" + index
-                        quiet: true
-                        text: qsTr("Eksik satırları çıkar")
-                        enabled: !projects.busy && !projects.readOnly && !operations.busy
-                        onClicked: root.previewSuggestion("missing_rows", modelData.column, "")
-                    }
-                }
+    StepLayout {
+        // ---- Ana sütun ----
+        Card {
+            id: fixCard
+            objectName: "prepareFixCard"
+            title: root.fixTitle
+            headerRight: Chip {
+                objectName: "prepareImpactChip"
+                visible: root.hasPreview
+                compact: false
+                icon: root.impactChanges ? "triangle-alert" : "circle-check"
+                tone: root.impactChanges ? "warning" : "success"
+                text: root.impactText
             }
-        }
-        Rectangle {
-            objectName: "prepareSuggestionDedup"
-            Layout.fillWidth: true
-            implicitHeight: dedupBody.implicitHeight + 2 * Theme.md
-            radius: Theme.radius
-            color: Theme.surface
-            border.color: Theme.border
-            RowLayout {
-                id: dedupBody
-                anchors.fill: parent
-                anchors.margins: Theme.md
-                spacing: Theme.md
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 2
-                    UiLabel { text: qsTr("Tekrarlayan satırlar"); font.bold: true; Layout.fillWidth: true }
-                    UiLabel { text: qsTr("Bütün sütunları aynı olan satırlardan yalnız ilki kalır. Önizlemede kaç satırın çıkacağını görürsün."); color: Theme.secondary; font.pixelSize: Theme.small; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                }
-                UiButton {
-                    objectName: "prepareSuggestionDedupRun"
-                    tone: "violet"
-                    text: qsTr("Tekrarları bul")
-                    enabled: !projects.busy && !projects.readOnly && !operations.busy
-                    onClicked: root.previewDedup()
-                }
-            }
-        }
-    }
 
-    // --- Sürüm zinciri (salt okunur bakış; undo değil) ---
-    ColumnLayout {
-        objectName: "prepareVersionChain"
-        visible: root.hasPreview || operations.history.length > 1
-        Layout.fillWidth: true
-        spacing: Theme.xs
-        UiLabel { text: qsTr("Veri sürümleri"); font.bold: true; Layout.fillWidth: true }
-        UiLabel {
-            text: qsTr("Her uygulama yeni bir sürüm ekler, eskiler silinmez. Bir sürüme tıklayıp yalnızca bakabilirsin.")
-            color: Theme.secondary
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            font.pixelSize: Theme.small
-        }
-        Flow {
-            Layout.fillWidth: true
-            spacing: Theme.xs
-            Repeater {
-                model: operations.history
-                delegate: RowLayout {
-                    required property var modelData
-                    required property int index
-                    spacing: 2
-                    UiLabel {
-                        visible: index > 0
-                        text: "→"
-                        color: Theme.muted
-                    }
-                    UiButton {
-                        objectName: "prepareVersionChip_" + index
-                        text: (modelData.current ? "● " : "") + root.versionName(modelData.id)
-                              + (modelData.current ? qsTr(" (aktif)") : "")
-                        quiet: !modelData.current
-                        enabled: true
-                        onClicked: {
-                            // Salt okunur etiket: aktif sürümü değiştirmez (undo/checkout değil).
-                            root.viewingVersionId = modelData.id || ""
+            OperationsPanel {
+                id: opsPanel
+                objectName: "operationsPanel"
+                visible: root.mode === "tool"
+                prepareShell: true
+                selectedPrepareBlock: catalog.selectedBlock
+                Layout.fillWidth: true
+                onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+            }
+
+            GridLayout {
+                id: fields
+                Layout.fillWidth: true
+                // Kart genişliğine göre 1–3 sütun (kutuların kendi genişliği sütun sayısını etkilemesin).
+                columns: Math.max(1, Math.min(3, Math.floor((fixCard.width - 40 + columnSpacing) / (210 + columnSpacing))))
+                columnSpacing: Theme.lg
+                rowSpacing: Theme.md
+                LabeledField {
+                    visible: root.mode === "quick"
+                    label: qsTr("Sütun")
+                    UiCombo {
+                        objectName: "prepareFixColumn"
+                        accessibleLabel: qsTr("Sütun")
+                        labelInside: false
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 360
+                        model: root.columnChoices
+                        textRole: "name"
+                        valueRole: "id"
+                        enabled: root.kind !== "dedup" && root.canWork
+                        currentIndex: root.columnIndex
+                        onActivated: {
+                            root.columnId = currentValue
+                            root.ensureMethod()
+                            root.schedulePreview()
                         }
                     }
                 }
+                LabeledField {
+                    visible: root.mode === "quick"
+                    label: qsTr("Yöntem")
+                    UiCombo {
+                        objectName: "prepareFixMethod"
+                        accessibleLabel: qsTr("Yöntem")
+                        labelInside: false
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 360
+                        model: root.methodChoices
+                        textRole: "label"
+                        valueRole: "id"
+                        enabled: root.kind !== "dedup" && root.canWork
+                        currentIndex: root.methodIndex
+                        onActivated: {
+                            root.methodId = currentValue
+                            root.schedulePreview()
+                        }
+                    }
+                }
+                LabeledField {
+                    label: qsTr("Hedef")
+                    UiCombo {
+                        objectName: "prepareScopeModeCombo"
+                        accessibleLabel: qsTr("Hedef")
+                        labelInside: false
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 360
+                        model: catalog.scopeOptions
+                        textRole: "label"
+                        currentIndex: catalog.prepareScopeMode
+                        onActivated: catalog.prepareScopeMode = currentIndex
+                    }
+                }
+            }
+
+            UiLabel {
+                objectName: "prepareFixHint"
+                visible: text.length > 0
+                Layout.fillWidth: true
+                text: root.hintText
+                color: Theme.secondary
+                font.pixelSize: Theme.small
+                wrapMode: Text.Wrap
             }
             UiLabel {
-                visible: root.hasPreview
-                text: "→ " + qsTr("önizleme")
-                color: Theme.prepareTone
-                font.bold: true
+                objectName: "prepareMod2Warning"
+                visible: root.showMod2Warning
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.warning
+                font.pixelSize: Theme.small
+                text: qsTr("Model için planlanınca düzeltme şimdi uygulanmaz ve yeni sürüm oluşmaz. Plan kaydedilir; Model adımında değer yalnız eğitim verisinden öğrenilir, sınama verisine bilgi sızmaz.")
+            }
+            UiLabel {
+                objectName: "prepareMod2Plans"
+                visible: catalog.prepareScopeMode === 1 && (operations.mod2Plans || []).length > 0
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.secondary
+                font.pixelSize: Theme.small
+                text: qsTr("Bekleyen planlar: ") + (operations.mod2Plans || []).map(p => p.label).join(" · ")
+            }
+            UiLabel {
+                objectName: "prepareLearnedNote"
+                visible: root.hasPreview && catalog.learnedNote.length > 0 && catalog.prepareScopeMode === 0
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.secondary
+                font.pixelSize: Theme.small
+                text: catalog.learnedNote
+            }
+            UiLabel {
+                objectName: "prepareStatus"
+                visible: operations.busy || operations.state === "succeeded" || operations.state === "canceled"
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.secondary
+                font.pixelSize: Theme.small
+                text: operations.message + " · " + ({
+                    running: qsTr("Hesaplanıyor"),
+                    publishing: qsTr("Kaydediliyor"),
+                    succeeded: qsTr("Tamamlandı"),
+                    canceled: qsTr("İptal edildi"),
+                    cancel_requested: qsTr("İptal bekleniyor")
+                }[operations.state] || operations.state)
+                Accessible.role: Accessible.StaticText
+            }
+            UiLabel {
+                objectName: "prepareError"
+                visible: text.length > 0
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.error
+                text: operations.errorText
+            }
+
+            actions: [
+                UiButton {
+                    objectName: "operationPreview"
+                    text: qsTr("Önizle")
+                    enabled: root.canWork
+                    onClicked: root.runPreview()
+                },
+                Item { Layout.fillWidth: true },
+                UiButton {
+                    objectName: "operationApply"
+                    primary: true
+                    trailIcon: catalog.prepareScopeMode === 1 ? "" : "arrow-right"
+                    text: catalog.prepareScopeMode === 1
+                        ? qsTr("Model için planla")
+                        : qsTr("Uygula ve Sürüm %1 oluştur").arg(root.nextVersion)
+                    enabled: catalog.prepareScopeMode === 1 ? operations.canPlan === true : operations.canApply
+                    onClicked: root.runApply()
+                },
+                UiButton {
+                    objectName: "operationCancel"
+                    quiet: true
+                    text: qsTr("Vazgeç")
+                    enabled: operations.busy ? operations.state !== "publishing" : root.hasPreview
+                    onClicked: root.runCancel()
+                }
+            ]
+        }
+
+        Card {
+            id: diffCard
+            objectName: "prepareDiffCard"
+            title: qsTr("Önce ve sonra · Canlı önizleme")
+            flush: true
+            headerRight: [
+                UiLabel {
+                    visible: root.hasPreview
+                    text: root.impactText
+                    color: root.impactChanges ? Theme.warning : Theme.secondary
+                    font.pixelSize: Theme.small
+                    font.weight: Font.Medium
+                },
+                UiLabel {
+                    visible: root.diffReady
+                    text: "·  " + qsTr("%1 satır gösteriliyor").arg(root.diff.shown || (root.diff.rows || []).length)
+                    color: Theme.secondary
+                    font.pixelSize: Theme.small
+                }
+            ]
+
+            DiffTable {
+                objectName: "prepareDiffTable"
+                visible: root.diffReady
+                diff: root.diff
+            }
+            UiLabel {
+                objectName: "prepareEmptyState"
+                visible: !root.diffReady
+                Layout.fillWidth: true
+                Layout.margins: 20
+                wrapMode: Text.Wrap
+                color: Theme.secondary
+                text: operations.busy
+                    ? qsTr("Önizleme hesaplanıyor…")
+                    : root.hasPreview
+                        ? qsTr("Bu düzeltme tabloda görünen satırları değiştirmiyor.")
+                        : qsTr("Bir düzeltme seç; değişecek satırlar burada önce ve sonra diye görünür. Önizleme veriyi değiştirmez, yeni sürüm yalnız Uygula'ya basınca oluşur.")
+            }
+            Rectangle {
+                visible: chain.visible
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: Theme.border
+            }
+            Flow {
+                id: chain
+                objectName: "prepareVersionChain"
+                visible: root.hasPreview || (operations.history || []).length > 1
+                Layout.fillWidth: true
+                Layout.margins: 14
+                Layout.leftMargin: 20
+                spacing: 8
+                UiLabel {
+                    text: qsTr("Sürümler")
+                    color: Theme.secondary
+                    font.pixelSize: Theme.small
+                    height: 22
+                    verticalAlignment: Text.AlignVCenter
+                }
+                Repeater {
+                    model: operations.history
+                    delegate: Row {
+                        required property var modelData
+                        required property int index
+                        spacing: 8
+                        UiSymbol {
+                            visible: index > 0
+                            width: 14
+                            height: 22
+                            symbol: "arrow-right"
+                            ink: Theme.muted
+                        }
+                        Chip {
+                            objectName: "prepareVersionChip_" + index
+                            compact: true
+                            tone: modelData.current ? "accent" : "neutral"
+                            text: root.versionLabel(index)
+                        }
+                    }
+                }
+                Row {
+                    visible: root.hasPreview
+                    spacing: 8
+                    UiSymbol { width: 14; height: 22; symbol: "arrow-right"; ink: Theme.muted }
+                    Chip { compact: true; tone: "warning"; text: qsTr("Sürüm %1 · önizleme").arg(root.nextVersion) }
+                }
             }
         }
-        UiLabel {
-            objectName: "prepareVersionViewNote"
-            visible: root.viewingVersionId.length > 0
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            color: Theme.secondary
-            font.pixelSize: Theme.small
-            text: qsTr("Salt okunur bakış: ") + root.versionName(root.viewingVersionId)
-                  + qsTr(" — aktif sürüm değişmedi. Dönmek için Uygulama → Geri al.")
+
+        NoteCard {
+            stage: "hazirla"
+            onNotebookRequested: root.notebookRequested("hazirla")
         }
+
+        // ---- Bağlam sütunu ----
+        side: [
+            PulseCard {
+                column: root.columnInfo
+                population: root.population
+            },
+            Card {
+                objectName: "prepareSuggestions"
+                title: qsTr("Önerilen düzeltmeler (%1)").arg(root.suggestions.length + 1)
+                flush: true
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.margins: 6
+                    spacing: 2
+                    UiLabel {
+                        objectName: "prepareSuggestionsStatus"
+                        visible: !root.summaryReady
+                        Layout.fillWidth: true
+                        Layout.margins: 14
+                        text: qsTr("Sütun özeti hazırlanıyor…")
+                        color: Theme.secondary
+                        wrapMode: Text.Wrap
+                    }
+                    Repeater {
+                        model: root.suggestions
+                        delegate: ListRow {
+                            required property var modelData
+                            required property int index
+                            objectName: "prepareSuggestion_" + index
+                            title: modelData.title
+                            trailing: modelData.trailing
+                            selected: root.mode === "quick" && root.kind === "column" && root.columnId === modelData.column
+                            marker: selected
+                            enabled: !projects.readOnly && !projects.busy
+                            onClicked: root.chooseSuggestion(modelData, true)
+                        }
+                    }
+                    ListRow {
+                        objectName: "prepareSuggestionDedup"
+                        title: qsTr("Tekrarlayan satırları çıkar")
+                        trailing: root.scanned ? (root.duplicateCount > 0 ? qsTr("%1 satır").arg(Format.integer(root.duplicateCount)) : qsTr("tekrar yok")) : ""
+                        selected: root.mode === "quick" && root.kind === "dedup"
+                        marker: selected
+                        enabled: !projects.readOnly && !projects.busy
+                        onClicked: root.chooseDedup(true)
+                    }
+                    UiLabel {
+                        visible: root.summaryReady && root.suggestions.length === 0
+                        Layout.fillWidth: true
+                        Layout.margins: 14
+                        text: qsTr("Eksik değer görünmüyor. Tekrarlayan satırlara bakabilir ya da aşağıdan kendin düzenleyebilirsin.")
+                        color: Theme.secondary
+                        font.pixelSize: Theme.small
+                        wrapMode: Text.Wrap
+                    }
+                }
+            },
+            PrepareCatalogPanel {
+                id: catalog
+                ops: opsPanel
+                toolActive: root.mode === "tool"
+                onToolChosen: root.mode = "tool"
+                onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+            }
+        ]
     }
 
-    // --- Önce / Sonra ---
-    RowLayout {
-        visible: root.hasPreview
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        spacing: Theme.md
-        OperationTable {
-            objectName: "prepareBeforeTable"
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            title: qsTr("Önce")
-            focusNames: root.focusNames
-            tableModel: operations.beforeModel
-        }
-        OperationTable {
-            objectName: "prepareAfterTable"
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            title: qsTr("Sonra")
-            focusNames: root.focusNames
-            tableModel: operations.afterModel
+    // İlk bakıştan bir öneri gelince ana kart o önerinin aracını açar.
+    Connections {
+        target: operations
+        function onChanged() {
+            if (operations.hasInspectDraft)
+                root.mode = "tool"
         }
     }
-
-    UiLabel {
-        text: operations.message + " · " + ({
-            idle: qsTr("Hazır"),
-            running: qsTr("Hesaplanıyor"),
-            previewed: qsTr("Önizleme hazır"),
-            publishing: qsTr("Kaydediliyor"),
-            succeeded: qsTr("Tamamlandı"),
-            failed: qsTr("Hata"),
-            canceled: qsTr("İptal edildi"),
-            cancel_requested: qsTr("İptal bekleniyor")
-        }[operations.state] || operations.state)
-        Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-        Accessible.role: Accessible.StaticText
-    }
-    UiLabel {
-        text: operations.errorText
-        visible: text.length > 0
-        color: Theme.warning
-        Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-    }
-
-    // --- Alt eylemler ---
-    Flow {
-        Layout.fillWidth: true
-        spacing: Theme.sm
-        UiButton {
-            tone: "violet"
-            // Merkez açıkken ad burada; aksi halde dock OperationsPanel taşır.
-            objectName: root.visible ? "operationCancel" : ""
-            text: qsTr("İptal")
-            enabled: operations.busy && operations.state !== "publishing"
-            onClicked: root.runCancel()
-        }
-        UiButton {
-            tone: "violet"
-            objectName: root.visible ? "operationPreview" : ""
-            text: qsTr("Önizle")
-            enabled: !projects.busy && !projects.readOnly && dataView.datasets.length > 0 && !operations.busy
-            primary: !operations.canApply
-            onClicked: root.runPreview()
-        }
-        UiButton {
-            tone: "violet"
-            objectName: root.visible ? "operationApply" : ""
-            text: root.catalogControls && root.catalogControls.prepareScopeMode === 1
-                ? qsTr("Model için planla")
-                : qsTr("Uygula ve kaydet")
-            enabled: root.catalogControls && root.catalogControls.prepareScopeMode === 1
-                ? operations.canPlan === true
-                : operations.canApply
-            primary: true
-            onClicked: root.applyCurrent()
-        }
-        UiButton {
-            objectName: "findingAddHazirla"
-            // Not almak alttaki Defterim çubuğunda; bu kısayol yalnız uzman görünümde.
-            visible: preferences && preferences.view === "advanced"
-            text: qsTr("Deftere ekle")
-            quiet: true
-            enabled: findings.available
-            onClicked: findings.openFor("hazirla")
-        }
-    }
-
-    // Boşken içerik yukarıda toplansın, ekrana dağılmasın.
-    Item { visible: !root.hasPreview; Layout.fillHeight: true; Layout.fillWidth: true }
 }

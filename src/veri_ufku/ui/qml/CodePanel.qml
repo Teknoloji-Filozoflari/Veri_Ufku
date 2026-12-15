@@ -1,15 +1,19 @@
 import QtQuick
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id:panel
     objectName:"codePanel"
+    title: qsTr("Kod olarak dışa aktar")
+    icon: "code"
+    collapsible: true
+    expanded: false
+    toggleName: "codeExpanded"
     property string helpContext:"code.bridge"
     signal helpRequested(var origin,string context)
-    Connections {target:codeBridge;function onSelectCode(){expanded.checked=true}}
-    UiCheckBox {id:expanded;objectName:"codeExpanded";text:"Python / SQL / not defteri ve isteğe bağlı kod alanı";Layout.fillWidth:true}
-    ColumnLayout {visible:expanded.checked;Layout.fillWidth:true;spacing:Theme.sm
-        UiLabel {text:"GUI → kod: yalnız seçili dataset'in numeric measurement sütun profili. Önce Veri → sütun profili hesaplayın. Görünüm filtreleri/diğer analizler çevrilmez. Python aynı Decimal profil motorunu çağırır; SQLite SQL yalnız sonlu sayısal count/min/max/mean alt kümesidir (|value|≤2^53, mean toleranslı).";Layout.fillWidth:true;wrapMode:Text.Wrap}
+    Connections {target:codeBridge;function onSelectCode(){panel.expanded=true}}
+    ColumnLayout {Layout.fillWidth:true;spacing:Theme.sm
+        UiLabel {text:"Seçili sayısal sütunların özetini Python, SQL ya da not defteri olarak dışa aktar. Önce İlk bakış adımında sütun özetini hesapla. Tablodaki filtreler ve diğer analizler koda çevrilmez.";Layout.fillWidth:true;wrapMode:Text.Wrap}
         UiCombo {id:format;objectName:"codeFormat";accessibleLabel:"Kod paketi formatı";model:["Python script ZIP","SQLite SQL + runner ZIP","Notebook + runner ZIP"];Layout.fillWidth:true}
         UiTextField {id:destination;objectName:"codeDestination";Accessible.name:"Proje dışı yeni kod ZIP dosyası mutlak yolu";placeholderText:"/yerel/yeni-kod.zip";Layout.fillWidth:true}
         UiButton {objectName:"codeExport";text:"Destekli GUI tarifini kod paketi olarak dışa aktar";enabled:codeBridge.canAct;onClicked:codeBridge.exportCode(["python","sql","notebook"][format.currentIndex],destination.text);Layout.fillWidth:true}

@@ -2,14 +2,18 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Card {
     id:root
+    objectName:"environmentPanel"
+    title: qsTr("Bilgisayar ortamı")
+    icon: "cpu"
+    collapsible: true
+    expanded: false
+    toggleName: "environmentExpanded"
     signal helpRequested(var origin,string context)
-    spacing:Theme.md
-    UiCheckBox { id:expanded;objectName:"environmentExpanded";text:"Paket / bağımlılık / worker ortamı durumu";Layout.fillWidth:true }
     ColumnLayout {
-        visible:expanded.checked;Layout.fillWidth:true
-        UiLabel { text:"Core CPU kurulumu ve optional extras ayrı profillerdir. Sürüm eşleşmesi native backend/GPU çalışma kanıtı değildir. Uyumsuz stack'ler ayrı worker ortamı gerektirir; bu sürüm otomatik environment kurmaz veya tüm modelleri tek Python'a sığmış saymaz.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
+        Layout.fillWidth:true
+        UiLabel { text:"Bu bilgisayardaki kurulumu ve paket sürümlerini gör. Sürümlerin uyuşması, hızlandırıcı donanımın çalıştığını göstermez. Uyumsuz paketler ayrı bir ortam gerektirir; uygulama ortamı kendiliğinden kurmaz.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
         UiButton { visible: false; objectName:"environmentHelp";text:"Paket, environment ve rollback yardımı";helpContext:"environment.inspect";onClicked:helpRequested(this,"environment.inspect") }
         UiButton { objectName:"environmentRefresh";text:"Yerel core/extras, artifact backend, QML/plugin, driver ve cache durumunu oku";enabled:!environment.busy;onClicked:environment.refresh() }
         ScrollView { id:report;Layout.fillWidth:true;Layout.preferredHeight:320;contentWidth:availableWidth

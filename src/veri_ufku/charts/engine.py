@@ -88,6 +88,14 @@ def quantile(values, q):
     return values[lo] + (values[min(lo + 1, len(values) - 1)] - values[lo]) * (h - lo)
 
 
+ROLE_LABELS = {
+    "measurement": "sayısal ölçüm",
+    "category": "kategori",
+    "ordinal": "sıralı kategori",
+    "time": "tarih / zaman",
+}
+
+
 def suggest(columns, schema, semantics, purpose="distribution"):
     result = []
     for c in columns:
@@ -116,7 +124,7 @@ def suggest(columns, schema, semantics, purpose="distribution"):
                 name=c["name"],
                 role=role,
                 kind=kind,
-                reason=f"{c['name']}: {role} rolü / {dt} türü / {purpose} amacı; kullanıcı seçimi gerekir.",
+                reason=f"{c['name']} — {ROLE_LABELS.get(role, role)}",
             )
         )
     return result
