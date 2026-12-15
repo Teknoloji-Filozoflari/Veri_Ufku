@@ -49,6 +49,14 @@ def test_translation_keys_are_skipped(gate):
     assert list(gate.visible_strings(source)) == []
 
 
+def test_plain_ok_comment_exempts_internal_identifier_values(gate):
+    source = (
+        'UiTextField { text: "dataset.profile" }  // plain-ok: iç kimlik\n'
+        'UiTextField { text: "dataset.profile" }\n'
+    )
+    assert [line for line, _text in gate.visible_strings(source)] == [2]
+
+
 def test_repository_has_no_new_technical_words(gate):
     known = gate.load_baseline()
     new = [

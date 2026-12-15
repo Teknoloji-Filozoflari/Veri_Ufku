@@ -81,7 +81,7 @@ Card {
         UiCombo {id:kind;objectName:"workflowKind";accessibleLabel:"Yeni DAG düğüm türü";model:["analysis","transform","quality","train","predict","export","source"];Layout.fillWidth:true}
         UiTextField {id:ident;objectName:"workflowNodeId";Accessible.name:"Düğüm kimliği";placeholderText:"Düğüm kimliği: summary";text:"summary";Layout.fillWidth:true}
         UiTextField {id:upstream;objectName:"workflowUpstream";Accessible.name:"Veri giriş düğümü";text:"source";placeholderText:"data portunun kaynak node kimliği";Layout.fillWidth:true}
-        UiTextField {id:modelNode;objectName:"workflowModelNode";Accessible.name:"Model giriş düğümü";visible:kind.currentText==="predict";text:"fit";Layout.fillWidth:true}
+        UiTextField {id:modelNode;objectName:"workflowModelNode";Accessible.name:"Model giriş düğümü";visible:kind.currentText==="predict";text:"fit";Layout.fillWidth:true}  // plain-ok: düğüm kimliği (iç değer)
         UiCombo {id:column;objectName:"workflowColumn";accessibleLabel:"DAG özellik veya analiz kolonu";model:dataView.columns;textRole:"name";valueRole:"id";Layout.fillWidth:true}
         UiCombo {id:target;objectName:"workflowTarget";accessibleLabel:"OLS hedef kolonu";visible:kind.currentText==="train";model:dataView.columns;textRole:"name";valueRole:"id";Layout.fillWidth:true}
         UiTextField {id:value;objectName:"workflowValue";Accessible.name:"Yeni kolon adı veya source DatasetVersion kimliği";visible:kind.currentText==="transform"||kind.currentText==="source";placeholderText:"Rename yeni adı / source dv:UUID";Layout.fillWidth:true}

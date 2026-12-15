@@ -129,4 +129,4 @@ Kaynak: uygulamadaki 631 teknik metin (80 QML dosyası) ve Python tarafında kul
 
 ## 6. Kapı: yasak sözcük listesi
 
-`scripts/check_plain_language.py` (uygulama aşamasında eklenecek): kullanıcıya gösterilen QML ve Python metinlerinde şu sözcükler bulunursa uyarır (izin listesiyle, örneğin Teknik not ve kod düzenleyicisi için): `null`, `NaN` (görünür metinde), `fit`, `pipeline`, `validation`, `baseline`, `seed`, `dataset`, `hash`, `sha256`, `RowId`, `ColumnId`, `DAG`, `dry-run`, `preflight`, `stratified`, `leakage`, `kapsam full`, `deneysel`, `Faz`, `H-0`. Böylece her ekran yeniden yapılırken metin borcu geri gelmez.
+`scripts/check_plain_language.py` (docs.yml'de koşar): kullanıcıya gösterilen QML ve Python metinlerinde şu sözcükler bulunursa uyarır (izin listesiyle, örneğin Teknik not ve kod düzenleyicisi için): `null`, `NaN` (görünür metinde), `fit`, `pipeline`, `validation`, `baseline`, `seed`, `dataset`, `hash`, `sha256`, `RowId`, `ColumnId`, `DAG`, `dry-run`, `preflight`, `stratified`, `leakage`, `kapsam full`, `deneysel`, `Faz`, `H-0`. Böylece her ekran yeniden yapılırken metin borcu geri gelmez.
