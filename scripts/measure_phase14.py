@@ -345,4 +345,14 @@ if __name__ == "__main__":
     parser.add_argument(
         "--output", type=Path, default=Path("docs/evidence/phase14/headless.json")
     )
-    run(parser.parse_args())
+    try:
+        run(parser.parse_args())
+    except Exception:
+        # Hata sonrası kapanışta bekleyen işçi süreçleri CI adımını saatlerce asılı bırakmasın.
+        import multiprocessing
+        import traceback
+
+        traceback.print_exc()
+        for child in multiprocessing.active_children():
+            child.kill()
+        os._exit(1)
