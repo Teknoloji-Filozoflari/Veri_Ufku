@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 Card {
     id: root
+    objectName: "scenarioPanel"
     title: qsTr("Ne yapmalıyız? Simülasyon ve optimizasyon")
     icon: "target"
     collapsible: true

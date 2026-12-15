@@ -2,16 +2,20 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Dialogs
 
-ColumnLayout {
+Card {
     id: panel
     objectName: "experimentRegistryPanel"
+    title: qsTr("Deney kayıtları")
+    icon: "list-checks"
+    collapsible: true
+    expanded: false
+    toggleName: "experimentRegistryExpanded"
     signal helpRequested(var origin, string context)
     property var selected: []
     property var filtered: lifecycle.experimentRuns
     property var report: lifecycle.experimentReport
     function refresh() { filtered=lifecycle.findExperiments(query.text,status.currentText==="all"?"":status.currentText,tag.text) }
     Connections { target:lifecycle;function onLifecycleChanged(){panel.refresh()} }
-    UiLabel { text:"Yerel experiment / model registry";font.bold:true;Layout.fillWidth:true }
     UiLabel { text:"Run eğitim/değerlendirme kaydıdır; model version güvenli artifact üreten run kimliğidir. Aynı dataset farklı split aynı protokol değildir. Eski kayıtların bilinmeyen hash ve erişim zamanları türetilmez. Test defteri proje geneli; dış kullanım bilinmez.";wrapMode:Text.Wrap;Layout.fillWidth:true }
     UiButton { visible: false; text:"Run, sürüm ve reproducibility yardımı";helpContext:"experiment.registry";onClicked:panel.helpRequested(this,helpContext) }
     UiTextField { id:query;objectName:"experimentQuery";Accessible.name:"Run kimliği veya yöntem ara";placeholderText:"Run ara";Layout.fillWidth:true;onTextEdited:panel.refresh() }

@@ -510,6 +510,11 @@ ApplicationWindow {
             if(capability.indexOf("model.monitor.")===0) { modelWorkspace.selectBlock(10); window.openCard("monitoringPanel") }
             if(capability.indexOf("text.nlp.")===0) { modelWorkspace.selectBlock(9); window.openCard("textPanel") }
             if(capability.indexOf("model.temporal.")===0||capability.indexOf("model.signal.")===0) { modelWorkspace.selectBlock(9); window.openCard("timeSeriesPanel") }
+            // Özel veri türleri (blok 9) ve ileri yollar (blok 10): yöntem seçilince ilgili kart görünür ve açık gelir.
+            let specialCards={"model.stream.":"streamPanel","model.special.":"streamPanel","model.graph.":"graphPanel","model.audio.":"audioPanel","model.vision.":"visionPanel"}
+            let advancedCards={"model.neural.":"neuralPanel","model.pattern.":"patternPanel","model.recommendation.":"recommendationPanel"}
+            for(let prefix in specialCards) if(capability.indexOf(prefix)===0) { modelWorkspace.selectBlock(9); window.openCard(specialCards[prefix]) }
+            for(let prefix in advancedCards) if(capability.indexOf(prefix)===0) { modelWorkspace.selectBlock(10); window.openCard(advancedCards[prefix]) }
             let clusterIds=["model.kmeans","model.dbscan","model.agglomerative","model.gmm","model.optics","model.hdbscan"]
             let anomalyIds=["model.isolation-forest","model.iqr","model.lof","model.one-class-svm","model.robust-covariance"]
             if(section===5&&(clusterIds.indexOf(capability)>=0||anomalyIds.indexOf(capability)>=0)) {

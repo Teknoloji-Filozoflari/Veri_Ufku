@@ -6,6 +6,7 @@ import pytest
 from phase38_fixtures import fixture
 from PySide6.QtCore import QObject, Qt
 from PySide6.QtTest import QTest
+from test_gui import open_prepare_tool
 from test_import_gui import setup, spin, teardown
 
 MAPS = ("map-point", "map-choropleth", "map-density", "map-raster")
@@ -168,7 +169,7 @@ def test_qml_geo_operation_preview_apply_undo(tmp_path, monkeypatch, kind, rende
         ops = resources._operations_resources
         columns = {c["name"]: c["id"] for c in data.datasetColumns}
         before = data.dataset()["version_id"]
-        window.setProperty("selectedSection", 2)
+        open_prepare_tool(app, window)
         field(window, "operationKind", "currentIndex", 5)
         field(window, "geoOperationKind", "currentIndex", OPS.index(kind))
         picker = window.findChild(QObject, "geoOperationGeometry")

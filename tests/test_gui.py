@@ -295,6 +295,24 @@ def visual_item(item, name):
     return None
 
 
+def open_prepare_tool(app, window):
+    """Temizle sayfasını "Kendin düzenle" kipine alır.
+
+    Hızlı kipte Önizle düğmesi hızlı temizliği sürer; eski işlem formları (operationKind,
+    cleaningMethod …) yalnız araç kipinde işler. Araç satırı bir Repeater temsilcisidir.
+    """
+    window.setProperty("selectedSection", 2)
+
+    def chip():
+        return window.findChild(QObject, "prepareCatalogChip_3") or visual_item(
+            window.contentItem(), "prepareCatalogChip_3"
+        )
+
+    spin(app, lambda: chip() is not None, 20000)
+    chip().clicked.emit()
+    app.processEvents()
+
+
 def test_phase02_resize_help_navigation_and_fixed_dark_theme(tmp_path, monkeypatch):
     from PySide6.QtCore import QPointF, Qt
     from PySide6.QtQuick import QQuickItem

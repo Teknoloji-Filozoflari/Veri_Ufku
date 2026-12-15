@@ -4,6 +4,7 @@ from datetime import date
 
 import polars as pl
 from PySide6.QtCore import QObject
+from test_gui import open_prepare_tool
 from test_import_gui import setup, spin, teardown
 
 
@@ -29,7 +30,7 @@ def test_all_transform_forms_publish_undo_redo_reopen(tmp_path, monkeypatch):
         engine = app._veri_ufku_resources[0]
         data = engine._dataset_resources
         ops = engine._operations_resources
-        window.setProperty("selectedSection", 2)
+        open_prepare_tool(app, window)
 
         def field(name, prop, value):
             obj = window.findChild(QObject, name)

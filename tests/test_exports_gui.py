@@ -7,6 +7,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 from PySide6.QtCore import QMetaObject, QObject, QTimer, QUrl
+from test_gui import open_prepare_tool
 from test_import_gui import setup, spin, teardown
 
 from veri_ufku.exports.reports import ASSETS
@@ -57,6 +58,7 @@ def test_example_to_report_process_exports_history_reopen(
         assert data.quality_result, data.errorText
         data.saveQuality()
         guide.go(3)
+        open_prepare_tool(app, window)
         window.findChild(QObject, "operationKind").setProperty("currentIndex", 3)
         window.findChild(QObject, "cleaningMethod").setProperty("currentIndex", 4)
         window.findChild(QObject, "cleaningColumn").setProperty("currentIndex", 2)
@@ -250,7 +252,7 @@ def test_documented_branches_trim_preserves_legitimate_duplicates(
         initial = frame()
         assert initial.height == 6
         assert initial["__vu_source_record_id"].n_unique() == 6
-        window.setProperty("selectedSection", 2)
+        open_prepare_tool(app, window)
         window.findChild(QObject, "operationKind").setProperty("currentIndex", 3)
         window.findChild(QObject, "cleaningMethod").setProperty("currentIndex", 4)
         window.findChild(QObject, "cleaningColumn").setProperty("currentIndex", 1)

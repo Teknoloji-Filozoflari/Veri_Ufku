@@ -4,6 +4,8 @@ ColumnLayout {
     id:panel
     objectName:"nlpPanel"
     signal helpRequested(var origin,string context)
+    // Ana kart (Card) çocukları kendi gövdesine koyar: `parent` doğrudan sahip olmayabilir, sahibi yukarı doğru ara.
+    function host(){let p=panel.parent;while(p&&typeof p.spec!=="function")p=p.parent;return p}
     property bool enabledMode: expanded.checked
     property var report:textAnalysis.report.advanced||{}
     function select(id){expanded.checked=true;for(let i=0;i<method.count;i++)if(method.model[i].id===id)method.currentIndex=i}
@@ -34,7 +36,7 @@ ColumnLayout {
         UiTextArea {id:relevance;objectName:"nlpRelevance";text:"{}";Accessible.name:"Gerçek query relevance judgments RowId0..3 JSON";Layout.fillWidth:true;Layout.preferredHeight:70;onTextChanged:textAnalysis.invalidate()}
         UiLabel {text:"NER offset original Unicode codepoint [start,end), ayrıca Qt UTF16 offset; normalizasyon offset'e uygulanmaz. Raw preview ayrı açık checkbox ister. Cosine kalibre probability değildir; static pooling sıra/negation/context kaybeder. Pretrained output öneridir, ground truth olamaz. Active-learning yalnız train unlabeled pool; test labels seçim/fit dışında. Relevance yoksa retrieval başarı metriği yok. Aynı metin farklı splitlerde reddedilir.";wrapMode:Text.Wrap;Layout.fillWidth:true}
         UiButton { visible: false;objectName:"nlpHelp";property string helpContext:"nlp.models";text:"Topic, embedding, model dili ve annotation yardımı";onClicked:panel.helpRequested(this,"nlp.models")}
-        UiButton {objectName:"nlpRun";text:"NLP adapteri doğrula ve hesapla";primary:true;Layout.fillWidth:true;enabled:!textAnalysis.busy&&!projects.busy&&!projects.readOnly;onClicked:{try{textAnalysis.create(JSON.stringify(panel.parent.spec()))}catch(e){error.text="JSON/sayısal alanları kontrol edin"}}}
+        UiButton {objectName:"nlpRun";text:"NLP adapteri doğrula ve hesapla";primary:true;Layout.fillWidth:true;enabled:!textAnalysis.busy&&!projects.busy&&!projects.readOnly;onClicked:{try{textAnalysis.create(JSON.stringify(panel.host().spec()))}catch(e){error.text="JSON/sayısal alanları kontrol edin"}}}
         UiLabel {id:error;text:"";Layout.fillWidth:true;wrapMode:Text.Wrap;color:Theme.warning}
     }
     ColumnLayout {visible:panel.report.schema==="NLPRun/v1";Layout.fillWidth:true

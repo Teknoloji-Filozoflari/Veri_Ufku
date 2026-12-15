@@ -169,6 +169,10 @@ ColumnLayout {
             }
             onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
         }
+        ExperimentRegistryPanel {
+            visible: root.selectedBlock === 10
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
 
         StateNotice {
             Layout.fillWidth: true
