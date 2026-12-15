@@ -338,7 +338,8 @@ def run(output, package_root=None, walkthrough=True):
                 nav(1)
                 choose_file(new)
                 before = len(projects.draft["datasets"])
-                click("dataBlockChip_6")
+                item("dataSourceCard").setProperty("expanded", True)
+                app.processEvents()
                 click("dataPrimaryAction")  # Yeniden içe aktar
                 wait(imports)
                 spin(lambda: len(projects.draft["datasets"]) == before + 1)

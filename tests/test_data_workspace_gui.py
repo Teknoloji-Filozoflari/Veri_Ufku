@@ -71,27 +71,15 @@ def test_loaded_veri_shows_table_and_ten_chips(tmp_path, monkeypatch):
         assert panel is not None and panel.property("visible")
         assert item("journeyQuestion").property("text") == "Veri nereden geliyor?"
         assert item("dataHealthSummary") is not None
-        assert item("dataNextBlock") is not None
-        # Blok kartı bir araç seçilince açılır; "sonraki" düğmesi o kartın içindedir.
-        assert not item("dataNextBlock").property("visible")
-        assert not item("dockClose").property("visible")
-        for index in (1, 2, 3, 6, 7, 9, 10):
-            chip = item(f"dataBlockChip_{index}")
-            assert chip is not None
-        # Sütun türleri, eksik değerler ve ilk bakış özeti Aktar'da değil İlk bakış'tadır.
-        for index in (4, 5, 8):
-            assert item(f"dataBlockChip_{index}") is None
-        assert item("dataBlockMissingColumn") is None
-        assert item("dataAddFiles") is not None
-        item("dataBlockChip_2").clicked.emit()
-        app.processEvents()
-        assert panel.property("selectedBlock") == 2
-        assert item("dataNextBlock").property("visible")
+        # İkinci bir menü yoktur: kaynak, okuma ayarları ve kontrol tablonun altında kartlardır.
+        assert item("dataBlockChip_1") is None
+        for name in ("dataSourceCard", "dataReadingCard2", "dataCheckCard"):
+            assert item(name) is not None
         assert item("dataBlockChooseFile") is not None
         assert item("dataBlockPreviewTable") is not None
-        item("dataBlockChip_3").clicked.emit()
-        app.processEvents()
-        assert panel.property("selectedBlock") == 3
+        # Sütun türleri, eksik değerler ve ilk bakış özeti Aktar'da değil İlk bakış'tadır.
+        assert item("dataBlockMissingColumn") is None
+        assert item("dataAddFiles") is not None
         summary = item("dataBlockReadingSummary")
         assert summary is not None
         primary = item("dataPrimaryAction")

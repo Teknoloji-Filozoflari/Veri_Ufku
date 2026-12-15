@@ -201,6 +201,12 @@ def main():
         QTest.qWait(900)
         spin(lambda: not data.busy, 60000)
         grab("02c-aktar-tablo")
+        for card in ("dataSourceCard", "dataReadingCard2"):
+            item(card).setProperty("expanded", True)
+        QTest.qWait(300)
+        grab("02d-aktar-kartlar")
+        for card in ("dataSourceCard", "dataReadingCard2"):
+            item(card).setProperty("expanded", False)
 
         # 03 İlk bakış
         item("moduleIncele").clicked.emit()
