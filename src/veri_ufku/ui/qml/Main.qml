@@ -1287,7 +1287,8 @@ ApplicationWindow {
                         if (section === 2 && route) Qt.callLater(function() {
                             let catalog = prepareWorkspace.catalogControls
                             if (catalog && catalog.selectBlock) {
-                                let block = route === "join" ? 5 : route === "transform" ? 4 : 1
+                                // Temizle blokları: 1 eksik veri · 5 yeni sütun üret · 6 tablo birleştirme (OperationsPanel.applyPrepareBlock).
+                                let block = route === "join" ? 6 : route === "transform" ? 5 : 1
                                 catalog.selectBlock(block)
                             }
                             let kind = window.findVisibleItem(window.contentItem, "operationKind")

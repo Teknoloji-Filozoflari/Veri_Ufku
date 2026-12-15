@@ -125,6 +125,21 @@ def test_real_patterns(tmp_path, monkeypatch, task):
 
 
 def test_real_pattern_cancel(tmp_path, monkeypatch):
+    import threading
+
+    from veri_ufku.ui import neural as neural_ui
+
+    # "running" kontrol noktasının yayımı, test iptali verene kadar tutulur: geçici
+    # "checkpoint" aşaması yavaş arayüz döngüsünde gözlenemeyebilirdi (yarış).
+    hold = threading.Event()
+    real_publish = neural_ui.publish
+
+    def held_publish(store, draft, value):
+        if value.get("status") == "running":
+            hold.wait(120)
+        return real_publish(store, draft, value)
+
+    monkeypatch.setattr(neural_ui, "publish", held_publish)
     app, window, projects, controller, _ = imported(
         tmp_path, monkeypatch, "apriori", large=True
     )
@@ -141,6 +156,7 @@ def test_real_pattern_cancel(tmp_path, monkeypatch):
             timeout=90000,
         )
         window.findChild(QObject, "patternCancel").clicked.emit()
+        hold.set()
         spin(app, lambda: not controller.busy, timeout=90000)
         assert controller.active["status"] == "canceled", (
             controller.errorText,

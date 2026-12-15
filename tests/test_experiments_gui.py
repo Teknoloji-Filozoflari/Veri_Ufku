@@ -52,8 +52,18 @@ def test_experiment_desktop_plan_calculate_export_reopen_help(
         app.processEvents()
 
         def get(name):
-            item = window.findChild(QObject, "experiment" + name) or visual_find(
-                window.contentItem(), "experiment" + name
+            # "experimentExport" adı Deney kayıt defteri panelinde de var (gizli kopya):
+            # önce deney panelinin kendi çocuklarında ara.
+            panel = window.findChild(QObject, "experimentPanel")
+            item = None
+            if panel is not None:
+                item = panel.findChild(QObject, "experiment" + name) or visual_find(
+                    panel, "experiment" + name
+                )
+            item = (
+                item
+                or window.findChild(QObject, "experiment" + name)
+                or visual_find(window.contentItem(), "experiment" + name)
             )
             assert item is not None, name
             return item

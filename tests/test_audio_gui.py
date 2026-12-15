@@ -1,9 +1,11 @@
 """Actual QML audio source/CPU feature/classification/predict/unavailable paths."""
 
 import os
+import time
 
 import pytest
-from PySide6.QtCore import QMetaObject, QObject, QPointF
+from PySide6.QtCore import QMetaObject, QObject, QPointF, Qt
+from PySide6.QtTest import QTest
 from test_audio import recordings
 from test_import_gui import setup, spin, teardown
 
@@ -46,7 +48,10 @@ def test_real_audio_gui_reopen_new_data_prediction(tmp_path, monkeypatch, task):
             app._veri_ufku_resources[0]._learning_resources.article["id"]
             == "audio-features"
         )
-        window.setProperty("infoOpen", False)
+        # Yardım penceresi açık bir Dialog'dur: yalnız özelliği sıfırlamak onu kapatmaz ve
+        # üstte kalarak pencere görüntüsünü örter. Escape ile gerçekten kapat.
+        QTest.keyClick(window, Qt.Key.Key_Escape)
+        spin(app, lambda: not window.property("infoOpen"))
         button = window.findChild(QObject, "audioRun")
         assert button.property("enabled")
         button.clicked.emit()
@@ -58,8 +63,6 @@ def test_real_audio_gui_reopen_new_data_prediction(tmp_path, monkeypatch, task):
         )
         assert len(audio.active["features"]) == 32
         # Actual rendered spectral tone must be visible, not only a uniform Canvas.
-        from PySide6.QtTest import QTest
-
         items = list(window.contentItem().childItems())
         canvas = None
         while items:
@@ -77,19 +80,26 @@ def test_real_audio_gui_reopen_new_data_prediction(tmp_path, monkeypatch, task):
                 parent.setProperty("contentY", max(0, pos.y() - 20))
                 break
             parent = parent.parentItem()
-        assert QMetaObject.invokeMethod(canvas, "requestPaint")
-        QTest.qWait(150)
-        pos = canvas.mapToScene(QPointF(0, 0))
-        picture = window.grabWindow()
+        # Yazılım çizimde Canvas'ın boyanması yüke göre uzayabilir: sabit bekleme yerine
+        # sıcak renkli pikseller görünene kadar (en çok ~20 sn) yeniden boya ve say.
+        deadline = time.monotonic() + 20
         warm = 0
-        for yy in range(
-            int(pos.y()), min(picture.height(), int(pos.y() + canvas.height()))
-        ):
-            for xx in range(
-                int(pos.x()), min(picture.width(), int(pos.x() + canvas.width()))
+        while time.monotonic() < deadline and warm <= 100:
+            assert QMetaObject.invokeMethod(canvas, "requestPaint")
+            QTest.qWait(250)
+            pos = canvas.mapToScene(QPointF(0, 0))
+            picture = window.grabWindow()
+            warm = 0
+            for yy in range(
+                int(pos.y()), min(picture.height(), int(pos.y() + canvas.height()))
             ):
-                color = picture.pixelColor(xx, yy)
-                warm += color.red() > 160 and color.green() > 80 and color.blue() < 120
+                for xx in range(
+                    int(pos.x()), min(picture.width(), int(pos.x() + canvas.width()))
+                ):
+                    color = picture.pixelColor(xx, yy)
+                    warm += (
+                        color.red() > 160 and color.green() > 80 and color.blue() < 120
+                    )
         assert warm > 100, "Known 1000Hz tone not rendered in spectrogram"
 
         saved = audio.savedRuns[-1]["id"]

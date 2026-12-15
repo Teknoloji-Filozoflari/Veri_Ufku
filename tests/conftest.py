@@ -130,12 +130,26 @@ def pytest_unconfigure(config):
 # yetenek kapalı olduğu için düşer. Burada o dosyalar açıkça atlanır ve başlıkta yazılır.
 # CI'da (`CI` tanımlı) hiçbir şey atlanmaz: orada tüm eklentiler kurulu olmak zorundadır.
 EXTRA_TESTS = {
-    "duckdb": ("test_connector_gui", "test_connectors", "test_relational_backends", "test_connector_optional_servers"),
+    "duckdb": (
+        "test_connector_gui",
+        "test_connectors",
+        "test_relational_backends",
+        "test_connector_optional_servers",
+    ),
     "boto3": ("test_connector_gui",),
     "pyogrio": ("test_geo_boundaries",),
-    "rasterio": ("test_geo", "test_geo_boundaries", "test_geo_network", "test_geo_world"),
+    "rasterio": (
+        "test_geo",
+        "test_geo_boundaries",
+        "test_geo_network",
+        "test_geo_world",
+    ),
     "pymc": ("test_bayes", "test_bayes_gui"),
     "torch": ("test_neural", "test_neural_gui", "test_vision", "test_vision_gui"),
+}
+# Dosyanın geri kalanı ek paket olmadan da çalışır; yalnız bu testler ister.
+EXTRA_TEST_ITEMS = {
+    "vosk": ("test_real_audio_gui_missing_speech_model_and_cancel",),
 }
 PINNED = {"torch": "2.13.0+cpu"}
 _SKIPPED: dict[str, str] = {}
@@ -174,3 +188,21 @@ def pytest_report_header(config):
             f"{k} ({v})" for k, v in sorted(_SKIPPED.items())
         )
     return None
+
+
+def pytest_collection_modifyitems(config, items):
+    if os.environ.get("CI"):
+        return
+    # Dosya adı açıkça verildiğinde `pytest_ignore_collect` çalışmaz: toplanabilen ama ek
+    # paket isteyen dosyaların testleri burada atlanır.
+    for item in items:
+        stem = item.path.stem
+        for name, files in EXTRA_TESTS.items():
+            problem = _extra_problem(name) if stem in files else None
+            if problem:
+                _SKIPPED[stem] = f"{name} {problem}"
+                item.add_marker(pytest.mark.skip(reason=f"{name} {problem}"))
+        for name, tests in EXTRA_TEST_ITEMS.items():
+            problem = _extra_problem(name)
+            if problem and getattr(item, "originalname", item.name) in tests:
+                item.add_marker(pytest.mark.skip(reason=f"{name} {problem}"))
