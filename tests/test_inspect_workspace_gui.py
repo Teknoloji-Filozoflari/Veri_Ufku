@@ -31,8 +31,10 @@ def test_inspect_workspace_strip_chips_and_readonly_scan(tmp_path, monkeypatch):
         item("inspectViewRows").clicked.emit()
         assert item("datasetTable").property("visible")
         assert not item("dockClose").property("visible")
-        for index in range(1, 6):
-            assert item(f"inspectBlockChip_{index}") is not None
+        # Ayrıntı blokları yandaki listeden değil, Genel durum kutularından açılır.
+        assert item("inspectBlockChip_1") is None
+        for index in range(1, 7):
+            assert item(f"inspectScanCard_{index}") is not None
         assert item("inspectScanCard_1") is not None
         primary = item("inspectPrimaryAction")
         assert primary is not None

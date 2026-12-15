@@ -62,8 +62,9 @@ def test_module_panel_lists_modules_and_marks_missing_box(tmp_path, monkeypatch)
         spin(app, lambda: window.property("hazirlaOpen"))
         chip = item(window, "prepareCatalogChip_7")
         assert "Modül: indir" in (chip.property("text") or "")
-        assert not chip.property("enabled")
-        assert item(window, "prepareModuleDownload") is not None
+        # Satıra basmak eklentiyi indirir; ayrı bir indirme düğmesi yoktur.
+        assert chip.property("enabled")
+        assert window.findChild(QObject, "prepareModuleDownload") is None
     finally:
         teardown(app, window)
 

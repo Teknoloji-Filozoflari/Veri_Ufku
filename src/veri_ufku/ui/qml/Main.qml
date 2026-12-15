@@ -769,7 +769,8 @@ ApplicationWindow {
                         checked: window.notebookOpen
                         Accessible.name: qsTr("Defterim")
                         Accessible.description: findings.summaryText
-                        onClicked: window.openNotebook()
+                        // Not hangi adımdan açıldıysa o adıma bağlanır (varsayılan Aktar değil).
+                        onClicked: window.openNotebook(window.lastStepKey)
                         Keys.onDownPressed: nextItemInFocusChain().forceActiveFocus()
                         Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus()
                     }

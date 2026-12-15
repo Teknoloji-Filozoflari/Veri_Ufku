@@ -234,7 +234,7 @@ def run(output, package_root=None, walkthrough=True):
                 # Sütun kartı seçilince "Sütunlar ve notlar" ayrıntısı açılır; açılmadıysa başlıktan açılır.
                 click("columnCard_0")
                 if not item("profileTarget").isVisible():
-                    click("inspectBlockChip_1")
+                    click("inspectScanCard_1")
                 spin(lambda: item("profileTarget").isVisible())
                 choose("profileTarget", 0)
                 click("computeColumnProfile")

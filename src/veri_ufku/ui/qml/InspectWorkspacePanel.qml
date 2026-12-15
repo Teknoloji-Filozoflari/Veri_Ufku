@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import "Format.js" as Format
 
 // İlk bakış sayfası: genel durum, sütun kartları (ya da tablo), yanda seçili sütunun nabzı,
-// dikkat edilecekler ve ayrıntılı bakış listesi. Tarama veriyi değiştirmez.
+// ve dikkat edilecekler. Ayrıntı blokları Genel durum kutularından açılır. Tarama veriyi değiştirmez.
 StepLayout {
     id: panel
     objectName: "inspectWorkspacePanel"
@@ -554,29 +554,6 @@ StepLayout {
                 color: Theme.secondary
                 font.pixelSize: Theme.small
                 wrapMode: Text.Wrap
-            }
-        },
-        Card {
-            title: qsTr("Ayrıntılı bakış")
-            icon: "list-checks"
-            flush: true
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.margins: 6
-                spacing: 0
-                Repeater {
-                    model: panel.chipDefs
-                    ListRow {
-                        required property var modelData
-                        objectName: "inspectBlockChip_" + modelData.index
-                        leadIcon: modelData.icon
-                        title: modelData.title
-                        marker: panel.chipStatus(modelData.index) === "pending"
-                        selected: panel.selectedBlock === modelData.index
-                        onClicked: panel.selectedBlock = panel.selectedBlock === modelData.index ? 0 : modelData.index
-                        Accessible.name: modelData.title + " · " + panel.statusLabel(panel.chipStatus(modelData.index))
-                    }
-                }
             }
         }
     ]

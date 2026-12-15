@@ -526,7 +526,7 @@ ColumnLayout {
                 UiLabel { objectName: "statisticsAdviceRationale"; text: Format.plainSentence(statistics.advice.rationale); visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
                 UiLabel { objectName: "statisticsAdviceAssumption"; text: Format.plainSentence(Format.withoutUsedRows(statistics.advice.assumption)); visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.warning }
                 UiLabel { objectName: "statisticsAdviceViolations"; text: root.violationsText(statistics.advice.violations); visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.warning }
-                UiLabel { objectName: "statisticsAdviceSelection"; text: Format.plainSentence(Format.withoutUsedRows(statistics.advice.selection)); visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                UiLabel { objectName: "statisticsAdviceSelection"; visible: false; text: Format.plainSentence(Format.withoutUsedRows(statistics.advice.selection)); Layout.fillWidth: true; wrapMode: Text.Wrap }
             }
             UiLabel {
                 objectName: "statisticsExclusions"

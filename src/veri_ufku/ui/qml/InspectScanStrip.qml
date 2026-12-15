@@ -68,7 +68,8 @@ GridLayout {
             { block: 3, label: qsTr("Eksik değer"), value: missingDen ? ("%" + missingPct) : qsTr("taranmadı"), warn: missing > 0 },
             { block: 4, label: qsTr("Tekrar eden satır"), value: scanned ? String(dups) : (dataView.busy ? qsTr("taranıyor…") : "—"), warn: dups > 0 },
             { block: 4, label: qsTr("Uç değer adayı"), value: (outliers || scanned) ? String(outliers) : (dataView.busy ? qsTr("taranıyor…") : "—"), warn: outliers > 0 },
-            { block: 5, label: qsTr("Özel veri türü"), value: specialLabel, warn: false }
+            { block: 5, label: qsTr("Özel veri türü"), value: specialLabel, warn: false },
+            { block: 2, label: qsTr("Temel özet"), value: qsTr("ortalama, ortanca…"), warn: false }
         ]
     }
 

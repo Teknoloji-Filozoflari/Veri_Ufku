@@ -7,7 +7,7 @@ import QtQuick.Layouts
 Card {
     id: root
     objectName: "prepareCatalogPanel"
-    title: qsTr("Kendin düzenle")
+    title: qsTr("Başka düzeltme araçları")
     icon: "wrench"
     flush: true
     signal helpRequested(var origin, string context)
@@ -182,26 +182,17 @@ Card {
                 trailing: root.needsModule(modelData.index) ? root.moduleLabel(modelData.index) : ""
                 marker: root.chipStatus(modelData.index) === "pending"
                 selected: root.toolActive && root.selectedBlock === modelData.index
-                enabled: !root.needsModule(modelData.index)
+                // Eklentisi kurulu değilse satır soluk görünür; basınca eklenti indirilir.
+                enabled: !root.needsModule(modelData.index) || !modules.busy
                 opacity: root.needsModule(modelData.index) ? 0.6 : 1
                 // Erişilebilirlik ve testler için düz metin özet.
                 text: modelData.box + " · " + modelData.title + " · "
                       + (root.needsModule(modelData.index) ? root.moduleLabel(modelData.index) : root.statusLabel(root.chipStatus(modelData.index)))
                 Accessible.name: modelData.title + (root.needsModule(modelData.index) ? ", " + root.moduleLabel(modelData.index) : "")
-                onClicked: root.selectBlock(modelData.index)
+                onClicked: root.needsModule(modelData.index)
+                    ? modules.downloadModule("type_modules")
+                    : root.selectBlock(modelData.index)
             }
-        }
-        UiButton {
-            objectName: "prepareModuleDownload"
-            visible: root.needsModule(7)
-            Layout.leftMargin: 8
-            Layout.topMargin: 4
-            Layout.bottomMargin: 6
-            quiet: true
-            leadIcon: "download"
-            text: qsTr("Özel veri türleri eklentisini indir")
-            enabled: !modules.busy
-            onClicked: modules.downloadModule("type_modules")
         }
     }
 

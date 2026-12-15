@@ -338,6 +338,59 @@ ColumnLayout {
     StepLayout {
         // ---- Ana sütun ----
         Card {
+            objectName: "prepareSuggestions"
+            title: qsTr("Önerilen düzeltmeler (%1)").arg(root.suggestions.length + (root.showDedupSuggestion ? 1 : 0))
+            flush: true
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.margins: 6
+                spacing: 2
+                UiLabel {
+                    objectName: "prepareSuggestionsStatus"
+                    visible: !root.summaryReady
+                    Layout.fillWidth: true
+                    Layout.margins: 14
+                    text: qsTr("Sütun özeti hazırlanıyor…")
+                    color: Theme.secondary
+                    wrapMode: Text.Wrap
+                }
+                Repeater {
+                    model: root.suggestions
+                    delegate: ListRow {
+                        required property var modelData
+                        required property int index
+                        objectName: "prepareSuggestion_" + index
+                        title: modelData.title
+                        trailing: modelData.trailing
+                        selected: root.mode === "quick" && root.kind === "column" && root.columnId === modelData.column
+                        marker: selected
+                        enabled: !projects.readOnly && !projects.busy
+                        onClicked: root.chooseSuggestion(modelData, true)
+                    }
+                }
+                ListRow {
+                    objectName: "prepareSuggestionDedup"
+                    visible: root.showDedupSuggestion
+                    title: qsTr("Tekrarlayan satırları çıkar")
+                    trailing: root.scanned ? (root.duplicateCount > 0 ? qsTr("%1 satır").arg(Format.integer(root.duplicateCount)) : qsTr("tekrar yok")) : ""
+                    selected: root.mode === "quick" && root.kind === "dedup"
+                    marker: selected
+                    enabled: !projects.readOnly && !projects.busy
+                    onClicked: root.chooseDedup(true)
+                }
+                UiLabel {
+                    visible: root.summaryReady && root.suggestions.length === 0
+                    Layout.fillWidth: true
+                    Layout.margins: 14
+                    text: qsTr("Eksik değer görünmüyor. Başka düzeltme araçlarına bakabilirsin.")
+                    color: Theme.secondary
+                    font.pixelSize: Theme.small
+                    wrapMode: Text.Wrap
+                }
+            }
+        }
+
+        Card {
             id: fixCard
             objectName: "prepareFixCard"
             title: root.fixTitle
@@ -409,10 +462,10 @@ ColumnLayout {
                     }
                 }
                 LabeledField {
-                    label: qsTr("Hedef")
+                    label: qsTr("Nereye uygulansın?")
                     UiCombo {
                         objectName: "prepareScopeModeCombo"
-                        accessibleLabel: qsTr("Hedef")
+                        accessibleLabel: qsTr("Nereye uygulansın?")
                         labelInside: false
                         Layout.fillWidth: true
                         Layout.maximumWidth: 360
@@ -603,6 +656,14 @@ ColumnLayout {
             }
         }
 
+        PrepareCatalogPanel {
+            id: catalog
+            ops: opsPanel
+            toolActive: root.mode === "tool"
+            onToolChosen: root.mode = "tool"
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
+
         NoteCard {
             stage: "hazirla"
             onNotebookRequested: root.notebookRequested("hazirla")
@@ -613,65 +674,6 @@ ColumnLayout {
             PulseCard {
                 column: root.columnInfo
                 population: root.population
-            },
-            Card {
-                objectName: "prepareSuggestions"
-                title: qsTr("Önerilen düzeltmeler (%1)").arg(root.suggestions.length + (root.showDedupSuggestion ? 1 : 0))
-                flush: true
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.margins: 6
-                    spacing: 2
-                    UiLabel {
-                        objectName: "prepareSuggestionsStatus"
-                        visible: !root.summaryReady
-                        Layout.fillWidth: true
-                        Layout.margins: 14
-                        text: qsTr("Sütun özeti hazırlanıyor…")
-                        color: Theme.secondary
-                        wrapMode: Text.Wrap
-                    }
-                    Repeater {
-                        model: root.suggestions
-                        delegate: ListRow {
-                            required property var modelData
-                            required property int index
-                            objectName: "prepareSuggestion_" + index
-                            title: modelData.title
-                            trailing: modelData.trailing
-                            selected: root.mode === "quick" && root.kind === "column" && root.columnId === modelData.column
-                            marker: selected
-                            enabled: !projects.readOnly && !projects.busy
-                            onClicked: root.chooseSuggestion(modelData, true)
-                        }
-                    }
-                    ListRow {
-                        objectName: "prepareSuggestionDedup"
-                        visible: root.showDedupSuggestion
-                        title: qsTr("Tekrarlayan satırları çıkar")
-                        trailing: root.scanned ? (root.duplicateCount > 0 ? qsTr("%1 satır").arg(Format.integer(root.duplicateCount)) : qsTr("tekrar yok")) : ""
-                        selected: root.mode === "quick" && root.kind === "dedup"
-                        marker: selected
-                        enabled: !projects.readOnly && !projects.busy
-                        onClicked: root.chooseDedup(true)
-                    }
-                    UiLabel {
-                        visible: root.summaryReady && root.suggestions.length === 0
-                        Layout.fillWidth: true
-                        Layout.margins: 14
-                        text: qsTr("Eksik değer görünmüyor. Tekrarlayan satırlara bakabilir ya da aşağıdan kendin düzenleyebilirsin.")
-                        color: Theme.secondary
-                        font.pixelSize: Theme.small
-                        wrapMode: Text.Wrap
-                    }
-                }
-            },
-            PrepareCatalogPanel {
-                id: catalog
-                ops: opsPanel
-                toolActive: root.mode === "tool"
-                onToolChosen: root.mode = "tool"
-                onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
             }
         ]
     }
