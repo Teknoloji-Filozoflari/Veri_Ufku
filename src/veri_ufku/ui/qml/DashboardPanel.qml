@@ -121,23 +121,27 @@ Card {
                 Rectangle {
                     id:card
                     required property var modelData
+                    readonly property string kindText: ({chart:"grafik",table:"tablo",kpi:"ölçüt",note:"not"})[modelData.kind] || modelData.kind
                     x:modelData.grid[1]*canvas.width/12
                     y:modelData.grid[0]*105
                     width:modelData.grid[3]*canvas.width/12-6
                     height:modelData.grid[2]*105-6
                     color:Theme.surface; border.color:modelData.freshness==="stale"?Theme.error:Theme.border; radius:Theme.radius; clip:true
                     ColumnLayout { anchors.fill:parent; anchors.margins:Theme.sm; spacing:Theme.xs
-                        UiLabel { id:cardTitle; text:card.modelData.title+" · "+card.modelData.kind; font.bold:true; Layout.fillWidth:true; wrapMode:Text.Wrap }
+                        UiLabel { id:cardTitle; text:card.modelData.title.toLowerCase()===card.kindText?card.modelData.title:card.modelData.title+" · "+card.kindText; font.bold:true; Layout.fillWidth:true; wrapMode:Text.Wrap }
                         UiLabel { text:card.modelData.status_text+" · "+card.modelData.dataset_version; font.pixelSize:Theme.small; Layout.fillWidth:true; wrapMode:Text.Wrap }
-                        UiLabel { text:"n="+(card.modelData.n||0)+" · seçim="+(card.modelData.linked_count||0)+" · global="+(card.modelData.filter_contract?card.modelData.filter_contract.global.length:0)+" · local="+card.modelData.filters.length; Layout.fillWidth:true; wrapMode:Text.Wrap }
+                        UiLabel { text:(card.modelData.n||0)+" satır · seçili "+(card.modelData.linked_count||0)+" · genel filtre "+(card.modelData.filter_contract?card.modelData.filter_contract.global.length:0)+" · karta özel filtre "+card.modelData.filters.length; Layout.fillWidth:true; wrapMode:Text.Wrap }
                         UiLabel { visible:!!card.modelData.mapping_notice; text:card.modelData.mapping_notice||""; color:Theme.error; Layout.fillWidth:true; wrapMode:Text.Wrap }
                         UiLabel { visible:card.modelData.kind==="note"; text:card.modelData.text; Layout.fillWidth:true; wrapMode:Text.Wrap }
                         UiLabel { visible:!!card.modelData.kpi; text:card.modelData.kpi?(card.modelData.kpi.value||"Tanımsız")+"\n"+card.modelData.kpi.definition+"\nPay="+card.modelData.kpi.numerator+" / payda="+(card.modelData.kpi.denominator_value??"ham agregasyon")+" · önceki="+(card.modelData.kpi.previous?card.modelData.kpi.previous.value:"none")+" · fark="+(card.modelData.kpi.difference||"—")+"\n"+card.modelData.kpi.warning:""; Layout.fillWidth:true; wrapMode:Text.Wrap }
                         UiLabel { visible:!!card.modelData.empty; text:card.modelData.empty||""; Layout.fillWidth:true; wrapMode:Text.Wrap }
-                        // Grafik görüntüsünün altındaki teknik künye şeridi ekranda gösterilmez (dosyaya aktarılan çıktıda durur).
-                        Item { id:plotBox; visible:!!card.modelData.image_url; clip:true; Layout.fillWidth:true; Layout.fillHeight:true
-                            Image { id:plot; width:parent.width; height:parent.height/0.88; source:card.modelData.image_url||""; cache:false; fillMode:Image.PreserveAspectFit; verticalAlignment:Image.AlignTop
-                                MouseArea { x:(plot.width-plot.paintedWidth)/2; y:0; width:plot.paintedWidth; height:plot.paintedHeight; enabled:!dashboard.busy && !projects.busy; property real sx:0; property real sy:0; onPressed:function(mouse){sx=mouse.x/width;sy=mouse.y/height} onReleased:function(mouse){dashboard.brush(card.modelData.id,sx,sy,mouse.x/width,mouse.y/height)} }
+                        // Grafik görüntüsünün altındaki teknik künye şeridi (alt %12) ekranda gösterilmez; dosyaya aktarılan çıktıda durur.
+                        // Fare eşlemesi künye dahil tam görüntüye göredir; gizli bölgeye tıklanamaz.
+                        Item { id:plotBox; visible:!!card.modelData.image_url; Layout.fillWidth:true; Layout.fillHeight:true
+                            Item { id:plotClip; objectName:"dashboardPlotClip"; clip:true; anchors.horizontalCenter:parent.horizontalCenter; width:plot.width; height:plot.height*0.88
+                                Image { id:plot; objectName:"dashboardPlot"; readonly property real ratio:implicitWidth>0?implicitHeight/implicitWidth:0.625; width:Math.max(1,Math.min(plotBox.width,plotBox.height/0.88/ratio)); height:width*ratio; source:card.modelData.image_url||""; cache:false; fillMode:Image.PreserveAspectFit
+                                    MouseArea { anchors.fill:parent; enabled:!dashboard.busy && !projects.busy; property real sx:0; property real sy:0; onPressed:function(mouse){sx=mouse.x/width;sy=mouse.y/height} onReleased:function(mouse){dashboard.brush(card.modelData.id,sx,sy,mouse.x/width,mouse.y/height)} }
+                                }
                             }
                         }
                         ScrollView { visible:card.modelData.kind==="table"; Layout.fillWidth:true; Layout.fillHeight:true; clip:true

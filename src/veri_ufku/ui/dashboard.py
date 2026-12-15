@@ -125,7 +125,7 @@ class DashboardController(QObject):
             w["status_text"] = (
                 "Eski sürüm / kaynak değişmiş · güncel veri değildir"
                 if stale
-                else "Güncel snapshot"
+                else "Güncel veri"
             )
             if self.result and self.result["revision"] != self.revision:
                 w["status_text"] += " · filtre/ayar değişti, yeniden hesaplayın"
@@ -619,9 +619,7 @@ class DashboardController(QObject):
                     shutil.rmtree(self.result_workspace, ignore_errors=True)
                 self.result_workspace = workspace
                 self.result = value
-                self._message = (
-                    "Dashboard hazır; her widget kendi sürüm ve filtre kapsamına bağlı."
-                )
+                self._message = "Pano hazır; her kart kendi veri sürümüne ve filtre kapsamına bağlıdır."
             else:
                 self._message = (
                     "Dışa aktarıldı: "

@@ -289,7 +289,7 @@ def evaluate(request, workspace, control=None):
             "grid": list(w.grid),
             "dataset_version": w.dataset_version,
             "freshness": status,
-            "status_text": "Güncel snapshot"
+            "status_text": "Güncel veri"
             if status == "current"
             else "Eski sürüm / kaynak değişmiş · güncel veri değildir",
             "row_ids": sorted(active_ids),
