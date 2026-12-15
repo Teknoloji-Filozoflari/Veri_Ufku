@@ -11,7 +11,7 @@ Card {
     property int population: 0
     readonly property bool ready: column !== null && column !== undefined
     readonly property real total: Math.max(1, population)
-    readonly property real missing: ready ? (column.null || 0) + (column.nan || 0) : 0
+    readonly property real missing: ready ? (column.null || 0) + (column.nan || 0) + (column.blank || 0) : 0
     readonly property real filledShare: Math.max(0, Math.min(1, (total - missing) / total))
     readonly property var hist: ready && column.histogram ? column.histogram : null
     readonly property var numeric: ready && column.numeric && !column.numeric.suppressed ? column.numeric : null

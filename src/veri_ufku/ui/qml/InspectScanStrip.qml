@@ -38,10 +38,16 @@ GridLayout {
         let content = dataView.dataContent || ({})
         // Kalite taraması yoksa sütun kartlarının özetinden eksik oranını göster.
         let described = dataView.describeResult || ({})
+        // Boş metinler ("" ya da yalnız boşluk) kalite "eksik" bulgusunda yok; sütun özetinden eklenir.
+        if (fromQuality && described.dataset_version && described.dataset_version === content.version) {
+            let dcols = described.columns || []
+            for (let j = 0; j < dcols.length; j++)
+                missing += (dcols[j].blank || 0)
+        }
         if (!missingDen && described.dataset_version && described.dataset_version === content.version) {
             let cols = described.columns || []
             for (let j = 0; j < cols.length; j++)
-                missing += (cols[j].null || 0) + (cols[j].nan || 0)
+                missing += (cols[j].null || 0) + (cols[j].nan || 0) + (cols[j].blank || 0)
             missingDen = (described.used_n || 0) * cols.length
         }
         let rows = dataView.totalRows || content.rows || 0

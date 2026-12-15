@@ -26,13 +26,27 @@ STAGE_TITLES = {
 }
 
 
+NEGATIONS = ("değildir", "değil", "kanıtlamaz", "demek değil", "not ", "cannot")
+
+
+def _asserted_sentences(text):
+    """Olumsuzlayan cümleler ("nedensellik değildir") iddia sayılmaz."""
+    import re
+
+    return [
+        part
+        for part in re.split(r"(?<=[.!?])\s+|\n+", text)
+        if part and not any(neg in part.lower() for neg in NEGATIONS)
+    ]
+
+
 def causal_claims(spec):
     """User narrative blocks that read as a causal claim."""
     claims = []
     for block in spec["blocks"]:
         if block["kind"] not in ("section", "note", "assumption"):
             continue
-        text = str(block.get("text") or "")
+        text = " ".join(_asserted_sentences(str(block.get("text") or "")))
         lowered = text.lower()
         markers = sorted({m for m in CAUSAL_MARKERS if m in lowered})
         if markers:

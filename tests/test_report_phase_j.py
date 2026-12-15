@@ -400,3 +400,16 @@ def test_panel_registers_a_plan_and_refreshes_the_report(tmp_path, monkeypatch):
         assert rows[0]["last_report_id"]
     finally:
         teardown(app, window)
+
+
+def test_negated_causal_sentence_is_not_a_causal_claim():
+    from veri_ufku.exports.report_preflight import causal_claims
+
+    spec = {
+        "blocks": [
+            {"kind": "section", "title": "Sınırlamalar", "text": "İlişki neden demek değildir."},
+            {"kind": "note", "title": "Not", "text": "Fiyat artışının nedeni kampanyadır."},
+        ]
+    }
+    claims = causal_claims(spec)
+    assert [c["title"] for c in claims] == ["Not"]

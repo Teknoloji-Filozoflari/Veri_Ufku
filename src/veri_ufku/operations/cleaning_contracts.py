@@ -71,7 +71,7 @@ def validate_parameters(kind, column_ids, params, columns):
     output = copy.deepcopy(columns)
     if kind in ("missing_rows", "missing_columns"):
         require(params, ["missing", "rule"], ["resolved_drop_ids"])
-        if params["missing"] not in ("null", "null_nan") or params["rule"] not in (
+        if params["missing"] not in ("null", "null_nan", "null_nan_blank") or params["rule"] not in (
             "any",
             "all",
         ):
@@ -92,7 +92,7 @@ def validate_parameters(kind, column_ids, params, columns):
         require(params, ["method", "missing", "value", "tie_policy"])
         if (
             params["method"] not in ("constant", "mean", "median", "mode")
-            or params["missing"] not in ("null", "null_nan")
+            or params["missing"] not in ("null", "null_nan", "null_nan_blank")
             or params["tie_policy"] not in ("reject", "choose")
         ):
             raise ProjectError(
@@ -171,7 +171,7 @@ def validate_parameters(kind, column_ids, params, columns):
         )
         if params["direction"] not in ("forward", "backward") or params[
             "missing"
-        ] not in ("null", "null_nan"):
+        ] not in ("null", "null_nan", "null_nan_blank"):
             raise ProjectError("İleri/geri doldurma yönü/eksiklik politikası geçersiz.")
         order(params, available)
         ids(params["group_columns"], available)

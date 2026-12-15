@@ -18,12 +18,12 @@ TOKEN = "__vu_clean_order"
 
 
 def missing(value, policy):
-    return (
-        value is None
-        or policy == "null_nan"
-        and isinstance(value, float)
-        and math.isnan(value)
-    )
+    if value is None:
+        return True
+    if policy in ("null_nan", "null_nan_blank") and isinstance(value, float):
+        return math.isnan(value)
+    # "null_nan_blank": boş metin ("" ya da yalnız boşluk) de eksik sayılır.
+    return policy == "null_nan_blank" and isinstance(value, str) and not value.strip()
 
 
 def finite(value):

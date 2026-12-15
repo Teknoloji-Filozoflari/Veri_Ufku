@@ -59,6 +59,8 @@ ColumnLayout {
         return count
     }
     readonly property bool scanned: !!(dataView.qualityResult || ({})).dataset_version
+    // Tarama tekrar bulmadıysa "tekrar yok" satırı öneri sayılmaz; kullanıcı yine de aracı ana karttan seçebilir.
+    readonly property bool showDedupSuggestion: !scanned || duplicateCount > 0 || (root.mode === "quick" && root.kind === "dedup")
 
     readonly property var suggestions: {
         if (!summaryReady)
@@ -68,7 +70,7 @@ ColumnLayout {
         let total = Math.max(1, population)
         for (let i = 0; i < cols.length; ++i) {
             let c = cols[i]
-            let missing = (c.null || 0) + (c.nan || 0)
+            let missing = (c.null || 0) + (c.nan || 0) + (c.blank || 0)
             if (missing <= 0)
                 continue
             let share = missing / total
@@ -157,7 +159,7 @@ ColumnLayout {
         if (!m)
             return ""
         let share = root.columnInfo && root.population > 0
-            ? ((root.columnInfo.null || 0) + (root.columnInfo.nan || 0)) / root.population : 0
+            ? ((root.columnInfo.null || 0) + (root.columnInfo.nan || 0) + (root.columnInfo.blank || 0)) / root.population : 0
         if (m.id === "median")
             return qsTr("Boş hücreler ortadaki değerle (ortanca) doldurulur. Uç değerlerden etkilenmez; dağılım biraz daralabilir.")
         if (m.id === "mean")
@@ -246,12 +248,12 @@ ColumnLayout {
         let ids = m.kind === "dedup" ? (dataView.datasetColumns || []).map(c => c.id) : [root.columnId]
         let params
         if (m.kind === "fill")
-            params = { method: m.method, missing: "null_nan", value: "", tie_policy: "choose" }
+            params = { method: m.method, missing: "null_nan_blank", value: "", tie_policy: "choose" }
         else if (m.kind === "dedup")
             params = { order_columns: [], descending: false, tie_policy: "input_order_then_rowid", null_order: "reject", keep: "first",
                        equality: "v1:null_equal;nan_equal;zero_equal;decimal_numeric;timezone_instant;text_exact" }
         else
-            params = { missing: "null_nan", rule: "any" }
+            params = { missing: "null_nan_blank", rule: "any" }
         operations.previewCleaning(m.kind, JSON.stringify(ids), JSON.stringify(params), "chain")
     }
     Timer {
@@ -614,7 +616,7 @@ ColumnLayout {
             },
             Card {
                 objectName: "prepareSuggestions"
-                title: qsTr("Önerilen düzeltmeler (%1)").arg(root.suggestions.length + 1)
+                title: qsTr("Önerilen düzeltmeler (%1)").arg(root.suggestions.length + (root.showDedupSuggestion ? 1 : 0))
                 flush: true
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -645,6 +647,7 @@ ColumnLayout {
                     }
                     ListRow {
                         objectName: "prepareSuggestionDedup"
+                        visible: root.showDedupSuggestion
                         title: qsTr("Tekrarlayan satırları çıkar")
                         trailing: root.scanned ? (root.duplicateCount > 0 ? qsTr("%1 satır").arg(Format.integer(root.duplicateCount)) : qsTr("tekrar yok")) : ""
                         selected: root.mode === "quick" && root.kind === "dedup"
