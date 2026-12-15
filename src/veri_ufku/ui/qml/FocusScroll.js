@@ -33,3 +33,16 @@ function retainPickerFocus(control) {
         if (replacement) replacement.forceActiveFocus()
     })
 }
+
+// Öğeyi kaydırma alanında en üste getirir (yeni açılan kart görünsün diye).
+function scrollToTop(item, margin) {
+    let container = item.parent
+    while (container) {
+        if (container.contentY !== undefined && container.contentHeight !== undefined) {
+            const top = item.mapToItem(container.contentItem, 0, 0).y - (margin === undefined ? 16 : margin)
+            container.contentY = Math.max(0, Math.min(container.contentHeight - container.height, top))
+            return
+        }
+        container = container.parent
+    }
+}

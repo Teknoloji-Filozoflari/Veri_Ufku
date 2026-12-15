@@ -27,19 +27,57 @@ ColumnLayout {
         text += "\nEn fazla20 frekans: " + result.frequencies.map(function(f) { return f.value + ": " + f.count }).join("; ") + "\nDiğer kayıtlar: " + val(result.frequency_other_count) + "\n" + result.warnings.join("\n") + "\nProfil veri sürümü: " + result.dataset_version
         return text
     }
-    UiLabel { text: "Sütunu tanıt · " + (panel.details.name || ""); font.pixelSize: Theme.subheading; font.bold: true; wrapMode: Text.Wrap; Layout.fillWidth: true }
-    UiLabel { text: "Bu sütun neyi anlatıyor?"; wrapMode: Text.Wrap; Layout.fillWidth: true }
-    UiTextArea { id: description; objectName: "columnDescription"; text: panel.details.description || ""; placeholderText: "Örn. Yaş: kişinin yıl cinsinden yaşı. Kategori kodlarının anlamını da yazabilirsiniz."; wrapMode: TextEdit.Wrap; Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.preferredHeight: 90 * Theme.scale; enabled: !projects.busy && !projects.readOnly; Accessible.name: "Sütun açıklaması" }
-    UiLabel { text: "Fiziksel tür: " + (panel.profile.physical_type || panel.details.physical_type || "?") + " · Özgün ad: " + (panel.details.original_name || "(boş)") + "\nColumnId: " + (panel.details.id || ""); wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
-    UiLabel { text: "Rol önerisi: " + (panel.details.proposal || "?") + " · " + (panel.details.reason || "") + "\n" + (panel.details.confirmed ? "Kullanıcı tarafından onaylanmış rol." : "Öneri onaylanmadı; rol fiziksel türü değiştirmez."); wrapMode: Text.Wrap; Layout.fillWidth: true }
-    UiCombo { accessibleLabel: qsTr("Sütun rolü"); id: role; objectName: "columnRole"; property string helpContext: "column-role"; property var values: ["identifier", "category", "measurement", "time", "text", "ordinal", "ignored"]; model: ["Kimlik", "Kategori", "Ölçüm", "Tarih / zaman", "Serbest metin", "Ordinal — sıralı kategori", "Analizde dışarıda"]; currentIndex: Math.max(0, values.indexOf(panel.details.role)); Layout.fillWidth: true; Layout.minimumWidth: 0 }
-    UiLabel { text: "Ölçüm birimi (ör. kg, TL)"; wrapMode: Text.Wrap; Layout.fillWidth: true }
-    UiTextField { Accessible.name: "Ölçüm birimi (ör. kg, TL)"; id: unit; objectName: "columnUnit"; text: panel.details.unit || ""; Layout.fillWidth: true; Layout.minimumWidth: 0 }
-    UiLabel { text: "Ordinal kategori sırası (| ile ayır; ör. düşük|orta|yüksek)"; wrapMode: Text.Wrap; Layout.fillWidth: true }
-    UiTextField { Accessible.name: "Ordinal kategori sırası (| ile ayır; ör. düşük|orta|yüksek)"; id: order; objectName: "columnOrdinalOrder"; text: (panel.details.ordinal_order || []).join("|"); Layout.fillWidth: true; Layout.minimumWidth: 0 }
-    UiLabel { text: "Analiz birimi: bir satır neyi temsil ediyor? (ör. satış, kişi, cihaz-gün)"; wrapMode: Text.Wrap; Layout.fillWidth: true }
-    UiTextField { Accessible.name: "Analiz birimi: bir satır neyi temsil ediyor? (ör. satış, kişi, cihaz-gün)"; id: analysisUnit; objectName: "datasetAnalysisUnit"; text: panel.details.analysis_unit || ""; Layout.fillWidth: true; Layout.minimumWidth: 0 }
-    UiButton { objectName: "applyColumnRole"; text: "Açıklama, rol ve birimleri taslağa ekle"; enabled: !projects.busy && !projects.readOnly; onClicked: dataView.applyRole(role.values[role.currentIndex], unit.text, order.text, analysisUnit.text, description.text); Layout.fillWidth: true; multiline: true }
+    readonly property var roleValues: ["identifier", "category", "measurement", "time", "text", "ordinal", "ignored"]
+    readonly property var roleNames: [qsTr("Kimlik"), qsTr("Kategori"), qsTr("Ölçüm"), qsTr("Tarih / zaman"), qsTr("Serbest metin"), qsTr("Sıralı kategori"), qsTr("Analizde dışarıda")]
+    readonly property var roleHints: [
+        qsTr("Her satırı ayıran numara ya da ad; analize girmez."),
+        qsTr("Sınırlı sayıda grup (ör. cinsiyet, şehir)."),
+        qsTr("Toplanıp ortalaması alınabilen sayı (ör. yaş, fiyat)."),
+        qsTr("Tarih ya da saat."),
+        qsTr("Uzun, serbest yazı."),
+        qsTr("Sırası olan grup (ör. düşük, orta, yüksek)."),
+        qsTr("Analizde kullanılmaz.")
+    ]
+    readonly property string suggestedRoleName: {
+        let i = roleValues.indexOf(panel.details.proposal)
+        return i >= 0 ? roleNames[i] : ""
+    }
+    UiLabel { text: qsTr("Sütunu tanıt · ") + (panel.details.name || ""); font.pixelSize: Theme.subheading; font.bold: true; wrapMode: Text.Wrap; Layout.fillWidth: true }
+    LabeledField {
+        label: qsTr("Bu sütun neyi anlatıyor?")
+        Layout.maximumWidth: 640
+        UiTextArea { id: description; objectName: "columnDescription"; text: panel.details.description || ""; placeholderText: qsTr("Örn. Yaş: kişinin yıl cinsinden yaşı. Kategori kodlarının anlamını da yazabilirsin."); wrapMode: TextEdit.Wrap; Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.preferredHeight: 90 * Theme.scale; enabled: !projects.busy && !projects.readOnly; Accessible.name: qsTr("Sütun açıklaması") }
+    }
+    LabeledField {
+        label: qsTr("Bu sütun ne işe yarıyor?")
+        hint: role.currentIndex >= 0 ? panel.roleHints[role.currentIndex] + (panel.suggestedRoleName.length > 0 && !panel.details.confirmed ? qsTr(" Program bu sütun için «%1» öneriyor; sen karar ver.").arg(panel.suggestedRoleName) : "") : ""
+        UiCombo { accessibleLabel: qsTr("Sütun rolü"); id: role; objectName: "columnRole"; property string helpContext: "column-role"; property var values: panel.roleValues; model: panel.roleNames; currentIndex: Math.max(0, values.indexOf(panel.details.role)); Layout.fillWidth: true; Layout.minimumWidth: 0 }
+    }
+    LabeledField {
+        visible: role.values[role.currentIndex] === "measurement"
+        label: qsTr("Ölçüm birimi")
+        hint: qsTr("İsteğe bağlı. Ör. kg, TL, yıl.")
+        UiTextField { Accessible.name: qsTr("Ölçüm birimi (ör. kg, TL)"); id: unit; objectName: "columnUnit"; text: panel.details.unit || ""; Layout.fillWidth: true; Layout.minimumWidth: 0 }
+    }
+    LabeledField {
+        visible: role.values[role.currentIndex] === "ordinal"
+        label: qsTr("Kategorilerin sırası")
+        hint: qsTr("Küçükten büyüğe, | ile ayır. Ör. düşük|orta|yüksek")
+        UiTextField { Accessible.name: qsTr("Ordinal kategori sırası (| ile ayır; ör. düşük|orta|yüksek)"); id: order; objectName: "columnOrdinalOrder"; text: (panel.details.ordinal_order || []).join("|"); Layout.fillWidth: true; Layout.minimumWidth: 0 }
+    }
+    LabeledField {
+        label: qsTr("Bir satır neyi anlatıyor?")
+        hint: qsTr("Tüm tablo için tek yanıt. Ör. bir yolcu, bir satış, bir cihaz-gün.")
+        UiTextField { Accessible.name: qsTr("Analiz birimi: bir satır neyi temsil ediyor? (ör. satış, kişi, cihaz-gün)"); id: analysisUnit; objectName: "datasetAnalysisUnit"; text: panel.details.analysis_unit || ""; Layout.fillWidth: true; Layout.minimumWidth: 0 }
+    }
+    UiButton { objectName: "applyColumnRole"; text: qsTr("Bu sütunun bilgilerini kaydet"); primary: true; enabled: !projects.busy && !projects.readOnly; onClicked: dataView.applyRole(role.values[role.currentIndex], unit.text, order.text, analysisUnit.text, description.text) }
+    Card {
+        objectName: "columnTechnicalCard"
+        Layout.fillWidth: true
+        title: qsTr("Teknik ayrıntı ve sütun profili")
+        collapsible: true
+        expanded: false
+        UiLabel { text: qsTr("Depolama türü: ") + (panel.profile.physical_type || panel.details.physical_type || "?") + "\n" + qsTr("Dosyadaki özgün ad: ") + (panel.details.original_name || qsTr("(boş)")) + "\n" + qsTr("Sütun kimliği: ") + (panel.details.id || ""); wrapMode: Text.WrapAnywhere; Layout.fillWidth: true; color: Theme.secondary; font.pixelSize: Theme.small + 1 }
     ColumnLayout {
         visible: !panel.notesOnly
         Layout.fillWidth: true
@@ -63,6 +101,7 @@ ColumnLayout {
         UiButton { visible: false; property string helpContext: "profile-unique"; text: "Unique nedir?"; onClicked: panel.helpRequested(this, "profile-unique"); Layout.fillWidth: true; multiline: true }
         UiButton { visible: false; property string helpContext: "profile-std"; text: "Standart sapma nedir?"; onClicked: panel.helpRequested(this, "profile-std"); Layout.fillWidth: true; multiline: true }
         UiButton { visible: false; property string helpContext: "profile-quantile"; text: "Yüzdelik nedir?"; onClicked: panel.helpRequested(this, "profile-quantile"); Layout.fillWidth: true; multiline: true }
+    }
     }
     }
     UiButton { text: "Projeyi kaydet"; enabled: !projects.busy && !projects.readOnly && projects.dirty; onClicked: projects.request("save"); Layout.fillWidth: true }

@@ -204,11 +204,22 @@ def main():
 
         # 03 İlk bakış
         item("moduleIncele").clicked.emit()
-        spin(lambda: item("columnCard_3") is not None)
+        # İlk bakış tabloyla açılır; özet ve tarama arka planda kendiliğinden çalışır.
         spin(lambda: (data.qualityResult or {}).get("dataset_version"), 60000)
         spin(lambda: not data.busy, 60000)
         findings.addNote("incele", "Yaşın beşte biri eksik; kabin çoğunlukla boş.")
         grab("03-ilk-bakis")
+        item("inspectRowsSwitch_cards").clicked.emit()
+        spin(lambda: item("columnCard_3") is not None)
+        QTest.qWait(300)
+        grab("03b-ilk-bakis-kartlar")
+        evaluate(item("columnCards"), "chooseColumn(4)")
+        item("inspectBlockChip_1").clicked.emit()
+        QTest.qWait(500)
+        grab("03c-sutunu-tanit")
+        item("inspectBlockChip_1").clicked.emit()
+        item("inspectViewSwitch_rows").clicked.emit()
+        QTest.qWait(300)
 
         # 04 Temizle
         item("moduleHazirla").clicked.emit()

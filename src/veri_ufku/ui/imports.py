@@ -109,6 +109,10 @@ class ImportController(QObject):
         self.cancel_time = None
         self.started = 0
         self.portable = False
+        # Birden çok dosya seçilince sıradakiler tek tek önizlenip içe aktarılır.
+        self._queue = []
+        self._auto_import = False
+        self._done_names = []
         # Adresten indirilen dosyalar kullanıcının kalıcı klasörüne yazılır.
         from veri_ufku.compat import user_dirs
 
@@ -411,7 +415,47 @@ class ImportController(QObject):
 
     def fail(self, error):
         self._error = project_error_text(error)
+        self._queue = []
+        self._auto_import = False
         self.changed.emit()
+
+    def queued_names(self):
+        names = []
+        for value in self._queue:
+            try:
+                names.append(Path(self.projects.local(value)).name)
+            except (OSError, ValueError):
+                names.append(str(value))
+        return names
+
+    queuedFiles = Property("QStringList", queued_names, notify=changed)
+
+    def advance_queue(self):
+        """Sıradaki dosyayı seç; önizleme bitince kendiliğinden içe aktarılır."""
+        if not self._queue or self._error:
+            self._queue = []
+            return
+        value = self._queue.pop(0)
+        self._auto_import = True
+        self._choose(value)
+
+    @Slot("QVariantList", bool)
+    def chooseMany(self, values, auto=False):
+        """Bir ya da çok dosya seç. İlki önizlenir; sıradakiler arkasından gelir."""
+        values = [str(v) for v in values]
+        if not values:
+            return
+        if self.busy or self.projects.busy:
+            return self.fail(
+                ProjectError("Devam eden işlemin tamamlanmasını bekleyin.")
+            )
+        self._done_names = []
+        self._queue = []
+        self._auto_import = bool(auto)
+        self._choose(values[0])
+        if not self._error:
+            self._queue = values[1:]
+            self.changed.emit()
 
     def clear_workspace(self):
         if self.workspace:
@@ -420,6 +464,12 @@ class ImportController(QObject):
 
     @Slot(str)
     def choose(self, value):
+        self._queue = []
+        self._auto_import = False
+        self._done_names = []
+        self._choose(value)
+
+    def _choose(self, value):
         if self.busy or self.projects.busy:
             return self.fail(
                 ProjectError("Devam eden işlemin tamamlanmasını bekleyin.")
@@ -445,9 +495,11 @@ class ImportController(QObject):
 
     @Slot("QVariantList")
     def dropFiles(self, values):
-        if len(values) != 1:
-            return self.fail(ProjectError("Tek bir yerel veri dosyası bırakın."))
-        self.choose(str(values[0]))
+        if not values:
+            return self.fail(
+                ProjectError("Bir ya da birkaç yerel veri dosyası bırakın.")
+            )
+        self.chooseMany(values, False)
 
     @Slot(str, "QVariant")
     def setOption(self, key, value):
@@ -615,14 +667,25 @@ class ImportController(QObject):
                 self.projects._watch_sources()
                 self._message = f"İçe aktarma kaydedildi: {self.import_result['accepted']} kayıt; {self.import_result['bad_count']} bozuk kayıt karantinada. Veri sürümü: {state['datasets'][-1]['version_id']}."
                 self.valid = False
+                self._done_names.append(Path(self._path).name)
             except Canceled:
                 self._message = "İptal edildi. Dataset kaydedilmedi."
+                self._queue = []
                 self.clear_workspace()
                 self.valid = False
             except Exception as error:
                 self.fail(error)
                 self.projects.draft = self.projects.store.state
             self.finish()
+            if self._queue:
+                self.advance_queue()
+            elif len(self._done_names) > 1 and not self._error:
+                self._message = (
+                    f"İçe aktarma kaydedildi: {len(self._done_names)} dosya projeye eklendi ("
+                    + ", ".join(self._done_names)
+                    + ")."
+                )
+                self.changed.emit()
             return
         if not self.process:
             return
@@ -716,6 +779,12 @@ class ImportController(QObject):
                         for b in value["bad"][:10]
                     )
             self.finish()
+            if self._auto_import:
+                self._auto_import = False
+                if self.valid and self.projects.opened and not self.projects.readOnly:
+                    self.importData(False)
+                else:
+                    self._queue = []
             return
         if self.process and not self.process.is_alive():
             if self.connection.poll():

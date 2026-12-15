@@ -97,7 +97,8 @@ Item {
             }
         }
 
-        Flow {
+        RowLayout {
+            Layout.fillWidth: true
             spacing: Theme.xs
             UiButton {
                 objectName: "projectHubProjects"
@@ -120,6 +121,7 @@ Item {
                 checked: hub.tab === 2
                 onClicked: hub.tab = 2
             }
+            Item { Layout.fillWidth: true }
         }
 
         ProjectShare {

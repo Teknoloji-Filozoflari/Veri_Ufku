@@ -75,9 +75,14 @@ def test_loaded_veri_shows_table_and_ten_chips(tmp_path, monkeypatch):
         # Blok kartı bir araç seçilince açılır; "sonraki" düğmesi o kartın içindedir.
         assert not item("dataNextBlock").property("visible")
         assert not item("dockClose").property("visible")
-        for index in range(1, 11):
+        for index in (1, 2, 3, 6, 7, 9, 10):
             chip = item(f"dataBlockChip_{index}")
             assert chip is not None
+        # Sütun türleri, eksik değerler ve ilk bakış özeti Aktar'da değil İlk bakış'tadır.
+        for index in (4, 5, 8):
+            assert item(f"dataBlockChip_{index}") is None
+        assert item("dataBlockMissingColumn") is None
+        assert item("dataAddFiles") is not None
         item("dataBlockChip_2").clicked.emit()
         app.processEvents()
         assert panel.property("selectedBlock") == 2
@@ -137,5 +142,62 @@ def test_import_from_empty_project_saves_dataset(tmp_path, monkeypatch):
         assert status is not None
         assert "Kaydedilmemiş" not in status.property("text")
         assert status.property("text") == "Kaydedildi"
+    finally:
+        teardown(app, window)
+
+
+def test_sample_tile_opens_and_closes_like_my_data(tmp_path, monkeypatch):
+    app, window, _, projects, _ = setup(tmp_path, monkeypatch)
+
+    def item(name):
+        return window.findChild(QObject, name) or visual_item(
+            window.contentItem(), name
+        )
+
+    try:
+        item("moduleVeri").clicked.emit()
+        spin(app, lambda: window.property("veriEmpty"))
+        card = item("dataEmptyCard")
+        assert card.property("libraryMode") == ""
+        item("dataEmptySample").clicked.emit()
+        assert card.property("libraryMode") == "samples"
+        item("dataEmptySample").clicked.emit()
+        assert card.property("libraryMode") == ""
+        item("dataEmptyLibrary").clicked.emit()
+        assert card.property("libraryMode") == "library"
+        item("dataEmptySample").clicked.emit()
+        assert card.property("libraryMode") == "samples"
+    finally:
+        teardown(app, window)
+
+
+def test_several_files_are_imported_into_one_project(tmp_path, monkeypatch):
+    app, window, _, projects, imports = setup(tmp_path, monkeypatch)
+    first = tmp_path / "first.csv"
+    train = tmp_path / "train.csv"
+    test = tmp_path / "test.csv"
+    first.write_text("id,ad\n0,Ali\n", encoding="utf8")
+    train.write_text("id,ad\n1,Ada\n2,Ece\n", encoding="utf8")
+    test.write_text("id,ad\n3,Can\n4,Efe\n", encoding="utf8")
+    try:
+        imports.choose(str(first))
+        spin(app, lambda: not imports.busy and imports.ready)
+        imports.importData()
+        spin(app, lambda: not imports.busy and not projects.busy)
+        before = len(projects.draft["datasets"])
+        imports.chooseMany([str(train), str(test)], True)
+        assert imports.queuedFiles == ["test.csv"]
+        spin(
+            app,
+            lambda: (
+                len(projects.draft["datasets"]) == before + 2
+                and not imports.busy
+                and not projects.busy
+            ),
+            timeout=60000,
+        )
+        assert imports.errorText == ""
+        assert list(imports.queuedFiles) == []
+        assert "2 dosya" in imports.statusText
     finally:
         teardown(app, window)

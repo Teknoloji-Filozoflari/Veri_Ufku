@@ -11,21 +11,18 @@ StepLayout {
     objectName: "dataWorkspacePanel"
     // 0: araç kartı kapalı; yalnız tablo görünür.
     property int selectedBlock: 0
-    property bool firstLookApproved: false
     property alias tableSlot: tableSlotItem
     signal notebookRequested(string stage)
     Layout.fillWidth: true
 
-    // Şema sırası ve şema adıyla birebir (V-01 … V-10).
+    // Şema sırası ve şema adıyla birebir (V-01 … V-10). Sütun türleri/rolleri, eksik değerler ve
+    // ilk bakış özeti burada değil İlk bakış adımındadır; numaralar şemayla uyumlu kalsın diye boşluk bırakıldı.
     readonly property var chipDefs: [
         { index: 1, icon: "folder", title: qsTr("Proje") },
         { index: 2, icon: "file-input", title: qsTr("Kaynak") },
         { index: 3, icon: "sliders-horizontal", title: qsTr("Okuma ayarları") },
-        { index: 4, icon: "tag", title: qsTr("Sütun türleri ve rolleri") },
-        { index: 5, icon: "circle-dashed", title: qsTr("Eksik değerler") },
         { index: 6, icon: "clipboard-check", title: qsTr("İçe aktarma kontrolü") },
         { index: 7, icon: "git-branch", title: qsTr("Veri sürümü") },
-        { index: 8, icon: "telescope", title: qsTr("İlk bakış özeti") },
         { index: 9, icon: "plug", title: qsTr("Kaynak bağlayıcıları"), module: "source_adapters" },
         { index: 10, icon: "puzzle", title: qsTr("Özel veri türleri"), module: "type_modules" }
     ]
@@ -54,17 +51,8 @@ StepLayout {
         if (index === 1) return projects.opened ? "done" : "pending"
         if (index === 2) return hasData || source ? "done" : "pending"
         if (index === 3) return hasData || imports.ready ? "done" : (source ? "pending" : "untouched")
-        if (index === 4) return hasData ? "done" : "untouched"
-        if (index === 5) {
-            if (!hasData)
-                return "untouched"
-            if (dataView.missingImpact.dataset_version)
-                return dataView.missingImpact.missing_n > 0 ? "pending" : "done"
-            return "pending"
-        }
         if (index === 6) return hasData ? "done" : (source ? "pending" : "untouched")
         if (index === 7) return hasData ? "done" : "untouched"
-        if (index === 8) return panel.firstLookApproved ? "done" : (hasData ? "pending" : "untouched")
         return "done"
     }
     function statusColor(status) {
@@ -74,28 +62,20 @@ StepLayout {
         return status === "done" ? qsTr("Tamam") : status === "pending" ? qsTr("Karar bekliyor") : qsTr("Henüz bakılmadı")
     }
     readonly property string healthText: {
-        let warnings = (dataView.qualityResult.findings || []).length
         let pending = 0
         for (let i = 1; i <= 10; i++)
             if (chipStatus(i) === "pending") pending++
-        return warnings + qsTr(" uyarı · ") + pending + qsTr(" karar bekliyor")
+        return pending > 0 ? pending + qsTr(" adım bekliyor") : qsTr("Aktarma adımı tamam")
     }
     readonly property string primaryLabel: {
         if (selectedBlock === 2 || selectedBlock === 6) return qsTr("Yeniden içe aktar")
-        if (selectedBlock === 5) return qsTr("Etkiyi göster")
-        if (selectedBlock === 8) return panel.firstLookApproved ? qsTr("İlk bakışı göster") : qsTr("İlk bakışı onayla")
         if (selectedBlock === 1) return qsTr("Kaydet")
-        if (selectedBlock === 4) return qsTr("Kaydet")
         return qsTr("Devam")
     }
     readonly property bool primaryEnabled: {
         if (selectedBlock === 2 || selectedBlock === 6)
             return projects.opened && imports.ready && !imports.busy
-        if (selectedBlock === 5)
-            return !!(missingColumn.currentValue) && !dataView.busy
-        if (selectedBlock === 8)
-            return dataView.datasets.length > 0 && !dataView.busy
-        if (selectedBlock === 1 || selectedBlock === 4)
+        if (selectedBlock === 1)
             return projects.opened && !projects.readOnly && !projects.busy
         return false
     }
@@ -109,12 +89,22 @@ StepLayout {
             return qsTr("Önce kaynak seçin")
         if ((selectedBlock === 2 || selectedBlock === 6) && !imports.ready)
             return qsTr("Önizleme hazır değil; okuma ayarlarına bak")
-        if (selectedBlock === 5)
-            return qsTr("Bir sütun seç; doldurma Temizle adımındadır")
         if (!projects.opened) return qsTr("Önce proje açın")
         return qsTr("Bu adımda birincil eylem yok")
     }
-    readonly property int nextBlock: selectedBlock < 10 ? selectedBlock + 1 : 0
+    readonly property int nextBlock: {
+        for (let i = 0; i < chipDefs.length; i++)
+            if (chipDefs[i].index > selectedBlock)
+                return chipDefs[i].index
+        return 0
+    }
+    readonly property int previousBlock: {
+        let found = 0
+        for (let i = 0; i < chipDefs.length; i++)
+            if (chipDefs[i].index < selectedBlock)
+                found = chipDefs[i].index
+        return found
+    }
     readonly property string nextTitle: {
         if (!nextBlock)
             return ""
@@ -163,7 +153,18 @@ StepLayout {
         objectName: "dataWorkspaceFileDialog"
         title: qsTr("Veri dosyası seç")
         nameFilters: ["Veri (*.csv *.tsv *.json *.jsonl *.xlsx *.parquet)", "Tüm dosyalar (*)"]
-        onAccepted: imports.choose(selectedFile.toString())
+        fileMode: FileDialog.OpenFiles
+        onAccepted: imports.chooseMany(selectedFiles.map(function(f) { return f.toString() }), false)
+    }
+    // Projeye başka veri dosyaları ekle (ör. train.csv'nin yanına test.csv): seçilenler önizlenip
+    // kendiliğinden içe aktarılır.
+    FileDialog {
+        id: addPicker
+        objectName: "dataWorkspaceAddDialog"
+        title: qsTr("Projeye veri ekle")
+        nameFilters: ["Veri (*.csv *.tsv *.json *.jsonl *.xlsx *.parquet)", "Tüm dosyalar (*)"]
+        fileMode: FileDialog.OpenFiles
+        onAccepted: imports.chooseMany(selectedFiles.map(function(f) { return f.toString() }), true)
     }
 
     // Ana sütun: tablo, seçilen aracın kartı, not
@@ -172,7 +173,18 @@ StepLayout {
         title: qsTr("Veri tablosu")
         icon: "table-2"
         flush: true
-        headerRight: Chip { objectName: "dataHealthSummary"; text: panel.scopeText; mono: true }
+        headerRight: RowLayout {
+            spacing: Theme.sm
+            Chip { objectName: "dataHealthSummary"; text: panel.scopeText; mono: true }
+            UiButton {
+                objectName: "dataAddFiles"
+                text: qsTr("Veri ekle")
+                leadIcon: "plus"
+                quiet: true
+                enabled: projects.opened && !projects.readOnly && !imports.busy && !projects.busy
+                onClicked: addPicker.open()
+            }
+        }
         Item {
             id: tableSlotItem
             Layout.fillWidth: true
@@ -385,76 +397,6 @@ StepLayout {
             }
         }
 
-        // 4 Tür ve rol
-        ColumnLayout {
-            visible: panel.selectedBlock === 4
-            Layout.fillWidth: true
-            spacing: Theme.md
-            ListView {
-                objectName: "dataBlockColumnList"
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(contentHeight, 240)
-                clip: true
-                model: dataView.columns
-                ScrollBar.vertical: ScrollBar {}
-                delegate: ListRow {
-                    required property var modelData
-                    width: ListView.view.width
-                    title: modelData.name
-                    mono: true
-                    trailing: modelData.physical_type + (modelData.role ? " · " + modelData.role : "")
-                    selected: !!modelData.selected
-                    onClicked: dataView.selectColumn(modelData.id)
-                }
-            }
-            ColumnDetails {
-                notesOnly: true
-                Layout.fillWidth: true
-            }
-        }
-
-        // 5 Eksik
-        ColumnLayout {
-            visible: panel.selectedBlock === 5
-            Layout.fillWidth: true
-            spacing: Theme.md
-            LabeledField {
-                label: qsTr("Sütun")
-                UiCombo {
-                    id: missingColumn
-                    objectName: "dataBlockMissingColumn"
-                    labelInside: false
-                    accessibleLabel: qsTr("Eksik sütun")
-                    model: dataView.columns
-                    textRole: "name"
-                    valueRole: "id"
-                    Layout.fillWidth: true
-                }
-            }
-            UiButton {
-                objectName: "dataBlockMissingPreview"
-                text: qsTr("Silme etkisini göster")
-                enabled: !!(missingColumn.currentValue)
-                onClicked: dataView.previewMissingDrop(String(missingColumn.currentValue || ""), "")
-            }
-            UiLabel {
-                objectName: "dataBlockMissingImpact"
-                text: {
-                    let m = dataView.missingImpact || ({})
-                    if (m.dataset_version)
-                        return qsTr("Bu sütundaki eksik satırlar silinirse ")
-                              + m.missing_n + " / " + m.total_n
-                              + qsTr(" satır (%") + ((m.lost_ratio || 0) * 100).toFixed(2)
-                              + qsTr(") kaybolur; kalan ") + m.remaining_n + ".\n"
-                              + (m.note || "")
-                    return m.summary || m.note || qsTr("Burada yalnız etki gösterilir; hiçbir şey silinmez.")
-                }
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                color: Theme.secondary
-            }
-        }
-
         // 6 İçe aktarma kontrolü
         ColumnLayout {
             visible: panel.selectedBlock === 6
@@ -498,22 +440,6 @@ StepLayout {
                 wrapMode: Text.Wrap
             }
             InfoLine { text: qsTr("Kaynak dosya değişmez. Sürüm geçmişi proje kaydındadır.") }
-        }
-
-        // 8 İlk bakış
-        ColumnLayout {
-            visible: panel.selectedBlock === 8
-            Layout.fillWidth: true
-            spacing: Theme.md
-            UiLabel {
-                text: panel.firstLookApproved ? qsTr("Özet onaylandı.") : qsTr("Onayladığında verinin kısa özeti burada çıkar. Hiçbir öneri kendiliğinden uygulanmaz.")
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-            }
-            DatasetOverview {
-                visible: panel.firstLookApproved
-                Layout.fillWidth: true
-            }
         }
 
         // 9 Bağlayıcılar
@@ -568,8 +494,8 @@ StepLayout {
                 objectName: "dataPrimaryCancel"
                 text: qsTr("Önceki")
                 leadIcon: "arrow-left"
-                enabled: panel.selectedBlock > 1
-                onClicked: panel.selectedBlock = panel.selectedBlock - 1
+                enabled: panel.previousBlock > 0
+                onClicked: panel.selectedBlock = panel.previousBlock
             },
             UiButton {
                 objectName: "dataPrimaryAction"
@@ -580,13 +506,8 @@ StepLayout {
                 onClicked: {
                     if (selectedBlock === 2 || selectedBlock === 6)
                         imports.importData(false)
-                    else if (selectedBlock === 1 || selectedBlock === 4)
+                    else if (selectedBlock === 1)
                         projects.request("save")
-                    else if (selectedBlock === 8) {
-                        panel.firstLookApproved = true
-                    } else if (selectedBlock === 5) {
-                        dataView.previewMissingDrop(String(missingColumn.currentValue || ""), "")
-                    }
                 }
             },
             Item { Layout.fillWidth: true },
@@ -613,7 +534,7 @@ StepLayout {
             InfoLine { text: panel.scopeText; icon: "table-2"; tone: "neutral" }
             InfoLine { visible: panel.sourceName.length > 0; text: panel.sourceName; icon: "file-text"; tone: "neutral"; Layout.fillWidth: true }
             InfoLine { text: qsTr("Kaynak dosya değişmedi.") }
-            InfoLine { text: panel.healthText; icon: "circle-dashed"; tone: "neutral" }
+            InfoLine { text: panel.healthText; icon: panel.healthText.indexOf("bekliyor") >= 0 ? "circle-dashed" : "circle-check"; tone: panel.healthText.indexOf("bekliyor") >= 0 ? "warning" : "success" }
         },
         Card {
             title: qsTr("Veriyi gözden geçir")
