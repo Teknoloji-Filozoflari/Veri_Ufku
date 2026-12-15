@@ -2,8 +2,6 @@ name: Veri_Ufku full test suite
 # Tam paket (2.500+ test, GUI dahil) tek işte 6 saati aşıyordu. Burada gece ve elle,
 # dosya gruplarına bölünmüş ve her grup kendi zaman sınırıyla koşar. PR'ları bekletmez.
 on:
-  pull_request:
-    paths: [".github/workflows/full-suite.yml"]
   schedule:
     - cron: "17 1 * * *"
   workflow_dispatch:
