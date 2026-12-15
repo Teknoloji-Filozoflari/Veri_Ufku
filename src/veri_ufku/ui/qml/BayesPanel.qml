@@ -98,8 +98,8 @@ Card {
             UiSpinBox {id:draws;objectName:"bayesDraws";Accessible.name:"Warmup sonrası draw sayısı";from:100;to:2000;value:500;onValueModified:panel.invalidate()}
             UiLabel {text:"Warmup / chain"}
             UiSpinBox {id:warmup;objectName:"bayesWarmup";Accessible.name:"Warmup sayısı";from:100;to:2000;value:500;onValueModified:panel.invalidate()}
-            UiLabel {text:"Seed"}
-            UiSpinBox {id:seed;objectName:"bayesSeed";Accessible.name:"Bayes seed";from:0;to:1000000;value:42;onValueModified:panel.invalidate()}
+            UiLabel {text:"Rastgelelik numarası"}
+            UiSpinBox {id:seed;objectName:"bayesSeed";Accessible.name:"Bayes rastgelelik numarası";from:0;to:1000000;value:42;onValueModified:panel.invalidate()}
             UiLabel {text:"Target accept"}
             UiTextField {id:accept;objectName:"bayesAccept";Accessible.name:"NUTS target accept";text:"0.9";Layout.fillWidth:true;onTextEdited:panel.invalidate()}
             UiLabel {text:"Credible interval düzeyi"}

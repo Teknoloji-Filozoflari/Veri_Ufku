@@ -233,7 +233,16 @@ def test_glm_offset_exposure_and_se_backend(tmp_path, covariance):
         )
         result = calculate(r, replace(base, exposure=column(r, "exposure")), work)
         other = calculate(r, replace(base, offset=column(r, "offset")), work)
-        assert result["coefficients"] == pytest.approx(other["coefficients"])
+        # pytest.approx iç içe sözlük listesini (metin alanlarıyla) kabul etmez: sayıları
+        # tek tek, diğer alanları birebir karşılaştır.
+        assert len(result["coefficients"]) == len(other["coefficients"])
+        for left, right in zip(result["coefficients"], other["coefficients"]):
+            assert left.keys() == right.keys()
+            for key, value in left.items():
+                if isinstance(value, float):
+                    assert value == pytest.approx(right[key])
+                else:
+                    assert value == right[key]
         args = dict(cov_type=covariance)
         if covariance == "cluster":
             args.update(

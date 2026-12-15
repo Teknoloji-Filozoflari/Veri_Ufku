@@ -240,7 +240,10 @@ def test_gui_baseline_interaction_cluster_prediction_and_stale_filter(
         engine._workspace_resources.activate("statistics.welch-t")
         app.processEvents()
         assert not get("Expanded").property("checked")
-        assert window.findChild(QObject, "statisticsPanel").property("visible")
+        # Klasik ayrıntılı form Analiz sayfasında kapalı bir kartın içindedir (gövde gizli);
+        # yöntem değişince sayfa Analiz'de kalır ve form yerinde durur.
+        assert window.property("selectedSection") == 4
+        assert window.findChild(QObject, "statisticsPanel") is not None
         engine._workspace_resources.activate("statistics.ols")
         app.processEvents()
         assert get("Expanded").property("checked")

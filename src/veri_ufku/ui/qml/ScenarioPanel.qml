@@ -48,9 +48,9 @@ Card {
         }
         UiCombo { id: model; objectName: "scenarioModel"; accessibleLabel: "Senaryoya bağlanabilir frozen model"; model: scenarios.models; textRole: "label"; valueRole: "id"; Layout.fillWidth: true }
         UiButton { objectName: "scenarioModelTemplate"; text: "Seçili modelle what-if/optimize tarifi hazırla"; helpContext: "scenario.model-optimize"; enabled: !!model.currentValue && (method.currentText === "what-if" || method.currentText === "model-optimize"); onClicked: recipe.text=scenarios.modelTemplate(method.currentText, model.currentValue) }
-        UiLabel { text: "Optional model referansı: "+(model.currentValue||"model yok")+". Model what-if/optimize: bütün Float64 özelliklerin eğitim ColumnId sırası ve kart birimleri. Sınırlar yalnız fit satırlarından kontrol edilir; final test kullanılmaz. Model seçimi tek başına hesap başlatmaz."; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere }
+        UiLabel { text: "Optional model referansı: "+(model.currentValue||"model yok")+". Model ya-olsaydı ve eniyileme: tüm Float64 sütunların eğitim kimlik sırası ve kart birimleri. Sınırlar yalnız öğrenme satırlarına göre denetlenir; son sınav kullanılmaz. Model seçmek tek başına hesap başlatmaz."; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere }
         UiCombo { id: saved; objectName: "scenarioSaved"; accessibleLabel: "Kaydedilmiş senaryo raporu"; model: scenarios.saved; textRole: "label"; valueRole: "id"; Layout.fillWidth: true }
-        UiButton { objectName: "scenarioOpen"; text: "Kayıtlı senaryoyu hash kontrolüyle aç"; enabled: !scenarios.busy && !!saved.currentValue; onClicked: scenarios.openReport(saved.currentValue) }
+        UiButton { objectName: "scenarioOpen"; text: "Kayıtlı senaryoyu özet kontrolüyle aç"; enabled: !scenarios.busy && !!saved.currentValue; onClicked: scenarios.openReport(saved.currentValue) }
         UiLabel { objectName: "scenarioError"; text: scenarios.errorText; color: Theme.warning; Layout.fillWidth: true; wrapMode: Text.WordWrap }
         ScrollView {
             id: reportScroll

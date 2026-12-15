@@ -34,7 +34,7 @@ Card {
     onExpandedChanged: panel.invalidate()
     ColumnLayout {
         visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.md
-        UiLabel {Layout.fillWidth:true;wrapMode:Text.WordWrap;text:"Bağımlı ölçüm tek satır örneklenmez. Grup bütünlüğü ve zaman sırası açık seçilir. Exchangeability ve null hypothesis tasarım varsayımlarıdır; p-değeri nedensellik kanıtı değildir. Filtre/yöntem/aileyi p gördükten sonra seçmek p-hacking yaratır."}
+        UiLabel {Layout.fillWidth:true;wrapMode:Text.WordWrap;text:"Bağımlı ölçümler tek satır olarak örneklenmez. Grup bütünlüğü ve zaman sırası açıkça seçilir. Değiştirilebilirlik ve sıfır hipotezi tasarım varsayımlarıdır; p değeri nedensellik kanıtı değildir. Filtreyi, yöntemi ya da aileyi p değerini gördükten sonra seçmek p-değeri avcılığına yol açar."}
         RowLayout {
             Layout.fillWidth:true
             UiCombo {id:methodChoice;objectName:"resamplingMethod";Layout.fillWidth:true;model:statistics.methods("resampling");textRole:"label";valueRole:"id";accessibleLabel:"Yeniden örnekleme yöntemi";onActivated:panel.invalidate()}
@@ -66,23 +66,23 @@ Card {
             UiTextField {id:after;objectName:"resamplingAfter";text:"B";placeholderText:"After label";Accessible.name:placeholderText;onTextEdited:panel.invalidate()}
         }
         UiLabel {visible:panel.method==="bootstrap_bca";Layout.fillWidth:true;wrapMode:Text.WordWrap;text:"BCa: bu adapterda yalnız gözlem/cluster mean; delete-one bağımsız birim jackknife. Median/trimmed/time-block BCa engellenir. Eksik/sabit dağılım veya kararsız tail için CI sunulmaz."}
-        UiCheckBox {id:exchangeable;objectName:"resamplingExchangeable";visible:panel.method==="permutation"||panel.paired;text:"Null altında birimler exchangeable; label/sign dönüşümü tasarımla geçerli";onToggled:panel.invalidate()}
-        UiCheckBox {id:symmetric;objectName:"resamplingSymmetric";visible:panel.paired;text:"Paired farklar null etrafında simetrik / işaretler randomize tasarımdan";onToggled:panel.invalidate()}
+        UiCheckBox {id:exchangeable;objectName:"resamplingExchangeable";visible:panel.method==="permutation"||panel.paired;text:"Sıfır hipotezi altında birimler değiştirilebilir; etiket ya da işaret dönüşümü tasarımla geçerli";onToggled:panel.invalidate()}
+        UiCheckBox {id:symmetric;objectName:"resamplingSymmetric";visible:panel.paired;text:"Eşli farklar sıfır etrafında simetrik / işaretler rastgele atanmış tasarımdan";onToggled:panel.invalidate()}
         RowLayout {Layout.fillWidth:true
             UiCombo {id:statisticChoice;objectName:"resamplingStatistic";model:[{id:"mean",label:"Mean"},{id:"median",label:"Median"},{id:"trimmed_mean",label:"Trimmed mean"}];textRole:"label";valueRole:"id";accessibleLabel:"Estimand / istatistik";onActivated:panel.invalidate()}
             UiTextField {id:trim;objectName:"resamplingTrim";text:"0.2";placeholderText:"Her tail trim0–0.4";Accessible.name:placeholderText;onTextEdited:panel.invalidate()}
             UiCombo {id:tail;objectName:"resamplingTail";model:[{id:"two-sided",label:"Two-sided |T|"},{id:"less",label:"Less"},{id:"greater",label:"Greater"}];textRole:"label";valueRole:"id";accessibleLabel:"Null test tail";onActivated:panel.invalidate()}
-            UiTextField {id:nullValue;objectName:"resamplingNull";text:"0";placeholderText:"Null değeri (paired fark)";Accessible.name:placeholderText;onTextEdited:panel.invalidate()}
+            UiTextField {id:nullValue;objectName:"resamplingNull";text:"0";placeholderText:"Sıfır değeri (eşli fark)";Accessible.name:placeholderText;onTextEdited:panel.invalidate()}
         }
         RowLayout {
-            UiSpinBox {id:seed;objectName:"resamplingSeed";from:0;to:2147483647;value:42;Accessible.name:"PCG64 seed";onValueModified:panel.invalidate()}
+            UiSpinBox {id:seed;objectName:"resamplingSeed";from:0;to:2147483647;value:42;Accessible.name:"PCG64 rastgelelik numarası";onValueModified:panel.invalidate()}
             UiSpinBox {id:replicates;objectName:"resamplingReplicates";from:100;to:10000;value:1000;Accessible.name:"Monte Carlo / bootstrap tekrar sayısı";onValueModified:panel.invalidate()}
             UiCombo {id:confidence;objectName:"resamplingConfidence";model:[{id:.95,label:"%95 CI / alpha .05"},{id:.90,label:"%90 CI / alpha .10"},{id:.99,label:"%99 CI / alpha .01"}];textRole:"label";valueRole:"id";accessibleLabel:"Güven düzeyi / aile alpha";onActivated:panel.invalidate()}
         }
-        UiLabel {Layout.fillWidth:true;wrapMode:Text.WordWrap;text:"En fazla2000 satır ve2000000 satır×tekrar. Küçük null uzayı≤10000 exhaustive hesaplanır; aksi durumda Monte Carlo +1 p ve belirsizliği. Cluster bootstrap pooled row estimand; cluster permütasyon eşit ağırlıklı cluster mean farkıdır."}
+        UiLabel {Layout.fillWidth:true;wrapMode:Text.WordWrap;text:"En fazla 2000 satır ve 2000000 satır×tekrar. Küçük sıfır uzayı (≤10000) tüm olasılıklarıyla hesaplanır; aksi halde Monte Carlo +1 p değeri ve belirsizliği verilir. Küme bootstrap havuzlanmış satır tahminidir; küme permütasyonu eşit ağırlıklı küme ortalamaları farkıdır."}
         RowLayout {
             UiCheckBox {id:complete;objectName:"resamplingComplete";text:"Complete-case açık dışlama";onToggled:panel.invalidate()}
-            UiCheckBox {id:full;objectName:"resamplingFull";text:"Tam dataset (görünüm filtresi yerine)";onToggled:panel.invalidate()}
+            UiCheckBox {id:full;objectName:"resamplingFull";text:"Tüm veri (görünüm filtresi yerine)";onToggled:panel.invalidate()}
             UiCombo {id:missingAssumption;objectName:"resamplingMissingAssumption";model:[{id:"MAR",label:"MAR varsayımı"},{id:"MCAR",label:"MCAR varsayımı"},{id:"MNAR",label:"MNAR varsayımı"}];textRole:"label";valueRole:"id";accessibleLabel:"Eksik veri mekanizması varsayımı";onActivated:panel.invalidate()}
         }
         UiLabel {Layout.fillWidth:true;wrapMode:Text.WordWrap;text:"Cluster/time ölçümlerinde eksik satır düşürülmez: cluster bütünlüğü veya zaman bitişikliği bozulur. Önceden belirlenmiş eksiksiz kapsam seçin; mekanizma otomatik bulunmaz."}
@@ -115,7 +115,7 @@ Card {
             Repeater {model:panel.scenarioList;delegate:UiLabel {required property var modelData;Layout.fillWidth:true;wrapMode:Text.WordWrap;text:modelData.name+" · "+modelData.statistic+" · "+modelData.outlier_policy+" · "+modelData.missing_policy+" / "+modelData.missing_assumption+" · delta="+modelData.missing_delta+" · filtre="+JSON.stringify(modelData.view.filters||[])}}
         }
         UiTextField {id:question;objectName:"resamplingQuestion";Layout.fillWidth:true;placeholderText:"Araştırma sorusu / önceden belirlenmiş plan";Accessible.name:placeholderText;onTextEdited:panel.invalidate()}
-        UiTextField {id:hypothesis;objectName:"resamplingHypothesis";Layout.fillWidth:true;placeholderText:"Null hypothesis / estimand";Accessible.name:placeholderText;onTextEdited:panel.invalidate()}
+        UiTextField {id:hypothesis;objectName:"resamplingHypothesis";Layout.fillWidth:true;placeholderText:"Sıfır hipotezi / tahmin edilen";Accessible.name:placeholderText;onTextEdited:panel.invalidate()}
         UiTextField {id:measurementUnit;objectName:"resamplingMeasurementUnit";Layout.fillWidth:true;placeholderText:"Ölçüm birimi";Accessible.name:placeholderText;onTextEdited:panel.invalidate()}
         UiTextField {id:observation;objectName:"resamplingObservation";Layout.fillWidth:true;placeholderText:"Bağımsız gözlem / cluster / zaman block açıklaması";Accessible.name:placeholderText;onTextEdited:panel.invalidate()}
         UiCheckBox {id:measurement;objectName:"resamplingMeasurement";text:"Ölçümü, hipotezi ve resampling birimini doğruladım";onToggled:panel.invalidate()}
@@ -130,7 +130,7 @@ Card {
         UiLabel {Layout.fillWidth:true;wrapMode:Text.WordWrap;text:statistics.errorText||statistics.message}
         ColumnLayout {
             visible:!!statistics.analysisResult.spec&&statistics.analysisResult.spec.path==="resampling";Layout.fillWidth:true
-            UiLabel {objectName:"resamplingStatus";Layout.fillWidth:true;wrapMode:Text.WordWrap;text:statistics.current?"Güncel dataset / filtre / tarif sonucu":"ESKİ veya farklı dataset/filtre/tarif sonucu; yeniden hesaplayın"}
+            UiLabel {objectName:"resamplingStatus";Layout.fillWidth:true;wrapMode:Text.WordWrap;text:statistics.current?"Güncel veri / filtre / tarif sonucu":"ESKİ ya da farklı veri / filtre / tarif sonucu; yeniden hesaplayın"}
             UiLabel {objectName:"resamplingResult";Layout.fillWidth:true;wrapMode:Text.WordWrap;text:panel.resultText(statistics.analysisResult)}
             Repeater {model:statistics.analysisResult.family?statistics.analysisResult.family.tests:[];delegate:UiLabel {required property var modelData;Layout.fillWidth:true;wrapMode:Text.WordWrap;text:modelData.test_id+" · raw p="+panel.number(modelData.p_raw)+" · adjusted p="+panel.number(modelData.p_adjusted)+" · ret="+modelData.reject}}
             Repeater {model:statistics.analysisResult.sensitivity||[];delegate:UiLabel {required property var modelData;Layout.fillWidth:true;wrapMode:Text.WordWrap;text:modelData.name+" · sonuç="+panel.number(modelData.estimate)+" · değişim="+panel.number(modelData.change)+" · n="+modelData.n+" · missing="+modelData.missing+" · imputed="+modelData.imputed+" · "+modelData.status}}

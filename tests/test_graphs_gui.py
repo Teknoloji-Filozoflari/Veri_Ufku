@@ -111,6 +111,22 @@ def test_real_graph_compute_reopen_export(tmp_path, monkeypatch, task):
 
 
 def test_real_graph_cancel_and_view_failure(tmp_path, monkeypatch):
+    import threading
+
+    from veri_ufku.ui import neural as neural_ui
+
+    # "running" kontrol noktasının yayımı, test iptali verene kadar tutulur: küçük çizge
+    # çok hızlı biter ve arayüz döngüsü yavaş olduğunda geçici "checkpoint" aşaması
+    # gözlenemezdi (yarış).
+    hold = threading.Event()
+    real_publish = neural_ui.publish
+
+    def held_publish(store, draft, value):
+        if value.get("status") == "running":
+            hold.wait(120)
+        return real_publish(store, draft, value)
+
+    monkeypatch.setattr(neural_ui, "publish", held_publish)
     app, window, projects, controller, _ = imported(tmp_path, monkeypatch)
     try:
         window.findChild(QObject, "graphRun").clicked.emit()
@@ -127,6 +143,7 @@ def test_real_graph_cancel_and_view_failure(tmp_path, monkeypatch):
         )
         assert not controller.errorText, controller.errorText
         window.findChild(QObject, "graphCancel").clicked.emit()
+        hold.set()
         spin(app, lambda: not controller.busy, timeout=90000)
         assert controller.active["status"] == "canceled", controller.errorText
         if CAPTURE:

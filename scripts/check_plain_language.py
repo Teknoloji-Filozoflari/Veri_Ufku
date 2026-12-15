@@ -3,7 +3,9 @@
 QML dosyalarındaki görünür metin özelliklerini (text, title, label, heading, detail,
 placeholderText, hint, qsTr ... ) tarar ve docs/METIN_SOZLUGU.md içindeki yasak sözcük
 listesine bakar. Eski metinler ``scripts/plain_language_baseline.json`` dosyasında
-kayıtlıdır; kapı yalnız YENİ ihlalde başarısız olur. Bir metin düzeltildiğinde tabandan
+kayıtlıdır (şu an boş); kapı yalnız YENİ ihlalde başarısız olur. Değeri ekranda
+metin değil iç kimlik olan bir satır, sonuna ``// plain-ok: gerekçe`` yorumu konarak
+kapıdan çıkarılır. Bir metin düzeltildiğinde tabandan
 silinir (``--update-baseline``); böylece liste yalnız küçülür.
 
 Kullanım:
@@ -156,6 +158,8 @@ def visible_strings(source: str):
     for row, line in enumerate(lines):
         if "qsTranslate(" in line:
             continue  # çeviri anahtarı: ekrandaki metin çeviri kataloğundan gelir
+        if "plain-ok" in line:
+            continue  # satır sonu yorumu: değer ekranda metin değil, iç kimliktir
         for match in KEY.finditer(line):
             for text in literals_after(lines, row, match.end()):
                 if len(text) >= 3 and re.search(r"[A-Za-zçğıöşüÇĞİÖŞÜ]", text):

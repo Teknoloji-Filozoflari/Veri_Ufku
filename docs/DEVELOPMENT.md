@@ -605,9 +605,10 @@ importu eklemeyin: safe model IO açık save/load çağrısında yüklenir.
 `uv run --frozen python scripts/check_plain_language.py` QML dosyalarındaki görünür metin
 özelliklerinde (text, title, label, heading, detail, hint, placeholderText, Accessible.name…)
 yasak teknik sözcükleri arar ([docs/METIN_SOZLUGU.md](METIN_SOZLUGU.md) karşılıklarını kullanın).
-Eski metinler `scripts/plain_language_baseline.json` tabanındadır; kapı yalnız yeni ihlalde
-başarısız olur. Bir metni düzelttiğinizde `--update-baseline` ile tabanı küçültün; tabana yeni
-metin eklemek için gerekçe gerekir. `--list` her ihlali dosya ve satırıyla yazar.
+Eski metinlerin tamamı sadeleştirildi; `scripts/plain_language_baseline.json` tabanı boştur ve
+kapı her yeni ihlalde başarısız olur. Değeri ekranda metin değil iç kimlik olan bir satırı
+kapıdan çıkarmak için satır sonuna `// plain-ok: gerekçe` yorumu koyun. `--list` her ihlali
+dosya ve satırıyla yazar; `--update-baseline` tabanı yeniden yazar (boş kalması beklenir).
 Kural testi `tests/test_plain_language_gate.py`.
 
 Ekran görüntüleri gerçek uygulamadan alınır:

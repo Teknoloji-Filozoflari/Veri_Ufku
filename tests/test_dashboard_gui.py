@@ -8,7 +8,13 @@ from contextlib import closing
 import polars as pl
 from PySide6.QtCore import QObject, Qt
 from PySide6.QtTest import QTest
-from test_import_gui import assert_help_focus_restored, setup, spin, teardown
+from test_import_gui import (
+    assert_help_focus_restored,
+    setup,
+    spin,
+    teardown,
+    visible_item,
+)
 
 from veri_ufku.analytics.contracts import metadata_version
 from veri_ufku.storage.project_store import ProjectStore
@@ -95,6 +101,24 @@ def test_dashboard_qml_worker_linkage_save_reopen_export_help(
         assert not dashboard.errorText, dashboard.errorText
         assert dashboard.result["worker_pid"] != os.getpid()
         assert [w["n"] for w in dashboard.result["widgets"]] == [3, 3, 3, 3]
+
+        # Grafiğin altındaki teknik künye şeridi (görüntünün alt %12'si) ekranda kesilir.
+        def plot_item(name):
+            return visible_item(window.contentItem(), name)
+
+        spin(
+            app,
+            lambda: (
+                plot_item("dashboardPlot") is not None
+                and plot_item("dashboardPlot").property("paintedHeight") > 0
+            ),
+        )
+        plot = plot_item("dashboardPlot")
+        crop = plot_item("dashboardPlotClip")
+        assert crop is not None
+        assert crop.property("clip") is True
+        assert abs(plot.property("paintedHeight") - plot.property("height")) < 2
+        assert abs(crop.property("height") - plot.property("height") * 0.88) < 2
         table = dashboard.result["widgets"][1]
         dashboard.selectRows(table["id"], json.dumps([table["rows"][0]["row_id"]]))
         spin(app, lambda: not dashboard.busy, timeout=40000)

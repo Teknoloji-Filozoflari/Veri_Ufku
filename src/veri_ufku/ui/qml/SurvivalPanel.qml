@@ -51,8 +51,8 @@ Card {
             UiCombo {id:methodChoice;objectName:"survivalMethod";model:statistics.methods("survival");textRole:"label";valueRole:"id";accessibleLabel:"Sağkalım yöntem/backend";Layout.fillWidth:true;onActivated:panel.invalidate()}
             UiButton { visible: false;objectName:"survivalHelp";text:"Bu ne işe yarar?";helpContext:"survival";onClicked:panel.helpRequested(this,"statistics."+panel.method.split("_").join("-"))}
         }
-        UiLabel {text:"Censored0 bilinen son takip: null/kayıp veri değildir. Event1 gerçekleşti; competing risks tüm cause kodları ayrı. HR event probability değildir;1−KM her cause için incidence değildir. Statik baseline covariate/tek unit satırı; tam veri sürümü.";wrapMode:Text.WordWrap;Layout.fillWidth:true}
-        UiLabel {objectName:"survivalSupport";text:"Backend desteği: KM/log-rank/Cox right + left truncation; AFT log-normal yalnız right; CIF competing_right, entry yok. Interval/left censoring KAPALI. Time-dependent covariate SurvivalCountingProcess/v1 şema doğrulaması ayrı; fit/prediction KAPALI. IPCW Brier/time-AUC KAPALI. Delayed-entry/strata C-index ve delayed-entry survival prediction KAPALI.";wrapMode:Text.WordWrap;Layout.fillWidth:true;color:Theme.warning}
+        UiLabel {text:"Sansürlü 0: bilinen son takip; boş ya da kayıp veri değildir. Olay 1 gerçekleşti; yarışan risklerde her neden kodu ayrıdır. HR olay olasılığı değildir; 1−KM her neden için görülme sıklığı değildir. Sabit başlangıç sütunları, birim başına tek satır; tam veri sürümü.";wrapMode:Text.WordWrap;Layout.fillWidth:true}
+        UiLabel {objectName:"survivalSupport";text:"Motor desteği: KM / log-rank / Cox sağdan sansürlü + sola kesilmiş veri; AFT log-normal yalnız sağdan sansürlü; CIF yarışan riskler (sağdan), giriş zamanı yok. Aralık ve soldan sansür KAPALI. Zamanla değişen sütun: SurvivalCountingProcess/v1 şeması ayrıca doğrulanır; öğrenme ve tahmin KAPALI. IPCW Brier ve zamana bağlı AUC KAPALI. Gecikmeli girişte ve katmanlarda C-indeksi ile gecikmeli giriş sağkalım tahmini KAPALI.";wrapMode:Text.WordWrap;Layout.fillWidth:true;color:Theme.warning}
         GridLayout {
             columns:2;Layout.fillWidth:true
             UiLabel {text:"Duration"}
@@ -87,14 +87,14 @@ Card {
             UiTextField {id:riskTimes;objectName:"survivalRiskTimes";Accessible.name:"Risk table zamanları (virgüllü)";placeholderText:"Risk table zamanları (virgüllü)";text:"0,1,2,3";Layout.fillWidth:true;onTextEdited:panel.invalidate()}
             UiLabel {text:"Prediction zamanları (virgüllü)"}
             UiTextField {id:predTimes;objectName:"survivalPredTimes";Accessible.name:"Prediction zamanları (virgüllü)";placeholderText:"Prediction zamanları (virgüllü)";text:"0,1,2,3";Layout.fillWidth:true;onTextEdited:panel.invalidate()}
-            UiLabel {text:"Baseline prediction profili (predictor sırası)"}
-            UiTextField {id:profile;objectName:"survivalProfile";Accessible.name:"Baseline prediction profili (predictor sırası)";placeholderText:"Baseline prediction profili (predictor sırası)";text:"";Layout.fillWidth:true;onTextEdited:panel.invalidate()}
+            UiLabel {text:"Başlangıç tahmin profili (yordayıcı sırasıyla)"}
+            UiTextField {id:profile;objectName:"survivalProfile";Accessible.name:"Başlangıç tahmin profili (yordayıcı sırasıyla)";placeholderText:"Başlangıç tahmin profili (yordayıcı sırasıyla)";text:"";Layout.fillWidth:true;onTextEdited:panel.invalidate()}
             UiLabel {text:"Cox prediction strata etiketi"}
             UiTextField {id:predGroup;objectName:"survivalPredGroup";Accessible.name:"Cox prediction strata etiketi";placeholderText:"Cox prediction strata etiketi";text:"";Layout.fillWidth:true;onTextEdited:panel.invalidate()}
             UiLabel {text:"Pointwise/Wald CI düzeyi"}
             UiTextField {id:level;objectName:"survivalLevel";Accessible.name:"Pointwise/Wald CI düzeyi";placeholderText:"Pointwise/Wald CI düzeyi";text:"0.95";Layout.fillWidth:true;onTextEdited:panel.invalidate()}
-            UiLabel {text:"Maksimum fit iterations"}
-            UiSpinBox {id:iterations;objectName:"survivalIterations";from:20;to:300;value:100;Accessible.name:"Sağkalım fit iteration bütçesi";onValueModified:panel.invalidate()}
+            UiLabel {text:"En fazla öğrenme yinelemesi"}
+            UiSpinBox {id:iterations;objectName:"survivalIterations";from:20;to:300;value:100;Accessible.name:"Sağkalım öğrenme yineleme bütçesi";onValueModified:panel.invalidate()}
         }
         RowLayout {
             visible:panel.modelMethod;Layout.fillWidth:true
@@ -104,7 +104,7 @@ Card {
         }
         UiLabel {text:"Predictor sırası: "+panel.features.map(panel.label).join(", ");wrapMode:Text.WordWrap;Layout.fillWidth:true}
         UiCheckBox {id:sameUnit;objectName:"survivalSameUnit";text:"Duration, entry ve bütün zamanlar aynı seçili birimde; ortak origin doğrulandı";onToggled:panel.invalidate()}
-        UiCheckBox {id:measurement;objectName:"survivalMeasurement";text:"Event kodları, takip penceresi ve baseline ölçüm zamanı doğrulandı";onToggled:panel.invalidate()}
+        UiCheckBox {id:measurement;objectName:"survivalMeasurement";text:"Olay kodlarını, takip penceresini ve başlangıç ölçüm zamanını doğruladım";onToggled:panel.invalidate()}
         UiCheckBox {id:independent;objectName:"survivalIndependent";text:"Bir unit/bir satır; bağımsız subjects, group strata cluster değildir";onToggled:panel.invalidate()}
         UiButton {objectName:"survivalPreflight";text:"Censoring / risk / tanı / maliyet önkontrolü";enabled:!statistics.busy;onClicked:panel.run(true)}
         UiLabel {objectName:"survivalPreview";visible:statistics.preflightCurrent&&statistics.preflightResult.survival===true;text:panel.describe(statistics.preflightResult);Layout.fillWidth:true;wrapMode:Text.WordWrap}
@@ -133,7 +133,7 @@ Card {
                 }
             }
         }
-        UiLabel {text:"Safe model reuse · sadece güncel hash doğrulanmış model; takip desteği dışına extrapolation yok. Prediction CI ve bireysel prognosis doğrulaması yok.";wrapMode:Text.WordWrap;Layout.fillWidth:true}
+        UiLabel {text:"Güvenli model yeniden kullanımı · yalnız özeti doğrulanmış güncel model; takip desteğinin dışına çıkılmaz. Tahmin güven aralığı ve bireysel prognoz doğrulaması yoktur.";wrapMode:Text.WordWrap;Layout.fillWidth:true}
         RowLayout {
             Layout.fillWidth:true
             UiTextField {id:reuseProfile;objectName:"survivalReuseProfile";text:"[0]";Accessible.name:"Safe model predictor profili JSON";Layout.fillWidth:true}
@@ -146,7 +146,7 @@ Card {
             Layout.fillWidth:true
             UiButton {objectName:"survivalSave";text:"Risk / model / tanılarla kaydet";enabled:statistics.current&&!statistics.busy&&statistics.analysisResult.survival===true;onClicked:statistics.save()}
             UiTextField {id:exportPath;objectName:"survivalExportPath";Accessible.name:placeholderText;placeholderText:"Yeni mutlak export klasörü";Layout.fillWidth:true}
-            UiButton {objectName:"survivalExport";text:"JSON / PNG / RowId export";enabled:statistics.current&&!statistics.busy&&statistics.analysisResult.survival===true;onClicked:statistics.exportAdvanced(exportPath.text)}
+            UiButton {objectName:"survivalExport";text:"JSON / PNG / satır numarasıyla dışa aktar";enabled:statistics.current&&!statistics.busy&&statistics.analysisResult.survival===true;onClicked:statistics.exportAdvanced(exportPath.text)}
         }
         RowLayout {
             Layout.fillWidth:true

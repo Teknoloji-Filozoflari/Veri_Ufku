@@ -10,7 +10,7 @@ ColumnLayout {
     UiCombo { objectName: "valuesColumn"; accessibleLabel: qsTr("İncelenecek sütun"); model: dataView.datasetColumns; textRole: "name"; valueRole: "id"; currentIndex: { let list = dataView.datasetColumns; return list.findIndex(function(c) { return c.id === dataView.selectedColumn }) } onActivated: dataView.selectColumn(currentValue); Layout.fillWidth: true }
     UiTextField { id: search; objectName: "uniqueSearch"; Accessible.name: qsTr("Görünen benzersiz değerlerde ara"); placeholderText: qsTr("Görünen değer metninde ara"); Layout.fillWidth: true }
     UiButton { objectName: "computeValues"; text: qsTr("Farklı değerleri ve tekrar sayılarını göster"); enabled: dataView.datasets.length > 0 && !projects.busy; onClicked: dataView.inspectValues(false, 0, search.text); Layout.fillWidth: true; multiline: true }
-    UiLabel { objectName: "uniqueSummary"; text: panel.result.scope ? (panel.result.scope === "sample" ? "Örnek · " : "Tam veri · ") + panel.result.used_n + "/" + panel.result.population_n + " kayıt · null hariç " + panel.result.unique + " farklı değer · aramayla eşleşen " + panel.result.unique_matching : qsTr("Sütun seç ve tüm veride hesapla."); Layout.fillWidth: true; wrapMode: Text.Wrap }
+    UiLabel { objectName: "uniqueSummary"; text: panel.result.scope ? (panel.result.scope === "sample" ? "Örnek · " : "Tam veri · ") + panel.result.used_n + "/" + panel.result.population_n + " kayıt · boş hariç " + panel.result.unique + " farklı değer · aramayla eşleşen " + panel.result.unique_matching : qsTr("Sütun seç ve tüm veride hesapla."); Layout.fillWidth: true; wrapMode: Text.Wrap }
     Frame {
         Layout.fillWidth: true
         padding: 1
@@ -72,7 +72,7 @@ ColumnLayout {
         UiButton { text: qsTr("Önceki değerler"); enabled: !projects.busy && panel.result.unique_offset > 0; onClicked: dataView.inspectValues(false, Math.max(0, panel.result.unique_offset - 200), panel.result.unique_query); Layout.fillWidth: true }
         UiButton { objectName: "nextUniquePage"; text: qsTr("Sonraki değerler"); enabled: !projects.busy && panel.result.unique_offset + 200 < panel.result.unique_matching; onClicked: dataView.inspectValues(false, panel.result.unique_offset + 200, panel.result.unique_query); Layout.fillWidth: true }
     }
-    UiLabel { text: qsTr("Her sayfada en fazla 200 farklı değer. Null sayımı sütun profilindedir; NaN tek değer olarak birleştirilir. Görünen metin 256 karakterle sınırlıdır, fiziksel değer değişmez. Arama görünen metne uygulanır. Hesap tüm veriyi kullanır."); color: Theme.secondary; Layout.fillWidth: true; wrapMode: Text.Wrap }
+    UiLabel { text: qsTr("Her sayfada en fazla 200 farklı değer. Boş değer sayımı sütun profilindedir; geçersiz sayılar tek değer olarak birleştirilir. Görünen metin 256 karakterle sınırlıdır, asıl değer değişmez. Arama görünen metne uygulanır. Hesap tüm veriyi kullanır."); color: Theme.secondary; Layout.fillWidth: true; wrapMode: Text.Wrap }
     UiLabel { text: (panel.result.warnings || []).join("\n") + "\n" + (dataView.errorText || dataView.message); Layout.fillWidth: true; wrapMode: Text.Wrap; color: dataView.errorText ? Theme.error : Theme.secondary }
     UiButton { visible: dataView.busy; text: qsTr("Hesabı iptal et"); enabled: dataView.busy; onClicked: dataView.cancel(); Layout.fillWidth: true }
 }

@@ -133,7 +133,7 @@ ColumnLayout {
     UiCombo { accessibleLabel: "Özetleme yöntemi"; id:aggregation; objectName:"pivotAggregation"; visible:root.kind==="pivot"; Layout.fillWidth:true; model:["Çakışmada durdur — agregasyon seçilmedi","Kayıt sayısı","Toplam","Ortalama","En küçük","En büyük"]; onActivated:root.invalidate() }
     ColumnLayout {
         visible:root.kind==="join" || root.kind==="append"; Layout.fillWidth:true
-        UiLabel { text:"İkinci dataset'in değişmez sürümü" }
+        UiLabel { text:"İkinci verinin değişmez sürümü" }
         UiCombo { accessibleLabel: "İkinci veri kümesi"; id:secondary; objectName:"transformSecondary"; model:operations.secondaryDatasets; textRole:"label"; valueRole:"version_id"; Layout.fillWidth:true; onActivated:{root.keyPairs=[];root.mapping=[];root.invalidate()} }
         ColumnLayout {
             visible:root.kind==="join"; Layout.fillWidth:true
@@ -152,20 +152,20 @@ ColumnLayout {
             }
             ColumnLayout { visible:root.joinStep===1; Layout.fillWidth:true
             UiCombo { accessibleLabel: "Tablo eşleme türü"; id:joinType; objectName:"joinType"; model:["Inner — yalnız eşleşen","Left — tüm sol kayıtlar","Right — tüm sağ kayıtlar","Full — iki taraftaki tüm kayıtlar"]; Layout.fillWidth:true; onActivated:root.invalidate() }
-            UiCheckBox { id:nullJoin; objectName:"joinNullEqual"; text:"Null anahtarlar birbirleriyle eşleşsin"; onToggled:root.invalidate() }
+            UiCheckBox { id:nullJoin; objectName:"joinNullEqual"; text:"Boş anahtarlar birbirleriyle eşleşsin"; onToggled:root.invalidate() }
             UiTextField { id:suffix; objectName:"joinRightSuffix"; text:"_sağ"; placeholderText:"Sağ alan adlarının eki (çakışma çözümü)"; Accessible.name:"Sağ kolon adı eki"; Layout.fillWidth:true; onTextEdited:root.invalidate() }
-            UiLabel { text:"Sağ çıktı alanları: "+root.rightColumns.map(c=>c.name+suffix.text).join(", ")+". Eşleşmeyen tarafın değerleri null olur. Null eşleştirme açık seçilirse null tekrarlar da satırları çoğaltabilir."; Layout.fillWidth:true; wrapMode:Text.WordWrap }
+            UiLabel { text:"Sağ çıktı alanları: "+root.rightColumns.map(c=>c.name+suffix.text).join(", ")+". Eşleşmeyen tarafın değerleri boş olur. Boş eşleşmesi açıkça seçilirse boş tekrarlar da satırları çoğaltabilir."; Layout.fillWidth:true; wrapMode:Text.WordWrap }
             }
-            UiLabel { visible:root.joinStep===2; text:"Anahtarlar: " + root.keyPairs.map(k=>root.col(k.left).name+" → "+(root.rightColumns.find(c=>c.id===k.right) || {}).name).join(", ")+". " + joinType.currentText + "; null eşitliği " + (nullJoin.checked ? "açık" : "kapalı") + "; sağ ad eki: " + suffix.text + ". Önizle ile tam ilişki/satır sayısı ve eşleşmeyenleri inceleyin; Uygula ile bu önizlemeyi yayımlayın."; Layout.fillWidth:true; wrapMode:Text.WordWrap }
+            UiLabel { visible:root.joinStep===2; text:"Anahtarlar: " + root.keyPairs.map(k=>root.col(k.left).name+" → "+(root.rightColumns.find(c=>c.id===k.right) || {}).name).join(", ")+". " + joinType.currentText + "; boş eşitliği " + (nullJoin.checked ? "açık" : "kapalı") + "; sağ ad eki: " + suffix.text + ". Önizle ile tam ilişki/satır sayısı ve eşleşmeyenleri inceleyin; Uygula ile bu önizlemeyi yayımlayın."; Layout.fillWidth:true; wrapMode:Text.WordWrap }
         }
         ColumnLayout {
             visible:root.kind==="append"; Layout.fillWidth:true
             UiButton { objectName:"appendPrepareMapping"; text:"Alan eşleme önerisini hazırla"; onClicked:root.prepareMapping() }
             Repeater { model:root.mapping; delegate:ColumnLayout { required property var modelData; required property int index; Layout.fillWidth:true
-                UiLabel { text:(root.col(modelData.left_column).name || "açık null")+" → "+modelData.output.name+" ← "+((root.rightColumns.find(c=>c.id===modelData.right_column) || {}).name || "açık null"); Layout.fillWidth:true; wrapMode:Text.WordWrap }
+                UiLabel { text:(root.col(modelData.left_column).name || "açık boş")+" → "+modelData.output.name+" ← "+((root.rightColumns.find(c=>c.id===modelData.right_column) || {}).name || "açık boş"); Layout.fillWidth:true; wrapMode:Text.WordWrap }
                 UiCombo { accessibleLabel: "Anahtarlar: "; model:[{id:"",name:"Sağ taraf açık null"}].concat(root.rightColumns); textRole:"name"; valueRole:"id"; currentIndex:model.findIndex(c=>c.id===(modelData.right_column || "")); Layout.fillWidth:true; onActivated:{let items=root.mapping.slice();let item=Object.assign({},items[index]);item.right_column=currentValue || null;items[index]=item;root.mapping=items;approved.checked=false;root.invalidate()} }
             } }
-            UiCheckBox { id:approved; objectName:"appendApproveMapping"; text:"Eşleme ve eksik tarafların null olmasını onaylıyorum"; onToggled:root.invalidate() }
+            UiCheckBox { id:approved; objectName:"appendApproveMapping"; text:"Eşlemeyi ve eksik tarafların boş olmasını onaylıyorum"; onToggled:root.invalidate() }
         }
     }
     UiLabel { text:"En fazla üretilecek kayıt (bütçe; aşılırsa eski veri korunur)"; visible:["aggregate","pivot","unpivot","append","join"].indexOf(root.kind)>=0; Layout.fillWidth:true; wrapMode:Text.WordWrap }

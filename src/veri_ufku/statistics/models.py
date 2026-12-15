@@ -365,6 +365,15 @@ def fit_model(spec, y, X, values, clusters):
 
 
 def diagnostic_plot(path, fitted, residual, leverage, info):
+    import matplotlib
+
+    # Yazı tipi, Text nesneleri oluşurken çözülür: kullanıcının kendi matplotlibrc dosyası
+    # çıktıyı değiştirmesin diye çizimin tamamı sabit yazı tipiyle yapılır.
+    with matplotlib.rc_context({"svg.fonttype": "path", "font.family": "DejaVu Sans"}):
+        _diagnostic_plot(path, fitted, residual, leverage, info)
+
+
+def _diagnostic_plot(path, fitted, residual, leverage, info):
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
 
@@ -398,17 +407,14 @@ def diagnostic_plot(path, fitted, residual, leverage, info):
         + f" · n={info['used_rows']} · plot ≤1000; statistics use all rows",
         fontsize=10,
     )
-    with __import__("matplotlib").rc_context(
-        {"svg.fonttype": "path", "font.family": "DejaVu Sans"}
-    ):
-        fig.savefig(
-            path,
-            format="svg",
-            metadata={
-                "Description": info["formula"]
-                + "; dataset-bound; inference is not prediction; p is not causality"
-            },
-        )
+    fig.savefig(
+        path,
+        format="svg",
+        metadata={
+            "Description": info["formula"]
+            + "; dataset-bound; inference is not prediction; p is not causality"
+        },
+    )
 
     fig.savefig(path.with_suffix(".png"), dpi=120)
 

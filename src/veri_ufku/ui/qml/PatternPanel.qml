@@ -21,7 +21,7 @@ Card {
     Connections {target:patterns;function onSelectPattern(value){panel.expanded=true;task.currentIndex=panel.tasks.indexOf(value)}}
     ColumnLayout {visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.sm
         UiLabel {text:"Yerel ilişki ve olay keşfi";font.bold:true;Layout.fillWidth:true}
-        UiLabel {text:"Önce tabloyu içe aktarın.5000row/2000transaction veya kişi/case,64item/32activity. Sepet: transaction/item uzun tablo; null item yalnız tek satırlı açık boş sepet işareti. Farklı transaction ID'lerde aynı içerik ayrı sayılır. Kaynak değiştirilmez.";Layout.fillWidth:true;wrapMode:Text.Wrap}
+        UiLabel {text:"Önce tabloyu içe aktarın. En çok 5000 satır / 2000 işlem ya da kişi/vaka, 64 ürün / 32 etkinlik. Sepet: işlem ve ürün uzun tablo; boş ürün yalnız tek satırlı açık boş sepeti belirtir. Farklı işlem kimliklerinde aynı içerik ayrı sayılır. Kaynak değiştirilmez.";Layout.fillWidth:true;wrapMode:Text.Wrap}
         ColumnLayout {enabled:!patterns.busy;Layout.fillWidth:true
             UiCombo {id:task;objectName:"patternTask";accessibleLabel:"Sepet veya olay analiz yöntemi";model:["Apriori","FP-growth — koşullu FP-tree","Cohort / retention","Sıralı event funnel","Directly-follows süreç grafiği","Conformance — açık activity transition modeli"];Layout.fillWidth:true}
             UiCombo {id:entity;objectName:"patternEntity";accessibleLabel:"Transaction kişi veya case kimlik kolonu";model:patterns.columns;textRole:"name";valueRole:"id";Layout.fillWidth:true}
@@ -49,7 +49,7 @@ Card {
             UiCombo {id:order;objectName:"patternOrder";accessibleLabel:"Event integer sıra kolonu";model:patterns.columns;textRole:"name";valueRole:"id";Layout.fillWidth:true}
             UiCheckBox {id:useComplete;objectName:"patternUseComplete";text:"Case tamamlanma bool kolonu seç; yoksa bütün trace'ler incomplete/unknown";Layout.fillWidth:true}
             UiCombo {id:complete;objectName:"patternComplete";accessibleLabel:"Case complete bool kolonu";model:patterns.columns;textRole:"name";valueRole:"id";Layout.fillWidth:true}
-            UiLabel {text:"DFG gerçek ardışık event sayımıdır; tekrar/cycle olabilir, causal DAG değildir. Timestamp tie reject veya unique integer order. Complete flag trace boyunca sabit. Conformance yalnız beyan edilen activity start/geçiş/end modelini denetler; incomplete trace hiçbir zaman fitting=true olmaz. Petri concurrency/token replay/alignment desteklenmiyor.";Layout.fillWidth:true;wrapMode:Text.Wrap}
+            UiLabel {text:"DFG gerçek ardışık olay sayımıdır; tekrar ve döngü olabilir, nedensel çizim değildir. Zaman damgası eşitliği reddedilir ya da benzersiz tam sayı sırası kullanılır. Tamamlanma işareti vaka boyunca sabittir. Uyum denetimi yalnız bildirilen başlangıç, geçiş ve bitiş modelini sınar; eksik vaka hiçbir zaman uyumlu sayılmaz. Petri eşzamanlılığı, belirteç tekrarı ve hizalama desteklenmez.";Layout.fillWidth:true;wrapMode:Text.Wrap}
             UiTextField {id:model;objectName:"patternConformanceModel";Accessible.name:"Açık conformance model JSON";text:'{"schema":"ActivityTransitionModel/v1","starts":["view"],"ends":["buy"],"edges":[["view","buy"]]}';Layout.fillWidth:true}
             UiButton {objectName:"patternRun";text:"Yerel keşfi CPU'da başlat";primary:true;enabled:patterns.canPatternRun;onClicked:{try{patterns.startPattern(JSON.stringify(panel.config()))}catch(e){localError.text="Tarif veya model JSON geçersiz"}}Layout.fillWidth:true}
         }
@@ -70,7 +70,7 @@ Card {
         Repeater {model:panel.analysis.edges||[];UiLabel {required property var modelData;text:modelData.source+" → "+modelData.target+" · observed directly-follows n="+modelData.count;Layout.fillWidth:true;wrapMode:Text.Wrap}}
         Repeater {model:panel.analysis.traces||[];UiLabel {required property var modelData;text:"Case "+panel.label(modelData.case)+" · "+modelData.activities.join(" → ")+"\n"+modelData.completion+" · fitting="+(modelData.fitting===true?"true":modelData.fitting===false?"false":"unknown")+" · ihlaller="+JSON.stringify(modelData.violations);Layout.fillWidth:true;wrapMode:Text.Wrap}}
         UiCombo {id:saved;objectName:"patternSaved";accessibleLabel:"Kalıcı pattern kayıtları";model:patterns.savedRuns;textRole:"label";valueRole:"id";Layout.fillWidth:true}
-        UiButton {objectName:"patternOpen";text:"Kalıcı keşif snapshot'ını aç";enabled:!patterns.busy&&saved.currentIndex>=0;onClicked:patterns.openRun(saved.currentValue);Layout.fillWidth:true}
+        UiButton {objectName:"patternOpen";text:"Kayıtlı keşif verisini aç";enabled:!patterns.busy&&saved.currentIndex>=0;onClicked:patterns.openRun(saved.currentValue);Layout.fillWidth:true}
         UiButton { visible: false;objectName:"patternHelp";text:"Support/lift, retention paydası, case ve trace öğren";helpContext:"model.pattern";onClicked:panel.helpRequested(this,helpContext);Layout.fillWidth:true}
     }
 }

@@ -63,15 +63,15 @@ Frame {
         ColumnLayout {
             visible: advancedProject.checked && projects.opened
             Layout.fillWidth: true
-        UiLabel { text: qsTr("Seed — tekrarlanabilir seçim için sayı (isteğe bağlı)"); visible: projects.opened; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+        UiLabel { text: qsTr("Rastgelelik numarası — tekrarlanabilir seçim için sayı (isteğe bağlı)"); visible: projects.opened; Layout.fillWidth: true; wrapMode: Text.WordWrap }
         UiTextField {
             objectName: "projectSeedField"
             Layout.fillWidth: true
             visible: projects.opened
             enabled: !projects.readOnly
             text: projects.seedText
-            placeholderText: qsTr("Seed — tekrarlanabilir seçim için sayı (isteğe bağlı)")
-            Accessible.name: qsTr("Seed")
+            placeholderText: qsTr("Rastgelelik numarası — tekrarlanabilir seçim için sayı (isteğe bağlı)")
+            Accessible.name: qsTr("Rastgelelik numarası")
             onEditingFinished: projects.setSeed(text)
         }
         UiLabel {

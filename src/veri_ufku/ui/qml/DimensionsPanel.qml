@@ -49,8 +49,8 @@ Card {
             UiCombo {id:methodChoice;objectName:"dimensionMethod";model:statistics.methods("dimensions");textRole:"label";valueRole:"id";accessibleLabel:"Boyut/selection yöntemi";Layout.fillWidth:true;onActivated:panel.invalidate()}
             UiButton { visible: false;objectName:"dimensionHelp";text:"Bu ne işe yarar?";helpContext:"dimensions";onClicked:panel.helpRequested(this,"statistics."+panel.method.split("_").join("-"))}
         }
-        UiLabel {objectName:"dimensionAvailability";text:panel.available?"Yerel backend mevcut; amaç/fit/transform sınırları aşağıda":"KAPALI · "+(methodChoice.currentIndex>=0?methodChoice.model[methodChoice.currentIndex].reason:"");color:Theme.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-        UiLabel {text:"Model girdisi: nested CV / development fit. Kompresyon: açık full-fit, CV hazır sayılmaz. Görsel keşif: target/test etiketi yok. t-SNE ve optional UMAP yalnız görsel; uzaklık/küme/boşluk gerçek sınıf değildir. Sayısal independent kapsam; metin/encoded/grup/zaman pipeline genişletmesi ayrı.";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        UiLabel {objectName:"dimensionAvailability";text:panel.available?"Yerel motor hazır; amaç ve öğrenme sınırları aşağıda":"KAPALI · "+(methodChoice.currentIndex>=0?methodChoice.model[methodChoice.currentIndex].reason:"");color:Theme.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        UiLabel {text:"Model girdisi: iç içe çapraz doğrulama ya da geliştirme kısmında öğrenme. Sıkıştırma: tüm veride açıkça öğrenir; çapraz doğrulamaya hazır sayılmaz. Görsel keşif: tahmin edilecek sütun ya da test etiketi kullanılmaz. t-SNE ve isteğe bağlı UMAP yalnız görseldir; uzaklık, küme ve boşluklar gerçek sınıf değildir. Kapsam şimdilik bağımsız sayısal satırlardır; metin, kodlanmış, grup ve zaman hazırlığı ayrıdır.";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         GridLayout {
             columns:2;Layout.fillWidth:true
             UiLabel {text:"Amaç"}
@@ -85,8 +85,8 @@ Card {
             UiSpinBox {id:batch;objectName:"dimensionBatch";from:10;to:1000;value:30;Accessible.name:"Incremental PCA batch";onValueModified:panel.invalidate()}
             UiLabel {text:"UMAP neighbors"}
             UiSpinBox {id:neighbors;objectName:"dimensionNeighbors";from:3;to:50;value:5;Accessible.name:"UMAP neighbors";onValueModified:panel.invalidate()}
-            UiLabel {text:"Seed"}
-            UiSpinBox {id:seed;objectName:"dimensionSeed";from:0;to:1000000000;value:42;Accessible.name:"Seed";onValueModified:panel.invalidate()}
+            UiLabel {text:"Rastgelelik numarası"}
+            UiSpinBox {id:seed;objectName:"dimensionSeed";from:0;to:1000000000;value:42;Accessible.name:"Rastgelelik numarası";onValueModified:panel.invalidate()}
             UiLabel {text:"Iteration bütçesi"}
             UiSpinBox {id:iterations;objectName:"dimensionIterations";from:300;to:1000;value:1000;Accessible.name:"Iteration bütçesi";onValueModified:panel.invalidate()}
         }
@@ -97,12 +97,12 @@ Card {
             UiButton {text:"Feature temizle";onClicked:{panel.features=[];panel.invalidate()}}
         }
         UiLabel {text:"Feature sırası: "+panel.features.map(panel.label).join(", ");Layout.fillWidth:true;wrapMode:Text.WordWrap}
-        UiLabel {text:"NMF non-negative: centering/shift/clip otomatik değil. CSR centering kapalı; kaynak tablo yine bounded dense okunur, maliyet hesaba katılır. Missing tümü eksik train sütunu ret. Variance ham ölçekte; model/univariate/RFE/sequential selection target yalnız training pipeline içinde. k/parametreler önceden seçilir; inner skorlar sonradan best-k diye değiştirilmez.";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-        UiCheckBox {id:measurement;objectName:"dimensionMeasurement";text:"Baseline numeric ölçümleri/ölçekleri ve target ile ayrı feature seçimini doğruladım";onToggled:panel.invalidate()}
+        UiLabel {text:"NMF negatif olmayan değer ister: ortalama çıkarma, kaydırma ve kırpma kendiliğinden yapılmaz. Seyrek tablolarda ortalama çıkarma kapalıdır; kaynak tablo yine sınırlı yoğun biçimde okunur ve maliyeti hesaba katılır. Tamamı eksik olan eğitim sütunu reddedilir. Değişkenlik ham ölçekte hesaplanır; model, tek değişkenli ve RFE/ardışık seçimde tahmin edilecek sütun yalnız eğitim hazırlığında kullanılır. k ve parametreler önceden seçilir; iç puanlar sonradan \"en iyi k\" diye değiştirilmez.";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        UiCheckBox {id:measurement;objectName:"dimensionMeasurement";text:"Başlangıç sayısal ölçümlerini ve ölçeklerini, ayrıca tahmin edilecek sütundan ayrı sütun seçimini doğruladım";onToggled:panel.invalidate()}
         UiCheckBox {id:independent;objectName:"dimensionIndependent";text:"Bağımsız satırlar; group/time desteği olmadan rastgele fallback istemiyorum";onToggled:panel.invalidate()}
-        UiButton {objectName:"dimensionPreflight";text:"Amaç / maliyet / nested fit önkontrolü";enabled:panel.available&&!statistics.busy;onClicked:statistics.create(JSON.stringify(panel.spec()),true)}
+        UiButton {objectName:"dimensionPreflight";text:"Amaç / maliyet / iç içe öğrenme ön kontrolü";enabled:panel.available&&!statistics.busy;onClicked:statistics.create(JSON.stringify(panel.spec()),true)}
         UiLabel {objectName:"dimensionPreview";visible:statistics.preflightCurrent&&statistics.preflightResult.dimensions===true;text:panel.describe(statistics.preflightResult);Layout.fillWidth:true;wrapMode:Text.WordWrap}
-        UiCheckBox {id:assumptions;objectName:"dimensionAssumptions";text:"Fit kapsamı, nested CV/kompresyon farkı, loading ve embedding sınırlarını inceledim";enabled:statistics.preflightCurrent}
+        UiCheckBox {id:assumptions;objectName:"dimensionAssumptions";text:"Öğrenme kapsamını, iç içe çapraz doğrulama ile sıkıştırma farkını, yük ve gömme sınırlarını inceledim";enabled:statistics.preflightCurrent}
         RowLayout {
             UiButton {objectName:"dimensionRun";text:"Temsil / selection hesapla";enabled:panel.available&&!statistics.busy&&assumptions.checked;onClicked:statistics.create(JSON.stringify(panel.spec()),false)}
             UiButton {objectName:"dimensionCancel";text:"İptal";enabled:statistics.busy;onClicked:statistics.cancel()}
@@ -128,7 +128,7 @@ Card {
         UiLabel {objectName:"dimensionTransformResult";text:JSON.stringify(statistics.dimensionTransform);Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {
             Layout.fillWidth:true
-            UiButton {objectName:"dimensionSave";text:"Fit / RowId / CV ile kaydet";enabled:statistics.current&&!statistics.busy&&statistics.analysisResult.dimensions===true;onClicked:statistics.save()}
+            UiButton {objectName:"dimensionSave";text:"Öğrenme / satır numarası / çapraz doğrulama ile kaydet";enabled:statistics.current&&!statistics.busy&&statistics.analysisResult.dimensions===true;onClicked:statistics.save()}
             UiTextField {id:exportPath;objectName:"dimensionExportPath";Accessible.name:placeholderText;placeholderText:"Yeni mutlak export klasörü";Layout.fillWidth:true}
             UiButton {objectName:"dimensionExport";text:"Temsil / JSON / PNG export";enabled:statistics.current&&!statistics.busy&&statistics.analysisResult.dimensions===true;onClicked:statistics.exportAdvanced(exportPath.text)}
         }

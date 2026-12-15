@@ -565,7 +565,7 @@ ApplicationWindow {
                     UiLabel { required property var modelData; text: modelData.kind + " · PID " + modelData.pid + " · " + modelData.seconds + " s · " + (modelData.peak_rss_bytes ? Math.round(modelData.peak_rss_bytes/1048576) + " MiB" : "RSS örneklenemedi") + " · " + modelData.native_threads + " thread · " + modelData.device + " · " + modelData.state; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere }
                 }
                 UiLabel { text: "Yöntem bazında çalışma belleği (ilk 50 eşleşme)"; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                UiTextField { id: computeMethodQuery; objectName: "computeMethodQuery"; property string helpContext: "compute.resources"; Accessible.name: "Yöntem kimliği ara"; placeholderText: "Yöntem kimliği ara"; text: "dataset.profile"; Layout.fillWidth: true }
+                UiTextField { id: computeMethodQuery; objectName: "computeMethodQuery"; property string helpContext: "compute.resources"; Accessible.name: "Yöntem kimliği ara"; placeholderText: "Yöntem kimliği ara"; text: "dataset.profile"; Layout.fillWidth: true }  // plain-ok: yöntem kimliği (iç değer)
                 Repeater {
                     model: computeResources.methods(computeMethodQuery.text)
                     UiLabel { required property var modelData; text: modelData.id + " · " + modelData.memory + " · sparse: " + modelData.sparse + " · device: " + modelData.devices.join(", ") + " · limits: " + JSON.stringify(modelData.limits); Layout.fillWidth: true; wrapMode: Text.WrapAnywhere }
@@ -1287,7 +1287,8 @@ ApplicationWindow {
                         if (section === 2 && route) Qt.callLater(function() {
                             let catalog = prepareWorkspace.catalogControls
                             if (catalog && catalog.selectBlock) {
-                                let block = route === "join" ? 5 : route === "transform" ? 4 : 1
+                                // Temizle blokları: 1 eksik veri · 5 yeni sütun üret · 6 tablo birleştirme (OperationsPanel.applyPrepareBlock).
+                                let block = route === "join" ? 6 : route === "transform" ? 5 : 1
                                 catalog.selectBlock(block)
                             }
                             let kind = window.findVisibleItem(window.contentItem, "operationKind")

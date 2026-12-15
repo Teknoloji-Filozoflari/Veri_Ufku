@@ -68,7 +68,7 @@ ColumnLayout {
     Component.onCompleted: loadColumn()
     Connections { target: dataView; function onChanged() { if (!operations.busy) panel.loadColumn() } }
     UiLabel { text: qsTr("Veri sözlüğü ve kalite sözleşmesi"); font.pixelSize: Theme.heading; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
-    UiLabel { text: qsTr("Kurallar yeni dataset sürümüne bağlanır. Önizleme veri değiştirmez. Kaynak korunur; düzeltme veya birleşme yalnız açık onay ve Uygula ile gerçekleşir."); Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
+    UiLabel { text: qsTr("Kurallar yeni veri sürümüne bağlanır. Önizleme veriyi değiştirmez. Kaynak korunur; düzeltme ya da birleştirme yalnız onayınızla ve Uygula ile yapılır."); Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
     UiCombo { id: column; objectName: "contractColumn"; accessibleLabel: qsTr("Sözlük sütunu"); model: dataView.datasetColumns; textRole: "name"; valueRole: "id"; currentIndex: dataView.datasetColumns.findIndex(c => c.id === dataView.selectedColumn); enabled: !operations.busy; onActivated: { dataView.selectColumn(currentValue); panel.loadColumn() } Layout.fillWidth: true }
     ColumnLayout {
         enabled: !operations.busy && !projects.busy && !projects.readOnly
@@ -84,8 +84,8 @@ ColumnLayout {
             UiTextField { id: minimum; objectName: "contractMinimum"; Accessible.name: qsTr("Geçerli alt sınır"); placeholderText: qsTr("Alt sınır (dahil)"); Layout.fillWidth: true; onTextEdited: panel.invalidate() }
             UiTextField { id: maximum; objectName: "contractMaximum"; Accessible.name: qsTr("Geçerli üst sınır"); placeholderText: qsTr("Üst sınır (dahil)"); Layout.fillWidth: true; onTextEdited: panel.invalidate() }
         }
-        UiCheckBox { id: nullable; objectName: "contractNullable"; text: qsTr("Null (bilinmeyen) değer kabul edilir"); checked: true; onClicked: panel.invalidate() }
-        UiCheckBox { id: unique; objectName: "contractUnique"; text: qsTr("Null dışındaki değerler benzersiz olmalı"); onClicked: panel.invalidate() }
+        UiCheckBox { id: nullable; objectName: "contractNullable"; text: qsTr("Boş (bilinmeyen) değer kabul edilir"); checked: true; onClicked: panel.invalidate() }
+        UiCheckBox { id: unique; objectName: "contractUnique"; text: qsTr("Boş olmayan değerler benzersiz olmalı"); onClicked: panel.invalidate() }
         UiCombo { id: severity; objectName: "contractSeverity"; accessibleLabel: qsTr("Yeni kuralların ihlal derecesi"); model: ["Hata", "Uyarı"]; Layout.fillWidth: true; onActivated: panel.invalidate() }
         UiCheckBox { id: foreignKey; objectName: "contractForeignKey"; property string helpContext: "contract.reference"; text: qsTr("Referans tabloda bulunma kuralı ekle (foreign key)"); onClicked: panel.invalidate() }
         UiCombo { id: reference; objectName: "contractReference"; accessibleLabel: qsTr("Referans dataset sürümü"); model: operations.secondaryDatasets; textRole: "label"; valueRole: "version_id"; visible: foreignKey.checked; Layout.fillWidth: true; onActivated: panel.invalidate() }
@@ -93,7 +93,7 @@ ColumnLayout {
         UiButton { objectName: "contractPreviewMetadata"; text: qsTr("Sütun sözlüğü ve kurallarını önizle"); Layout.fillWidth: true; onClicked: operations.previewSchemaContract(JSON.stringify(panel.columnRecipe())) }
         UiCheckBox { id: advanced; text: qsTr("Taşınabilir tarif ve tablo kurallarını düzenle") }
         UiTextArea { id: declarative; objectName: "contractRecipeEditor"; Accessible.name: qsTr("Declarative sözleşme tarifi JSON"); visible: advanced.checked; Layout.fillWidth: true; Layout.preferredHeight: 220; wrapMode: TextEdit.Wrap; onTextEdited: panel.invalidate() }
-        UiLabel { visible: advanced.checked; text: qsTr("Tarif contract.rules dizisinde row_count için column_id boş, minimum/maximum tam sayı; foreign_key için referans version_id/column_id kullanır. Başka dataset'e aktarırken kimlikleri açıkça yeniden bağla. Kod veya SQL çalıştırılmaz."); Layout.fillWidth: true; wrapMode: Text.Wrap }
+        UiLabel { visible: advanced.checked; text: qsTr("Tarifte kurallar listesinde: satır sayısı kuralı için sütun kimliği boş, en küçük ve en büyük değer tam sayı olur; yabancı anahtar kuralı için başvurulan sürüm ve sütun kimliği kullanılır. Başka bir veriye aktarırken kimlikleri açıkça yeniden bağlayın. Kod ya da SQL çalıştırılmaz."); Layout.fillWidth: true; wrapMode: Text.Wrap }
         UiButton { objectName: "contractPreviewRecipe"; text: qsTr("Düzenlenen tarifi önizle"); visible: advanced.checked; Layout.fillWidth: true; onClicked: operations.previewSchemaContract(declarative.text) }
         UiTextField { id: exportPath; objectName: "contractExportPath"; Accessible.name: qsTr("Tarif dışa aktarma yolu"); placeholderText: qsTr("Mutlak dışa aktarma yolu: /…/sozlesme.json"); visible: advanced.checked; Layout.fillWidth: true }
         UiButton { objectName: "contractExport"; text: qsTr("Tarifi JSON olarak dışa yaz"); visible: advanced.checked; Layout.fillWidth: true; onClicked: operations.exportContractRecipe(exportPath.text, declarative.text) }

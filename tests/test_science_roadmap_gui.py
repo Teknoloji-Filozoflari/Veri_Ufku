@@ -36,7 +36,9 @@ def test_science_roadmap_expand_keyboard_navigation_planned_and_resize(
         window.setProperty("selectedSection", 0)
         app.processEvents()
         item("roadmapToggle_2").clicked.emit()
-        spin(app, lambda: item("roadmapStep_2_1").isVisible())
+        # Yol haritası kabuğu Öğren'in arkasında gizli tutulur (görünür olmaz); açılma durumu
+        # `opened` özelliğiyle denetlenir.
+        spin(app, lambda: item("roadmapStage_2").property("opened"))
         item("roadmapStep_2_1").clicked.emit()
         spin(
             app,
@@ -57,7 +59,7 @@ def test_science_roadmap_expand_keyboard_navigation_planned_and_resize(
         toggle.forceActiveFocus()
         QTest.keyClick(window, Qt.Key.Key_Space)
         spin(app, lambda: analysis.property("expanded"))
-        spin(app, lambda: item("roadmapStep_1_0").isVisible())
+        spin(app, lambda: item("roadmapStage_1").property("opened"))
         assert item("roadmapStep_1_3").isEnabled()
         old = projects.draft.copy()
         item("roadmapStep_1_3").clicked.emit()
