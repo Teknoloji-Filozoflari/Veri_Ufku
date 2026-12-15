@@ -56,7 +56,7 @@ GridLayout {
         let special = (expertWorkspace.dataSpecialAdapters || []).filter(function(a) {
             return a.installed
         }).length
-        let specialLabel = special > 0 ? (special + qsTr(" kurulu")) : qsTr("yok")
+        let specialLabel = special > 0 ? (special + qsTr(" tür tanınır")) : qsTr("yok")
         return [
             { block: 1, label: qsTr("Satır × sütun"), value: rows + " × " + cols, warn: false },
             { block: 3, label: qsTr("Eksik değer"), value: missingDen ? ("%" + missingPct) : qsTr("taranmadı"), warn: missing > 0 },

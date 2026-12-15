@@ -126,7 +126,7 @@ def test_prepare_workspace_shell_preview_apply_mod2_inspect(tmp_path, monkeypatc
         if cleaning is not None:
             assert cleaning.property("currentIndex") == 8  # outlier
 
-        # Mod 2 uyarı (LEARNED) — train-only motor yok
+        # Mod 2 uyarı (öğrenilen düzeltme) — yalnız eğitim verisinden öğrenilir
         item("prepareCatalogChip_8").clicked.emit()
         app.processEvents()
         combo = item("prepareScopeModeCombo")
@@ -136,7 +136,7 @@ def test_prepare_workspace_shell_preview_apply_mod2_inspect(tmp_path, monkeypatc
         warn = item("prepareMod2Warning")
         assert warn is not None
         assert warn.property("visible")
-        assert "train-only" in (warn.property("text") or "")
+        assert "yalnız eğitim verisinden öğrenilir" in (warn.property("text") or "")
 
         assert source.is_file()
         assert data.dataset()["version_id"] == version_before

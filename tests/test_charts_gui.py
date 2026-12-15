@@ -86,7 +86,9 @@ def test_seven_forms_spawn_selection_zoom_export_and_reopen(tmp_path, monkeypatc
             charts.current
             and charts.result["dataset_version"] == data.dataset()["version_id"]
         )
-        assert "Sürüm:" in window.findChild(QObject, "chartScope").property("text")
+        # Kapsam rozeti sade söyler: "tüm veri · N satır" ya da "örnek · n / N satır".
+        badge = window.findChild(QObject, "visualizeScopeBadge")
+        assert badge is not None and "satır" in badge.property("text")
         charts.save()
         spin(app, lambda: not charts.busy)
         assert not charts.errorText

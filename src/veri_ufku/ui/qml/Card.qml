@@ -23,6 +23,8 @@ Rectangle {
     readonly property bool hasHeader: title.length > 0 || icon.length > 0 || rightSlot.children.length > 0
     readonly property bool hasBody: body.children.length > 0
     readonly property bool hasActions: actionRow.children.length > 0
+    // Eylem satırı yalnız görünen bir düğme varsa yer kaplar (örn. seçim yokken gizli düğme).
+    readonly property bool showActions: card.open && actionRow.visibleChildren.length > 0
     readonly property bool open: !collapsible || expanded
     // Eski açılır onay kutularının adı: testler ve yönlendirmeler `<ad>Expanded` nesnesinin
     // `checked` özelliğini yazarak kartı açar.
@@ -106,7 +108,7 @@ Rectangle {
             }
         }
         Rectangle {
-            visible: card.hasHeader && card.open && (card.hasBody || card.hasActions)
+            visible: card.hasHeader && card.open && (card.hasBody || card.showActions)
             Layout.fillWidth: true
             implicitHeight: 1
             color: Theme.border
@@ -120,19 +122,19 @@ Rectangle {
             spacing: card.flush ? 0 : Theme.lg
         }
         Rectangle {
-            visible: card.hasActions && card.hasBody && card.open
+            visible: card.showActions && card.hasBody
             Layout.fillWidth: true
             implicitHeight: 1
             color: Theme.border
         }
         RowLayout {
             id: actionRow
-            visible: card.hasActions && card.open
+            visible: card.open
             Layout.fillWidth: true
             Layout.leftMargin: card.padding
             Layout.rightMargin: card.padding
-            Layout.topMargin: 14
-            Layout.bottomMargin: 14
+            Layout.topMargin: card.showActions ? 14 : 0
+            Layout.bottomMargin: card.showActions ? 14 : 0
             spacing: Theme.md
         }
     }

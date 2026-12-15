@@ -9,7 +9,7 @@ import polars as pl
 import pytest
 from PySide6.QtCore import QObject, Qt
 from PySide6.QtTest import QTest
-from test_import_gui import setup, spin, teardown
+from test_import_gui import assert_help_focus_restored, setup, spin, teardown
 
 from veri_ufku.statistics.contracts import ADVANCED_METHODS
 
@@ -147,7 +147,7 @@ def run_case(tmp_path, monkeypatch, method, render=None):
             assert engine._learning_resources.article["id"] == article
             QTest.keyClick(window, Qt.Key_Escape)
             app.processEvents()
-            assert origin.hasActiveFocus()
+            assert_help_focus_restored(window, origin)
         assert source.read_bytes() == original
         return dict(
             method=method,

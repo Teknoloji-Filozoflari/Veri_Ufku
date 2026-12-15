@@ -62,9 +62,9 @@ Card {
     // Model modülü kurulu değilse "Model için planla" gizlenir; yeni sürüm yolu her zaman vardır.
     readonly property bool mod2Available: !!(expertWorkspace && expertWorkspace.modelModule && expertWorkspace.modelModule.installed)
     readonly property var scopeOptions: {
-        let list = [{ id: 0, label: qsTr("Yeni sürüm (Sürüm %1)").arg((operations.history || []).length + 1) }]
+        let list = [{ id: 0, label: qsTr("Sürüm %1").arg((operations.history || []).length + 1) }]
         if (root.mod2Available)
-            list.push({ id: 1, label: qsTr("Yalnız model için planla") })
+            list.push({ id: 1, label: qsTr("Model için plan") })
         return list
     }
     onScopeOptionsChanged: if (!root.mod2Available && root.prepareScopeMode === 1)

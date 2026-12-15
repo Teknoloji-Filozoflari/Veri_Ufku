@@ -72,7 +72,8 @@ def test_loaded_veri_shows_table_and_ten_chips(tmp_path, monkeypatch):
         assert item("journeyQuestion").property("text") == "Veri nereden geliyor?"
         assert item("dataHealthSummary") is not None
         assert item("dataNextBlock") is not None
-        assert item("dataNextBlock").property("visible")
+        # Blok kartı bir araç seçilince açılır; "sonraki" düğmesi o kartın içindedir.
+        assert not item("dataNextBlock").property("visible")
         assert not item("dockClose").property("visible")
         for index in range(1, 11):
             chip = item(f"dataBlockChip_{index}")
@@ -80,6 +81,7 @@ def test_loaded_veri_shows_table_and_ten_chips(tmp_path, monkeypatch):
         item("dataBlockChip_2").clicked.emit()
         app.processEvents()
         assert panel.property("selectedBlock") == 2
+        assert item("dataNextBlock").property("visible")
         assert item("dataBlockChooseFile") is not None
         assert item("dataBlockPreviewTable") is not None
         item("dataBlockChip_3").clicked.emit()

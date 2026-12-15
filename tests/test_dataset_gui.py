@@ -174,11 +174,11 @@ def test_data_content_dictionary_persists_and_view_does_not_change_counts(
         )
         assert data.dataDictionary[1]["unit"] == "TL"
         assert source.read_bytes() == original
-        # Aktar adımının bölmeleri (içe aktar / tablo) sayfa durumundan seçilir.
-        window.setProperty("dataPane", "import")
-        assert tabs.property("currentIndex") == 1
-        window.setProperty("dataPane", "rows")
-        assert tabs.property("currentIndex") == 0
+        # Aktar adımının bölmeleri (içe aktar / tablo) sayfa durumunu seçer.
+        tabs.setProperty("currentIndex", 1)
+        assert window.property("dataPane") == "import"
+        tabs.setProperty("currentIndex", 0)
+        assert window.property("dataPane") == "rows"
         window.setProperty("selectedSection", 0)
         window.findChild(QObject, "projectDetailsToggle").setProperty("checked", True)
         app.processEvents()

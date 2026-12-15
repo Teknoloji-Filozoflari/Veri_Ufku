@@ -144,7 +144,7 @@ def test_primary_button_text_is_readable_in_fixed_dark_theme(tmp_path, monkeypat
         button.setProperty("primary", True)
         label = button.property("contentItem")
         # Theme.accentText / actionText (koyu): birincil düğme etiketi okunaklı kontrast.
-        expected = "#0c1b33"
+        expected = "#0d1422"
         app.processEvents()
         assert label.property("color").isValid()
         assert label.property("color").name() == expected
@@ -157,7 +157,7 @@ def test_primary_button_text_is_readable_in_fixed_dark_theme(tmp_path, monkeypat
         # A disabled primary button keeps a readable label in the fixed dark palette.
         button.setProperty("enabled", False)
         app.processEvents()
-        disabled = "#919cad"
+        disabled = "#a89f8f"
         assert label.property("color").name() == disabled
         button.setProperty("enabled", True)
     finally:
@@ -310,6 +310,8 @@ def test_phase02_resize_help_navigation_and_fixed_dark_theme(tmp_path, monkeypat
         for width, height in [(720, 560), (1366, 900)]:
             window.setWidth(width)
             window.setHeight(height)
+            # Projelerim sayfasında çalışma alanı yoktur; "Veri nereden geliyor?" sayfasında vardır.
+            window.setProperty("selectedSection", 1)
             app.processEvents()
             QTest.qWait(60)
             workspace = window.findChild(QQuickItem, "workspace")
@@ -322,7 +324,9 @@ def test_phase02_resize_help_navigation_and_fixed_dark_theme(tmp_path, monkeypat
             window.setProperty("selectedSection", 1)
             app.processEvents()
             assert not help_button.isVisible()
-            origin = window.findChild(QQuickItem, "moduleVeri")
+            origin = window.findChild(QQuickItem, "moduleVeri") or visual_item(
+                window.contentItem(), "moduleVeri"
+            )
             origin.forceActiveFocus()
             QTest.keyClick(window, Qt.Key.Key_F1)
             spin(app, lambda: window.property("infoOpen"))

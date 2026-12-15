@@ -136,12 +136,17 @@ def test_offline_qml_search_context_depth_critical_close_and_example_isolation(
         window.requestActivate()
         QTest.qWait(100)
         assert bridge.job_id == job
+        # Örnek pencere kapanınca odak açık yardım penceresine döner; Escape onu kapatır.
+        assert window.property("infoOpen")
+        QTest.keyClick(window, Qt.Key.Key_Escape)
+        spin(app, lambda: not window.property("infoOpen"))
         spin(app, lambda: not bridge.active, timeout=120000)
         assert bridge.session.manager.snapshot(job).result_for(binding) is not None
         result = bridge.resultText
         window.setProperty("selectedSection", 7)
         visual_item(window.contentItem(), "learningSearch").forceActiveFocus()
         QTest.keyClick(window, Qt.Key.Key_F1)
+        spin(app, lambda: window.property("infoOpen"))
         QTest.qWait(250)
         QTest.keyClick(window, Qt.Key.Key_Escape)
         spin(app, lambda: not window.property("infoOpen"))
