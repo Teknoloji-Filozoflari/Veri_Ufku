@@ -6,6 +6,7 @@ import os
 import polars as pl
 import pytest
 from PySide6.QtCore import QObject
+from test_gui import select_model_block
 from test_import_gui import setup, spin, teardown
 
 
@@ -30,7 +31,8 @@ def imported(tmp_path, monkeypatch):
     imports.importData()
     spin(app, lambda: not imports.busy)
     assert not imports.errorText, imports.errorText
-    window.setProperty("selectedSection", 5)
+    # Gruplama ve sıra dışı kayıt kartı Model sayfasının 5. yoludur.
+    select_model_block(app, window, 5)
     c = app._veri_ufku_resources[0]._unsupervised_resources
     return app, window, projects, c, source
 

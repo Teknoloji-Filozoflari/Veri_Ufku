@@ -90,7 +90,8 @@ ColumnLayout {
 
         UnsupervisedPanel {
             visible: root.selectedBlock === 5
-            purpose: (preparation.report.spec || {}).purpose === "anomaly" ? "anomaly" : "clustering"
+            // Kurulmuş bir plan varsa onun amacı; yoksa plan kartındaki amaç seçimi.
+            purpose: ((preparation.report.spec || {}).purpose || preparationSurface.purpose) === "anomaly" ? "anomaly" : "clustering"
             onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
         }
 

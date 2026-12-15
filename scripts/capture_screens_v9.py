@@ -21,7 +21,8 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND", "software")
 
-WIDTH, HEIGHT = 1366, 860
+# GENISLIK=760: dar pencere (tek sütun) görüntüsü için pencere genişliği.
+WIDTH, HEIGHT = int(os.environ.get("GENISLIK", "1366")), 860
 # YUKSEKLIK=3600: uzun görüntünün yüksekliği (varsayılan 2400 piksel).
 TALL = int(os.environ.get("YUKSEKLIK", "2400"))
 # ÖLÇÜ=1: görüntü yazmaz; her ekranın kaydırma uzunluğunu (piksel) ve kaç ekran

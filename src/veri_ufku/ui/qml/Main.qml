@@ -31,6 +31,9 @@ ApplicationWindow {
     palette.mid: Theme.controlBorder
     palette.dark: Theme.secondary
     palette.placeholderText: Theme.secondary
+    // İpucu balonları (rayın dar halindeki adlar, simge düğmeleri) temanın rengini alır.
+    palette.toolTipBase: Theme.raised
+    palette.toolTipText: Theme.text
     // Açılış ekranı Projelerim; proje açılınca yolculuk Aktar'dan başlar.
     property int selectedSection: 0
     // Defterim kendi ekranıdır (alt çekmece yok); açıkken adım sayfaları gizlenir.

@@ -313,6 +313,25 @@ def open_prepare_tool(app, window):
     app.processEvents()
 
 
+def select_model_block(app, window, index):
+    """Model sayfasında verilen numaralı yolu (alt başlığı) seçer.
+
+    Eski sürümde "Model amacı" kutusu hangi panelin görüneceğini belirliyordu; şimdi her
+    yol Model sayfasının üstündeki bir karodur (`modelBlockChip_<n>`, Repeater temsilcisi).
+    """
+    window.setProperty("selectedSection", 5)
+    name = f"modelBlockChip_{index}"
+
+    def chip():
+        return window.findChild(QObject, name) or visual_item(
+            window.contentItem(), name
+        )
+
+    spin(app, lambda: chip() is not None, 20000)
+    chip().clicked.emit()
+    app.processEvents()
+
+
 def test_phase02_resize_help_navigation_and_fixed_dark_theme(tmp_path, monkeypatch):
     from PySide6.QtCore import QPointF, Qt
     from PySide6.QtQuick import QQuickItem
