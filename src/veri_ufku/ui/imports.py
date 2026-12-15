@@ -459,8 +459,11 @@ class ImportController(QObject):
 
     def clear_workspace(self):
         if self.workspace:
-            shutil.rmtree(self.workspace)
+            shutil.rmtree(self.workspace, ignore_errors=True)
             self.workspace = None
+        # Önizleme kopyası workspace içindedir; silinince eski kopyaya işaret eden anlık görüntü
+        # kalırsa sonraki önizleme/aktarma "dosya bulunamadı" ile düşerdi.
+        self.snapshot = self.result = None
 
     @Slot(str)
     def choose(self, value):

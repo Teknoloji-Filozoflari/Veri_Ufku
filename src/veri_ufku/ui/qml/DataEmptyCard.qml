@@ -369,7 +369,9 @@ ColumnLayout {
             }
             UiLabel {
                 objectName: "importBlockReason"
+                // Hata zaten yukarıda kırmızı yazıyla gösteriliyor; aynı cümle ikinci kez yazılmaz.
                 visible: imports.sourcePath.length > 0 && root.importBlockReason.length > 0
+                         && root.importBlockReason !== imports.errorText
                 text: root.importBlockReason
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap

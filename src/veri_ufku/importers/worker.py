@@ -133,6 +133,14 @@ def process_entry(
         connection.send(("canceled", None))
     except ProjectError as error:
         connection.send(("error", str(error)))
+    except FileNotFoundError:
+        connection.send(
+            (
+                "error",
+                "Kaynak dosya ya da önizleme kopyası bulunamadı. Dosyanın yerinde olduğunu "
+                "denetleyip dosyayı yeniden seç.",
+            )
+        )
     except Exception as error:
         connection.send(
             (
