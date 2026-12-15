@@ -129,16 +129,26 @@ Card {
                                            entry.modelData.decision ? qsTr("Karar: ") + entry.modelData.decision : ""]
                                           .filter(t => t.length > 0).join("\n")
                                 }
-                                Image {
-                                    objectName: "notebookReportImage"
+                                // Grafik beyaz zeminde kalır. Görüntünün altındaki teknik künye şeridi
+                                // ekranda gösterilmez (dosyaya aktarılan çıktıda durur); Keşfet'teki gibi.
+                                Item {
+                                    id: figure
                                     visible: !!entry.modelData.image
-                                    source: entry.modelData.image ? "file://" + entry.modelData.image : ""
-                                    fillMode: Image.PreserveAspectFit
-                                    asynchronous: true
-                                    cache: false
+                                    clip: true
                                     Layout.fillWidth: true
                                     Layout.maximumWidth: 720
-                                    Layout.preferredHeight: visible ? Math.min(420, width * 0.6) : 0
+                                    Layout.preferredHeight: visible ? Math.max(1, picture.paintedHeight * 0.88) : 0
+                                    Image {
+                                        id: picture
+                                        objectName: "notebookReportImage"
+                                        width: parent.width
+                                        height: Math.min(420, parent.width * 0.6)
+                                        source: entry.modelData.image ? "file://" + entry.modelData.image : ""
+                                        fillMode: Image.PreserveAspectFit
+                                        verticalAlignment: Image.AlignTop
+                                        asynchronous: true
+                                        cache: false
+                                    }
                                 }
                                 UiLabel {
                                     visible: entry.modelData.stale
