@@ -624,3 +624,61 @@ def test_delimited_aliases_allow_exact_type_only_without_refit(tmp_path):
         before = model.named_steps["prepare"].fit_row_ids_
         model.predict(frame)
         assert model.named_steps["prepare"].fit_row_ids_ == before
+
+
+def test_large_run_summary_keeps_slim_card_and_full_card_roundtrips(tmp_path):
+    """Büyük koşuda proje durumu satır kimliği listeleriyle şişmemeli."""
+    from veri_ufku.storage.project_model import encode
+    from veri_ufku.storage.validation_store import (
+        full_card,
+        load_run,
+        read_details,
+        record_card,
+        slim_card,
+        summarize,
+    )
+
+    store, r, w, v = synthetic(tmp_path, n=3000)
+    root = store.root
+    with closing(store):
+        out = calculate(r, v.data(), w)
+        state = complete(store, store.state, out)
+        record = state["results"][-1]
+        summary = record["baseline"]
+        assert summary["details_uri"]
+        card = summary["model_card"]
+        assert card["fit_row_ids"] is None
+        assert card["split"]["membership"] is None
+        assert card["features"] == out["model_card"]["features"]
+        assert len(encode(summary)) < 100 * 1024
+        full = full_card(store, summary)
+        assert full == out["model_card"]
+        assert len(full["fit_row_ids"]) > 1000
+        assert slim_card(full) == card == slim_card(card)
+        assert record_card(store, state, record["id"]) == full
+        assert load_run(store, record)["model_card"] == full
+        # Eski projeler tam kart taşıyan özetle kaydedildi; hâlâ açılmalı.
+        legacy = summarize(
+            load_run(store, record),
+            summary["details_uri"],
+            summary["details_fingerprint"],
+            slim=False,
+        )
+        assert legacy["model_card"] == full
+        assert read_details(store, legacy)["model_card"] == full
+        assert full_card(store, legacy) == full
+    with closing(ProjectStore.open(root)) as reopened:
+        saved = next(x for x in reopened.state["results"] if "baseline" in x)
+        assert full_card(reopened, saved["baseline"]) == out["model_card"]
+
+
+def test_small_run_card_stays_whole(tmp_path):
+    from veri_ufku.storage.validation_store import full_card
+
+    store, r, w, v = synthetic(tmp_path)
+    with closing(store):
+        out = calculate(r, v.data(), w)
+        state = complete(store, store.state, out)
+        run = state["results"][-1]["baseline"]
+        assert not run.get("details_uri")
+        assert full_card(store, run) == out["model_card"] == run["model_card"]

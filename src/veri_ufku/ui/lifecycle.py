@@ -15,7 +15,7 @@ from veri_ufku.jobs.admission import start_controller
 from veri_ufku.modeling.lifecycle_worker import process_entry
 from veri_ufku.storage import experiment_store as registry
 from veri_ufku.storage.project_model import ProjectError
-from veri_ufku.storage.validation_store import prior_uses
+from veri_ufku.storage.validation_store import full_card, prior_uses, slim_card
 from veri_ufku.ui.preparation import PreparationController
 
 
@@ -248,7 +248,8 @@ class LifecycleController(PreparationController):
             if self.projects.readOnly or not self.expected_card:
                 raise ProjectError("Yazılabilir projede kayıtlı model seçin.")
             if not any(
-                r.get("baseline", {}).get("model_card") == self.expected_card
+                slim_card(r.get("baseline", {}).get("model_card"))
+                == slim_card(self.expected_card)
                 and r.get("baseline", {}).get("model_package_fingerprint")
                 == self.package_fingerprint
                 for r in self.projects.draft["results"]
@@ -338,7 +339,11 @@ class LifecycleController(PreparationController):
                 self.projects.store.path(run["model_package_uri"])
             ).replace("/proc/self/", f"/proc/{os.getpid()}/", 1)
             self.package_fingerprint = run["model_package_fingerprint"]
-            self.expected_card = run["model_card"]
+            self.expected_card = (
+                full_card(self.projects.store, run)
+                if "baseline" in r
+                else run["model_card"]
+            )
             self.mapping = {}
             self.invalidate()
             self.start("open")

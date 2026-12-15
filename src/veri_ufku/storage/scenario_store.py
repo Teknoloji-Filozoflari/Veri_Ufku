@@ -11,7 +11,11 @@ from veri_ufku.storage.monitor_store import models
 from veri_ufku.storage.project_model import ProjectError, encode, uid
 from veri_ufku.storage.project_model import digest as byte_digest
 from veri_ufku.storage.project_store import file_hash
-from veri_ufku.storage.validation_store import prior_uses, transaction
+from veri_ufku.storage.validation_store import (
+    prior_uses,
+    record_card,
+    transaction,
+)
 
 MAX_BYTES = 2 * 1024**2
 
@@ -34,6 +38,7 @@ def request_for(store, state, parameters):
         ):
             raise ProjectError("Tamamlanmış safe regression modeli seçin.")
         selected = copy.deepcopy(available[ident])
+        selected["card"] = record_card(store, state, ident)
         selected["path"] = str(store.path(selected["uri"])).replace(
             "/proc/self/", f"/proc/{os.getpid()}/", 1
         )
