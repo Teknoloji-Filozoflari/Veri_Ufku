@@ -78,6 +78,11 @@ def inspect(request, parameters, workspace, control=None):
         expressions.append(value.n_unique().alias(f"distinct_{index}"))
         if schema[column["name"]].is_float():
             expressions.append(value.is_nan().sum().alias(f"nan_{index}"))
+        if schema[column["name"]] == pl.String:
+            # Boş metin ("" ya da yalnız boşluk) kullanıcı için eksik değerdir.
+            expressions.append(
+                value.str.strip_chars().eq("").sum().alias(f"blank_{index}")
+            )
     counts = query.select(expressions).collect(engine="streaming").row(0, named=True)
     control.check()
     columns = []
@@ -91,6 +96,7 @@ def inspect(request, parameters, workspace, control=None):
             non_null=used - counts[f"null_{index}"],
             null=counts[f"null_{index}"],
             nan=counts.get(f"nan_{index}", 0),
+            blank=counts.get(f"blank_{index}", 0) or 0,
             distinct=counts[f"distinct_{index}"],
         )
         if parameters.get("describe") and dtype.is_numeric():
@@ -108,7 +114,11 @@ def inspect(request, parameters, workspace, control=None):
         elif parameters.get("describe"):
             # İlk bakış kartları için en sık üç değer (yalnız sayısal olmayan sütun).
             top = (
-                query.select(pl.col(column["name"]).drop_nulls().cast(pl.String))
+                query.select(pl.col(column["name"]).cast(pl.String))
+                .filter(
+                    pl.col(column["name"]).is_not_null()
+                    & (pl.col(column["name"]).str.strip_chars() != "")
+                )
                 .group_by(column["name"])
                 .len()
                 .sort(["len", column["name"]], descending=[True, False])

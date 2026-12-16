@@ -235,7 +235,7 @@ def run(output, package_root=None, walkthrough=True):
                 click("inspectRowsSwitch_cards")  # İlk bakış tabloyla açılır
                 click("columnCard_0")
                 if not item("columnTechnicalCard").isVisible():
-                    click("inspectBlockChip_1")
+                    click("inspectScanCard_1")
                 # Sütun profili "Teknik ayrıntı" kartının içindedir; kapalı gelir.
                 item("columnTechnicalCard").setProperty("expanded", True)
                 app.processEvents()

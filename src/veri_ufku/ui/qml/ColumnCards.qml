@@ -75,7 +75,7 @@ ColumnLayout {
         selectedIndex = selectedIndex === index ? -1 : index
         columnChosen(selectedIndex)
     }
-    function missingOf(column) { return (column.null || 0) + (column.nan || 0) }
+    function missingOf(column) { return (column.null || 0) + (column.nan || 0) + (column.blank || 0) }
     function totalOf(column) { return (column.non_null || 0) + (column.null || 0) }
 
 

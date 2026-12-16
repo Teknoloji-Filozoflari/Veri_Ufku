@@ -45,3 +45,45 @@ def test_unknown_chart_does_not_invent_a_mean():
     assert "uydurulmaz" in text["see"]
     assert "ortalama" not in blob
     assert text["read"] == ""
+
+
+def test_grouped_box_sentence_covers_every_group_not_only_the_first():
+    text = chart_explanation(
+        {
+            "spec": {"kind": "box"},
+            "used_n": 891,
+            "points": [
+                {
+                    "label": "1",
+                    "n": 216,
+                    "y": 60.0,
+                    "q1": 30.0,
+                    "q3": 90.0,
+                    "whislo": 1,
+                    "whishi": 200,
+                },
+                {
+                    "label": "3",
+                    "n": 491,
+                    "y": 8.0,
+                    "q1": 7.0,
+                    "q3": 15.0,
+                    "whislo": 0,
+                    "whishi": 30,
+                },
+                {
+                    "label": "2",
+                    "n": 184,
+                    "y": 14.0,
+                    "q1": 13.0,
+                    "q3": 26.0,
+                    "whislo": 0,
+                    "whishi": 60,
+                },
+            ],
+        }
+    )
+    assert "3 grup" in text["see"] and "n=891" in text["see"]
+    assert "1: 60" in text["see"] and "3: 8" in text["see"] and "2: 14" in text["see"]
+    assert "n=216" not in text["see"]
+    assert "en geniş olan grup 1" in text["read"]

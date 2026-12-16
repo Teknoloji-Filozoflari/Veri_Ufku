@@ -212,6 +212,7 @@ def prepare(request, spec, control):
     elif spec.path in ("independent", "groups"):
         buckets = {}
         # Keep observed groups even if every measurement is missing, so no group silently disappears.
+        spec_group_name = str(names[spec.group])
         for row in rows:
             control.check()
             group = row[names[spec.group]]
@@ -227,8 +228,10 @@ def prepare(request, spec, control):
                 raise ProjectError(
                     "En fazla20 grup desteklenir; açık kapsam filtresi seçin."
                 )
+        # "0 / 1" tek başına anlamsız: grup sütununun adı etikete eklenir ("hayatta = 0").
         labels = [
-            str(k) for k in sorted(buckets, key=lambda k: (type(k).__name__, str(k)))
+            f"{spec_group_name} = {k}"
+            for k in sorted(buckets, key=lambda k: (type(k).__name__, str(k)))
         ]
         groups = [
             np.asarray(buckets[k])

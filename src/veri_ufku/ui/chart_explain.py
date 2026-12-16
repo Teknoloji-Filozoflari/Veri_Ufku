@@ -161,7 +161,45 @@ def _histogram(result, points, used, details):
     }
 
 
+def _box_groups(points, used):
+    """Birden çok kutu: her grubun medyanı ve en geniş yayılım; yalnız ilk grup değil."""
+    rows = []
+    for point in points:
+        q1, q3, mid = point.get("q1"), point.get("q3"), point.get("y")
+        if all(isinstance(v, (int, float)) for v in (q1, q3, mid)):
+            rows.append((_label(point.get("label")), point, q3 - q1))
+    if not rows:
+        return None
+    counts = [p.get("n") for _, p, _ in rows if isinstance(p.get("n"), int)]
+    n = sum(counts) if len(counts) == len(rows) else used
+    shown = "; ".join(f"{name}: {_fmt(p.get('y'))}" for name, p, _ in rows[:6])
+    more = f" ve {len(rows) - 6} grup daha" if len(rows) > 6 else ""
+    widest = max(rows, key=lambda row: row[2])
+    lows = [
+        p.get("whislo") for _, p, _ in rows if isinstance(p.get("whislo"), (int, float))
+    ]
+    highs = [
+        p.get("whishi") for _, p, _ in rows if isinstance(p.get("whishi"), (int, float))
+    ]
+    return {
+        "see": f"Ne görüyorum? {len(rows)} grup, toplam n={n}. Medyanlar: {shown}{more}.",
+        "read": (
+            f"Nasıl yorumlamalıyım? Çeyrekler arası açıklık en geniş olan grup "
+            f"{widest[0]} ({_fmt(widest[2])})."
+        ),
+        "caution": (
+            f"Neye dikkat etmeliyim? Bıyıklar tüm gruplarda {_fmt(min(lows)) or 'yok'}–"
+            f"{_fmt(max(highs)) or 'yok'}. Aday, silme kararı değildir."
+            if lows and highs
+            else "Neye dikkat etmeliyim? Aday, silme kararı değildir."
+        ),
+        "next": f"Sonraki adım: uç değerlere Temizle adımında önizleme ile bakabilirsin. n={n}.",
+    }
+
+
 def _box(points, used):
+    if len(points) > 1:
+        return _box_groups(points, used)
     point = points[0]
     q1, mid, q3 = _fmt(point.get("q1")), _fmt(point.get("y")), _fmt(point.get("q3"))
     n = _fmt(point.get("n")) or str(used)

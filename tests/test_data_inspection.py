@@ -112,3 +112,15 @@ def test_legacy_string_inventory_reports_storage_without_implicit_conversion(
         assert result["types"] == {"String": 4}
         assert result["stored_types"] == {"String": 4}
         assert Path(request["path"]).read_bytes() == before
+
+
+def test_blank_text_counts_as_missing_and_is_not_a_top_value(tmp_path):
+    store, request, work = prepare(
+        tmp_path,
+        pl.DataFrame({"cabin": ["", "  ", "C1", "C1", None, "C2"]}),
+    )
+    with closing(store):
+        result = inspect(request, {"sample": False, "describe": True}, work)
+        cabin = result["columns"][0]
+        assert cabin["blank"] == 2 and cabin["null"] == 1
+        assert [v["value"] for v in cabin["top_values"]] == ["C1", "C2"]

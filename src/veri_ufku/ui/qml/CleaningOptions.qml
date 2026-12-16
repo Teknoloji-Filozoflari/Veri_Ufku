@@ -76,7 +76,9 @@ ColumnLayout {
             fillMethod.currentIndex = mi >= 0 ? mi : 2
             if (params.value !== undefined && params.value !== null)
                 fillValue.text = String(params.value)
-            if (params.missing === "null_nan")
+            if (params.missing === "null_nan_blank")
+                missingMode.currentIndex = 2
+            else if (params.missing === "null_nan")
                 missingMode.currentIndex = 1
             else if (params.missing === "null")
                 missingMode.currentIndex = 0
@@ -85,7 +87,9 @@ ColumnLayout {
             else if (params.tie_policy === "reject")
                 modeTie.currentIndex = 0
         } else if (draft.kind === "missing_rows" || draft.kind === "missing_columns") {
-            if (params.missing === "null_nan")
+            if (params.missing === "null_nan_blank")
+                missingMode.currentIndex = 2
+            else if (params.missing === "null_nan")
                 missingMode.currentIndex = 1
             else if (params.missing === "null")
                 missingMode.currentIndex = 0
@@ -115,7 +119,9 @@ ColumnLayout {
                     direction.currentIndex = 1
                 else
                     direction.currentIndex = 0
-                if (params.missing === "null_nan")
+                if (params.missing === "null_nan_blank")
+                    missingMode.currentIndex = 2
+                else if (params.missing === "null_nan")
                     missingMode.currentIndex = 1
                 else if (params.missing === "null")
                     missingMode.currentIndex = 0
@@ -154,7 +160,7 @@ ColumnLayout {
     }
     function preview() {
         let ids = (root.kind === "dedup" && allColumns.checked) ? dataView.datasetColumns.map(c => c.id) : (root.kind !== "outlier" && multi.checked) ? selected : [column.currentValue || ""]
-        let missing = missingMode.currentIndex === 0 ? "null" : "null_nan"
+        let missing = ["null", "null_nan", "null_nan_blank"][missingMode.currentIndex] || "null"
         let p = {}
         if (kind === "fill") p = {method: ["constant", "mean", "median", "mode"][fillMethod.currentIndex], missing: missing, value: fillValue.text, tie_policy: modeTie.currentIndex === 0 ? "reject" : "choose"}
         else if (kind === "missing_rows" || kind === "missing_columns") p = {missing: missing, rule: missingRule.currentIndex === 0 ? "all" : "any"}
@@ -192,7 +198,7 @@ ColumnLayout {
             onToggled: { let ids = root.selected.filter(id => id !== modelData.id); if (checked) ids.push(modelData.id); root.selected = ids; root.invalidate() }
         }
     }
-    UiCombo { accessibleLabel: "Eksik değer türü"; id: missingMode; objectName: "cleaningMissing"; model: ["Yalnız null — eksik değer", "Null ve NaN — açık birlikte seçim"]; Layout.fillWidth: true; visible: ["fill", "missing_rows", "missing_columns", "ordered_fill"].indexOf(root.kind) >= 0; onActivated: root.invalidate() }
+    UiCombo { accessibleLabel: "Eksik değer türü"; id: missingMode; objectName: "cleaningMissing"; model: ["Yalnız boş değer", "Boş değer ve NaN", "Boş değer, NaN ve boş metin"]; Layout.fillWidth: true; visible: ["fill", "missing_rows", "missing_columns", "ordered_fill"].indexOf(root.kind) >= 0; onActivated: root.invalidate() }
     UiCombo { accessibleLabel: "Eksik kayıt kuralı"; id: missingRule; model: ["Seçili alanların / değerlerin tümü eksikse", "Seçili alanların / değerlerin herhangi biri eksikse"]; Layout.fillWidth: true; visible: root.kind === "missing_rows" || root.kind === "missing_columns"; onActivated: root.invalidate() }
     ColumnLayout {
         visible: root.kind === "fill"; Layout.fillWidth: true

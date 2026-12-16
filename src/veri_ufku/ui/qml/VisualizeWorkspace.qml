@@ -114,6 +114,23 @@ ColumnLayout {
     StepLayout {
         Layout.fillWidth: true
 
+        Card {
+            objectName: "visualizeRecommendCard"
+            visible: !!root.chartControls && root.chartControls.recommendationRows.length > 0
+            title: qsTr("Önerilen çizimler")
+            icon: "sparkle"
+            flush: true
+            Repeater {
+                model: root.chartControls ? root.chartControls.recommendationRows.slice(0, 5) : []
+                ListRow {
+                    required property var modelData
+                    title: modelData.reason
+                    detail: (root.chartControls.kindLabels[root.chartControls.kindValues.indexOf(modelData.kind)] || modelData.kind).split(" — ")[0]
+                    onClicked: root.chartControls.applyRecommendation(modelData)
+                }
+            }
+        }
+
         // --- 2 · Grafik ---
         Card {
             objectName: "visualizeChartCard"
@@ -463,6 +480,45 @@ ColumnLayout {
             }
         }
 
+        Card {
+            objectName: "visualizeSelectionCard"
+            title: qsTr("Seçim")
+            icon: "target"
+            headerRight: Chip {
+                visible: root.hasChart
+                text: qsTr("%1 satır").arg(charts.selectionResult.count || 0)
+                tone: (charts.selectionResult.count || 0) > 0 ? "accent" : "neutral"
+            }
+            UiLabel {
+                objectName: "chartSelection"
+                Layout.fillWidth: true
+                text: !root.hasChart ? qsTr("Grafik çizildikten sonra üzerinde sürükleyerek nokta seçebilirsin.")
+                      : (charts.selectionResult.count || 0) > 0 ? qsTr("%1 satır seçili.").arg(charts.selectionResult.count)
+                      : qsTr("Grafikte sürükleyerek nokta seç; seçtiklerini tabloda incele.")
+                color: Theme.secondary
+                wrapMode: Text.Wrap
+            }
+            Flow {
+                objectName: "chartSelectionActions"
+                visible: (charts.selectionResult.count || 0) > 0
+                Layout.fillWidth: true
+                spacing: Theme.sm
+                UiButton {
+                    objectName: "chartShowSelection"
+                    text: qsTr("Seçilenleri tabloda göster")
+                    enabled: charts.current && !charts.busy && !projects.busy && (charts.selectionResult.dataset_row_ids || []).length > 0
+                    onClicked: if (charts.showSelectionInTable()) root.tableOpen = true
+                }
+                UiButton {
+                    objectName: "chartClearSelection"
+                    text: qsTr("Seçimi temizle")
+                    quiet: true
+                    enabled: !charts.busy && !projects.busy
+                    onClicked: charts.clearSelection()
+                }
+            }
+        }
+
         // --- 4 · Seçilen satırlar (isteğe bağlı) ---
         Card {
             objectName: "visualizeTableCard"
@@ -493,63 +549,5 @@ ColumnLayout {
             stage: "gorsellestir"
             onNotebookRequested: root.notebookRequested("gorsellestir")
         }
-
-        // --- Bağlam sütunu ---
-        side: [
-            Card {
-                objectName: "visualizeSelectionCard"
-                title: qsTr("Seçim")
-                icon: "target"
-                headerRight: Chip {
-                    visible: root.hasChart
-                    text: qsTr("%1 satır").arg(charts.selectionResult.count || 0)
-                    tone: (charts.selectionResult.count || 0) > 0 ? "accent" : "neutral"
-                }
-                UiLabel {
-                    objectName: "chartSelection"
-                    Layout.fillWidth: true
-                    text: !root.hasChart ? qsTr("Grafik çizildikten sonra üzerinde sürükleyerek nokta seçebilirsin.")
-                          : (charts.selectionResult.count || 0) > 0 ? qsTr("%1 satır seçili.").arg(charts.selectionResult.count)
-                          : qsTr("Grafikte sürükleyerek nokta seç; seçtiklerini tabloda incele.")
-                    color: Theme.secondary
-                    wrapMode: Text.Wrap
-                }
-                Flow {
-                    objectName: "chartSelectionActions"
-                    visible: (charts.selectionResult.count || 0) > 0
-                    Layout.fillWidth: true
-                    spacing: Theme.sm
-                    UiButton {
-                        objectName: "chartShowSelection"
-                        text: qsTr("Seçilenleri tabloda göster")
-                        enabled: charts.current && !charts.busy && !projects.busy && (charts.selectionResult.dataset_row_ids || []).length > 0
-                        onClicked: if (charts.showSelectionInTable()) root.tableOpen = true
-                    }
-                    UiButton {
-                        objectName: "chartClearSelection"
-                        text: qsTr("Seçimi temizle")
-                        quiet: true
-                        enabled: !charts.busy && !projects.busy
-                        onClicked: charts.clearSelection()
-                    }
-                }
-            },
-            Card {
-                objectName: "visualizeRecommendCard"
-                visible: !!root.chartControls && root.chartControls.recommendationRows.length > 0
-                title: qsTr("Önerilen çizimler")
-                icon: "sparkle"
-                flush: true
-                Repeater {
-                    model: root.chartControls ? root.chartControls.recommendationRows.slice(0, 5) : []
-                    ListRow {
-                        required property var modelData
-                        title: modelData.reason
-                        detail: (root.chartControls.kindLabels[root.chartControls.kindValues.indexOf(modelData.kind)] || modelData.kind).split(" — ")[0]
-                        onClicked: root.chartControls.applyRecommendation(modelData)
-                    }
-                }
-            }
-        ]
     }
 }

@@ -38,10 +38,16 @@ GridLayout {
         let content = dataView.dataContent || ({})
         // Kalite taraması yoksa sütun kartlarının özetinden eksik oranını göster.
         let described = dataView.describeResult || ({})
+        // Boş metinler ("" ya da yalnız boşluk) kalite "eksik" bulgusunda yok; sütun özetinden eklenir.
+        if (fromQuality && described.dataset_version && described.dataset_version === content.version) {
+            let dcols = described.columns || []
+            for (let j = 0; j < dcols.length; j++)
+                missing += (dcols[j].blank || 0)
+        }
         if (!missingDen && described.dataset_version && described.dataset_version === content.version) {
             let cols = described.columns || []
             for (let j = 0; j < cols.length; j++)
-                missing += (cols[j].null || 0) + (cols[j].nan || 0)
+                missing += (cols[j].null || 0) + (cols[j].nan || 0) + (cols[j].blank || 0)
             missingDen = (described.used_n || 0) * cols.length
         }
         let rows = dataView.totalRows || content.rows || 0
@@ -62,7 +68,8 @@ GridLayout {
             { block: 3, label: qsTr("Eksik değer"), value: missingDen ? ("%" + missingPct) : qsTr("taranmadı"), warn: missing > 0 },
             { block: 4, label: qsTr("Tekrar eden satır"), value: scanned ? String(dups) : (dataView.busy ? qsTr("taranıyor…") : "—"), warn: dups > 0 },
             { block: 4, label: qsTr("Uç değer adayı"), value: (outliers || scanned) ? String(outliers) : (dataView.busy ? qsTr("taranıyor…") : "—"), warn: outliers > 0 },
-            { block: 5, label: qsTr("Özel veri türü"), value: specialLabel, warn: false }
+            { block: 5, label: qsTr("Özel veri türü"), value: specialLabel, warn: false },
+            { block: 2, label: qsTr("Temel özet"), value: qsTr("aç"), warn: false }
         ]
     }
 
