@@ -494,3 +494,23 @@ def test_reopening_rejects_erased_persistent_history(tmp_path):
         history["unresolved_source_operations"] = []
         with pytest.raises(ProjectError, match="geçmişi"):
             validate_state(tampered)
+
+
+def test_column_only_drop_is_not_a_history_blocker(tmp_path):
+    store, r, work = prepare(
+        tmp_path,
+        pl.DataFrame(
+            dict(
+                x=[1.0, 2.0, 6.0, 3.0],
+                y=[0.0, 1.0, 2.0, 3.0],
+            )
+        ).with_columns(junk=pl.lit(None, pl.Float64)),
+    )
+    with closing(store):
+        clean(store, work, ["junk"], "missing_columns")
+        r = request(store)
+        for action in ("review", "raw"):
+            out = calculate(r, specification(r, history_action=action), work)
+            assert not any(b.startswith("history") for b in out["blockers"])
+            assert any(v["code"] == "history_column_removed" for v in out["risks"])
+            assert not any(v["code"] == "history_learned" for v in out["risks"])

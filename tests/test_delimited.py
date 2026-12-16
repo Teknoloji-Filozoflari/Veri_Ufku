@@ -491,3 +491,8 @@ def test_integer_inference_uses_values_not_identifier_header_or_digit_count(tmp_
     frame = pl.read_parquet(result["path"])
     assert frame["limit"].to_list() == [2**63 - 1, -(2**63)]
     assert frame["kimlik"].to_list() == [123456789012345678, 123456789012345679]
+
+
+def test_suggested_settings_count_blank_cells_as_missing(tmp_path):
+    snapshot, _ = captured(tmp_path, source=FIXTURES / "reference_cp1254.csv")
+    assert "" in suggest(snapshot).null_markers

@@ -149,6 +149,9 @@ Card {
         let scope = spec.learned_scope || "none"
         if (scope !== "dataset")
             return ""
+        // Satır/sütun çıkarma ve tekrar silme bir değer öğrenmez; not yalnız doldurma gibi işlemler içindir.
+        if (["missing_rows", "missing_columns", "dedup"].indexOf(spec.kind) >= 0)
+            return ""
         return qsTr("Bu işlem değeri bütün veriden öğrenir. Model kurarken yalnız eğitim verisinden öğrenilmesi gerekir; yoksa sınama verisine bilgi sızar.")
     }
     readonly property bool showMod2Warning: root.prepareScopeMode === 1 && root.isLearnedCleaning()

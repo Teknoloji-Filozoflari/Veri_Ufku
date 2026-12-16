@@ -72,14 +72,18 @@ Card {
         let feats = root.features()
         if (!root.target || !feats.length)
             return
-        if (root.protocolSurface && knownBox.checked) {
+        if (root.protocolSurface) {
+            // Plan gelince bölme ayarları sıfırlanır; işaret o an plandaki özelliklere yeniden uygulanır.
             let availability = {}
-            for (let i = 0; i < feats.length; ++i)
-                availability[feats[i]] = { offset_seconds: 0, note: qsTr("Tahmin anında biliniyor") }
+            if (knownBox.checked)
+                for (let i = 0; i < feats.length; ++i)
+                    availability[feats[i]] = { offset_seconds: 0, note: qsTr("Tahmin anında biliniyor") }
+            root.protocolSurface.presetAvailability = availability
             root.protocolSurface.availability = availability
         }
         let spec = { purpose: root.purpose, features: feats, target: root.target.id, scaling: "standard",
-                     prediction_context: qsTr("Tahmin anı: kayıt oluştuğunda") }
+                     prediction_context: qsTr("Tahmin anı: kayıt oluştuğunda"),
+                     precision: approxBox.checked ? "approximate" : "reject" }
         if (action)
             spec.history_action = action
         preparation.create(JSON.stringify(spec))
@@ -184,6 +188,14 @@ Card {
             objectName: "modelQuickKnown"
             checked: true
             text: qsTr("Bu sütunların hepsi tahmin anında biliniyor (sonradan oluşan bilgi değil)")
+            Layout.fillWidth: true
+        }
+        UiCheckBox {
+            id: approxBox
+            objectName: "modelQuickApproximate"
+            checked: true
+            // Modeller ondalık sayılarla değil Float64 ile çalışır; kapalıysa ondalık sütunlu veride eğitim durur.
+            text: qsTr("Ondalıklı sayıları model için yaklaşık değere çevir (fark çok küçüktür; kapatırsan ondalık sütunlarla eğitim durur)")
             Layout.fillWidth: true
         }
     }

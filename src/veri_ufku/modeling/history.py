@@ -22,6 +22,10 @@ def ancestors(state, version):
     return seen
 
 
+# Yalnız sütun kaldıran işlemler; satır bilgisini değiştirmez.
+COLUMN_ONLY = ("drop", "missing_columns")
+
+
 def audit(state, origin, source, action):
     origin_ids = ancestors(state, origin)
     if source not in origin_ids:
@@ -36,7 +40,12 @@ def audit(state, origin, source, action):
         s = op["spec"]
         kind = s["kind"]
         params = s["parameters"]
-        if s.get("learned_scope", "none") == "dataset":
+        if kind in COLUMN_ONLY:
+            # Yalnız sütun çıkarıldı: çıkan sütun modele girmez, satırlar değişmez;
+            # test kayıtlarından modele bilgi taşınmaz. Karar kayıtta kalır ama planı engellemez.
+            reason = "Yalnız sütun çıkarıldı; çıkan sütun modele girmez ve satırlar değişmez. Çıkarma kararı tüm veriye bakılarak verildiyse raporda belirtin."
+            risk = "column_removed"
+        elif s.get("learned_scope", "none") == "dataset":
             reason = "İşlem tüm giriş verisinden öğrenildi; gelecekteki validation/test bilgisi karara katılmış olabilir."
             risk = "dataset_learned"
         elif kind in (
@@ -86,7 +95,9 @@ def audit(state, origin, source, action):
         action=action,
         findings=findings,
         unresolved_source_operations=[
-            f["operation_id"] for f in findings if not f["removed_from_source"]
+            f["operation_id"]
+            for f in findings
+            if not f["removed_from_source"] and f["risk"] != "column_removed"
         ],
         relocation_unavailable=[
             f["operation_id"]
@@ -94,6 +105,7 @@ def audit(state, origin, source, action):
             if action == "relocate"
             and f["removed_from_source"]
             and not f["relocatable"]
+            and f["risk"] != "column_removed"
         ],
         external_history="Proje dışındaki geçmiş ve kullanıcı seçimlerinin bütününü tespit edemeyiz; yeni plan tek başına eski riski gidermez.",
         leakage_certified=False,

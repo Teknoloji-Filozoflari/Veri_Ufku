@@ -46,7 +46,8 @@ def test_full_data_fill_warns_on_the_child_version():
     assert text["warning"] is True
     assert text["count"] == 1
     assert "1" in text["text"]
-    assert "fill" in text["text"]
+    assert "doldurma" in text["text"]
+    assert "(fill)" not in text["text"]
     assert "s3cr3t-token" not in text["text"]
     assert "neden olur" not in text["text"]
 

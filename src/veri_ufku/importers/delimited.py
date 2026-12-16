@@ -231,6 +231,8 @@ def suggest(snapshot):
         encoding=encoding,
         header_row=header,
         decimal="," if delimiter == ";" else ".",
+        # Boş hücre önerilen ayarda eksik değer sayılır; kullanıcı Aktar'da kapatabilir.
+        null_markers=("",),
         infer_types=True,
     )
 
