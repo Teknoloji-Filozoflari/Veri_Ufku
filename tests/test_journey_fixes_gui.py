@@ -355,7 +355,14 @@ def test_consistent_screens_marks_progress_and_hides_technical_ids(
         spin(app, lambda: item("columnCardHint_1").property("visible"), 20000)
         assert "kategori" in item("columnCardHint_1").property("text")
         assert "kimlik" in item("columnCardHint_0").property("text")
-        assert value(window, "doneSteps")["incele"]
+        # Taramaya bakmak yetmez: sonucu kaydedilince İlk bakış ✓ alır.
+        assert not value(window, "doneSteps").get("incele")
+        data.saveQuality()
+        spin(app, lambda: value(window, "doneSteps").get("incele"))
+        # Temizle'de not yazmak adımı tamamlamaz; yalnız uygulanan işlem ✓ verir.
+        assert findings.addNote("hazirla", "Sonra bakarım")
+        spin(app, lambda: "hazirla" in findings.stagesWithEntries)
+        assert not value(window, "doneSteps").get("hazirla")
         # Deftere yazılan adım işaretlenir; Projelerim ilerleyişi ve sıradaki adımı gösterir.
         assert findings.addNote("gorsellestir", "Ücret sınıfa göre artıyor")
         spin(app, lambda: value(window, "doneSteps").get("gorsellestir"))
