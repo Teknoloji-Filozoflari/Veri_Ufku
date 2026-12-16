@@ -132,9 +132,7 @@ def test_qml_preview_setting_types_immutable_source_import_and_reopen(
         teardown(app, window)
 
 
-def test_actual_qt_drop_routes_one_local_tsv_and_rejects_multiple(
-    tmp_path, monkeypatch
-):
+def test_actual_qt_drop_routes_one_local_tsv_and_queues_multiple(tmp_path, monkeypatch):
     app, window, bridge, projects, imports = setup(tmp_path, monkeypatch)
     source = tmp_path / "sample.tsv"
     source.write_text("id\tad\n001\tŞule\n")
@@ -149,8 +147,10 @@ def test_actual_qt_drop_routes_one_local_tsv_and_rejects_multiple(
         spin(app, lambda: imports.snapshot is not None and not imports.busy)
         assert imports.ready and imports.model.rowCount() == 1, imports.errorText
         assert imports.settings["delimiter"] == "\t"
+        # Birden çok dosya bırakılırsa ilki önizlenir, sıradakiler kuyruğa girer.
         imports.dropFiles([str(source), str(source)])
-        assert "Tek bir" in imports.errorText
+        assert imports.errorText == ""
+        assert list(imports.queuedFiles) == ["sample.tsv"]
     finally:
         teardown(app, window)
 

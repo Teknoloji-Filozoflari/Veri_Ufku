@@ -21,10 +21,12 @@ ColumnLayout {
     readonly property var cards: ready ? (result.columns || []) : (dataView.datasetColumns || [])
     // Kartlar bulunduğu kartın genişliğine göre dizilir: 2/3 genişlikte ikişer, dar yerde tek.
     readonly property int columnsPerRow: Math.max(1, Math.min(3, Math.floor((width + Theme.md) / (260 + Theme.md))))
+    // Tablo görünümündeyken de özet ve tarama çalışsın diye, kartlar gizli olsa bile sayfa açıksa etkin.
+    property bool active: visible
     property string autoRequested: ""
 
     function ensureSummary() {
-        if (!visible || ready || dataView.busy || projects.busy || !version.length)
+        if (!active || ready || dataView.busy || projects.busy || !version.length)
             return
         if (autoRequested === version)
             return
@@ -35,7 +37,7 @@ ColumnLayout {
     // İlk bakış kartları "Tarama yok" yerine sayıyı gösterir. Yalnız hesaplar, kaydetmez.
     property string scanRequested: ""
     function ensureScan() {
-        if (!visible || !ready || dataView.busy || projects.busy || !version.length)
+        if (!active || !ready || dataView.busy || projects.busy || !version.length)
             return
         if ((dataView.qualityResult || {}).dataset_version === version || scanRequested === version)
             return
@@ -49,7 +51,7 @@ ColumnLayout {
         function onChanged() { if (!dataView.busy) { Qt.callLater(root.ensureSummary); Qt.callLater(root.ensureScan) } }
     }
     // Bağlama değerlendirmesi sırasında hesap başlatmamak için ertele.
-    onVisibleChanged: { Qt.callLater(ensureSummary); Qt.callLater(ensureScan) }
+    onActiveChanged: { Qt.callLater(ensureSummary); Qt.callLater(ensureScan) }
     onVersionChanged: Qt.callLater(ensureSummary)
     Component.onCompleted: Qt.callLater(ensureSummary)
 

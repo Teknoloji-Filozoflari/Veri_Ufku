@@ -350,6 +350,8 @@ def test_consistent_screens_marks_progress_and_hides_technical_ids(
         cards = value(item("inspectScanStrip"), "cards")
         assert cards[2]["value"] == "0" and cards[3]["value"].isdigit()
         assert item("columnCardsShowRows") is None
+        # İlk bakış tabloyla açılır; sütun kartları başlıktaki anahtarla açılır.
+        item("inspectRowsSwitch_cards").clicked.emit()
         spin(app, lambda: item("columnCardHint_1").property("visible"), 20000)
         assert "kategori" in item("columnCardHint_1").property("text")
         assert "kimlik" in item("columnCardHint_0").property("text")

@@ -12,7 +12,9 @@ ColumnLayout {
     objectName: "dataEmptyCard"
     property string draftName: "Yeni proje"
     property string draftFolder: ""
-    property bool libraryOpen: false
+    // "": kapalı, "library": Verilerim, "samples": örnek veriler (Verilerim gibi aç-kapa).
+    property string libraryMode: ""
+    readonly property bool libraryOpen: libraryMode.length > 0
     // Adresten indir + veritabanı / API / bulut bağlantıları
     property bool remoteOpen: false
     property bool detailsOpen: false
@@ -68,7 +70,22 @@ ColumnLayout {
         objectName: "dataEmptyFileDialog"
         title: qsTr("Veri dosyası seç")
         nameFilters: ["Veri (*.csv *.tsv *.json *.jsonl *.ndjson *.xlsx *.parquet)", "Tüm dosyalar (*)"]
-        onAccepted: imports.choose(selectedFile.toString())
+        // Kaggle'daki gibi: aynı projeye birden çok veri dosyası (ör. train.csv ve test.csv).
+        fileMode: FileDialog.OpenFiles
+        onAccepted: imports.chooseMany(selectedFiles.map(function(f) { return f.toString() }), false)
+    }
+    // Kaynak seçilince (dosya, indirme) önizleme kartı görünür alana kayar.
+    property string shownSource: ""
+    Timer { id: revealTimer; interval: 60; onTriggered: if (previewCard.visible) FocusScroll.scrollToTop(previewCard, 12) }
+    Connections {
+        target: imports
+        function onChanged() {
+            if (imports.sourcePath !== root.shownSource) {
+                root.shownSource = imports.sourcePath
+                if (imports.sourcePath.length > 0)
+                    revealTimer.restart()
+            }
+        }
     }
     FolderPicker {
         id: projectFolder
@@ -135,8 +152,8 @@ ColumnLayout {
                     leadIcon: "database"
                     enabled: !imports.busy
                     checkable: true
-                    checked: root.libraryOpen
-                    onClicked: root.libraryOpen = !root.libraryOpen
+                    checked: root.libraryMode === "library"
+                    onClicked: root.libraryMode = root.libraryMode === "library" ? "" : "library"
                 }
                 ChoiceTile {
                     objectName: "dataEmptySample"
@@ -144,7 +161,9 @@ ColumnLayout {
                     description: qsTr("Hazır örnek veriyle dene")
                     leadIcon: "sparkle"
                     enabled: !imports.busy
-                    onClicked: root.libraryOpen = true
+                    checkable: true
+                    checked: root.libraryMode === "samples"
+                    onClicked: root.libraryMode = root.libraryMode === "samples" ? "" : "samples"
                 }
                 ChoiceTile {
                     objectName: "dataEmptyRemote"
@@ -207,6 +226,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 sourceComponent: Component {
                     DataLibraryPanel {
+                        mode: root.libraryMode
                         onHelpRequested: function(origin, context) {}
                     }
                 }
@@ -215,6 +235,7 @@ ColumnLayout {
 
         // 2 · Önizleme
         Card {
+            id: previewCard
             objectName: "dataPreviewCard"
             visible: imports.sourcePath.length > 0
             title: qsTr("Önizleme")
@@ -251,6 +272,14 @@ ColumnLayout {
                     enabled: !imports.busy && !projects.busy
                     onClicked: picker.open()
                 }
+            }
+            InfoLine {
+                objectName: "dataEmptyQueue"
+                visible: imports.queuedFiles.length > 0
+                icon: "files"
+                tone: "neutral"
+                text: qsTr("Sırada: ") + imports.queuedFiles.join(", ") + qsTr(". İlkini içe aktarınca sıradakiler de kendiliğinden eklenir.")
+                Layout.fillWidth: true
             }
             UiLabel {
                 visible: imports.errorText.length > 0
@@ -340,7 +369,9 @@ ColumnLayout {
             }
             UiLabel {
                 objectName: "importBlockReason"
+                // Hata zaten yukarıda kırmızı yazıyla gösteriliyor; aynı cümle ikinci kez yazılmaz.
                 visible: imports.sourcePath.length > 0 && root.importBlockReason.length > 0
+                         && root.importBlockReason !== imports.errorText
                 text: root.importBlockReason
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
@@ -349,7 +380,7 @@ ColumnLayout {
             actions: [
                 UiButton {
                     objectName: "importCsvButton"
-                    text: qsTr("İçe aktar")
+                    text: imports.queuedFiles.length > 0 ? qsTr("%1 dosyayı içe aktar").arg(imports.queuedFiles.length + 1) : qsTr("İçe aktar")
                     primary: true
                     enabled: root.canImport || root.needsProjectForImport
                     Accessible.description: root.canImport || root.needsProjectForImport ? qsTr("İçe aktar") : root.importBlockReason
