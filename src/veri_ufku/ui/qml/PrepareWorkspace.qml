@@ -36,6 +36,8 @@ ColumnLayout {
     property string kind: "column"
     property string columnId: ""
     property string methodId: ""
+    // Yöntem bir öneriden geldiyse (kullanıcı değiştirmediyse) öneri yenilenince birlikte güncellenir.
+    property bool methodFromSuggestion: false
     property int retries: 0
 
     function isNumeric(c) {
@@ -63,7 +65,8 @@ ColumnLayout {
     readonly property bool showDedupSuggestion: !scanned || duplicateCount > 0 || (root.mode === "quick" && root.kind === "dedup")
 
     readonly property var suggestions: {
-        if (!summaryReady)
+        // Özet yeni sürüm için hazır değilken (satır sayısı 0) oran yanlış hesaplanır; öneri üretme.
+        if (!summaryReady || population <= 0)
             return []
         let out = []
         let cols = summary.columns || []
@@ -104,8 +107,9 @@ ColumnLayout {
         }
         let top = c && c.top_values && c.top_values.length > 0 ? c.top_values[0].value : ""
         out.push({ id: "mode", label: top ? qsTr("En sık değer (%1)").arg(top) : qsTr("En sık değer"), kind: "fill", method: "mode", learned: true })
-        out.push({ id: "rows", label: qsTr("Boş satırları çıkar"), kind: "missing_rows", learned: true })
-        out.push({ id: "column", label: qsTr("Sütunu çıkar"), kind: "missing_columns", learned: true })
+        // Satır/sütun çıkarmak bir değer öğrenmez; sızıntı uyarısı yalnız doldurmada gösterilir.
+        out.push({ id: "rows", label: qsTr("Boş satırları çıkar"), kind: "missing_rows", learned: false })
+        out.push({ id: "column", label: qsTr("Sütunu çıkar"), kind: "missing_columns", learned: false })
         return out
     }
     readonly property var currentMethod: {
@@ -208,6 +212,7 @@ ColumnLayout {
         root.kind = "column"
         root.columnId = s.column
         root.methodId = s.preset
+        root.methodFromSuggestion = true
         root.ensureMethod()
         if (preview)
             root.schedulePreview()
@@ -226,11 +231,17 @@ ColumnLayout {
         if (root.kind === "dedup")
             return
         for (let i = 0; i < list.length; ++i)
-            if (list[i].column === root.columnId)
+            if (list[i].column === root.columnId) {
+                // Seçili sütun aynı kaldı ama öneri değişti (yeni sürüm): kullanıcı yöntemi
+                // elle seçmediyse önerinin güncel yöntemini al.
+                if (root.methodFromSuggestion && root.methodId !== list[i].preset)
+                    root.methodId = list[i].preset
+                root.ensureMethod()
                 return
+            }
         if (list.length > 0)
             root.chooseSuggestion(list[0], false)
-        else if (summaryReady)
+        else if (summaryReady && root.population > 0)
             root.chooseDedup(false)
     }
     onSuggestionsChanged: root.selectDefault()
@@ -434,8 +445,11 @@ ColumnLayout {
                         valueRole: "id"
                         enabled: root.kind !== "dedup" && root.canWork
                         currentIndex: root.columnIndex
+                        // Model (sütun listesi) değişince Qt seçimi sıfırlayabilir; bağı yeniden kur.
+                        onModelChanged: Qt.callLater(() => currentIndex = Qt.binding(() => root.columnIndex))
                         onActivated: {
                             root.columnId = currentValue
+                            root.methodFromSuggestion = false
                             root.ensureMethod()
                             root.schedulePreview()
                         }
@@ -455,8 +469,11 @@ ColumnLayout {
                         valueRole: "id"
                         enabled: root.kind !== "dedup" && root.canWork
                         currentIndex: root.methodIndex
+                        // Yöntem listesi sütunla değişir; görünen seçim ile uygulanacak yöntem hep aynı kalsın.
+                        onModelChanged: Qt.callLater(() => currentIndex = Qt.binding(() => root.methodIndex))
                         onActivated: {
                             root.methodId = currentValue
+                            root.methodFromSuggestion = false
                             root.schedulePreview()
                         }
                     }

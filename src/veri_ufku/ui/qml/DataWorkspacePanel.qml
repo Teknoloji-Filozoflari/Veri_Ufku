@@ -243,12 +243,21 @@ StepLayout {
                         onActivated: imports.setOption("decimal", currentText)
                     }
                 }
+                UiCheckBox {
+                    objectName: "dataBlockBlankMissing"
+                    text: qsTr("Boş hücreleri eksik değer say")
+                    checked: (imports.settings.null_markers || []).indexOf("") >= 0
+                    enabled: !imports.busy
+                    Layout.columnSpan: parent.columns
+                    Layout.fillWidth: true
+                    onToggled: imports.setBlankMissing(checked)
+                }
                 LabeledField {
                     label: qsTr("Boş sayılacak yazılar")
                     hint: qsTr("Birden çoksa | ile ayır.")
                     UiTextField {
                         objectName: "dataBlockNullMarkers"
-                        text: (imports.settings.null_markers || []).join("|")
+                        text: (imports.settings.null_markers || []).filter(m => m.length > 0).join("|")
                         Accessible.name: qsTr("Boş sayılacak yazılar")
                         Layout.fillWidth: true
                         onEditingFinished: imports.setOption("null_markers", text)

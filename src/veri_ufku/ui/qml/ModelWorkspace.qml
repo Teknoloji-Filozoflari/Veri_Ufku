@@ -211,7 +211,8 @@ ColumnLayout {
                     objectName: "modelLeakageBadge"
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    text: root.leakageFound ? qsTr("Bilgi sızıntısı uyarısı: ") + root.leakageText() : qsTr("Bilgi sızıntısı uyarısı yok")
+                    // Uyarı metni kendi başlığını taşır ("Veri sızıntısı uyarısı: …"); başlık iki kez yazılmaz.
+                    text: root.leakageFound ? root.leakageText() : qsTr("Bilgi sızıntısı uyarısı yok")
                     color: root.leakageFound ? Theme.warning : Theme.secondary
                 }
                 UiLabel {

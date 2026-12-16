@@ -70,7 +70,7 @@ def calculate(request, parameters, workspace, control=None):
     if (
         spec.history_action in ("raw", "relocate")
         and request["version_id"] == request["origin_version"]
-        and history["findings"]
+        and any(f["risk"] != "column_removed" for f in history["findings"])
     ):
         raise ProjectError(
             "Geçmiş riski için gerçekten önceki temiz kaynak seçilmeli; yalnız yeni pipeline kurmak yeterli değil."
@@ -373,6 +373,10 @@ def calculate(request, parameters, workspace, control=None):
                 spec.group,
             )
     for f in history["findings"]:
+        if f["risk"] == "column_removed":
+            if not f["removed_from_source"]:
+                risk("history_column_removed", f["reason"])
+            continue
         if not f["removed_from_source"]:
             risk(
                 "history_learned"

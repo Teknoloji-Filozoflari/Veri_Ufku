@@ -3,6 +3,15 @@
 from veri_ufku.modeling.history import audit
 from veri_ufku.storage.project_model import ProjectError
 
+# Ekranda ham işlem kodu yerine Türkçe ad gösterilir.
+KIND_NAMES = {
+    "fill": "boş değer doldurma",
+    "ordered_fill": "sıralı doldurma",
+    "outlier": "uç değer işleme",
+    "missing_rows": "boş satır çıkarma",
+    "dedup": "tekrar silme",
+}
+
 
 def model_leakage_notice(state, version_id):
     """Warn only when a dataset-learned transform sits on this version's history."""
@@ -22,7 +31,11 @@ def model_leakage_notice(state, version_id):
     ]
     if not hits:
         return {"warning": False, "count": 0, "text": ""}
-    kinds = ", ".join(sorted({str(item.get("kind") or "") for item in hits}))
+    kinds = ", ".join(
+        sorted(
+            {KIND_NAMES.get(str(item.get("kind") or ""), "temizlik") for item in hits}
+        )
+    )
     count = len(hits)
     return {
         "warning": True,

@@ -512,7 +512,12 @@ class ImportController(QObject):
             data = dict(self._settings.__dict__)
             if key not in data or key == "types":
                 raise ProjectError("Bilinmeyen içe aktarma ayarı.")
-            if key in {"null_markers", "expand_lists"}:
+            if key == "null_markers":
+                # Boş hücre işareti ayrı kutuyla yönetilir; yazı alanı onu silmez.
+                parts = tuple(value.split("|")) if value else ()
+                keep_blank = "" in data.get("null_markers", ()) or "" in parts
+                value = tuple(p for p in parts if p) + (("",) if keep_blank else ())
+            if key == "expand_lists":
                 value = tuple(value.split("|")) if value else ()
             if key == "column_names":
                 value = tuple(str(value).split("|")) if value else ()
@@ -538,6 +543,27 @@ class ImportController(QObject):
         except (ValueError, TypeError) as error:
             self.valid = False
             self.fail(error)
+
+    @Slot(bool)
+    def setBlankMissing(self, on):
+        """Boş hücreleri eksik değer say ya da boş metin olarak bırak."""
+        if self.busy or "null_markers" not in self._settings.__dict__:
+            return
+        markers = tuple(m for m in self._settings.null_markers if m)
+        if on:
+            markers += ("",)
+        data = dict(self._settings.__dict__)
+        data["null_markers"] = markers
+        try:
+            self._settings = settings_from_dict(data)
+        except (ValueError, TypeError) as error:
+            self.valid = False
+            return self.fail(error)
+        self.revision += 1
+        self.valid = False
+        self._error = ""
+        self._message = "Ayar değişti. Aynı kopyayı yeniden önizleyin; içe aktarma bu ayarlarla yapılacak."
+        self.changed.emit()
 
     @Slot(int, str)
     def setType(self, index, kind):

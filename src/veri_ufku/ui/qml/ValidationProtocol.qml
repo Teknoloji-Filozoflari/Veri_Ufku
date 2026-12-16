@@ -22,10 +22,21 @@ Card {
     property string helpContext: "model.validation"
     property var structures: ["independent", "group", "time", "group_time"]
     property var availability: ({})
+    // Hızlı başlangıçta "tahmin anında biliniyor" işaretlenen sütunlar. Yeni plan gelince
+    // availability sıfırlanır; plandaki özellikler bu kayıttan yeniden doldurulur.
+    property var presetAvailability: ({})
+    function restoredAvailability(p) {
+        let out = {}
+        let feats = p.features || []
+        for (let i = 0; i < feats.length; ++i)
+            if (panel.presetAvailability[feats[i]])
+                out[feats[i]] = panel.presetAvailability[feats[i]]
+        return out
+    }
     readonly property string protocolBlock: entity.currentIndex===1&&(structure.currentIndex!==2||!preparation.report.spec||!preparation.report.spec.group)?"Engelli: aynı kişinin geleceği yalnız zaman sırası ve seçili kişi/cihaz anahtarıyla sınanabilir; gruplara ayırmayla birlikte istenemez.":structure.currentIndex!==0&&method.currentIndex!==0?"Engelli: grup ya da zaman yapısında rastgele bölme seçilemez; yapıya uygun varsayılanı seç.":method.currentIndex===2&&preparation.report.spec&&preparation.report.spec.purpose!=="classification"?"Engelli: sınıf oranını koruyarak bölme yalnız kategori hedefte kullanılır.":""
     signal helpRequested(var origin, string context)
     function spec() {return {structure: structures[structure.currentIndex], method: method.currentIndex===0?"auto":method.currentIndex===1?"random":"stratified", entity_use:entity.currentIndex===0?"new":"same_future", prediction_moment:moment.text, horizon_seconds:Number(horizon.text), availability:availability, seed:Number(seed.text), folds:Number(folds.text), test_fraction:Number(testRatio.text)/100, validation_fraction:Number(valRatio.text)/100, baseline:["auto","mean","median","prior","most_frequent","stratified"][baseline.currentIndex]}}
-    function defaults() {let p=preparation.report.spec;if(!p)return;structure.currentIndex=p.group?(p.time?3:1):(p.time?2:0);availability={};method.currentIndex=0;entity.currentIndex=0;moment.text=p.prediction_context||""}
+    function defaults() {let p=preparation.report.spec;if(!p)return;structure.currentIndex=p.group?(p.time?3:1):(p.time?2:0);availability=panel.restoredAvailability(p);method.currentIndex=0;entity.currentIndex=0;moment.text=p.prediction_context||""}
     Component.onCompleted: {
         panel.pipeline = (preparation.report.plan || {}).version_id || ""
         panel.defaults()

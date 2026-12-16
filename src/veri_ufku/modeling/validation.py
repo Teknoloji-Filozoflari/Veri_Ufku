@@ -131,7 +131,9 @@ class ValidationSpec:
             p["features"]
         ):
             raise ProjectError(
-                "Her özellik için bilginin kullanılabilirlik zamanı gerekir."
+                "Her özellik için bilginin tahmin anında bilinip bilinmediği belirtilmeli. "
+                "Model adımının girişinde 'tahmin anında biliniyor' kutusunu işaretleyip planı "
+                "yeniden kur ya da 'Veri nasıl bölünecek?' bölümünde her sütun için gerekçe yaz."
             )
         for value in self.availability.values():
             if (

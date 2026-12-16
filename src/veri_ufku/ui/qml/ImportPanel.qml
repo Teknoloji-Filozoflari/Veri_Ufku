@@ -100,7 +100,9 @@ ColumnLayout {
             UiLabel { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Binlik") }
             UiCombo { accessibleLabel: qsTr("Binlik"); model: [qsTr("Yok"), ".", ",", qsTr("Boşluk")]; currentIndex: ["", ".", ",", " "].indexOf(imports.settings.thousands); onActivated: imports.setOption("thousands", ["", ".", ",", " "][currentIndex]); Layout.fillWidth: true; Layout.minimumWidth: 0 }
             UiLabel { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Boş değer işaretleri (| ile ayır)") }
-            UiTextField { Accessible.name: qsTr("Boş değer işaretleri (| ile ayır)"); objectName: "importNullMarkers"; text: (imports.settings.null_markers || []).join("|"); placeholderText: qsTr("Örn. NA|YOK; |NA boş metni de boş değer yapar"); onEditingFinished: imports.setOption("null_markers", text); Layout.fillWidth: true; Layout.minimumWidth: 0 }
+            UiTextField { Accessible.name: qsTr("Boş değer işaretleri (| ile ayır)"); objectName: "importNullMarkers"; text: (imports.settings.null_markers || []).filter(m => m.length > 0).join("|"); placeholderText: qsTr("Örn. NA|YOK"); onEditingFinished: imports.setOption("null_markers", text); Layout.fillWidth: true; Layout.minimumWidth: 0 }
+            UiLabel { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Boş hücreler") }
+            UiCheckBox { objectName: "importBlankMissing"; text: qsTr("Eksik değer say"); checked: (imports.settings.null_markers || []).indexOf("") >= 0; enabled: !imports.busy; onToggled: imports.setBlankMissing(checked); Layout.fillWidth: true; Layout.minimumWidth: 0 }
             UiLabel { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Tarih biçimi") }
             UiTextField { Accessible.name: qsTr("Tarih biçimi"); property string helpContext: "import-date"; text: imports.settings.date_format; placeholderText: "%d.%m.%Y %H:%M"; onEditingFinished: imports.setOption("date_format", text); Layout.fillWidth: true; Layout.minimumWidth: 0 }
             UiLabel { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Saat dilimi") }
