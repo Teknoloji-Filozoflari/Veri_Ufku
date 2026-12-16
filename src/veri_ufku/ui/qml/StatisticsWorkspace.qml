@@ -84,11 +84,25 @@ ColumnLayout {
                 s += qsTr("; etki ") + w
             lines.push(s + ".")
         }
+        let std = root.standardSize(r.primary)
+        if (std) {
+            let sw = sizeWord(std.name, std.value)
+            lines.push(qsTr("Standart etki büyüklüğü: ") + std.name + " = " + fmt(std.value, 2) + (sw ? qsTr(" (") + sw + ")" : "") + ".")
+        }
         if (!sig)
             lines.push(qsTr("Bu, fark ya da ilişki olmadığı anlamına gelmez; yalnızca bu veride yeterli kanıt yok."))
         if (relation)
             lines.push(qsTr("İlişki, nedensellik demek değildir."))
         return lines.join("\n")
+    }
+    // Ana etki ortalama farkı gibi ham ölçekte olduğunda, ölçekten bağımsız ilk
+    // standart etki büyüklüğü (Cohen d, omega-kare, Cramér V…) ayrıca gösterilir.
+    function standardSize(primary) {
+        let list = (primary && primary.effect_sizes) || []
+        for (let i = 0; i < list.length; ++i)
+            if (list[i] && typeof list[i].value === "number")
+                return list[i]
+        return null
     }
     function statistic(method) {
         return ({ welch_t: "t", paired_t: "t", mann_whitney: "U", wilcoxon: "W", anova: "F", welch_anova: "F", kruskal: "H", chi2: "Ki-kare", fisher: "Odds oranı", pearson: "r", spearman: "rho" })[method] || qsTr("Test değeri")
@@ -163,6 +177,11 @@ ColumnLayout {
             let w = sizeWord(e.name, e.value)
             out.push({ label: name, value: fmt(e.value, 2), note: w.length ? qsTr("etki ") + w : "" })
         }
+        let std = root.standardSize(pr)
+        if (std) {
+            let sw = sizeWord(std.name, std.value)
+            out.push({ label: std.name, value: fmt(std.value, 2), note: sw.length ? qsTr("etki ") + sw : qsTr("standart etki büyüklüğü") })
+        }
         let c = e.confidence_interval
         if (c)
             out.push({ label: qsTr("%") + Math.round(c.level * 100) + qsTr(" güven aralığı"), value: fmt(c.low, 2) + " ile " + fmt(c.high, 2), note: "" })
@@ -213,6 +232,34 @@ ColumnLayout {
         { path: "categorical", method: "chi2", needsY: true, icon: "table-2", title: qsTr("İki kategori ilişkili mi?"), hint: qsTr("İki kategori sütunu. Örnek: cinsiyet ile hayatta kalma."), groupLabel: "" }
     ]
     readonly property var currentQuestion: questionIndex >= 0 ? questions[questionIndex] : null
+    // Çarpıklık/normallik uyarısından sonra kullanıcı tek tıkla sıra temelli teste geçebilir;
+    // geçiş kendiliğinden yapılmaz, yalnız düğmeyle.
+    property string methodOverride: ""
+    readonly property var robustMethods: ({
+        welch_t: { method: "mann_whitney", label: qsTr("Mann-Whitney U"), back: qsTr("Welch t") },
+        welch_anova: { method: "kruskal", label: qsTr("Kruskal-Wallis"), back: qsTr("Welch ANOVA") }
+    })
+    readonly property var robustAlternative: {
+        if (!root.builderActive || !root.currentQuestion || root.methodOverride.length > 0)
+            return null
+        let alt = root.robustMethods[root.currentQuestion.method]
+        if (!alt)
+            return null
+        let codes = ((statistics.advice || ({})).violations || []).map(v => v.code)
+        let rec = root.assumptionCheck.recommendation || ({})
+        let flagged = codes.indexOf("skewed_center_choice") >= 0 || codes.indexOf("normality_rejected") >= 0
+                      || (rec.status === "switch" && rec.method === alt.method)
+        return flagged ? alt : null
+    }
+    function useMethod(method) {
+        if (!root.currentQuestion)
+            return
+        root.methodOverride = method === root.currentQuestion.method ? "" : method
+        if (root.liveArmed)
+            root.liveChanged()
+        else
+            root.builderPreflight()
+    }
     function columnId(picker) { return picker.currentIndex >= 0 && picker.currentIndex < statistics.columns.length ? statistics.columns[picker.currentIndex].id : "" }
     function columnName(picker) { return picker.currentIndex >= 0 && picker.currentIndex < statistics.columns.length ? statistics.columns[picker.currentIndex].name : "" }
     readonly property bool builderReady: !!currentQuestion && measureX.currentIndex >= 0 && (currentQuestion.needsY ? measureY.currentIndex >= 0 : groupPicker.currentIndex >= 0)
@@ -228,7 +275,7 @@ ColumnLayout {
         let q = currentQuestion
         return {
             path: q.path,
-            method: q.method,
+            method: root.methodOverride || q.method,
             x: columnId(measureX),
             y: q.needsY ? columnId(measureY) : "",
             group: q.needsY ? "" : columnId(groupPicker),
@@ -338,7 +385,7 @@ ColumnLayout {
                 root.liveArmed = true
         }
     }
-    onQuestionIndexChanged: { root.liveArmed = false; root.livePhase = "" }
+    onQuestionIndexChanged: { root.liveArmed = false; root.livePhase = ""; root.methodOverride = "" }
 
     // Varsayım kartları (sonuç kartının ikinci sekmesi).
     readonly property var assumptionCheck: root.result.assumption_check || ({})
@@ -526,6 +573,22 @@ ColumnLayout {
                 UiLabel { objectName: "statisticsAdviceRationale"; text: Format.plainSentence(statistics.advice.rationale); visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
                 UiLabel { objectName: "statisticsAdviceAssumption"; text: Format.plainSentence(Format.withoutUsedRows(statistics.advice.assumption)); visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.warning }
                 UiLabel { objectName: "statisticsAdviceViolations"; text: root.violationsText(statistics.advice.violations); visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.warning }
+                UiButton {
+                    objectName: "statisticsUseRobust"
+                    visible: !!root.robustAlternative
+                    text: root.robustAlternative ? qsTr("Sağlam teste geç (%1)").arg(root.robustAlternative.label) : ""
+                    enabled: !statistics.busy && !projects.busy
+                    onClicked: root.useMethod(root.robustAlternative.method)
+                }
+                UiButton {
+                    objectName: "statisticsUseDefault"
+                    visible: root.builderActive && !!root.currentQuestion && root.methodOverride.length > 0
+                    text: root.currentQuestion && root.robustMethods[root.currentQuestion.method]
+                          ? qsTr("İlk teste dön (%1)").arg(root.robustMethods[root.currentQuestion.method].back)
+                          : qsTr("İlk teste dön")
+                    enabled: !statistics.busy && !projects.busy
+                    onClicked: root.useMethod(root.currentQuestion.method)
+                }
                 UiLabel { objectName: "statisticsAdviceSelection"; visible: false; text: Format.plainSentence(Format.withoutUsedRows(statistics.advice.selection)); Layout.fillWidth: true; wrapMode: Text.Wrap }
             }
             UiLabel {
@@ -653,6 +716,15 @@ ColumnLayout {
                     Layout.fillWidth: true
                     text: qsTr("Yöntem: ") + (root.result.method_label || "") + (root.interval((root.result.primary || ({})).effect).length > 0 ? " · " + root.interval((root.result.primary || ({})).effect) : "")
                     color: Theme.secondary
+                    wrapMode: Text.Wrap
+                }
+                UiLabel {
+                    objectName: "statisticsResultTrials"
+                    visible: (statistics.trialLog.trial_count || 0) > 0
+                    Layout.fillWidth: true
+                    text: qsTr("Bu projede şimdiye dek %1 analiz kaydedildi; ne kadar çok deneme yapılırsa rastlantıyla anlamlı çıkan sonuç o kadar olasıdır.").arg(statistics.trialLog.trial_count || 0)
+                    color: (statistics.trialLog.multiple_test_warning || "").length > 0 ? Theme.warning : Theme.secondary
+                    font.pixelSize: Theme.small
                     wrapMode: Text.Wrap
                 }
                 // Eski ayrıntı satırı: sade sayı kutularının makine-okur karşılığı (gizli).

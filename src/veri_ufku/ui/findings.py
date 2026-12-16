@@ -138,6 +138,14 @@ def plain_result(stage, result):
         if match:
             out.append(f"etki {_decimal(float(match.group(1)))}")
             continue
+        match = re.fullmatch(r"ort_fark=([0-9.eE+-]+)", part)
+        if match:
+            out.append(f"ortalama farkı {_decimal(float(match.group(1)))}")
+            continue
+        match = re.fullmatch(r"cohen_d=([0-9.eE+-]+)", part)
+        if match:
+            out.append(f"Cohen d {_decimal(float(match.group(1)))}")
+            continue
         match = re.fullmatch(r"([a-z0-9_]+)=([0-9.eE+-]+)", part)
         if match and stage == "model":
             name = METRIC_NAMES.get(match.group(1), match.group(1).replace("_", " "))

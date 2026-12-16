@@ -357,6 +357,7 @@ def test_consistent_screens_marks_progress_and_hides_technical_ids(
         assert "kimlik" in item("columnCardHint_0").property("text")
         # Taramaya bakmak yetmez: sonucu kaydedilince İlk bakış ✓ alır.
         assert not value(window, "doneSteps").get("incele")
+        assert window.property("nextStepKey") == "incele"
         data.saveQuality()
         spin(app, lambda: value(window, "doneSteps").get("incele"))
         # Temizle'de not yazmak adımı tamamlamaz; yalnız uygulanan işlem ✓ verir.
@@ -476,5 +477,102 @@ def test_analysis_result_refreshes_live_and_shows_code(tmp_path, monkeypatch):
         button.clicked.emit()
         app.processEvents()
         assert item("assumptionCard_variance") is not None
+    finally:
+        teardown(app, window)
+
+
+def test_skewed_measure_offers_one_click_switch_to_rank_test(tmp_path, monkeypatch):
+    """Çarpıklık uyarısının yanında sağlam teste tek tıkla geçilir; kart Cohen d ve deneme sayısını verir."""
+    app, window, bridge, projects, imports = setup(tmp_path, monkeypatch)
+    source = tmp_path / "carpik.csv"
+    lines = ["kisi,grup,gelir"]
+    for i in range(120):
+        # Çok sağa çarpık gelir: çoğu küçük, birkaç dev değer.
+        lines.append(f"{i + 1},{'A' if i % 2 else 'B'},{10 + (i % 12) ** 4}")
+    source.write_text("\n".join(lines) + "\n", encoding="utf8")
+    imports.choose(str(source))
+    spin(app, lambda: not imports.busy)
+    imports.refreshPreview()
+    spin(app, lambda: not imports.busy and imports.ready)
+    imports.importData(False)
+    spin(app, lambda: not imports.busy)
+    assert imports.errorText == ""
+    stats = app._veri_ufku_resources[0]._statistics_resources
+    item = finder(window)
+    try:
+        item("moduleIstatistik").clicked.emit()
+        spin(app, lambda: window.property("istatistikOpen"))
+        item("statisticsQuestionCard_0").clicked.emit()
+        columns = [c["name"] for c in stats.columns]
+        item("statisticsBuilderX").setProperty("currentIndex", columns.index("gelir"))
+        item("statisticsBuilderGroup").setProperty(
+            "currentIndex", columns.index("grup")
+        )
+        item("statisticsBuilderIndependent").setProperty("checked", True)
+        item("statisticsBuilderPreflight").clicked.emit()
+        spin(app, lambda: not stats.busy and stats.preflightCurrent, 60000)
+        codes = [v["code"] for v in stats.advice["violations"]]
+        assert "skewed_center_choice" in codes, codes
+        robust = item("statisticsUseRobust")
+        assert robust.property("visible")
+        assert "Mann-Whitney" in robust.property("text")
+        robust.clicked.emit()
+        spin(app, lambda: not stats.busy and stats.preflightCurrent, 60000)
+        box = item("statisticsAssumptions")
+        box.setProperty("checked", True)
+        box.clicked.emit()
+        spin(app, lambda: not stats.busy and bool(stats.result), 60000)
+        assert not stats.errorText, stats.errorText
+        assert stats.result["method"] == "mann_whitney"
+        assert not item("statisticsUseRobust").property("visible")
+        back = item("statisticsUseDefault")
+        assert back.property("visible") and "Welch t" in back.property("text")
+
+        # Kaydedince deneme sayısı ana sonuç kartında görünür.
+        stats.save()
+        spin(app, lambda: not stats.busy, 60000)
+        assert not stats.errorText, stats.errorText
+        trials = item("statisticsResultTrials")
+        spin(app, lambda: trials.property("visible"), 10000)
+        assert "1 analiz" in trials.property("text")
+    finally:
+        teardown(app, window)
+
+
+def test_unsaved_first_look_does_not_pull_an_advanced_project_back(
+    tmp_path, monkeypatch
+):
+    """İlerideki bir adım tamamsa kaydedilmemiş İlk bakış «Sıradaki» olmaz; ✓ kuralı değişmez."""
+    app, window, engine = passengers(tmp_path, monkeypatch)
+    findings = engine._findings_resources
+    try:
+        spin(app, lambda: value(window, "doneSteps").get("veri"))
+        assert window.property("nextStepKey") == "incele"
+        assert findings.addNote("gorsellestir", "Ücret sınıfa göre artıyor")
+        spin(app, lambda: value(window, "doneSteps").get("gorsellestir"))
+        assert not value(window, "doneSteps").get("incele")
+        assert window.property("nextStepKey") == "hazirla"
+    finally:
+        teardown(app, window)
+
+
+def test_chart_defaults_skip_identifier_columns(tmp_path, monkeypatch):
+    """Grafiğin varsayılan X/Y sütunu kimlik numarası (yolcu_id) olmaz."""
+    app, window, engine = passengers(tmp_path, monkeypatch)
+    charts = engine._charts_resources
+    item = finder(window)
+    try:
+        item("moduleGrafik").clicked.emit()
+        spin(app, lambda: window.property("gorsellestirOpen"))
+        spin(app, lambda: len(charts.columns) > 0, 20000)
+        rows = charts.columns
+        assert any(c.get("identifier") for c in rows if c["name"] == "yolcu_id")
+        x, y = item("chartX"), item("chartY")
+        spin(app, lambda: x.property("currentIndex") >= 0, 10000)
+        app.processEvents()
+        xi, yi = x.property("currentIndex"), y.property("currentIndex")
+        assert rows[xi]["name"] != "yolcu_id", rows[xi]
+        assert rows[yi]["name"] != "yolcu_id", rows[yi]
+        assert xi != yi
     finally:
         teardown(app, window)

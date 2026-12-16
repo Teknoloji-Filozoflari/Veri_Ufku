@@ -20,7 +20,55 @@ ColumnLayout {
     onLiveEnabledChanged: if (!liveEnabled) liveTimer.stop()
     // Arm only after first explicit user gesture so load-time ComboBox model fills
     // cannot spawn a worker under max_processes=1.
-    Component.onCompleted: panel.liveArmed = false
+    Component.onCompleted: {
+        panel.liveArmed = false
+        panel.avoidIdentifierAxes()
+    }
+
+    // Kimlik sütunu (ör. yolcu_id) histogram ya da ilişki için anlamlı bir eksen değildir.
+    // Seçili eksen kimlikse ilk anlamlı sütuna geçilir; kullanıcının kendi seçimi bozulmaz.
+    function numericColumn(c) {
+        let t = String(c.type || "")
+        return /Int|Float|Decimal/.test(t)
+    }
+    function usableIndex(avoid) {
+        let cols = charts.columns || []
+        for (let i = 0; i < cols.length; i++)
+            if (!cols[i].identifier && i !== avoid && panel.numericColumn(cols[i]))
+                return i
+        for (let i = 0; i < cols.length; i++)
+            if (!cols[i].identifier && i !== avoid)
+                return i
+        return -1
+    }
+    property string axesColumnsKey: ""
+    function avoidIdentifierAxes() {
+        let cols = charts.columns || []
+        if (!cols.length)
+            return
+        // Yalnız sütun listesi değişince (yeni veri ya da sürüm) varsayılanı düzelt;
+        // aynı listede kullanıcı bilerek kimlik seçtiyse ona dokunma.
+        let key = cols.map(c => c.id).join("|")
+        if (key === panel.axesColumnsKey)
+            return
+        panel.axesColumnsKey = key
+        let xi = x.currentIndex
+        if (xi < 0 || (cols[xi] && cols[xi].identifier)) {
+            let k = panel.usableIndex(-1)
+            if (k >= 0)
+                x.currentIndex = k
+        }
+        let yi = y.currentIndex
+        if (yi < 0 || yi === x.currentIndex || (cols[yi] && cols[yi].identifier)) {
+            let k = panel.usableIndex(x.currentIndex)
+            if (k >= 0)
+                y.currentIndex = k
+        }
+    }
+    Connections {
+        target: charts
+        function onChanged() { Qt.callLater(panel.avoidIdentifierAxes) }
+    }
 
     // Orta alandaki sütun seçicileri için (Keşfet adımı): aynı combobox'ları sürer.
     readonly property int xIndex: x.currentIndex

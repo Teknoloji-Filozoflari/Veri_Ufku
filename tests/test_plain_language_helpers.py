@@ -32,6 +32,13 @@ def test_plain_result_turns_codes_into_sentences():
     for code in ("welch_t", "n=", "kapsam", "full", "p="):
         assert code not in text
 
+    # Ortalama farkı ham ölçektedir; «etki» değil «ortalama farkı» diye okunur.
+    assert (
+        findings.plain_result(
+            "istatistik", "welch_t · p=0.002 · ort_fark=-3.16 · cohen_d=-0.42"
+        )
+        == "Welch t testi · p = 0,002 · ortalama farkı -3,16 · Cohen d -0,42"
+    )
     assert findings.plain_result("istatistik", "n=891/891") == "891 gözlem"
     assert findings.plain_result("istatistik", "n=40") == "40 gözlem"
     assert findings.plain_result("istatistik", "p=0.0312") == "p = 0,0312"

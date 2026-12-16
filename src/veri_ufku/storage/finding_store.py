@@ -196,10 +196,20 @@ def _record_summary(state, stage, version=None):
             if isinstance(p, (int, float)):
                 text += f" · p={p:.4g}"
             effect = primary.get("effect")
+            name = ""
             if isinstance(effect, dict):
+                name = str(effect.get("name") or "")
                 effect = effect.get("value")
             if isinstance(effect, (int, float)):
-                text += f" · etki={effect:.4g}"
+                # Ortalama farkı ham ölçektedir; «etki» diye yazılırsa büyüklük sanılır.
+                key = "ort_fark" if name.startswith("Ortalama farkı") else "etki"
+                text += f" · {key}={effect:.4g}"
+            for size in primary.get("effect_sizes") or []:
+                if size.get("name") == "Cohen d" and isinstance(
+                    size.get("value"), (int, float)
+                ):
+                    text += f" · cohen_d={size['value']:.4g}"
+                    break
             return dict(
                 text=text,
                 record_id=record["id"],

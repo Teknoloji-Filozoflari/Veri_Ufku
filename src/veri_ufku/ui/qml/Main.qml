@@ -222,9 +222,15 @@ ApplicationWindow {
     }
     readonly property string nextStepKey: {
         let order = ["veri", "incele", "hazirla", "gorsellestir", "istatistik", "model", "raporla"]
-        for (let i = 0; i < order.length; ++i)
-            if (!doneSteps[order[i]] && (order[i] !== "model" || modelInstalled))
-                return order[i]
+        // İlk bakış ✓ için taramanın kaydı gerekir (#59), ama ilerideki bir adım tamamsa veriye
+        // zaten bakılmıştır: kaydedilmemiş ilk bakış ileri gitmiş projeyi başa döndürmez.
+        let later = ["hazirla", "gorsellestir", "istatistik", "model", "raporla"].some(k => doneSteps[k])
+        for (let i = 0; i < order.length; ++i) {
+            let key = order[i]
+            if (doneSteps[key] || (key === "incele" && later) || (key === "model" && !modelInstalled))
+                continue
+            return key
+        }
         return "raporla"
     }
     // Başlangıç görünümünde "Kayıt d4acd7d2" gibi teknik kimlikler gösterilmez.
