@@ -199,19 +199,22 @@ ApplicationWindow {
         : true
     readonly property bool journeyWaiting: selectedSection > 0 && selectedSection < 7 && !stepWorkspaceOpen && (!advanced || primaryToolSelected)
     readonly property bool centerOpen: !notebookOpen && (stepWorkspaceOpen || journeyWaiting)
-    // Tamamlanan adımlar (şeritte ve Projelerim'de ✓): veri geldi, temizlik
-    // uygulandı, ilk bakış taraması yapıldı ya da o adımda deftere bir şey yazıldı.
+    // Tamamlanan adımlar (şeritte ve Projelerim'de ✓): yalnız bir işlem yapılınca —
+    // veri geldi, tarama sonucu kaydedildi, temizlik uygulandı ya da o adımda deftere bir şey yazıldı.
     readonly property var doneSteps: {
         let out = ({})
         if (!projects.opened)
             return out
         let stages = findings.stagesWithEntries || []
+        // Not ya da bulgu yazmak o adımı tamamlar; ama Aktar ve Temizle yalnız gerçek işlemle (veri gelmesi, temizliğin uygulanması) ✓ alır.
         for (let i = 0; i < stages.length; ++i)
-            out[stages[i]] = true
+            if (stages[i] !== "veri" && stages[i] !== "hazirla")
+                out[stages[i]] = true
         let content = dataView ? (dataView.dataContent || ({})) : ({})
         if (content.version)
             out.veri = true
-        if (dataView && (dataView.qualityResult || ({})).dataset_version)
+        // İlk bakış: taramaya bakmak yetmez; tarama sonucu projeye kaydedilince ✓ alır.
+        if (dataView && dataView.qualitySaved)
             out.incele = true
         if ((operations.history || []).length > 1)
             out.hazirla = true

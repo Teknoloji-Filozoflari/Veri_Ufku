@@ -269,6 +269,21 @@ class DatasetController(QObject):
     qualityResult = Property(
         "QVariantMap", lambda self: self.quality_result or {}, notify=changed
     )
+
+    def quality_saved(self):
+        """Kalite taraması bu veri sürümü için projeye kaydedildi mi (yalnız bakmak yetmez)."""
+        try:
+            version = self.dataset()["version_id"]
+            results = self.projects.draft["results"]
+        except (KeyError, ProjectError, AttributeError, TypeError):
+            return False
+        return any(
+            r.get("capability_id") == "dataset.quality"
+            and version in (r.get("dataset_version_ids") or [])
+            for r in results
+        )
+
+    qualitySaved = Property(bool, quality_saved, notify=changed)
     inventoryResult = Property(
         "QVariantMap", lambda self: self.inventory_result or {}, notify=changed
     )
