@@ -87,7 +87,7 @@ ApplicationWindow {
     // "Araçlar" düğmesiyle açılır ve adımlar arasında açık kalır.
     property bool toolsOpen: false
     // İlk bakış görünümü: "cards" (sütun kartları) ya da "rows" (tablo).
-    property string inspectView: "cards"
+    property string inspectView: "rows"
     readonly property bool hubOpen: selectedSection === 0
     readonly property bool dockOpen: !notebookOpen && dockRequested && !dockDismissed && (!journeyWaiting || selectedSection === 1)
     readonly property bool inceleOpen: {

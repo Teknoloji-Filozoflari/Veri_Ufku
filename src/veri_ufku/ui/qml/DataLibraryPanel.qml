@@ -9,6 +9,8 @@ ColumnLayout {
     property string helpContext: "import.csv"
     signal helpRequested(var origin, string context)
     signal projectFolderNeeded(string sampleId)
+    // "samples": paketle gelen örnekler; "library": Verilerim; "both": ikisi.
+    property string mode: "both"
     spacing: Theme.md
 
     FolderDialog {
@@ -26,6 +28,11 @@ ColumnLayout {
         onAccepted: dataLibrary.addPathToLibrary(selectedFile.toLocalFile(), libraryName.text, libraryDescription.text, libraryTags.text)
     }
 
+    ColumnLayout {
+        objectName: "dataLibrarySamples"
+        visible: panel.mode !== "library"
+        Layout.fillWidth: true
+        spacing: Theme.md
     UiLabel { text: qsTr("Örnek veri (çevrimdışı)"); font.pixelSize: Theme.subheading; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
     UiLabel { text: qsTr("Paketle gelen küçük örnekler. İnternet kullanılmaz; yeni proje olarak açılır."); color: Theme.secondary; Layout.fillWidth: true; wrapMode: Text.Wrap }
 
@@ -70,6 +77,12 @@ ColumnLayout {
         }
     }
 
+    }
+    ColumnLayout {
+        objectName: "dataLibraryMine"
+        visible: panel.mode !== "samples"
+        Layout.fillWidth: true
+        spacing: Theme.md
     UiLabel { text: qsTr("Verilerim"); font.pixelSize: Theme.subheading; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
     UiLabel {
         text: qsTr("Yerel kütüphane. Disk: ") + dataLibrary.diskUsageLabel + qsTr(". Kayıt silinince mevcut projeler bozulmaz; proje kendi veri sürümünü tutar.")
@@ -134,6 +147,7 @@ ColumnLayout {
         }
     }
 
+    }
     UiLabel { visible: dataLibrary.errorText.length > 0; text: dataLibrary.errorText; color: Theme.error; Layout.fillWidth: true; wrapMode: Text.Wrap }
     UiLabel { visible: dataLibrary.message.length > 0; text: dataLibrary.message; color: Theme.secondary; Layout.fillWidth: true; wrapMode: Text.Wrap }
 }

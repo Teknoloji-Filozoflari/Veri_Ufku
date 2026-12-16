@@ -9,7 +9,9 @@ from test_learning_gui import visual_item
 from veri_ufku.ui.model_comparison import comparison_card
 
 
-def test_first_look_opens_with_column_cards_from_the_summary(tmp_path, monkeypatch):
+def test_first_look_opens_with_the_table_and_switches_to_column_cards(
+    tmp_path, monkeypatch
+):
     app, window, projects, data, source = load(tmp_path, monkeypatch, 40)
 
     def item(name):
@@ -21,6 +23,11 @@ def test_first_look_opens_with_column_cards_from_the_summary(tmp_path, monkeypat
         version = data.dataset()["version_id"]
         item("moduleIncele").clicked.emit()
         spin(app, lambda: window.property("inceleOpen"))
+        # İlk bakış tabloyla açılır; sütun kartları aynı kartın başlığındaki anahtarla açılır.
+        assert window.property("inspectView") == "rows"
+        assert not item("columnCards").property("visible")
+        item("inspectRowsSwitch_cards").clicked.emit()
+        assert window.property("inspectView") == "cards"
         assert item("columnCards").property("visible")
         # Özet kendiliğinden hesaplanır; veri sürümü değişmez.
         spin(app, lambda: data.describeResult.get("dataset_version") == version)
@@ -36,7 +43,7 @@ def test_first_look_opens_with_column_cards_from_the_summary(tmp_path, monkeypat
         assert item("findingDrawerHost") is None
         # Satırlar görünümü tabloyu gösterir (tek seçici; tekrar eden düğme yok).
         assert item("columnCardsShowRows") is None
-        item("inspectViewRows").clicked.emit()
+        item("inspectViewSwitch_rows").clicked.emit()
         assert window.property("inspectView") == "rows"
         assert not item("columnCards").property("visible")
     finally:

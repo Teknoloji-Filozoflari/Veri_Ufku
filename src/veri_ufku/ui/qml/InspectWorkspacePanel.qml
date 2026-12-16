@@ -15,7 +15,7 @@ StepLayout {
     property var rules: []
     property var duplicates: []
     // "cards" (sütun kartları) ya da "rows" (tablo); durumu Main tutar.
-    property string view: "cards"
+    property string view: "rows"
     property alias tableSlot: tableSlotItem
     property alias columnCards: cardsView
     Layout.fillWidth: true
@@ -24,6 +24,10 @@ StepLayout {
     signal viewRequested(string view)
     signal notebookRequested(string stage)
 
+    readonly property var viewChoices: [
+        { id: "rows", label: qsTr("Tablo"), icon: "table-2" },
+        { id: "cards", label: qsTr("Sütun kartları"), icon: "columns-3" }
+    ]
     readonly property var chipDefs: [
         { index: 1, icon: "columns-3", title: qsTr("Sütunlar ve notlar") },
         { index: 2, icon: "sigma", title: qsTr("Temel özet") },
@@ -270,15 +274,16 @@ StepLayout {
         visible: panel.view === "cards"
         title: qsTr("Sütunlar")
         icon: "columns-3"
-        headerRight: UiButton {
-            objectName: "inspectViewRows"
-            text: qsTr("Tabloyu göster")
-            quiet: true
-            leadIcon: "table-2"
-            onClicked: panel.viewRequested("rows")
+        headerRight: SegmentedSwitch {
+            objectName: "inspectViewSwitch"
+            accessibleLabel: qsTr("Görünüm")
+            model: panel.viewChoices
+            current: panel.view
+            onChosen: function(id) { panel.viewRequested(id) }
         }
         ColumnCards {
             id: cardsView
+            active: panel.visible
             Layout.fillWidth: true
         }
     }
@@ -288,12 +293,12 @@ StepLayout {
         title: qsTr("Satırlar")
         icon: "table-2"
         flush: true
-        headerRight: UiButton {
-            objectName: "inspectViewCards"
-            text: qsTr("Sütun kartları")
-            quiet: true
-            leadIcon: "columns-3"
-            onClicked: panel.viewRequested("cards")
+        headerRight: SegmentedSwitch {
+            objectName: "inspectRowsSwitch"
+            accessibleLabel: qsTr("Görünüm")
+            model: panel.viewChoices
+            current: panel.view
+            onChosen: function(id) { panel.viewRequested(id) }
         }
         Item {
             id: tableSlotItem

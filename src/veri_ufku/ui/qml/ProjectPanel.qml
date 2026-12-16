@@ -137,8 +137,31 @@ Frame {
             property string helpContext: "project"
             anchors.fill: parent
             UiLabel { text: qsTr("Projenin kaydedileceği klasörü seç."); wrapMode: Text.WordWrap; Layout.fillWidth: true }
-            UiButton { objectName: "chooseProjectLocationButton"; text: qsTr("Klasör seç"); primary: panel.projectPath.length === 0; helpContext: "project"; Layout.fillWidth: true; onClicked: locationDialog.open() }
-            UiLabel { text: panel.chosenFolder ? qsTr("Seçilen klasör: ") + panel.chosenFolder : qsTr("Henüz klasör seçilmedi"); Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
+            Rectangle {
+                id: folderCard
+                objectName: "chosenFolderCard"
+                readonly property bool chosen: panel.chosenFolder.length > 0
+                Layout.fillWidth: true
+                implicitHeight: folderRow.implicitHeight + 2 * Theme.md
+                radius: Theme.radius
+                color: chosen ? Theme.accentSoft : Theme.field
+                border.color: chosen ? Theme.accent : Theme.controlBorder
+                border.width: 1
+                RowLayout {
+                    id: folderRow
+                    anchors.fill: parent
+                    anchors.margins: Theme.md
+                    spacing: Theme.md
+                    UiSymbol { symbol: folderCard.chosen ? "folder-open" : "folder"; ink: folderCard.chosen ? Theme.accent : Theme.secondary; Layout.preferredWidth: 22; Layout.preferredHeight: 22; Layout.alignment: Qt.AlignTop }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        UiLabel { objectName: "chosenFolderName"; text: folderCard.chosen ? panel.chosenFolder : qsTr("Henüz klasör seçilmedi"); font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight; color: folderCard.chosen ? Theme.text : Theme.secondary }
+                        UiLabel { visible: folderCard.chosen; text: panel.projectPath; Layout.fillWidth: true; elide: Text.ElideMiddle; font.family: Theme.monoFont; font.pixelSize: Theme.small; color: Theme.secondary }
+                    }
+                    UiButton { objectName: "chooseProjectLocationButton"; text: folderCard.chosen ? qsTr("Değiştir") : qsTr("Klasör seç"); primary: !folderCard.chosen; helpContext: "project"; onClicked: locationDialog.open() }
+                }
+            }
             UiLabel { text: projects.errorText; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.error }
             Flow { Layout.fillWidth: true; spacing: Theme.sm
                 UiButton { text: qsTr("Vazgeç"); onClicked: pathDialog.close() }

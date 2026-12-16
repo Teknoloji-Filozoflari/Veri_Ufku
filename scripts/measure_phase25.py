@@ -232,9 +232,13 @@ def run(output, package_root=None, walkthrough=True):
                 click("stepNext")  # İlk bakış
                 spin(lambda: window.property("dataPane") == "quality")
                 # Sütun kartı seçilince "Sütunlar ve notlar" ayrıntısı açılır; açılmadıysa başlıktan açılır.
+                click("inspectRowsSwitch_cards")  # İlk bakış tabloyla açılır
                 click("columnCard_0")
-                if not item("profileTarget").isVisible():
+                if not item("columnTechnicalCard").isVisible():
                     click("inspectBlockChip_1")
+                # Sütun profili "Teknik ayrıntı" kartının içindedir; kapalı gelir.
+                item("columnTechnicalCard").setProperty("expanded", True)
+                app.processEvents()
                 spin(lambda: item("profileTarget").isVisible())
                 choose("profileTarget", 0)
                 click("computeColumnProfile")
@@ -338,7 +342,8 @@ def run(output, package_root=None, walkthrough=True):
                 nav(1)
                 choose_file(new)
                 before = len(projects.draft["datasets"])
-                click("dataBlockChip_6")
+                item("dataSourceCard").setProperty("expanded", True)
+                app.processEvents()
                 click("dataPrimaryAction")  # Yeniden içe aktar
                 wait(imports)
                 spin(lambda: len(projects.draft["datasets"]) == before + 1)
