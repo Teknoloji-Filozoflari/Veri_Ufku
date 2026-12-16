@@ -42,11 +42,28 @@ def labels(vals, default=""):
     return result or [default]
 
 
+def natural_key(value, label):
+    """Sort key for a group: numbers by value, dates in time order, text A-Z, null last."""
+    if value is None:
+        return (3, 0.0, str(label))
+    if isinstance(value, bool | int | float) and value == value:
+        return (0, float(value), str(label))
+    if hasattr(value, "isoformat"):
+        return (1, 0.0, value.isoformat())
+    return (2, 0.0, str(label).casefold())
+
+
 def calculate(spec, values, numbers, add, used, details, warnings, control):
     groups = labels(values[spec.group]) if spec.group else [""] * used
     facets = labels(values[spec.facet]) if spec.facet else [""] * used
     facet_order = list(dict.fromkeys(facets))
     order = list(dict.fromkeys(groups))
+    if spec.group and not spec.category_order:
+        # Gruplar verideki görünüş sırasıyla (1, 3, 2) değil doğal sırayla çizilir.
+        keys = {}
+        for value, label in zip(values[spec.group], groups):
+            keys.setdefault(label, value)
+        order.sort(key=lambda label: natural_key(keys.get(label), label))
     if spec.category_order:
         if set(spec.category_order) != set(order):
             raise ProjectError(

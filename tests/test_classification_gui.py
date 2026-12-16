@@ -150,6 +150,9 @@ def test_category_invalid_and_canceled_choices_not_success(tmp_path, monkeypatch
         )
         spin(app, lambda: not c.busy)
         assert c.errorText and not c.result
+        # Hata, düğmenin hemen altında da yazılır.
+        error = window.findChild(QObject, "classificationRunError")
+        assert error is not None and error.property("text") == c.errorText
         positive = window.findChild(QObject, "classificationPositive")
         positive.setProperty("currentIndex", 0)
         button = window.findChild(QObject, "classificationRun")

@@ -49,6 +49,8 @@ Card {
     UiTextArea { id:cost;objectName:"classificationCost";placeholderText:"Yanlış alarm mı kaçırılan kayıt mı daha maliyetli? Tercihini açıkla.";wrapMode:TextEdit.Wrap;Accessible.name:"Hata maliyeti tercihi";Layout.fillWidth:true;Layout.preferredHeight:90;onTextChanged:if(activeFocus)validation.invalidate() }
     UiLabel { text:"Hata maliyeti açıklaması kaydedilir; F1 ile seçim bu maliyeti parayla ölçmez. Tahmin olasılığı, güvenilir bir olasılık ya da sahada kendiliğinden karar vermeye yeterli bir garanti değildir.";color:Theme.warning;Layout.fillWidth:true;wrapMode:Text.Wrap }
     UiButton { objectName:"classificationRun";text:"Modelleri karşılaştır ve kaydet";primary:true;tone:"violet";multiline:true;Layout.fillWidth:true;enabled:validation.canRun&&!panel.protocolBlocked&&(panel.distribution.length!==2||positive.currentIndex>=0);onClicked:validation.createClassification(JSON.stringify(panel.protocol),JSON.stringify(panel.config())) }
+    // Hata düğmenin hemen altında görünür; sayfanın sonundaki durum kutusuna inmek gerekmez.
+    UiLabel { objectName:"classificationRunError";visible:(validation.errorText||"").length>0;text:validation.errorText||"";color:Theme.error;Layout.fillWidth:true;wrapMode:Text.Wrap }
     Flow { Layout.fillWidth:true;spacing:Theme.sm
         UiButton { visible: false; text:"Pozitif sınıf ve hata türleri";helpContext:"classification.positive";onClicked:panel.helpRequested(this,helpContext) }
         UiButton { visible: false; text:"Precision / recall";helpContext:"classification.metrics";onClicked:panel.helpRequested(this,helpContext) }

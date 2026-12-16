@@ -96,12 +96,17 @@ ROLE_LABELS = {
 }
 
 
-def suggest(columns, schema, semantics, purpose="distribution"):
+def suggest(columns, schema, semantics, purpose="distribution", proposals=None):
+    """Grafik önerileri. `proposals`, örnek değerlerle (ilk sayfa) hesaplanmış rol
+    önerileridir; yalnız şemaya bakan öneri 0/1 gibi kodlu tam sayıları ölçüm sanar."""
+    proposals = proposals or {}
     result = []
     for c in columns:
         dt = schema[c["name"]]
         role = (
-            semantics.get(c["id"], {}).get("role") or suggest_role(c["name"], dt, [])[0]
+            semantics.get(c["id"], {}).get("role")
+            or proposals.get(c["id"])
+            or suggest_role(c["name"], dt, [])[0]
         )
         if role in ("identifier", "ignored", "text"):
             continue

@@ -680,3 +680,53 @@ def test_untyped_all_null_requires_explicit_type_before_fill(tmp_path):
         assert pl.read_parquet(
             store.path(active_datasets(store.state)[0]["snapshot_uri"])
         ).equals(before)
+
+
+def test_applied_cleaning_is_written_to_the_notebook_and_stays_fresh(tmp_path):
+    # Temizle kararı Defterim'e (ve rapora) kendiliğinden yazılır; sonraki
+    # temizlik eski kaydı eskitmez, geri alınan adım ise güncel değildir.
+    from veri_ufku.storage import finding_store
+    from veri_ufku.ui.operations import publish
+
+    store, req, work = prepare(
+        tmp_path, pl.DataFrame({"v": [1, 2, 6, None], "id": ["a", "b", "c", "c"]})
+    )
+    with closing(store):
+
+        def apply(name, kind, params):
+            dataset = active_datasets(store.state)[-1]
+            request = request_for(store, dataset)
+            parameters = defaults(kind)
+            parameters.update(params)
+            spec = build(request, kind, [column(request, name)], parameters, "chain")
+            result = calculate(request, spec, work)
+            publish(store, copy.deepcopy(store.state), result)
+            return result
+
+        first = apply("v", "fill", {"method": "median"})
+        rows = finding_store.rows(store.state)
+        assert len(rows) == 1
+        record = rows[0]
+        assert record["stage"] == "hazirla"
+        assert record["method"] == "Boş değer doldurma (medyan)"
+        assert "v" in record["question"]
+        assert "etkilenen satır 1" in record["result"]
+        assert record["stale"] is False
+        assert record["parameters"]["operation_id"] == first["spec"]["id"]
+
+        apply("v", "missing_rows", {"rule": "any"})
+        rows = finding_store.rows(store.state)
+        assert len(rows) == 2
+        assert all(not r["stale"] for r in rows)
+
+        # Kayıt projeyle diske yazılmış olmalı.
+        reopened = ProjectStore.open(store.root)
+        with closing(reopened):
+            assert len(reopened.state["findings"]) == 2
+
+        latest = active_datasets(store.state)[-1]
+        move(store.state, latest["dataset_id"], "undo")
+        rows = {r["method"]: r for r in finding_store.rows(store.state)}
+        assert rows["Boş değer doldurma (medyan)"]["stale"] is False
+        undone = rows["Boş satır çıkarma"]
+        assert undone["stale"] is True and "geri alındı" in undone["stale_reason"]
