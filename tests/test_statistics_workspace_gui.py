@@ -90,6 +90,12 @@ def test_statistics_workspace_shell_preflight_save_unsupported(tmp_path, monkeyp
         primary = item("statisticsPrimary")
         assert primary is not None
         assert "p=" in (primary.property("text") or "")
+        # Ana sonuç kartı, ham ortalama farkının yanında ölçekten bağımsız Cohen d'yi de verir.
+        facts = item("statisticsWorkspace").property("facts")
+        facts = facts.toVariant() if hasattr(facts, "toVariant") else facts
+        labels = [f["label"] for f in facts]
+        assert any(label.startswith("Ortalama farkı") for label in labels), labels
+        assert "Cohen d" in labels, labels
 
         item("statisticsSave").clicked.emit()
         spin(app, lambda: not controller.busy)

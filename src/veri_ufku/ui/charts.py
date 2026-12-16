@@ -240,13 +240,30 @@ class ChartController(QObject):
         d = self.data.dataset()
         if not d or not self.projects.store:
             return []
+        from veri_ufku.analytics.dataset import suggest_role
+        from veri_ufku.operations.types import dtype_of
+
         schema = self.projects.store.manifest["artifacts"][d["snapshot_uri"]]["schema"]
+        semantics = d.get("semantic_metadata", {})
+
+        def is_identifier(c):
+            role = semantics.get(c["id"], {}).get("role", "")
+            if role:
+                return role in ("identifier", "ignored")
+            try:
+                dtype = dtype_of(schema[c["name"]])
+            except Exception:
+                return False
+            return suggest_role(c["name"], dtype, [])[0] == "identifier"
+
         return [
             dict(
                 c,
                 type=schema[c["name"]],
-                role=d.get("semantic_metadata", {}).get(c["id"], {}).get("role", ""),
-                unit=d.get("semantic_metadata", {}).get(c["id"], {}).get("unit", ""),
+                role=semantics.get(c["id"], {}).get("role", ""),
+                unit=semantics.get(c["id"], {}).get("unit", ""),
+                # Kimlik sütunları grafik eksenlerinde varsayılan olarak seçilmez.
+                identifier=is_identifier(c),
             )
             for c in d["import_metadata"]["columns"]
         ]
