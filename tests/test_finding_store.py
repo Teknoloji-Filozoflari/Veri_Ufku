@@ -275,7 +275,8 @@ def test_prepare_finding_after_an_operation_has_no_foreign_source(tmp_path):
     )
     finding = storage.create(store.state, "hazirla", "Eksik yaşlar", "Not")
     assert finding["result_source"] is None
-    assert finding["result"] == "fill"
+    # Ham işlem kodu ("fill") yerine okunur ad yazılır.
+    assert finding["result"] == "Boş değer doldurma"
     storage.validate(finding, {VERSION_ID})
 
 

@@ -1,16 +1,8 @@
 """Model-open leakage notice from operations already on the active version."""
 
 from veri_ufku.modeling.history import audit
+from veri_ufku.operations.labels import KIND_NAMES
 from veri_ufku.storage.project_model import ProjectError
-
-# Ekranda ham işlem kodu yerine Türkçe ad gösterilir.
-KIND_NAMES = {
-    "fill": "boş değer doldurma",
-    "ordered_fill": "sıralı doldurma",
-    "outlier": "uç değer işleme",
-    "missing_rows": "boş satır çıkarma",
-    "dedup": "tekrar silme",
-}
 
 
 def model_leakage_notice(state, version_id):

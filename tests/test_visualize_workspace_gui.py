@@ -77,3 +77,30 @@ def test_visualize_slot_passive_and_recalc(tmp_path, monkeypatch):
         assert source.is_file()
     finally:
         teardown(app, window)
+
+
+def test_pinned_message_clears_when_another_chart_is_shown(tmp_path, monkeypatch):
+    # "Deftere eklendi" yalnız eklenen grafik ekrandayken kalır.
+    app, window, projects, data, source = load(tmp_path, monkeypatch, 40)
+    charts = app._veri_ufku_resources[0]._charts_resources
+
+    def item(name):
+        return window.findChild(QObject, name) or visual_item(
+            window.contentItem(), name
+        )
+
+    try:
+        window.setProperty("selectedSection", 3)
+        spin(app, lambda: window.property("gorsellestirOpen"))
+        workspace = item("visualizeWorkspace")
+        workspace.setProperty("pinnedImage", charts.property("imageUrl"))
+        workspace.setProperty("pinStatus", "Deftere eklendi; Sonuç raporunda görünür.")
+        charts.changed.emit()
+        app.processEvents()
+        assert workspace.property("pinStatus") != ""
+        workspace.setProperty("pinnedImage", "image://eski-grafik")
+        charts.changed.emit()
+        app.processEvents()
+        assert workspace.property("pinStatus") == ""
+    finally:
+        teardown(app, window)

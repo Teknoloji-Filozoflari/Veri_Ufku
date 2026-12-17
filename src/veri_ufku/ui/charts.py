@@ -308,12 +308,19 @@ class ChartController(QObject):
         # Read only the schema already present in the manifest, never dataset values on Qt.
         cols = self.column_rows()
         schema = {c["name"]: dtype_of(c["type"]) for c in cols}
+        # İlk sayfadaki örnek değerlerle hesaplanmış rol önerileri (veri okumadan).
+        proposals = {
+            cid: s.get("role")
+            for cid, s in (self.data.suggestions or {}).items()
+            if s.get("role")
+        }
         return (
             suggest(
                 cols,
                 schema,
                 (self.data.dataset() or {}).get("semantic_metadata", {}),
                 purpose,
+                proposals,
             )
             if cols
             else []

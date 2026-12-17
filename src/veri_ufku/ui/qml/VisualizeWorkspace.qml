@@ -56,6 +56,15 @@ ColumnLayout {
     // Grafiği deftere iğnele: önce projeye kaydedilir, sonra bulgu o kayda bağlanır.
     property bool pinPending: false
     property string pinStatus: ""
+    // Deftere eklenen grafiğin görüntüsü; başka grafiğe geçilince eski "Deftere eklendi" yazısı silinir.
+    property string pinnedImage: ""
+    Connections {
+        target: charts
+        function onChanged() {
+            if (!root.pinPending && root.pinStatus.length > 0 && charts.imageUrl !== root.pinnedImage)
+                root.pinStatus = ""
+        }
+    }
     function pinChart() {
         if (!charts.current || charts.busy || projects.busy)
             return
@@ -68,11 +77,13 @@ ColumnLayout {
             return
         root.pinPending = false
         if (charts.errorText) {
+            root.pinnedImage = charts.imageUrl
             root.pinStatus = charts.errorText
             return
         }
         let spec = charts.chartResult.spec || ({})
         let ok = findings.add("gorsellestir", spec.title || qsTr("Grafik"), qsTr("Grafik · ") + (spec.kind || ""), Format.plainSentence(charts.explanation.see), "")
+        root.pinnedImage = charts.imageUrl
         root.pinStatus = ok ? qsTr("Deftere eklendi; Sonuç raporunda görünür.") : findings.errorText
     }
     Timer {

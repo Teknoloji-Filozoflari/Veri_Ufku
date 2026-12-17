@@ -9,6 +9,7 @@ computed from the recorded run of the stage that created the finding.
 import copy
 from datetime import UTC, datetime
 
+from veri_ufku.operations.labels import operation_label
 from veri_ufku.storage.project_model import ProjectError, entity_id, uid
 
 STAGES = (
@@ -169,7 +170,10 @@ def _record_summary(state, stage, version=None):
             )
         for operation in reversed(state.get("operations") or []):
             spec = operation.get("spec") or {}
-            text = spec.get("kind") or "hazırlama işlemi"
+            text = operation_label(spec) if spec else "hazırlama işlemi"
+            changed = (operation.get("impact") or {}).get("changed_rows")
+            if isinstance(changed, int):
+                text += f" · etkilenen satır {changed}"
             # İşlem kimliği bir sonuç kaydı değildir; kaynak yalnız "result:" olabilir.
             ident = operation.get("id") or ""
             return dict(
@@ -296,6 +300,73 @@ def create(
     return finding
 
 
+def operation_record(state, operation_id):
+    """Temizle kararı Defterim'e: uygulanan işlemden otomatik "hazirla" kaydı.
+
+    Yalnız kayıtlı işlemden okunur (ad, sütunlar, etkilenen satır); yorum ve gerekçe
+    kullanıcıya bırakılır. İşlem bulunamazsa ya da zaten kayıtlıysa None döner.
+    """
+    operation = next(
+        (o for o in state.get("operations") or [] if o.get("id") == operation_id),
+        None,
+    )
+    if not operation or not operation.get("output_version_id"):
+        return None
+    if any(
+        (f.get("parameters") or {}).get("operation_id") == operation_id
+        for f in state.get("findings") or []
+    ):
+        return None
+    spec = operation.get("spec") or {}
+    impact = operation.get("impact") or {}
+    version = operation["output_version_id"]
+    names = {}
+    for dataset in state["datasets"]:
+        if dataset["version_id"] in (operation.get("dataset_version_ids") or []):
+            for column in (dataset.get("import_metadata") or {}).get("columns") or []:
+                names.setdefault(column.get("id"), column.get("name"))
+    columns = [names.get(c) or c for c in spec.get("column_ids") or []]
+    label = operation_label(spec)
+    shown = ", ".join(columns[:6]) + (
+        f" ve {len(columns) - 6} sütun daha" if len(columns) > 6 else ""
+    )
+    result = [label]
+    for key, text in (
+        ("changed_rows", "etkilenen satır"),
+        ("removed_rows", "çıkarılan satır"),
+        ("after_rows", "kalan satır"),
+    ):
+        value = impact.get(key)
+        if isinstance(value, int) and (value or key == "after_rows"):
+            result.append(f"{text} {value}")
+    context = dict(scope="full")
+    if isinstance(impact.get("before_rows"), int):
+        context.update(population_n=impact["before_rows"], used_n=impact["before_rows"])
+    finding = dict(
+        id="finding:" + uid(),
+        stage="hazirla",
+        question=_text(
+            f"Temizlik: {label}" + (f" · {shown}" if shown else ""),
+            MAX_SHORT,
+            required=True,
+            label="Soru",
+        ),
+        method=_text(label, MAX_SHORT, required=True, label="Yöntem"),
+        result=_text(" · ".join(result), MAX_TEXT, label="Sonuç"),
+        result_status="recorded",
+        result_source=None,
+        result_capability=str(operation.get("capability_id") or "")[:120],
+        interpretation="",
+        decision="",
+        dataset_version_ids=[version],
+        context=context,
+        parameters=dict(operation_id=operation_id, kind=spec.get("kind") or ""),
+        created_at=datetime.now(UTC).isoformat(),
+    )
+    validate(finding, {d["version_id"] for d in state["datasets"]})
+    return finding
+
+
 def validate(finding, versions):
     """Closed field contract for a stored finding."""
     if not isinstance(finding, dict) or set(finding) != {
@@ -395,6 +466,28 @@ def stale(state, finding):
         return True, "Bulgu veri sürümüne bağlı değil."
     known = {d["version_id"] for d in state["datasets"]}
     active = {d["version_id"] for d in active_datasets(state)}
+    if (finding.get("parameters") or {}).get("operation_id"):
+        # Temizlik kaydı bir geçmiş adımıdır: sonraki temizlikler onu eskitmez;
+        # yalnız adım geri alınıp güncel verinin geçmişinden çıkınca güncel değildir.
+        parents = {
+            d["version_id"]: d.get("parent_version_ids") or []
+            for d in state["datasets"]
+        }
+        lineage, stack = set(), list(active)
+        while stack:
+            current = stack.pop()
+            if current not in lineage:
+                lineage.add(current)
+                stack.extend(parents.get(current, []))
+        for version in versions:
+            if version not in known:
+                return True, "Bağlı veri sürümü projede yok."
+            if version not in lineage:
+                return (
+                    True,
+                    "Bu temizlik adımı güncel verinin geçmişinde yok (geri alındı).",
+                )
+        return False, ""
     for version in versions:
         if version not in known:
             return True, "Bağlı veri sürümü projede yok."

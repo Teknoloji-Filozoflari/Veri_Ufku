@@ -1013,8 +1013,12 @@ class DatasetController(QObject):
         c = next(
             c for c in d["import_metadata"]["columns"] if c["id"] == self.column_id
         )
+        # Açıklama eklemek rolü sessizce «ölçüm» yapmamalı: önce örnek değerlerle
+        # hesaplanan öneri (0/1 → kategori) kullanılır.
         role = (
-            previous.get("role") or suggest_role(c["name"], dtype_of(c["type"]), [])[0]
+            previous.get("role")
+            or self.suggestions.get(self.column_id, {}).get("role")
+            or suggest_role(c["name"], dtype_of(c["type"]), [])[0]
         )
         version = d["version_id"]
         self.applyRole(

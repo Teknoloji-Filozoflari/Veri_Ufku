@@ -15,7 +15,7 @@ from veri_ufku.jobs.admission import close_process, start_controller
 from veri_ufku.modeling.plans import create_plan, pending_plans, plan_key, plan_steps
 from veri_ufku.operations.contracts import activate, active_datasets, build, move
 from veri_ufku.operations.worker import process_entry
-from veri_ufku.storage import plan_store
+from veri_ufku.storage import finding_store, plan_store
 from veri_ufku.storage.project_model import ProjectError, decode, uid
 from veri_ufku.ui.dataset import DatasetTableModel
 from veri_ufku.ui.projects import project_error_text
@@ -38,7 +38,19 @@ def publish(store, state, result=None):
     store.state = state
     try:
         if result:
-            store.publish_operation(result)
+            pending, commit = dict(store.pending), store.commit_id
+            snapshot = copy.deepcopy(state)
+            try:
+                store.publish_operation(result, _defer=True)
+                _record_operation(store.state, result)
+                store.save()
+            except BaseException:
+                if decode(store._read("ACTIVE", 4096))["commit_id"] != commit:
+                    store._load("ACTIVE")
+                    store.pending.clear()
+                else:
+                    store.state, store.pending = snapshot, pending
+                raise
         else:
             store.save()
         return copy.deepcopy(store.state)
@@ -51,6 +63,19 @@ def publish(store, state, result=None):
             else:
                 store.state = previous
         raise
+
+
+def _record_operation(state, result):
+    """Uygulanan temizliği Defterim'e (ve böylece rapora) aynı kayıtla yazar.
+
+    Not yazılamazsa (ör. defter dolu) işlem yine yayımlanır; kayıt atlanır.
+    """
+    try:
+        finding = finding_store.operation_record(state, result["spec"]["id"])
+        if finding:
+            finding_store.append(state, finding)
+    except (ProjectError, KeyError, TypeError, ValueError):
+        pass
 
 
 def _cell_text(page, nulls, row, column):
@@ -1180,6 +1205,12 @@ class OperationsController(QObject):
                 self._message = self._pending_message or (
                     "İşlem/geçmiş kaydedildi. Eski sonuçların sürüm bağları korunur."
                 )
+                applied = ((self.preview or {}).get("spec") or {}).get("id")
+                if applied and any(
+                    (f.get("parameters") or {}).get("operation_id") == applied
+                    for f in state.get("findings") or []
+                ):
+                    self._message += " Temizlik kararı Defterim'e yazıldı."
                 self._pending_message = ""
             except Exception as error:
                 if self.projects.store.commit_id != self.publication_commit:

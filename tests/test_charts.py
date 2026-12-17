@@ -462,3 +462,51 @@ def test_correlation_cluster_order_and_year_warning(tmp_path):
         assert clustered["details"]["clustered"] is True
         assert "noise" not in labels[1:3] or labels.index("noise") in (0, 3)
         assert any("Yıl/kimlik" in w for w in clustered["warnings"])
+
+
+def test_suggest_uses_sample_role_proposals_for_coded_integers():
+    """0/1 gibi kodlu tam sayılar örnek değerlerle kategori önerilir; şema tek başına ölçüm sanar."""
+    import polars as pl
+
+    from veri_ufku.charts.engine import suggest
+
+    columns = [dict(id="c1", name="hayatta"), dict(id="c2", name="ucret")]
+    schema = {"hayatta": pl.Int64, "ucret": pl.Float64}
+    plain = {r["name"]: r["role"] for r in suggest(columns, schema, {})}
+    assert plain == {"hayatta": "measurement", "ucret": "measurement"}
+    rows = suggest(columns, schema, {}, proposals={"c1": "category"})
+    hayatta = next(r for r in rows if r["name"] == "hayatta")
+    assert hayatta["role"] == "category" and hayatta["kind"] == "bar"
+    assert "kategori" in hayatta["reason"]
+    # Kullanıcının onayladığı rol öneriden önce gelir.
+    confirmed = {"c1": {"role": "measurement"}}
+    rows = suggest(columns, schema, confirmed, proposals={"c1": "category"})
+    assert next(r for r in rows if r["name"] == "hayatta")["role"] == "measurement"
+
+
+def test_box_groups_follow_natural_order_not_appearance(tmp_path):
+    # Sınıf 1, 3, 2 sırasıyla görünse de kutular 1, 2, 3 diye çizilir; eksik grup sonda.
+    frame = pl.DataFrame(
+        {
+            "x": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0],
+            "sinif": [1, 3, 2, 10, None, 3, 1],
+            "harf": ["b", "C", "a", "b", "a", "C", None],
+        }
+    )
+    store, r, work = prepare(tmp_path, frame)
+    with closing(store):
+        box = run(r, work, "box", x=column(r, "x"), group=column(r, "sinif"))
+        assert [p["label"] for p in box["points"]] == [
+            "1",
+            "2",
+            "3",
+            "10",
+            "Eksik kategori (null)",
+        ]
+        box = run(r, work, "box", x=column(r, "x"), group=column(r, "harf"))
+        assert [p["label"] for p in box["points"]] == [
+            "a",
+            "b",
+            "C",
+            "Eksik kategori (null)",
+        ]
