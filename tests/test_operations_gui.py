@@ -15,8 +15,11 @@ def test_qml_apply_undo_redo_reopen_stale_history(tmp_path, monkeypatch):
     original = source.read_bytes()
     try:
         data.computeProfile(False, "dataset", 1)
-        spin(app, lambda: not data.busy)
+        # saveProfile proje meşgulken sessizce hiçbir şey yapmaz; içe aktarma sonrası
+        # kaynak yenilemesi bitmeden çağrılırsa profil kaydı oluşmaz.
+        spin(app, lambda: not data.busy and not projects.busy)
         data.saveProfile()
+        assert projects.draft["results"], data.errorText
         window.setProperty("selectedSection", 2)
         window.setProperty("prepareTool", 0)
         spin(app, lambda: window.property("hazirlaOpen"))
