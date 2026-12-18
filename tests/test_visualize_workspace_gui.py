@@ -93,6 +93,17 @@ def test_pinned_message_clears_when_another_chart_is_shown(tmp_path, monkeypatch
         window.setProperty("selectedSection", 3)
         spin(app, lambda: window.property("gorsellestirOpen"))
         workspace = item("visualizeWorkspace")
+        # Grafik kendiliğinden çizilir; koyu temada ekranda koyu önizleme istenir.
+        spin(app, lambda: not data.busy and not projects.busy and not charts.busy)
+        if not charts.property("imageUrl"):
+            item("chartCreate").clicked.emit()
+        spin(
+            app,
+            lambda: charts.property("imageUrl") and not charts.property("busy"),
+            60000,
+        )
+        source = item("chartImage").property("source").toString()
+        assert source == charts.property("imageUrl") + "/dark"
         workspace.setProperty("pinnedImage", charts.property("imageUrl"))
         workspace.setProperty("pinStatus", "Deftere eklendi; Sonuç raporunda görünür.")
         charts.changed.emit()

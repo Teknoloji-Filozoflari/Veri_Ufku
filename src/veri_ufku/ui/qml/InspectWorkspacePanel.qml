@@ -14,6 +14,18 @@ StepLayout {
     property bool showFilters: false
     property var rules: []
     property var duplicates: []
+    // Kullanıcı taramayı başlatınca, ardından salt okunur özet + korelasyon çalışır.
+    property bool describeAfterScan: false
+    Connections {
+        target: dataView
+        function onChanged() {
+            if (!panel.describeAfterScan || dataView.busy)
+                return
+            panel.describeAfterScan = false
+            if (dataView.qualityResult.dataset_version && !quickStats.ready && !projects.busy)
+                dataView.inspectColumns(true, true)
+        }
+    }
     // "cards" (sütun kartları) ya da "rows" (tablo); durumu Main tutar.
     property string view: "rows"
     property alias tableSlot: tableSlotItem
@@ -255,8 +267,11 @@ StepLayout {
                         dataView.cancel()
                     else if (dataView.qualityResult.dataset_version)
                         dataView.saveQuality()
-                    else
+                    else {
+                        // Tarama bitince özet ve ilişki haritası da hesaplanır.
+                        panel.describeAfterScan = true
                         dataView.computeQuality(true, "dataset", "inspect", "[]", "[]")
+                    }
                 }
             },
             Item { Layout.fillWidth: true },
@@ -305,6 +320,11 @@ StepLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: Math.round(460 * Theme.scale)
         }
+    }
+
+    // 2b · Özet istatistik ve ilişki haritası (hep görünür)
+    InspectQuickStats {
+        id: quickStats
     }
 
     // 3 · Ayrıntılı bakış (seçilince)

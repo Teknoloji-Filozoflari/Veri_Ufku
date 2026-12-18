@@ -34,7 +34,7 @@ def test_report_page_flows_in_three_steps_with_closed_deep_cards(tmp_path, monke
         window.setProperty("selectedSection", 6)
         spin(app, lambda: window.property("raporlaOpen"))
         panel = item(window, "reportCatalogPanel")
-        assert panel.property("title") == "Raporu hazırla ve dışa aktar"
+        assert panel.property("title") == "Biçimli rapor: PDF, Word, HTML"
 
         # 1. adım hemen görünür: sekiz bölüm, başlık, tür ve oluşturma düğmesi.
         for index in range(1, 9):
@@ -110,6 +110,7 @@ def test_report_docx_export_writes_a_valid_document(tmp_path, monkeypatch):
             assert "word/document.xml" in names
             assert "[Content_Types].xml" in names
             body = archive.read("word/document.xml").decode("utf-8")
-        assert "Veri_Ufku" in body
+        # Başlık proje adından gelir.
+        assert item(window, "reportLayoutTitle").property("text") in body
     finally:
         teardown(app, window)

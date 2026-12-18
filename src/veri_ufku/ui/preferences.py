@@ -23,6 +23,7 @@ class PresentationPreferences(QObject):
     changed = Signal()
     errorChanged = Signal()
     notebookChanged = Signal()
+    learningChanged = Signal()
 
     def __init__(self, config_path: Path, parent=None, locale="tr"):
         super().__init__(parent)
@@ -37,6 +38,20 @@ class PresentationPreferences(QObject):
             ):
                 self._notebook_visible = bool(
                     json.loads(self._notebook_path.read_text()).get("visible", False)
+                )
+        except (OSError, ValueError, AttributeError):
+            pass
+        # Öğren menüsü: öğrenme katmanı şimdilik geri planda, varsayılan gizli.
+        # Ayarlar'dan açılabilir; ayrı küçük dosyada tutulur (ana şema değişmez).
+        self._learning_path = config_path / "ui-learning.json"
+        self._learning_visible = False
+        try:
+            if (
+                self._learning_path.exists()
+                and self._learning_path.stat().st_size < 256
+            ):
+                self._learning_visible = bool(
+                    json.loads(self._learning_path.read_text()).get("visible", False)
                 )
         except (OSError, ValueError, AttributeError):
             pass
@@ -127,6 +142,22 @@ class PresentationPreferences(QObject):
         except OSError:
             pass
         self.notebookChanged.emit()
+
+    @Property(bool, notify=learningChanged)
+    def learningVisible(self):
+        return self._learning_visible
+
+    @Slot(bool)
+    def setLearningVisible(self, visible):
+        visible = bool(visible)
+        if visible == self._learning_visible:
+            return
+        self._learning_visible = visible
+        try:
+            self._learning_path.write_text(json.dumps({"visible": visible}))
+        except OSError:
+            pass
+        self.learningChanged.emit()
 
     textScale = Property(float, lambda self: self._text_scale, notify=changed)
     locale = Property(str, lambda self: self._locale, notify=changed)

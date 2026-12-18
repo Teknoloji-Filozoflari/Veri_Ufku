@@ -178,3 +178,32 @@ def test_prepare_non_learned_mod_unaffected(tmp_path, monkeypatch):
         assert source.is_file()
     finally:
         teardown(app, window)
+
+
+def test_prepare_extend_card_opens_new_column_and_join_tools(tmp_path, monkeypatch):
+    app, window, projects, data, source = load(tmp_path, monkeypatch, 40)
+    version_before = data.dataset()["version_id"]
+
+    def item(name):
+        return window.findChild(QObject, name) or visual_item(
+            window.contentItem(), name
+        )
+
+    try:
+        window.setProperty("selectedSection", 2)
+        spin(app, lambda: window.property("hazirlaOpen"))
+        card = item("prepareExtendCard")
+        assert card is not None and card.property("visible")
+        workspace = item("prepareWorkspace")
+        catalog = item("prepareCatalogPanel")
+        item("prepareExtendDerive").clicked.emit()
+        app.processEvents()
+        assert catalog.property("selectedBlock") == 5
+        assert workspace.property("mode") == "tool"
+        item("prepareExtendJoin").clicked.emit()
+        app.processEvents()
+        assert catalog.property("selectedBlock") == 6
+        # Araç açmak veri sürümü üretmez.
+        assert data.dataset()["version_id"] == version_before
+    finally:
+        teardown(app, window)

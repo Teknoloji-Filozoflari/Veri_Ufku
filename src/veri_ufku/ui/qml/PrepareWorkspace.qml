@@ -401,6 +401,36 @@ ColumnLayout {
             }
         }
 
+        // Sık kullanılan iki araç listenin altında kaybolmasın: doğrudan açılır.
+        Card {
+            objectName: "prepareExtendCard"
+            title: qsTr("Veriyi genişlet")
+            icon: "variable"
+            UiLabel {
+                text: qsTr("Var olan sütunlardan yeni bir sütun üret ya da başka bir tabloyu bu tabloya bağla. İkisi de önce önizlenir, sonra yeni sürüm olarak uygulanır.")
+                color: Theme.secondary
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+            }
+            actions: [
+                UiButton {
+                    objectName: "prepareExtendDerive"
+                    text: qsTr("Yeni sütun üret")
+                    leadIcon: "variable"
+                    enabled: !operations.busy
+                    onClicked: catalog.selectBlock(5)
+                },
+                UiButton {
+                    objectName: "prepareExtendJoin"
+                    text: qsTr("Tabloları birleştir")
+                    leadIcon: "combine"
+                    enabled: !operations.busy
+                    onClicked: catalog.selectBlock(6)
+                },
+                Item { Layout.fillWidth: true }
+            ]
+        }
+
         Card {
             id: fixCard
             objectName: "prepareFixCard"

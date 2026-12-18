@@ -10,7 +10,7 @@ import "Format.js" as Format
 Card {
     id: root
     objectName: "notebookReport"
-    title: qsTr("Defterinden rapor taslağı")
+    title: qsTr("Rapor taslağı (Defterim'den)")
     icon: "file-text"
     signal noteRequested()
 
@@ -188,12 +188,20 @@ Card {
     actions: [
         UiButton {
             objectName: "notebookReportExport"
-            text: qsTr("Markdown olarak kaydet")
-            primary: true
+            text: qsTr("Taslağı Markdown olarak kaydet")
             leadIcon: "download"
             enabled: root.sections.length > 0
             onClicked: saveDialog.open()
         },
         Item { Layout.fillWidth: true }
     ]
+    UiLabel {
+        objectName: "notebookReportNext"
+        visible: root.sections.length > 0
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        color: Theme.secondary
+        font.pixelSize: Theme.small
+        text: qsTr("PDF, Word ya da HTML için aşağıdaki «Biçimli rapor» kartını kullan; o da bu taslaktaki kayıtları kullanır.")
+    }
 }
