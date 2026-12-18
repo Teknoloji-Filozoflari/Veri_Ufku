@@ -7,6 +7,7 @@ Card {
     title: qsTr("Temizle'den devralınanlar")
     icon: "wrench"
     objectName: "modelPathsPanel"
+    property bool showLeakage: true
     signal helpRequested(var origin, string context)
     signal sectionRequested(int section)
     Layout.fillWidth: true
@@ -20,7 +21,7 @@ Card {
     }
     UiLabel {
         objectName: "modelPathsLeakage"
-        visible: (modelPaths.leakageText || "").length > 0
+        visible: panel.showLeakage && (modelPaths.leakageText || "").length > 0
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.warning

@@ -124,3 +124,35 @@ def test_blank_text_counts_as_missing_and_is_not_a_top_value(tmp_path):
         cabin = result["columns"][0]
         assert cabin["blank"] == 2 and cabin["null"] == 1
         assert [v["value"] for v in cabin["top_values"]] == ["C1", "C2"]
+
+
+def test_describe_adds_pairwise_correlation_without_changing_data(tmp_path):
+    store, request, work = prepare(
+        tmp_path,
+        pl.DataFrame(
+            {
+                "x": [1.0, 2.0, 3.0, 4.0, 5.0, None],
+                "y": [2.0, 4.0, 6.0, 8.0, 10.0, 12.0],
+                "z": [5.0, 4.0, 3.0, 2.0, float("nan"), 0.0],
+                "flat": [7.0, 7.0, 7.0, 7.0, 7.0, 7.0],
+                "label": ["a", "b", "c", "d", "e", "f"],
+            }
+        ),
+    )
+    with closing(store):
+        before = __import__("pathlib").Path(request["path"]).read_bytes()
+        result = inspect(request, {"sample": False, "describe": True}, work)
+        corr = result["correlation"]
+        assert corr["method"] == "pearson"
+        assert corr["columns"] == ["x", "y", "z", "flat"]
+        index = {name: i for i, name in enumerate(corr["columns"])}
+        matrix = corr["matrix"]
+        assert abs(matrix[index["x"]][index["y"]] - 1.0) < 1e-12
+        assert abs(matrix[index["y"]][index["z"]] + 1.0) < 1e-12
+        # Eşlenik eksik/NaN satırlar o çiftten çıkarılır.
+        assert corr["pairs"][index["x"]][index["y"]] == 5
+        assert corr["pairs"][index["x"]][index["z"]] == 4
+        # Değeri hep aynı olan sütunun katsayısı yoktur, uydurulmaz.
+        assert matrix[index["flat"]][index["x"]] is None
+        assert __import__("pathlib").Path(request["path"]).read_bytes() == before
+        assert inspect(request, {"sample": False}, work)["correlation"] is None

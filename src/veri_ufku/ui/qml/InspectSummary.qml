@@ -44,7 +44,7 @@ ColumnLayout {
     }
     UiLabel {
         objectName: "inspectContract"
-        text: "Veri burada değişmez. Not bir karar değildir; silme ve doldurma Temizle adımında önce önizlenir, sonra uygulanır. Sıfır geçerli bir değerdir. Boş metin boş değer sayılmaz. 999 gibi işaretler kendiliğinden eksik sayılmaz. Korelasyon tablosu burada yoktur; ayrıntısı Keşfet adımındadır."
+        text: "Veri burada değişmez. Not bir karar değildir; silme ve doldurma Temizle adımında önce önizlenir, sonra uygulanır. Sıfır geçerli bir değerdir. Boş metin boş değer sayılmaz. 999 gibi işaretler kendiliğinden eksik sayılmaz. Sayısal özet ve ilişki haritası İlk bakış'ta görünür; ayrıntısı Keşfet adımındadır."
         color: Theme.secondary
         Layout.fillWidth: true
         wrapMode: Text.Wrap

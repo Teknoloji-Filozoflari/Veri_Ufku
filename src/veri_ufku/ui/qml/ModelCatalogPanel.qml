@@ -19,6 +19,7 @@ Card {
     readonly property var schemaEntries: [
         {
             index: 1,
+            group: "prep",
             title: qsTr("Hedef ve plan"),
             module: qsTr("Modül · Model"),
             tier: "core",
@@ -26,6 +27,7 @@ Card {
         },
         {
             index: 2,
+            group: "prep",
             title: qsTr("Temizle'den devralınanlar"),
             module: qsTr("Modül · Model"),
             tier: "core",
@@ -33,6 +35,7 @@ Card {
         },
         {
             index: 3,
+            group: "supervised",
             title: qsTr("Sayı tahmini"),
             module: qsTr("Modül · Model"),
             tier: "core",
@@ -40,6 +43,7 @@ Card {
         },
         {
             index: 4,
+            group: "supervised",
             title: qsTr("Sınıf tahmini"),
             module: qsTr("Modül · Model"),
             tier: "core",
@@ -47,6 +51,7 @@ Card {
         },
         {
             index: 5,
+            group: "unsupervised",
             title: qsTr("Gruplara ayırma"),
             module: qsTr("Modül · Model"),
             tier: "core",
@@ -54,6 +59,7 @@ Card {
         },
         {
             index: 6,
+            group: "unsupervised",
             title: qsTr("Sütunları sadeleştirme"),
             module: qsTr("Modül · Model"),
             tier: "core",
@@ -61,6 +67,7 @@ Card {
         },
         {
             index: 7,
+            group: "evaluate",
             title: qsTr("Sınama ve karşılaştırma"),
             module: qsTr("Modül · Model"),
             tier: "core",
@@ -68,6 +75,7 @@ Card {
         },
         {
             index: 8,
+            group: "evaluate",
             title: qsTr("Modeli yorumlama"),
             module: qsTr("Modül · Model"),
             tier: "optional",
@@ -75,6 +83,7 @@ Card {
         },
         {
             index: 9,
+            group: "advanced",
             title: qsTr("Özel veri türleri"),
             module: qsTr("Modül · Tür modülleri"),
             tier: "optional",
@@ -82,12 +91,35 @@ Card {
         },
         {
             index: 10,
+            group: "advanced",
             title: qsTr("İleri yöntemler"),
             module: qsTr("Modül · Model"),
             tier: "optional",
-            summary: qsTr("Öneri sistemi, birliktelik (sepet) analizi, yarı denetimli öğrenme ve sinir ağı.")
+            summary: qsTr("Yarı denetimli öğrenme (hedefi yalnız bazı satırlarda olan veri), derin öğrenme (sinir ağı), öneri sistemi ve birliktelik (sepet) analizi.")
         }
     ]
+    // Öğrenme türüne göre başlıklar: hedef var mı, yok mu; yarı denetimli ve derin öğrenme ayrı planlanır.
+    readonly property var groups: [
+        { id: "prep", title: qsTr("Hazırlık"), note: "" },
+        { id: "supervised", title: qsTr("Denetimli öğrenme"), note: qsTr("Hedef sütun var; model onu tahmin etmeyi öğrenir.") },
+        { id: "unsupervised", title: qsTr("Denetimsiz öğrenme"), note: qsTr("Hedef sütun yok; model verideki yapıyı kendisi bulur.") },
+        { id: "evaluate", title: qsTr("Değerlendirme ve yorum"), note: "" },
+        { id: "advanced", title: qsTr("Özel ve ileri yollar"), note: qsTr("Yarı denetimli öğrenme ve derin öğrenme ayrı başlık olarak planlandı; şimdilik İleri yöntemler eklentisinde.") }
+    ]
+    // Henüz ayrı yolu olmayan, planlanan başlıklar.
+    readonly property var plannedHeadings: [
+        { id: "semi", title: qsTr("Yarı denetimli öğrenme"), summary: qsTr("Hedefi yalnız bazı satırlarda bilinen veri: etiketli az satırdan öğrenip kalanları tahmin eder.") },
+        { id: "deep", title: qsTr("Derin öğrenme"), summary: qsTr("Sinir ağları: tablo için çok katmanlı ağ (ANN), görüntü için CNN, sıra ve zaman için RNN.") }
+    ]
+    function entriesIn(group) {
+        return root.schemaEntries.filter(e => e.group === group)
+    }
+    function learningLabel(index) {
+        let e = root.schemaEntries.find(x => x.index === index)
+        if (!e) return ""
+        return e.group === "supervised" ? qsTr("Denetimli · hedef var")
+            : e.group === "unsupervised" ? qsTr("Denetimsiz · hedef yok") : ""
+    }
     readonly property var entry: schemaEntries[Math.max(0, Math.min(schemaEntries.length - 1, selectedBlock - 1))]
 
     function statusColor(status) {
@@ -110,20 +142,61 @@ Card {
         root.touchedBlocks = next
     }
 
-    CatalogGrid {
+    ColumnLayout {
         objectName: "modelCatalogChips"
+        Layout.fillWidth: true
+        spacing: Theme.sm
         Repeater {
-            model: root.schemaEntries
-            delegate: CatalogItem {
+            model: root.groups
+            delegate: ColumnLayout {
+                id: groupColumn
                 required property var modelData
-                objectName: "modelBlockChip_" + modelData.index
-                number: String(modelData.index)
-                title: modelData.title
-                selected: root.selectedBlock === modelData.index
-                statusText: root.statusLabel(root.statusFor(modelData.index)) + (modelData.tier === "optional" ? qsTr(" · isteğe bağlı") : "")
-                statusColor: root.statusColor(root.statusFor(modelData.index))
-                text: modelData.index + ". " + modelData.title + " · " + statusText
-                onClicked: root.selectBlock(modelData.index)
+                objectName: "modelCatalogGroup_" + modelData.id
+                Layout.fillWidth: true
+                spacing: Theme.xs
+                UiLabel {
+                    objectName: "modelCatalogGroupTitle_" + groupColumn.modelData.id
+                    text: groupColumn.modelData.title
+                    font.bold: true
+                    Layout.fillWidth: true
+                }
+                UiLabel {
+                    visible: groupColumn.modelData.note.length > 0
+                    text: groupColumn.modelData.note
+                    color: Theme.secondary
+                    font.pixelSize: Theme.small
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                }
+                CatalogGrid {
+                    Repeater {
+                        model: root.entriesIn(groupColumn.modelData.id)
+                        delegate: CatalogItem {
+                            required property var modelData
+                            objectName: "modelBlockChip_" + modelData.index
+                            number: String(modelData.index)
+                            title: modelData.title
+                            selected: root.selectedBlock === modelData.index
+                            statusText: root.statusLabel(root.statusFor(modelData.index)) + (modelData.tier === "optional" ? qsTr(" · isteğe bağlı") : "")
+                            statusColor: root.statusColor(root.statusFor(modelData.index))
+                            text: modelData.index + ". " + modelData.title + " · " + statusText
+                            onClicked: root.selectBlock(modelData.index)
+                        }
+                    }
+                }
+                // Planlanan başlıklar: henüz ayrı yolu yok, tıklanmaz.
+                Repeater {
+                    model: groupColumn.modelData.id === "advanced" ? root.plannedHeadings : []
+                    delegate: UiLabel {
+                        required property var modelData
+                        objectName: "modelPlannedHeading_" + modelData.id
+                        text: modelData.title + qsTr(" · planlandı: ") + modelData.summary
+                        color: Theme.muted
+                        font.pixelSize: Theme.small
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                    }
+                }
             }
         }
     }
@@ -136,7 +209,7 @@ Card {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             color: Theme.secondary
-            text: root.entry.summary
+            text: (root.learningLabel(root.selectedBlock).length ? root.learningLabel(root.selectedBlock) + " · " : "") + root.entry.summary
         }
         Repeater {
             model: root.optionalFor(root.selectedBlock)

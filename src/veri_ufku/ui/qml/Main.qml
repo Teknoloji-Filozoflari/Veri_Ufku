@@ -629,6 +629,17 @@ ApplicationWindow {
                         onActivated: preferences.setLocale(localeCodes[currentIndex])
                     }
                 }
+                LabeledField {
+                    label: qsTr("Öğren menüsü")
+                    hint: qsTr("Yazılar ve alıştırmalar şimdilik geri planda. Açarsan sol menüde Öğren görünür.")
+                    UiCheckBox {
+                        objectName: "displayLearning"
+                        text: qsTr("Öğren'i menüde göster")
+                        checked: !!(preferences && preferences.learningVisible)
+                        Layout.fillWidth: true
+                        onToggled: preferences.setLearningVisible(checked)
+                    }
+                }
                 UiLabel { objectName: "localeBoundaryNotice"; visible: false; text: qsTr("Menüler, tablolar ve ana ekranlar seçilen dile çevrilir."); Layout.fillWidth: true; wrapMode: Text.Wrap }
                 LabeledField {
                     label: qsTr("Hesaplama kaynakları")
@@ -756,7 +767,8 @@ ApplicationWindow {
                             required property string modelData
                             objectName: index === 0 ? "navProjectsDuplicate" : "nav" + index
                             // Aşamalar yukarıdaki yolculuk şeridinde; burada yalnız Öğren kalır.
-                            visible: index === 7
+                            // Öğren şimdilik geri planda: Ayarlar'dan açılınca görünür.
+                            visible: index === 7 && (window.selectedSection === 7 || (preferences && preferences.learningVisible))
                             compact: window.compactNavigation
                             Layout.fillWidth: true
                             symbol: "book"

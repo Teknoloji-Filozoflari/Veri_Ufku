@@ -334,7 +334,8 @@ ColumnLayout {
                 readonly property real fullH: fullW * ratio
                 readonly property real plotLeft: (width - fullW) / 2
                 Layout.preferredHeight: Math.max(220, fullH * crop)
-                Rectangle { anchors.fill: parent; color: "white"; radius: 8 }
+                // Koyu temada grafik ekranda koyu zeminle gösterilir; dışa aktarım beyaz kalır.
+                Rectangle { anchors.fill: parent; color: Theme.dark ? "#23201C" : "white"; radius: 8 }
                 Image {
                     id: plot
                     objectName: "chartImage"
@@ -342,7 +343,7 @@ ColumnLayout {
                     y: 0
                     width: canvas.fullW
                     height: canvas.fullH
-                    source: charts.imageUrl
+                    source: charts.imageUrl.length > 0 && Theme.dark ? charts.imageUrl + "/dark" : charts.imageUrl
                     cache: false
                     fillMode: Image.PreserveAspectFit
                 }

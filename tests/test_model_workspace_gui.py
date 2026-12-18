@@ -67,7 +67,8 @@ def test_model_workspace_shows_prediction_paths_only(tmp_path, monkeypatch):
         assert (
             "held-out" in (item(window, "modelTestN").property("text") or "").lower()
             or "yok" in (item(window, "modelTestN").property("text") or "").lower()
-            or "ayrılmadı"
+            # Henüz bölünmediyse ne zaman ayrılacağı yazılır.
+            or "ilk çalıştırmada ayrılır"
             in (item(window, "modelTestN").property("text") or "").lower()
         )
         assert source.read_bytes() == original

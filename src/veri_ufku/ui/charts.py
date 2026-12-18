@@ -27,6 +27,40 @@ def without_row_ids(view):
     return {k: v for k, v in view.items() if k != "row_ids"}
 
 
+DARK_SURFACE = (0x23, 0x20, 0x1C)
+
+
+def dark_preview(image, background=DARK_SURFACE):
+    """Ekranda koyu tema için grafiğin açıklığını ters çevirir; renk tonu korunur.
+
+    Her pikselde (en büyük + en küçük) kanal toplamı tersine döner, kanal farkı
+    (renk yoğunluğu) aynı kalır: beyaz zemin koyu, siyah yazı açık olur, mavi yine
+    mavi kalır. Sonra siyah, uygulamanın koyu yüzey rengine eşlenir. Dışa aktarılan
+    ve deftere iğnelenen dosyalar beyaz zeminli kalır; bu yalnız ekran önizlemesidir.
+    """
+    import numpy as np
+
+    if image.isNull():
+        return QImage(image)
+    source = image.convertToFormat(QImage.Format.Format_RGBA8888)
+    width, height = source.width(), source.height()
+    stride = source.bytesPerLine()
+    raw = np.frombuffer(source.constBits(), dtype=np.uint8, count=stride * height)
+    pixels = raw.reshape(height, stride)[:, : width * 4].reshape(height, width, 4)
+    rgb = pixels[..., :3].astype(np.int16)
+    shift = 255 - rgb.max(axis=2, keepdims=True) - rgb.min(axis=2, keepdims=True)
+    flipped = (rgb + shift).astype(np.float32)
+    base = np.array(background, dtype=np.float32)
+    toned = base + flipped * (255.0 - base) / 255.0
+    out = np.empty((height, width, 4), dtype=np.uint8)
+    out[..., :3] = np.clip(np.rint(toned), 0, 255).astype(np.uint8)
+    out[..., 3] = pixels[..., 3]
+    result = QImage(
+        out.tobytes(), width, height, width * 4, QImage.Format.Format_RGBA8888
+    )
+    return result.copy()
+
+
 class ChartImages(QQuickImageProvider):
     def __init__(self):
         super().__init__(QQuickImageProvider.Image)
@@ -36,6 +70,9 @@ class ChartImages(QQuickImageProvider):
         if size is not None:
             size.setWidth(self.image.width())
             size.setHeight(self.image.height())
+        # "…/dark" isteği koyu tema önizlemesidir; kaydedilen görüntü değişmez.
+        if str(identifier).endswith("/dark"):
+            return dark_preview(self.image)
         return self.image.copy()
 
 

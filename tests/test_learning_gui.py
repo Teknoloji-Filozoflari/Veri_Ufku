@@ -46,6 +46,11 @@ def test_offline_qml_search_context_depth_critical_close_and_example_isolation(
         spin(app, lambda: not window.grabWindow().isNull())
         # Real nav + text input and article activation from search results.
         nav = visual_item(window.contentItem(), "nav7")
+        # Öğren varsayılan olarak menüde gizli; Ayarlar'dan açılınca görünür.
+        assert not preferences.learningVisible
+        assert not nav.property("visible")
+        preferences.setLearningVisible(True)
+        spin(app, lambda: nav.property("visible"))
         nav.forceActiveFocus()
         QTest.keyClick(window, Qt.Key.Key_Space)
         spin(app, lambda: window.property("selectedSection") == 7)

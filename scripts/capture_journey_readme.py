@@ -141,7 +141,7 @@ def main():
         # 3 Temizle: ilk bakıştan gelen öneri, önce–sonra önizleme.
         item("moduleHazirla").clicked.emit()
         spin(lambda: item("prepareSuggestion_0") is not None)
-        item("prepareSuggestionFill_0").clicked.emit()
+        item("prepareSuggestion_0").clicked.emit()
         spin(lambda: not ops.busy and ops.canApply, 60000)
         grab("04-temizle")
 

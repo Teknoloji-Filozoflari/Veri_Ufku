@@ -12,7 +12,9 @@ import "Format.js" as Format
 Card {
     id: root
     objectName: "reportCatalogPanel"
-    title: qsTr("Raporu hazırla ve dışa aktar")
+    // Tek rapor akışı: üstteki taslak Defterim'i okur; bu kart aynı kayıtlardan
+    // biçimli raporu (PDF, Word, HTML) üretir. İkinci ve ayrı bir rapor üreticisi yoktur.
+    title: qsTr("Biçimli rapor: PDF, Word, HTML")
     icon: "printer"
     signal helpRequested(var origin, string context)
     property var selectedSections: ({ "1": true, "8": true })
@@ -230,7 +232,8 @@ Card {
                     id: titleField
                     objectName: "reportLayoutTitle"
                     Layout.fillWidth: true
-                    text: qsTr("Veri_Ufku · Bilimsel rapor")
+                    // Başlık proje adından gelir; kullanıcı değiştirebilir.
+                    text: (projects && projects.name ? projects.name : "Veri_Ufku") + qsTr(" · Rapor")
                     Accessible.name: qsTr("Rapor başlığı")
                     onEditingFinished: root.rebuildRecipe()
                 }

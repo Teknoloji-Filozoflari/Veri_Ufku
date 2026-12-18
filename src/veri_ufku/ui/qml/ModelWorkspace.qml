@@ -27,7 +27,10 @@ ColumnLayout {
     readonly property bool leakageFound: (modelPaths.leakageText || "").length > 0
 
     function number(value) {
-        return typeof value === "number" ? Number(value.toPrecision(6)) : value === null || value === undefined ? qsTr("sunulmuyor") : String(value)
+        // Ölçüler okunur kalsın: 1'den büyükse 2 ondalık, küçükse 3 anlamlı basamak.
+        if (typeof value === "number")
+            return !isFinite(value) ? qsTr("tanımsız") : Math.abs(value) >= 1 ? Number(value.toFixed(2)) : Number(value.toPrecision(3))
+        return value === null || value === undefined ? qsTr("sunulmuyor") : String(value)
     }
     function leakageText() {
         let text = (modelPaths.leakageText || "")
@@ -70,6 +73,8 @@ ColumnLayout {
 
         ModelPathsPanel {
             visible: root.selectedBlock === 2
+            // Sızıntı uyarısı model kataloğunda zaten bir kez gösteriliyor.
+            showLeakage: false
             onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
             onSectionRequested: function(section) { root.sectionRequested(section) }
         }
@@ -199,20 +204,20 @@ ColumnLayout {
                     objectName: "modelTrainN"
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    text: root.lastRun.estimated_cost ? qsTr("Eğitim verisi: ") + Format.integer(root.lastRun.estimated_cost.train_n) + qsTr(" satır") : qsTr("Eğitim verisi: henüz ayrılmadı")
+                    text: root.lastRun.estimated_cost ? qsTr("Eğitim verisi: ") + Format.integer(root.lastRun.estimated_cost.train_n) + qsTr(" satır") : qsTr("Eğitim verisi: model ilk kez çalıştırılınca ayrılır")
                 }
                 UiLabel {
                     objectName: "modelTestN"
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    text: root.lastRun.estimated_cost ? qsTr("Test verisi: ") + Format.integer(root.lastRun.estimated_cost.test_n) + qsTr(" satır (sona saklanır)") : qsTr("Test verisi: henüz ayrılmadı")
+                    text: root.lastRun.estimated_cost ? qsTr("Test verisi: ") + Format.integer(root.lastRun.estimated_cost.test_n) + qsTr(" satır (sona saklanır)") : qsTr("Test verisi: ilk çalıştırmada ayrılır ve sona saklanır")
                 }
                 UiLabel {
                     objectName: "modelLeakageBadge"
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    // Uyarı metni kendi başlığını taşır ("Veri sızıntısı uyarısı: …"); başlık iki kez yazılmaz.
-                    text: root.leakageFound ? root.leakageText() : qsTr("Bilgi sızıntısı uyarısı yok")
+                    // Uyarının tamamı sayfanın başında bir kez yazılır; burada yalnız kısa işaret kalır.
+                    text: root.leakageFound ? qsTr("Veri sızıntısı uyarısı var; ayrıntısı sayfanın başında.") : qsTr("Bilgi sızıntısı uyarısı yok")
                     color: root.leakageFound ? Theme.warning : Theme.secondary
                 }
                 UiLabel {

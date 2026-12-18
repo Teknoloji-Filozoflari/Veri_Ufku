@@ -66,6 +66,25 @@ def test_model_catalog_lists_ten_schema_entries(tmp_path, monkeypatch):
             chip = item(window, f"modelBlockChip_{index}")
             assert chip is not None, index
             assert chip.property("visible")
+        # Öğrenme türü başlıkları: denetimli (hedef var) ve denetimsiz (hedef yok).
+        groups = {entry["index"]: entry["group"] for entry in entries}
+        assert (groups[3], groups[4]) == ("supervised", "supervised")
+        assert (groups[5], groups[6]) == ("unsupervised", "unsupervised")
+        for group in ("supervised", "unsupervised"):
+            title = item(window, f"modelCatalogGroupTitle_{group}")
+            assert title is not None and title.property("visible")
+        assert (
+            item(window, "modelCatalogGroupTitle_supervised").property("text")
+            == "Denetimli öğrenme"
+        )
+        # Yarı denetimli ve derin öğrenme ayrı, planlanmış başlıklar.
+        for heading in ("semi", "deep"):
+            label = item(window, f"modelPlannedHeading_{heading}")
+            assert label is not None and "planlandı" in label.property("text")
+        panel.setProperty("selectedBlock", 5)
+        app.processEvents()
+        summary = item(window, "modelWorkspaceSummary").property("text")
+        assert summary.startswith("Denetimsiz · hedef yok")
     finally:
         teardown(app, window)
 
@@ -137,6 +156,9 @@ def test_model_stage_exposes_protocol_and_recipe_surfaces(tmp_path, monkeypatch)
         assert item(window, "modelPathsPanel") is not None
         assert item(window, "modelPathsPlanTitle") is not None
         assert item(window, "modelLeakageNotice") is not None
+        # Sızıntı uyarısının tamamı yalnız katalogda; tarif panelinde tekrar yazılmaz.
+        assert not item(window, "modelPathsPanel").property("showLeakage")
+        assert not item(window, "modelPathsLeakage").property("visible")
         # Model aşaması veri varken de açılır (önceden yalnız çıkarım yüzeyi vardı).
         assert window.property("centerOpen")
     finally:
