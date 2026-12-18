@@ -242,6 +242,18 @@ def create_application():
     )
     engine._search_resources = model_search
     engine.rootContext().setContextProperty("modelSearch", model_search)
+    from veri_ufku.ui.screening import ScreeningController
+
+    model_screening = ScreeningController(
+        data_view,
+        projects,
+        preparation,
+        paths.cache / "screening",
+        settings.budget,
+        engine,
+    )
+    engine._screening_resources = model_screening
+    engine.rootContext().setContextProperty("modelScreening", model_screening)
     from veri_ufku.ui.neural import NeuralController
 
     neural = NeuralController(
@@ -577,6 +589,7 @@ def create_application():
         unsupervised.shutdown()
         validation.shutdown()
         model_search.shutdown()
+        model_screening.shutdown()
         neural.shutdown()
         vision.shutdown()
         audio.shutdown()

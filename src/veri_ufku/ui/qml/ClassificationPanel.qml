@@ -28,6 +28,8 @@ Card {
     UiLabel { text:"Sınıf dağılımı (tüm veride); model seçimi yalnız çapraz doğrulamada yapılır";font.bold:true;Layout.fillWidth:true;wrapMode:Text.Wrap }
     Repeater { model:panel.distribution;UiLabel { required property var modelData;text:modelData.label+" · "+modelData.count+" kayıt";Layout.fillWidth:true;wrapMode:Text.Wrap } }
     UiLabel { text:"100 kaydın 95'i normal, 5'i sorunluysa her kayda «normal» demek %95 doğruluk verir ama sorunlu 5 kaydın hiçbirini bulamaz. Az görülen sınıfın duyarlılık ve F1 değerlerine de bak.";color:Theme.warning;Layout.fillWidth:true;wrapMode:Text.Wrap }
+    ModelScreening { Layout.fillWidth:true;protocol:panel.protocol;protocolBlocked:panel.protocolBlocked;focusClass:panel.distribution.length===2&&positive.currentIndex>=0?positive.currentValue:"" }
+    UiLabel { text:"Resmî karşılaştırma ve kayıt";font.bold:true;Layout.topMargin:Theme.md;Layout.fillWidth:true }
     UiLabel { visible:panel.distribution.length===2;text:"Pozitif sınıf — bulmak istediğin kategori (ör. sorunlu)";Layout.fillWidth:true;wrapMode:Text.Wrap }
     UiCombo { accessibleLabel: "Pozitif sınıf"; id:positive;visible:panel.distribution.length===2;objectName:"classificationPositive";property string helpContext:"classification.positive";model:panel.distribution;textRole:"label";valueRole:"label";currentIndex:-1;Layout.fillWidth:true;onActivated:validation.invalidate() }
     UiLabel { text:"Makro: her sınıfa eşit önem. Ağırlıklı: kayıt sayısıyla ağırlıklı. Mikro: tüm kayıtlar birlikte (toplam doğru oranı). İkili: yalnız seçilen pozitif sınıf; yalnızca iki sınıflı hedefte. Aynı yöntem, çapraz doğrulamada model seçerken F1 için de kullanılır.";Layout.fillWidth:true;wrapMode:Text.Wrap }

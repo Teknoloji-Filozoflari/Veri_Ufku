@@ -17,6 +17,7 @@ from PySide6.QtCore import (
     QObject,
     Qt,
     QTimer,
+    QUrl,
     Signal,
     Slot,
 )
@@ -222,6 +223,7 @@ class DatasetController(QObject):
         self.profile_result = None
         self.inventory_result = None
         self.describe_result = None
+        self.explore_result = None
         self.suggestions = {}
         self._error = ""
         self._message = "Dataset seçin; tablo salt okunurdur."
@@ -290,6 +292,48 @@ class DatasetController(QObject):
     describeResult = Property(
         "QVariantMap", lambda self: self.describe_result or {}, notify=changed
     )
+    exploreResult = Property(
+        "QVariantMap", lambda self: self.explore_result or {}, notify=changed
+    )
+
+    @Slot(str, str, str)
+    def exploreReport(self, target_id, compare_kind, compare_column):
+        """Tek tıkla keşif raporu: sütun özeti, hedefle ilişki, iki grup karşılaştırması."""
+        compare = {"kind": compare_kind or "none"}
+        if compare["kind"] == "column":
+            compare["column"] = compare_column
+        self.start(
+            "explore",
+            dict(view=ViewSpec().data(), target=target_id or "", compare=compare),
+        )
+
+    @Slot(str, result=bool)
+    def exportExploreHtml(self, destination):
+        """Keşif raporunu dışa bağımlılığı olmayan tek bir .html dosyasına yazar."""
+        if not self.explore_result:
+            self._error = "Önce keşif raporunu oluşturun."
+            self.changed.emit()
+            return False
+        from veri_ufku.analytics.eda import to_html
+
+        try:
+            url = QUrl(destination)
+            path = Path(url.toLocalFile() if url.isLocalFile() else destination)
+            if path.suffix.lower() not in {".html", ".htm"}:
+                path = path.with_suffix(".html")
+            version = self.explore_result.get("dataset_version", "")[-8:]
+            path.write_text(
+                to_html(self.explore_result, f"Keşif raporu · sürüm {version}"),
+                encoding="utf-8",
+            )
+            self._error = ""
+            self._message = f"Keşif raporu kaydedildi: {path.name}"
+            self.changed.emit()
+            return True
+        except OSError as error:
+            self.fail(error)
+            return False
+
     filters = Property(
         "QVariantList", lambda self: list(self.view.filters), notify=changed
     )
@@ -496,6 +540,7 @@ class DatasetController(QObject):
         self.profile_result = None
         self.suggestions = {}
         self.inventory_result = self.describe_result = None
+        self.explore_result = None
         self.info_model.replace()
         self.describe_model.replace()
         self.model.replace()
@@ -519,6 +564,7 @@ class DatasetController(QObject):
             self.quality_result = self.saved_quality()
             self.profile_result = None
             self.inventory_result = self.describe_result = None
+            self.explore_result = None
             self.info_model.replace()
             self.describe_model.replace()
             self.offset = 0
@@ -1266,6 +1312,12 @@ class DatasetController(QObject):
                     f"Sayfa: {value['offset'] + 1 if value['rows'] else 0}–"
                     f"{value['offset'] + len(value['rows'])} / {value['total']} "
                     f"(görünen sayfa; tam veri değil). Model en fazla200 kayıt taşır."
+                )
+            elif self.action == "explore":
+                self.explore_result = value
+                self._message = (
+                    f"Keşif raporu: {value['scope']} · {value['used_n']}/"
+                    f"{value['population_n']} kayıt; veri değiştirilmedi."
                 )
             elif self.action == "advanced":
                 self.advanced_result = value

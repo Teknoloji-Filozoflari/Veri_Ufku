@@ -34,6 +34,13 @@ def process_entry(action, request, parameters, workspace, cancel, connection, bu
             control.check()
             connection.send(("result", result))
             return
+        if action == "explore":
+            from veri_ufku.analytics.eda import explore
+
+            result = explore(request, parameters, workspace, control)
+            control.check()
+            connection.send(("result", result))
+            return
         if action == "page" and parameters.get("cached_page") is not None:
             # Cache is supplied by the trusted parent, only after the complete
             # request/view/fingerprint key matches. Rehash source off the GUI thread.
