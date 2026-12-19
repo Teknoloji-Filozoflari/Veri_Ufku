@@ -35,8 +35,11 @@ def test_quick_stats_and_heatmap_follow_the_scan(tmp_path, monkeypatch):
         spin(app, lambda: window.property("inceleOpen"))
         card = item("inspectQuickStats")
         assert card is not None and card.property("visible")
-        assert item("inspectQuickStatsEmpty").property("visible")
-        spin(app, lambda: not data.busy)
+        # Sütun kartları açılışta örneklem özetini kendiliğinden ister; özet bazen bu
+        # satıra gelmeden biter. Kart her an ya boş durumu ya da tabloyu gösterir.
+        empty = item("inspectQuickStatsEmpty")
+        assert empty.property("visible") == (not card.property("ready"))
+        spin(app, lambda: not data.busy and not projects.busy)
         version = data.dataset()["version_id"]
         datasets = len(projects.draft["datasets"])
         item("inspectPrimaryAction").clicked.emit()

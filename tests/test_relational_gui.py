@@ -30,6 +30,14 @@ def test_all_transform_forms_publish_undo_redo_reopen(tmp_path, monkeypatch):
         engine = app._veri_ufku_resources[0]
         data = engine._dataset_resources
         ops = engine._operations_resources
+
+        def idle():
+            # Önizleme ve geçmiş eylemleri proje meşgulken (içe aktarma sonrası
+            # yenileme, otomatik kayıt, yeniden açılış) "Devam eden işi bekleyin"
+            # diye reddedilir; yalnız işlemlerin değil projenin de boşalması beklenir.
+            return not ops.busy and not data.busy and not projects.busy
+
+        spin(app, idle)
         open_prepare_tool(app, window)
 
         def field(name, prop, value):
@@ -79,24 +87,26 @@ def test_all_transform_forms_publish_undo_redo_reopen(tmp_path, monkeypatch):
                 click("joinAddKey")
                 click("joinNextStep")
                 click("joinNextStep")
+            spin(app, idle)
             click("operationPreview")
-            spin(app, lambda: not ops.busy)
+            spin(app, idle)
             assert ops.canApply, (method, ops.errorText)
             assert ops.previewResult["impact"]["scope"] == "full"
             click("operationApply")
-            spin(app, lambda: not ops.busy)
+            spin(app, idle)
             assert not ops.errorText, (method, ops.errorText)
             applied = snapshot()
             ops.historyAction("undo")
-            spin(app, lambda: not ops.busy)
+            spin(app, idle)
             assert snapshot().equals(initial)
             ops.historyAction("redo")
-            spin(app, lambda: not ops.busy)
+            spin(app, idle)
             assert snapshot().equals(applied)
             assert projects.closeProject() and projects.open(str(tmp_path / "project"))
+            spin(app, idle)
             assert snapshot().equals(applied)
             ops.historyAction("undo")
-            spin(app, lambda: not ops.busy)
+            spin(app, idle)
         assert source.read_bytes() == original
     finally:
         teardown(app, window)

@@ -83,6 +83,26 @@ def _terminate(process):
 
 
 @pytest.fixture(autouse=True)
+def _forget_registered_plugins():
+    """Testin kaydettiği eklenti yeteneklerini test sonunda kayıt defterinden sil.
+
+    `plugins/discovery.register` güvenilen eklentiyi süreç içi `CAPABILITIES`
+    sözlüğüne ekler (uygulamada oturum boyunca kalması doğrudur). Test koşucusunda
+    bu kayıt sonraki testlere sızar ve "her yetenek tam destek ayrıntısı taşır"
+    gibi kayıt defteri denetimleri, eklenti testinden sonra koşunca düşer.
+    Yalnız test sırasında eklenen `plugin.` kimlikleri silinir; içe aktarma
+    anında kaydolan yerleşik yeteneklere dokunulmaz.
+    """
+    from veri_ufku.domain.capabilities import CAPABILITIES
+
+    before = {k for k in CAPABILITIES if k.startswith("plugin.")}
+    yield
+    for key in [k for k in CAPABILITIES if k.startswith("plugin.")]:
+        if key not in before:
+            CAPABILITIES.pop(key, None)
+
+
+@pytest.fixture(autouse=True)
 def _reap_leaked_workers():
     """Test sonunda kalan işçi süreçlerini kapat ve rezervasyonu boşalt."""
     yield

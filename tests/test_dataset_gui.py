@@ -4,7 +4,7 @@ import copy
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt
-from test_import_gui import setup, spin, teardown
+from test_import_gui import settle, setup, spin, teardown
 
 
 def load(tmp_path, monkeypatch, rows=450):
@@ -23,6 +23,9 @@ def load(tmp_path, monkeypatch, rows=450):
     assert imports.errorText == ""
     engine = app._veri_ufku_resources[0]
     data = engine._dataset_resources
+    # İçe aktarmanın ardından ekran tabloyu ve sütun özetini kendiliğinden ister; o
+    # iş sürerken proje meşguldür ve testin ilk eylemi "bekleyin" diye reddedilir.
+    settle(app, projects)
     return app, window, projects, data, source
 
 

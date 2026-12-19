@@ -55,6 +55,8 @@ def test_gui_format_selection_worker_save_reopen(tmp_path, monkeypatch, adapter)
         assert metadata["parts"]
         frame = pl.read_parquet(projects.store.path(dataset["snapshot_uri"]))
         assert frame.height > 0
+        # İçe aktarma sonrası yenileme bitmeden kapatma reddedilir.
+        spin(app, lambda: not imports.busy and not projects.busy)
         assert projects.closeProject() and projects.open(str(tmp_path / "project"))
         assert (
             projects.draft["datasets"][-1]["import_metadata"]["settings"][

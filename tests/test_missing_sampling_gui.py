@@ -42,6 +42,12 @@ def run_case(tmp_path, monkeypatch, method, render=None):
         assert not imports.errorText, imports.errorText
         engine = app._veri_ufku_resources[0]
         stats = engine._statistics_resources
+
+        def idle():
+            # İçe aktarma sonrası yenileme ve otomatik kayıt sürerken proje meşguldür;
+            # önkontrol, çalıştırma ve kaydetme o sırada "bekleyin" diye reddedilir.
+            return not stats.busy and not projects.busy
+
         window.setProperty("selectedSection", 4)
         window.findChild(QObject, "missingMode").setProperty("checked", True)
         cols = {c["name"]: i for i, c in enumerate(stats.columns)}
@@ -96,14 +102,16 @@ def run_case(tmp_path, monkeypatch, method, render=None):
         field("Iterations", "value", 3)
         run = window.findChild(QObject, "missingRun")
         assert not run.property("enabled")
+        spin(app, idle)
         field("Preflight", "visible", True).clicked.emit()
-        spin(app, lambda: not stats.busy)
+        spin(app, idle)
         assert not stats.errorText, (method, stats.errorText)
         assert stats.preflightCurrent
         field("Approval", "checked", True)
         assert run.property("enabled")
+        spin(app, idle)
         run.clicked.emit()
-        spin(app, lambda: not stats.busy)
+        spin(app, idle)
         assert not stats.errorText, (method, stats.errorText)
         assert stats.result["worker_pid"] != os.getpid()
         assert stats.current and stats.result["method"] == method
@@ -121,8 +129,9 @@ def run_case(tmp_path, monkeypatch, method, render=None):
         assert (export / "details.parquet").is_file() and json.loads(
             (export / "recipe.json").read_text()
         )["spec"]["method"] == method
+        spin(app, idle)
         window.findChild(QObject, "missingSave").clicked.emit()
-        spin(app, lambda: not stats.busy)
+        spin(app, idle)
         assert not stats.errorText, (method, stats.errorText)
         record = next(r for r in projects.draft["results"] if "analysis" in r)
         saved = record["analysis"]["advanced"]
@@ -235,6 +244,7 @@ def test_preparation_qml_phase33_parameters_and_plan_reopen(
     assert not imports.errorText
     engine = app._veri_ufku_resources[0]
     controller = engine._preparation_resources
+    spin(app, lambda: not controller.busy and not projects.busy)
     before = source.read_bytes()
     try:
         window.setProperty("selectedSection", 5)
@@ -260,6 +270,7 @@ def test_preparation_qml_phase33_parameters_and_plan_reopen(
             "value", 11
         )
         window.findChild(QObject, "preparationImputationSeed").setProperty("value", 11)
+        spin(app, lambda: not controller.busy and not projects.busy)
         window.findChild(QObject, "preparationScan").clicked.emit()
         spin(app, lambda: not controller.busy)
         assert not controller.errorText, controller.errorText
@@ -273,6 +284,7 @@ def test_preparation_qml_phase33_parameters_and_plan_reopen(
         )
         kinds = [s["kind"] for s in controller.result["plan"]["steps"]]
         assert "impute_joint" in kinds and "missing_indicator" in kinds
+        spin(app, lambda: not controller.busy and not projects.busy)
         window.findChild(QObject, "preparationSave").clicked.emit()
         spin(app, lambda: not controller.busy)
         assert not controller.errorText
