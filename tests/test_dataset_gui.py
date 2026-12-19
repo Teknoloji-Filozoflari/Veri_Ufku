@@ -23,6 +23,9 @@ def load(tmp_path, monkeypatch, rows=450):
     assert imports.errorText == ""
     engine = app._veri_ufku_resources[0]
     data = engine._dataset_resources
+    # İçe aktarmanın ardından ekran sütun özetini kendiliğinden isteyebilir; o iş
+    # sürerken proje meşguldür ve testin ilk eylemi "bekleyin" diye reddedilir.
+    spin(app, lambda: not imports.busy and not data.busy and not projects.busy)
     return app, window, projects, data, source
 
 

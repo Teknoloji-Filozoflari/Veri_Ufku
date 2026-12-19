@@ -244,6 +244,7 @@ def test_preparation_qml_phase33_parameters_and_plan_reopen(
     assert not imports.errorText
     engine = app._veri_ufku_resources[0]
     controller = engine._preparation_resources
+    spin(app, lambda: not controller.busy and not projects.busy)
     before = source.read_bytes()
     try:
         window.setProperty("selectedSection", 5)
@@ -269,6 +270,7 @@ def test_preparation_qml_phase33_parameters_and_plan_reopen(
             "value", 11
         )
         window.findChild(QObject, "preparationImputationSeed").setProperty("value", 11)
+        spin(app, lambda: not controller.busy and not projects.busy)
         window.findChild(QObject, "preparationScan").clicked.emit()
         spin(app, lambda: not controller.busy)
         assert not controller.errorText, controller.errorText
@@ -282,6 +284,7 @@ def test_preparation_qml_phase33_parameters_and_plan_reopen(
         )
         kinds = [s["kind"] for s in controller.result["plan"]["steps"]]
         assert "impute_joint" in kinds and "missing_indicator" in kinds
+        spin(app, lambda: not controller.busy and not projects.busy)
         window.findChild(QObject, "preparationSave").clicked.emit()
         spin(app, lambda: not controller.busy)
         assert not controller.errorText
