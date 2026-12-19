@@ -22,6 +22,7 @@ from veri_ufku.ui.projects import project_error_text
 
 class PreparationController(QObject):
     changed = Signal()
+    ready_message = "Rapor ve plan hazır. Fit yapılmadı; riskler ve sonraki ayırma protokolü incelenmeli."
 
     def __init__(self, data, projects, cache, budget, parent=None):
         super().__init__(parent)
@@ -337,7 +338,7 @@ class PreparationController(QObject):
             else:
                 self.result = dict(value, project_root=self.binding[0])
                 self.result_binding = self.binding
-                self._message = "Rapor ve plan hazır. Fit yapılmadı; riskler ve sonraki ayırma protokolü incelenmeli."
+                self._message = self.ready_message
             self.projects.changed.emit()
             self.changed.emit()
             return

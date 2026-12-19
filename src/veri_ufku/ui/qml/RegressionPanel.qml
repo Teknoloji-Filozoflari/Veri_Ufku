@@ -14,6 +14,8 @@ Card {
     signal helpRequested(var origin, string context)
     readonly property var report: validation.summaryReport.regression && !validation.summaryReport.uncertainty ? validation.summaryReport : ({})
     UiLabel { text:"Hedef sütunu ve kullanılacak sütunları yukarıdaki plan kartında seç. Verinin nasıl bölüneceği «Veri nasıl bölünecek?» kartından alınır. Hedef sütun girdi olarak kullanılamaz. Hedefi eksik satırlar açıkça dışarıda bırakılır; eksik girdiler yalnız eğitim verisinden öğrenilen değerle doldurulur.";Layout.fillWidth:true;wrapMode:Text.Wrap }
+    ModelScreening { Layout.fillWidth:true;protocol:panel.protocol;protocolBlocked:panel.protocolBlocked }
+    UiLabel { text:"Resmî karşılaştırma ve kayıt";font.bold:true;Layout.topMargin:Theme.md;Layout.fillWidth:true }
     UiLabel { text:"Basit model: eğitim verisinin ortalaması ya da ortancası; her zaman karşılaştırma için denenir.\nDoğrusal: sütunların doğrusal katkısı. Ridge: katsayıları küçültür, ölçekleme önerilir.\nRastgele orman: doğrusal olmayan ilişkiler için sınırlı sayıda karar ağacı; daha yavaştır. Orman en çok 20.000, diğerleri 100.000 satırla çalışır; sessizce örnekleme yapılmaz.";Layout.fillWidth:true;wrapMode:Text.Wrap }
     UiCheckBox { id:linear;text:"Doğrusal modeli dene";checked:true;Layout.fillWidth:true;onClicked:validation.invalidate() }
     UiCheckBox { id:ridge;text:"Ridge modelini dene";checked:true;Layout.fillWidth:true;onClicked:validation.invalidate() }

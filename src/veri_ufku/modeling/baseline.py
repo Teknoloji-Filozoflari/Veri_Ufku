@@ -356,28 +356,11 @@ def scores(y, pred, classification, scope):
     ]
 
 
-def calculate(request, parameters, workspace, control=None):
-    job_started = time.monotonic()
-    control = control or Control()
-    control.check()
-    request = dict(request, data_access_at=datetime.now(UTC).isoformat())
-    p = request["preparation"]
-    spec = ValidationSpec.from_dict(parameters)
-    method, strategy, reason = spec.resolved(p)
-    # Recompute history and blueprint from immutable source; a supplied plan is never trusted.
-    fresh = prepare(request, p["spec"], workspace, control)
-    if fresh["blockers"]:
-        raise ProjectError(
-            "Hazırlık engellerini çözün: "
-            + "; ".join(
-                r["reason"] for r in fresh["risks"] if r["severity"] == "blocker"
-            )
-        )
-    if fresh["spec"] != p["spec"] or {
-        k: v for k, v in fresh["plan"].items() if k != "version_id"
-    } != {k: v for k, v in p["plan"].items() if k != "version_id"}:
-        raise ProjectError("Hazırlama pipeline tarifi güncel kaynakla uyuşmuyor.")
-    p = dict(fresh, plan=p["plan"], columns=request["columns"])
+def load_frame(request, p, extra_ids=()):
+    """Hazırlık tarifindeki sütunları okur; hedefi eksik kayıtları ayırır.
+
+    Dönüş: (frame, y, groups, times, excluded_row_ids, names, classification).
+    """
     row_name = request.get("row_id_column", "__vu_row_id")
     names = {c["id"]: c["name"] for c in request["columns"]}
     selected = list(
@@ -388,9 +371,7 @@ def calculate(request, parameters, workspace, control=None):
             + [names[p["spec"][k]] for k in ("group", "time") if p["spec"][k]]
         )
     )
-    family_config = request.get("regression") or request.get("classification") or {}
-    if family_config.get("family_options", {}).get("weight_column"):
-        ident = family_config["family_options"]["weight_column"]
+    for ident in extra_ids:
         if ident not in names:
             raise ProjectError("Weight ColumnId mevcut olmalı.")
         selected = list(dict.fromkeys(selected + [names[ident]]))
@@ -437,6 +418,36 @@ def calculate(request, parameters, workspace, control=None):
                 for v in col.to_list()
             ]
         )
+    return frame, y, groups, times, excluded, names, classification
+
+
+def calculate(request, parameters, workspace, control=None):
+    job_started = time.monotonic()
+    control = control or Control()
+    control.check()
+    request = dict(request, data_access_at=datetime.now(UTC).isoformat())
+    p = request["preparation"]
+    spec = ValidationSpec.from_dict(parameters)
+    method, strategy, reason = spec.resolved(p)
+    # Recompute history and blueprint from immutable source; a supplied plan is never trusted.
+    fresh = prepare(request, p["spec"], workspace, control)
+    if fresh["blockers"]:
+        raise ProjectError(
+            "Hazırlık engellerini çözün: "
+            + "; ".join(
+                r["reason"] for r in fresh["risks"] if r["severity"] == "blocker"
+            )
+        )
+    if fresh["spec"] != p["spec"] or {
+        k: v for k, v in fresh["plan"].items() if k != "version_id"
+    } != {k: v for k, v in p["plan"].items() if k != "version_id"}:
+        raise ProjectError("Hazırlama pipeline tarifi güncel kaynakla uyuşmuyor.")
+    p = dict(fresh, plan=p["plan"], columns=request["columns"])
+    family_config = request.get("regression") or request.get("classification") or {}
+    weight = family_config.get("family_options", {}).get("weight_column")
+    frame, y, groups, times, excluded, names, classification = load_frame(
+        request, p, [weight] if weight else []
+    )
     plan, (train, val, development, test, folds) = split_plan(
         frame["__vu_row_id"].to_list(),
         y,

@@ -645,3 +645,38 @@ def stream_entry(
         )
     finally:
         connection.close()
+
+
+def screening_entry(request, parameters, workspace, cancel, connection, budget):
+    """Hızlı model taraması: yalnız geliştirme bölümü; proje kaydı yapmaz."""
+    try:
+        from veri_ufku.modeling.screening import screen
+
+        apply_process_limits(budget)
+        control = Control(
+            cancel,
+            lambda phase, done, total: connection.send(
+                ("progress", Progress(phase, done, total))
+            ),
+            budget,
+        )
+        result = screen(request, parameters, workspace, control)
+        control.disk(workspace, force=True)
+        control.check()
+        connection.send(("result", result))
+    except Canceled:
+        connection.send(("canceled", None))
+    except ProjectError as error:
+        connection.send(("error", str(error)))
+    except Exception as error:
+        connection.send(
+            (
+                "error",
+                resource_error_text(
+                    error,
+                    f"Hızlı tarama tamamlanamadı ({type(error).__name__}); veri korundu.",
+                ),
+            )
+        )
+    finally:
+        connection.close()

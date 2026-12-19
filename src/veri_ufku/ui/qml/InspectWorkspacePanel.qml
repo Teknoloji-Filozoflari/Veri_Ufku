@@ -327,6 +327,11 @@ StepLayout {
         id: quickStats
     }
 
+    // 2c · Tek tıkla keşif raporu: sütun özeti, hedefle ilişki, iki grup karşılaştırması
+    ExploreReport {
+        id: exploreReport
+    }
+
     // 3 · Ayrıntılı bakış (seçilince)
     Card {
         objectName: "inspectBlockCard"
