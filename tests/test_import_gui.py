@@ -32,6 +32,29 @@ def spin(app, predicate, timeout=20000):
     raise AssertionError("Import GUI condition timed out")
 
 
+def settle(app, projects, timeout=20000, quiet=0.3):
+    """Proje bir süre boşta kalana kadar bekle.
+
+    İçe aktarmadan sonra ekran tabloyu ve sütun özetini `Qt.callLater` ile
+    kendiliğinden ister; bu okuma işleri tek işçi yuvasını tutar ve proje o sırada
+    meşguldür. Yalnız `imports.busy` beklemek yetmez: iş birkaç olay döngüsü sonra
+    başlayabilir. Proje `quiet` saniye boyunca kesintisiz boşta kalınca dönülür.
+    """
+    deadline = time.monotonic() + timeout / 1000
+    idle_since = None
+    while time.monotonic() < deadline:
+        app.processEvents()
+        now = time.monotonic()
+        if projects.busy:
+            idle_since = None
+        elif idle_since is None:
+            idle_since = now
+        elif now - idle_since >= quiet:
+            return
+        QTest.qWait(10)
+    raise AssertionError("Project did not settle")
+
+
 def visible_item(item, name):
     if item.objectName() == name and item.isVisible():
         return item

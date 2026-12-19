@@ -4,7 +4,7 @@ import json
 import os
 
 from PySide6.QtCore import QObject
-from test_import_gui import setup, spin, teardown
+from test_import_gui import settle, setup, spin, teardown
 from test_validation import fixture
 
 
@@ -17,6 +17,7 @@ def imported(tmp_path, monkeypatch, structure="independent", purpose="regression
     imports.importData()
     spin(app, lambda: not imports.busy)
     assert not imports.errorText
+    settle(app, projects)
     engine = app._veri_ufku_resources[0]
     p = engine._preparation_resources
     c = engine._validation_resources
