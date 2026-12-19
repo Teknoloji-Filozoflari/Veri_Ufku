@@ -104,7 +104,7 @@ def test_installed_module_unlocks_the_box(tmp_path, monkeypatch):
 
 
 def test_import_check_reports_personal_data(tmp_path, monkeypatch):
-    app, window, _projects, _data, _source = load(tmp_path, monkeypatch, 40)
+    app, window, projects, _data, _source = load(tmp_path, monkeypatch, 40)
     engine = app._veri_ufku_resources[0]
     imports = engine._imports_resources
     try:
@@ -115,8 +115,12 @@ def test_import_check_reports_personal_data(tmp_path, monkeypatch):
             "Mehmet Kaya,mehmet@example.com,20000000264\n",
             encoding="utf-8",
         )
+        # İlk içe aktarmanın ardından proje kısa süre meşgul kalır; o sırada seçim
+        # "bekleyin" diye reddedilir ve önceki dosyanın sonucu yerinde kalır.
+        spin(app, lambda: not imports.busy and not projects.busy)
         imports.choose(str(csv_path))
-        spin(app, lambda: bool(imports.result))
+        assert imports.errorText == "", imports.errorText
+        spin(app, lambda: bool(imports.result) and not imports.busy)
         findings = imports.personalData
         categories = {row["category"] for row in findings}
         assert "e-posta" in categories
