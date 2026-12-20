@@ -4,17 +4,17 @@ import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator
 
-from veri_ufku.modeling.family_contracts import OPTIONAL_FAMILIES, available
+from veri_ufku.modeling.family_contracts import (
+    OPTIONAL_FAMILIES,
+    available,
+    small_sample_leaf,
+)
 from veri_ufku.storage.project_model import ProjectError
 
 
 def lightgbm_min_child_samples(rows):
-    """LightGBM varsayılanı (20) 40 kaydın altında hiç bölme yapmaz ve sabit tahmin üretir.
-
-    Küçük eğitim katlarında yaprak başına en az kaydı kayıt sayısının onda birine
-    indirir (en az 2); 200 ve üzeri kayıtta kütüphane varsayılanı aynen kalır.
-    """
-    return max(2, min(20, int(rows) // 10))
+    """LightGBM varsayılanı (20) 40 kaydın altında hiç bölme yapmaz; bkz. small_sample_leaf."""
+    return small_sample_leaf(rows)
 
 
 class OptionalNative(BaseEstimator):

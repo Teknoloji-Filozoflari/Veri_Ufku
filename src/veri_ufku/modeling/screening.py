@@ -38,6 +38,7 @@ from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 
 from veri_ufku.importers.delimited import Control
 from veri_ufku.modeling.baseline import load_frame, pipeline
+from veri_ufku.modeling.family_contracts import small_sample_leaf
 from veri_ufku.modeling.preparation import calculate as prepare
 from veri_ufku.modeling.validation import ValidationSpec, split_plan
 from veri_ufku.storage.project_model import ProjectError
@@ -245,12 +246,11 @@ METRIC_LABELS = dict(
 
 def _fit_predict(p, seed, max_cells, key, classification, encoder, frame, y, a, b):
     model = _model(p, seed, max_cells, key, classification)
+    # LightGBM ve sklearn HistGradientBoosting varsayılanı küçük katta hiç bölmez.
     if key == "lightgbm":
-        from veri_ufku.modeling.optional_families import lightgbm_min_child_samples
-
-        model.steps[-1][1].set_params(
-            min_child_samples=lightgbm_min_child_samples(len(a))
-        )
+        model.steps[-1][1].set_params(min_child_samples=small_sample_leaf(len(a)))
+    elif key == "boosting":
+        model.steps[-1][1].set_params(min_samples_leaf=small_sample_leaf(len(a)))
     target = encoder.encode(y[a]) if encoder else y[a]
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")

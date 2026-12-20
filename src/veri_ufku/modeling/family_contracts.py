@@ -26,6 +26,22 @@ FAMILY_METHODS = (
     "lightgbm",
     "catboost",
 )
+
+
+def small_sample_leaf(rows):
+    """Yaprak başına en az kayıt; küçük eğitim katlarında bölmeyi mümkün kılar.
+
+    LightGBM (min_child_samples) ve sklearn HistGradientBoosting (min_samples_leaf)
+    varsayılanı 20'dir: 40 kaydın altındaki eğitim katında hiç bölme yapılmaz ve
+    model sabit tahmin üretir. Sınır kayıt sayısının onda birine iner (en az 2);
+    200 ve üzeri kayıtta kütüphane varsayılanı (20) aynen kalır.
+    """
+    return max(2, min(20, int(rows) // 10))
+
+
+HIST_GRADIENT_DEFAULT_LEAF = 20
+
+
 REGRESSION_FAMILIES = tuple(
     m for m in FAMILY_METHODS if m not in ("gaussian_nb", "multinomial_nb")
 )
