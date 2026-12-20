@@ -1,5 +1,7 @@
 """Her aday ailesi için en az bir çalışan yol ve kayıtlı yetenek (şema M-03/M-04/M-05)."""
 
+from importlib.util import find_spec
+
 from veri_ufku.domain.capabilities import CAPABILITIES, availability
 from veri_ufku.modeling.candidates import suggest_candidates
 from veri_ufku.modeling.classification import estimator as classification_estimator
@@ -47,7 +49,7 @@ def test_schema_regression_and_classification_families_are_registered():
             assert ident in CAPABILITIES, ident
             installed, reason = availability(CAPABILITIES[ident])
             if family in OPTIONAL_FAMILIES:
-                assert reason, ident
+                assert installed or reason, ident
             else:
                 assert installed, (ident, reason)
 
@@ -65,8 +67,9 @@ def test_core_family_methods_are_available_and_optional_ones_are_marked():
             assert ident in CAPABILITIES, ident
             installed, reason = availability(CAPABILITIES[ident])
             if family in OPTIONAL_FAMILIES:
-                # Optional backend yoksa yol kapalı; gerekçe uydurulmaz.
-                assert reason, ident
+                # Optional backend yoksa yol kapalı ve gerekçesi yazılı; kuruluysa açık.
+                assert installed == (find_spec(family) is not None), ident
+                assert installed or reason, ident
             else:
                 assert installed, (ident, reason)
 

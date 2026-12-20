@@ -546,6 +546,10 @@ Core install `uv sync --locked --group dev`; tüm geçmiş optional testler içi
 `--scan --online` explicit public package metadata advisory sorgusudur. Ağsız veya
 başarısız scan clean değildir. Seçili extra için tekrar `--extra NAME` kullanılabilir.
 
+`boosting` extra'sı (CatBoost, LightGBM, xgboost-cpu) model aileleri ve hızlı taramadaki
+isteğe bağlı adayları içindir; masaüstü paketine girmez, `--all-extras` ile CI'da kurulur.
+Kurulu değilse `tests/test_optional_boosting.py` atlanır, yokluk yolu ayrıca denetlenir.
+
 `.venv/bin/python -m pytest -q tests/test_environment_distribution.py tests/test_environment_gui.py tests/test_packaging.py`
 ve standart docs/artifacts/learning/usability/Ruff/format/14document kapıları.
 `scripts/measure_phase74.py --output PATH` source; `--package-root TARGET` kurulu

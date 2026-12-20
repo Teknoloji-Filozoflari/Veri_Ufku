@@ -8,6 +8,15 @@ from veri_ufku.modeling.family_contracts import OPTIONAL_FAMILIES, available
 from veri_ufku.storage.project_model import ProjectError
 
 
+def lightgbm_min_child_samples(rows):
+    """LightGBM varsayılanı (20) 40 kaydın altında hiç bölme yapmaz ve sabit tahmin üretir.
+
+    Küçük eğitim katlarında yaprak başına en az kaydı kayıt sayısının onda birine
+    indirir (en az 2); 200 ve üzeri kayıtta kütüphane varsayılanı aynen kalır.
+    """
+    return max(2, min(20, int(rows) // 10))
+
+
 class OptionalNative(BaseEstimator):
     def __init__(self, method, purpose, options, seed, categorical_mask):
         self.method, self.purpose, self.options, self.seed, self.categorical_mask = (
@@ -81,6 +90,7 @@ class OptionalNative(BaseEstimator):
                 n_jobs=1,
                 device_type="cpu",
                 verbosity=-1,
+                min_child_samples=lightgbm_min_child_samples(len(X)),
             )
         elif self.method == "catboost":
             from catboost import CatBoostClassifier, CatBoostRegressor
