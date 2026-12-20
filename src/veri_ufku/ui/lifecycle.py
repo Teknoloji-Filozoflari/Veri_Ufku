@@ -333,7 +333,12 @@ class LifecycleController(PreparationController):
             run = r.get("baseline") or r.get("unsupervised")
             if not run.get("model_package_uri"):
                 raise ProjectError(
-                    "Bu koşuda güvenli fitted model yok. DBSCAN doğal predict desteklemez; eski koşular için açık yeni eğitim gerekir."
+                    "Bu koşuda güvenli fitted model yok. "
+                    + (
+                        r.get("model_package_unavailable")
+                        or run.get("model_package_unavailable")
+                        or "DBSCAN doğal predict desteklemez; eski koşular için açık yeni eğitim gerekir."
+                    )
                 )
             self.package = str(
                 self.projects.store.path(run["model_package_uri"])

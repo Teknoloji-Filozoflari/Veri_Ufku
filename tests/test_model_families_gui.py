@@ -176,11 +176,120 @@ def test_family_gui_train_evaluate_predict(tmp_path, monkeypatch, method, purpos
         teardown(app, window)
 
 
+@pytest.mark.parametrize(
+    "method,purpose",
+    [
+        (m, p)
+        for m in ("lightgbm", "xgboost", "catboost")
+        for p in ("regression", "classification")
+    ],
+)
+def test_optional_family_gui_train_evaluate_and_explain_missing_package(
+    tmp_path, monkeypatch, method, purpose
+):
+    pytest.importorskip(method)
+    app, window, _, projects, imports = setup(tmp_path, monkeypatch)
+    engine = app._veri_ufku_resources[0]
+    preparation = engine._preparation_resources
+    validation = engine._validation_resources
+    lifecycle = engine._lifecycle_resources
+    rng = np.random.default_rng(48)
+    x = rng.uniform(0.1, 2.0, 90)
+    y = (
+        3 * x + rng.normal(0, 0.05, 90)
+        if purpose == "regression"
+        else np.where(x > 1.0, "risk", "normal")
+    )
+    raw = pl.DataFrame(
+        dict(x=x, y=y, category=["A" if i % 2 else "B" for i in range(90)])
+    )
+    source = tmp_path / "source.parquet"
+    raw.write_parquet(source)
+    before = source.read_bytes()
+    try:
+        imports.choose(str(source))
+        spin(app, lambda: not imports.busy)
+        imports.importData()
+        spin(app, lambda: not imports.busy)
+        assert not imports.errorText, imports.errorText
+        cols = {c["name"]: c["id"] for c in preparation.columns}
+        preparation.create(
+            json.dumps(
+                dict(
+                    purpose=purpose,
+                    features=[cols["x"], cols["category"]],
+                    target=cols["y"],
+                    prediction_context="Before outcome",
+                )
+            )
+        )
+        spin(app, lambda: not preparation.busy)
+        assert not preparation.errorText, preparation.errorText
+        window.setProperty("selectedSection", 5)
+        choice = window.findChild(QObject, "familyMethod")
+        engine._workspace_resources.activate("model.family." + purpose + "." + method)
+        spin(app, lambda: choice.property("currentValue") == method)
+        window.findChild(QObject, "familyTrees").setProperty("text", "30")
+        window.findChild(QObject, "validationFolds").setProperty("text", "2")
+        if purpose == "classification":
+            positive = window.findChild(QObject, "familyPositive")
+            distribution = preparation.report["target"]["class_distribution"]
+            positive.setProperty(
+                "currentIndex",
+                next(i for i, c in enumerate(distribution) if c["label"] == "risk"),
+            )
+        for name in ("x", "category"):
+            note = visual_find(window.contentItem(), "validationNote_" + name)
+            note.setProperty("text", "Before outcome")
+            note.textEdited.emit()
+            offset = visual_find(window.contentItem(), "validationOffset_" + name)
+            offset.setProperty("text", "0")
+            offset.textEdited.emit()
+        button = window.findChild(QObject, "familyRun")
+        assert button.property("enabled")
+        button.clicked.emit()
+        spin(app, lambda: not validation.busy)
+        assert not validation.errorText, validation.errorText
+        out = validation.result
+        assert out["worker_pid"] != os.getpid()
+        assert out["selected_model"] == method
+        metric = "r2" if purpose == "regression" else "accuracy"
+        assert next(c["mean"] for c in out["cv_summary"] if c["metric"] == metric) > 0.8
+        assert validation.familyDiagnostics["method"] == method
+        assert validation.familyDiagnostics["support"]["backend_available"]
+        record = next(
+            r
+            for r in projects.draft["results"]
+            if r.get("baseline", {}).get("run_id") == out["run_id"]
+        )
+        # Güvenli paket yok: seçilince DBSCAN değil gerçek gerekçe gösterilir.
+        lifecycle.selectModel(record["id"])
+        spin(app, lambda: not lifecycle.busy)
+        assert "safe persistence" in lifecycle.errorText
+        assert "DBSCAN" not in lifecycle.errorText
+        assert source.read_bytes() == before
+    finally:
+        teardown(app, window)
+
+
 def test_family_unavailable_cancel_and_timeout_keep_prior_model(tmp_path, monkeypatch):
     import time
 
     from test_validation_gui import imported
 
+    from veri_ufku.domain import capabilities
+
+    # Kütüphaneler kurulu olsa da "yok" durumundaki kapalı düğme denetlenir.
+    real = capabilities.availability
+    monkeypatch.setattr(
+        capabilities,
+        "availability",
+        lambda cap: (
+            (False, "Optional backend ortamı yok (test)")
+            if cap.backend in ("xgboost", "lightgbm", "catboost")
+            else real(cap)
+        ),
+    )
     app, window, projects, preparation, validation, source = imported(
         tmp_path, monkeypatch
     )

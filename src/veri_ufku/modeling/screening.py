@@ -145,7 +145,13 @@ def estimator(key, classification, seed):
         if key == "catboost":
             from catboost import CatBoostClassifier
 
-            return CatBoostClassifier(random_seed=seed, verbose=0, thread_count=1)
+            return CatBoostClassifier(
+                random_seed=seed,
+                verbose=0,
+                thread_count=1,
+                # Çalışma klasörüne catboost_info/ yazılmasın.
+                allow_writing_files=False,
+            )
     else:
         if key == "dummy":
             return DummyRegressor(strategy="mean")
@@ -182,7 +188,13 @@ def estimator(key, classification, seed):
         if key == "catboost":
             from catboost import CatBoostRegressor
 
-            return CatBoostRegressor(random_seed=seed, verbose=0, thread_count=1)
+            return CatBoostRegressor(
+                random_seed=seed,
+                verbose=0,
+                thread_count=1,
+                # Çalışma klasörüne catboost_info/ yazılmasın.
+                allow_writing_files=False,
+            )
     raise ProjectError(f"Bilinmeyen aday: {key}")
 
 
@@ -233,6 +245,12 @@ METRIC_LABELS = dict(
 
 def _fit_predict(p, seed, max_cells, key, classification, encoder, frame, y, a, b):
     model = _model(p, seed, max_cells, key, classification)
+    if key == "lightgbm":
+        from veri_ufku.modeling.optional_families import lightgbm_min_child_samples
+
+        model.steps[-1][1].set_params(
+            min_child_samples=lightgbm_min_child_samples(len(a))
+        )
     target = encoder.encode(y[a]) if encoder else y[a]
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")

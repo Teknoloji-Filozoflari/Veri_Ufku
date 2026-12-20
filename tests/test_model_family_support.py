@@ -173,9 +173,19 @@ def test_stacking_inner_preprocessing_isolation_and_oof_values_reference(
 
 
 @pytest.mark.parametrize("method", OPTIONAL_FAMILIES)
-def test_optional_absence_not_computed_and_ranking_not_classification(tmp_path, method):
+def test_optional_absence_not_computed_and_ranking_not_classification(
+    tmp_path, method, monkeypatch
+):
+    from veri_ufku.modeling import family_contracts
     from veri_ufku.modeling.family_contracts import available
 
+    # Kütüphane kurulu olsa da yokluk yolu denenir: hesap başlamaz, sahte sonuç yok.
+    real = family_contracts.find_spec
+    monkeypatch.setattr(
+        family_contracts,
+        "find_spec",
+        lambda name: None if name in OPTIONAL_FAMILIES else real(name),
+    )
     assert not available(method)[0]
     store, r, work, protocol = fixture(tmp_path, "classification", method)
     with closing(store), pytest.raises(ProjectError, match="backend ortamı yok"):
