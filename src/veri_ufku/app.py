@@ -254,6 +254,13 @@ def create_application():
     )
     engine._screening_resources = model_screening
     engine.rootContext().setContextProperty("modelScreening", model_screening)
+    from veri_ufku.ui.ranking import RankingController
+
+    ranking = RankingController(
+        data_view, projects, paths.cache / "ranking", settings.budget, engine
+    )
+    engine._ranking_resources = ranking
+    engine.rootContext().setContextProperty("rankingAnalysis", ranking)
     from veri_ufku.ui.neural import NeuralController
 
     neural = NeuralController(
@@ -590,6 +597,7 @@ def create_application():
         validation.shutdown()
         model_search.shutdown()
         model_screening.shutdown()
+        ranking.shutdown()
         neural.shutdown()
         vision.shutdown()
         audio.shutdown()

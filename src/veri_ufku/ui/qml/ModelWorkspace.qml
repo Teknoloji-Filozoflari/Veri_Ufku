@@ -158,6 +158,10 @@ ColumnLayout {
             visible: root.selectedBlock === 10
             onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
         }
+        RankingPanel {
+            visible: root.selectedBlock === 10
+            onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+        }
         ScenarioPanel {
             visible: root.selectedBlock === 10
             onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
