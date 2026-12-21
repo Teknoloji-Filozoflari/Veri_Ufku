@@ -933,11 +933,7 @@ def calculate(request, parameters, workspace, control=None):
             "explicit user family selection fixed before CV; baseline same split/folds; no universal best algorithm"
         )
         result["help_content_version"] = 64
-    if not p["spec"].get("text") and selected not in (
-        "xgboost",
-        "lightgbm",
-        "catboost",
-    ):
+    if not p["spec"].get("text"):
         from veri_ufku.modeling.lifecycle import card_for, permutation, save_package
         from veri_ufku.storage.project_store import file_hash
 
@@ -962,7 +958,7 @@ def calculate(request, parameters, workspace, control=None):
         )
     else:
         result["model_package_unavailable"] = (
-            "Seçili optional/TF-IDF model için safe persistence/yeni dosya tahmini kapalı; değerlendirme kayıtları korunur."
+            "Seçili TF-IDF metin modeli için safe persistence/yeni dosya tahmini kapalı; değerlendirme kayıtları korunur."
         )
     checked(request, control)
     Path(workspace, "baseline-report.json").write_text(

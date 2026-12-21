@@ -170,7 +170,7 @@ def support(method, purpose):
         multioutput="application schema single target; native multioutput not exposed",
         predict_proba=purpose == "classification" and method != "svm",
         gpu="unsupported CPU-only adapter",
-        safe_persistence="unsupported optional backend"
+        safe_persistence="closed reviewed skops package; native model data (LightGBM text, XGBoost JSON, CatBoost JSON), library version pinned; no pickle/joblib"
         if optional
         else "closed reviewed skops package; no pickle/joblib",
         ranking="separate RankingSpec/v1, no ordinary class target",

@@ -1014,5 +1014,9 @@ def validate_estimator(model, card):
                         raise ProjectError("Bilinmeyen transform engellendi.")
                 else:
                     raise ProjectError("Bilinmeyen preparation state engellendi.")
+            if child.method in OPTIONAL_FAMILIES:
+                # Şema ve parametreler kabul edildi; yerel model verisi ancak
+                # şimdi kütüphanenin kendi okuyucusuyla açılır.
+                child.estimator_.restore()
 
     check(model)

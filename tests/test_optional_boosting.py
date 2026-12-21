@@ -19,9 +19,15 @@ from veri_ufku.modeling import screening
 from veri_ufku.modeling.baseline import calculate
 from veri_ufku.modeling.contracts import PreparationSpec
 from veri_ufku.modeling.family_contracts import OPTIONAL_FAMILIES, FamilyOptions
-from veri_ufku.modeling.optional_families import lightgbm_min_child_samples
+from veri_ufku.modeling.lifecycle import TRUSTED, load_package
+from veri_ufku.modeling.optional_families import (
+    estimator,
+    library_version,
+    lightgbm_min_child_samples,
+)
 from veri_ufku.modeling.preparation import calculate as preparation
 from veri_ufku.modeling.validation import ValidationSpec
+from veri_ufku.storage.project_model import ProjectError
 
 LABELS = dict(lightgbm="LightGBM", xgboost="XGBoost", catboost="CatBoost")
 
@@ -137,9 +143,19 @@ def test_optional_family_real_data_trains_evaluates_and_beats_baseline(
     assert learner["support"]["backend_available"]
     test_rows = set(out["plan"]["membership"]["test"])
     assert all(not test_rows & set(e["fit_row_ids"]) for e in out["evaluations"])
-    # Güvenli kayıt bu kütüphaneler için yok; sonuç bunu açıkça söyler.
-    assert not out.get("model_package")
-    assert "safe persistence" in out["model_package_unavailable"]
+    # Güvenli paket: kaydedilir, aynı yükleyiciyle açılır ve yeni kayıtta tahmin eder.
+    assert not out.get("model_package_unavailable")
+    model, card = load_package(out["model_package"]["path"])
+    assert card["candidate_selection"]["selected"] == method
+    fresh = real_frame(purpose).head(25).drop("y")
+    fresh = fresh.with_columns(
+        pl.Series("__vu_row_id", [f"yeni-{i}" for i in range(25)])
+    )
+    predicted = model.predict(fresh)
+    assert predicted.shape == (25,)
+    if purpose == "classification":
+        assert set(predicted) <= {"iyi", "kotu"}
+        assert np.allclose(model.predict_proba(fresh).sum(axis=1), 1)
 
 
 @pytest.mark.parametrize("method", OPTIONAL_FAMILIES)
@@ -210,3 +226,83 @@ def test_screening_includes_optional_library_and_explains_it(
     assert explanation["records"]
     # Kütüphane çalışma klasörüne dosya bırakmaz (CatBoost catboost_info/ yazardı).
     assert list(cwd.iterdir()) == []
+
+
+def native_training(purpose):
+    rng = np.random.default_rng(11)
+    n = 160
+    x = rng.uniform(0, 2, n)
+    code = rng.integers(0, 3, n).astype(float)
+    code[rng.random(n) < 0.1] = np.nan
+    X = np.column_stack([x, code])
+    if purpose == "classification":
+        y = ((x + (np.nan_to_num(code) == 2)) > 1.2).astype(int)
+    else:
+        y = 2 * x + np.nan_to_num(code)
+    return X, y
+
+
+def roundtrip(model):
+    import skops.io as sio
+
+    payload = sio.dumps(model)
+    untrusted = set(sio.get_untrusted_types(data=payload))
+    assert untrusted <= set(TRUSTED)
+    assert not any(
+        name.startswith(("lightgbm", "xgboost", "catboost")) for name in untrusted
+    )
+    return sio.loads(payload, trusted=TRUSTED)
+
+
+@pytest.mark.parametrize("method", OPTIONAL_FAMILIES)
+@pytest.mark.parametrize("purpose", ["classification", "regression"])
+def test_native_model_data_roundtrip_gives_identical_predictions(method, purpose):
+    need(method)
+    X, y = native_training(purpose)
+    model = estimator(
+        method, purpose, FamilyOptions(trees=40, depth=3), 7, [False, True]
+    ).fit(X, y)
+    loaded = roundtrip(model)
+    # Kütüphane okuyucusu açılışta çalışmaz; doğrulamadan önce tahmin yok.
+    assert loaded.model_ is None
+    with pytest.raises(ProjectError, match="doğrulanmadan"):
+        loaded.predict(X)
+    loaded.restore()
+    assert loaded.get_params() == model.get_params()
+    # Aynı ağaçlar; CatBoost JSON toplama sırasından ~1e-15 fark olabilir.
+    same = dict(rtol=1e-12, atol=1e-12)
+    if purpose == "classification":
+        assert np.array_equal(loaded.predict(X), model.predict(X))
+        assert np.allclose(loaded.predict_proba(X), model.predict_proba(X), **same)
+    else:
+        assert np.allclose(loaded.predict(X), model.predict(X), **same)
+
+
+@pytest.mark.parametrize("method", OPTIONAL_FAMILIES)
+def test_tampered_native_model_data_is_refused(method):
+    need(method)
+    X, y = native_training("regression")
+    model = estimator(
+        method, "regression", FamilyOptions(trees=20, depth=3), 7, [False, True]
+    ).fit(X, y)
+
+    def tampered(**change):
+        loaded = roundtrip(model)
+        for name, value in change.items():
+            setattr(loaded, name, value)
+        return loaded
+
+    cases = [
+        dict(native_format_="pickle"),
+        dict(native_version_="0.0.1"),
+        dict(native_model_=b""),
+        dict(native_model_="metin"),
+        dict(native_classes_=[0, 1]),
+        dict(categorical_mask=[False, True, False]),
+    ]
+    for change in cases:
+        with pytest.raises(ProjectError):
+            tampered(**change).restore()
+    with pytest.raises((ProjectError, ValueError)):
+        tampered(native_model_=b"{bozuk").restore()
+    assert library_version(method) == tampered().native_version_
