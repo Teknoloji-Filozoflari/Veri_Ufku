@@ -17,6 +17,7 @@ import polars as pl
 
 from veri_ufku.importers.delimited import Control
 from veri_ufku.modeling.family_contracts import (
+    FAMILY_LABELS,
     OPTIONAL_FAMILIES,
     FamilyOptions,
     RankingSpec,
@@ -39,7 +40,6 @@ MAX_RELEVANCE = 30
 KS = (5, 10)
 RANDOM_REPEATS = 50
 EXAMPLE_ROWS = 10
-LABELS = dict(lightgbm="LightGBM", xgboost="XGBoost", catboost="CatBoost")
 ROW = "__vu_row_id"
 
 
@@ -49,7 +49,7 @@ def methods():
     for method in OPTIONAL_FAMILIES:
         ready, reason = available(method)
         out.append(
-            dict(id=method, label=LABELS[method], available=ready, reason=reason)
+            dict(id=method, label=FAMILY_LABELS[method], available=ready, reason=reason)
         )
     return out
 
@@ -238,7 +238,7 @@ def run(request, parameters, workspace=None, control=None):
     train_order = np.concatenate(train_groups)
     codes = np.concatenate([np.full(len(g), i) for i, g in enumerate(train_groups)])
     control.check()
-    control.progress(f"{LABELS[spec.method]} sıralamayı öğreniyor", 1, 3)
+    control.progress(f"{FAMILY_LABELS[spec.method]} sıralamayı öğreniyor", 1, 3)
     options = FamilyOptions(trees=50, depth=4)
     fit_started = time.monotonic()
     model = _fit(
@@ -301,7 +301,11 @@ def run(request, parameters, workspace=None, control=None):
     skipped = sum(1 for g in evaluation_groups if relevance[g].max() == 0)
     direction_text = "büyükten küçüğe" if direction > 0 else "küçükten büyüğe"
     rows = [
-        dict(key="model", label=f"{LABELS[spec.method]} sıralaması", **model_metrics),
+        dict(
+            key="model",
+            label=f"{FAMILY_LABELS[spec.method]} sıralaması",
+            **model_metrics,
+        ),
         dict(
             key="single",
             label=f"En iyi tek sütun: {feature_names[j]} ({direction_text})",
@@ -321,7 +325,7 @@ def run(request, parameters, workspace=None, control=None):
     return dict(
         schema="RankingRun/v1",
         method=spec.method,
-        method_label=LABELS[spec.method],
+        method_label=FAMILY_LABELS[spec.method],
         library_version=library_version(spec.method),
         query_group=query_name,
         relevance=relevance_name,

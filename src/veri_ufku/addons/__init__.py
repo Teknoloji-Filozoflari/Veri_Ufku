@@ -1,4 +1,5 @@
-"""Downloadable heavy add-ons (torch, maps, Bayes, connectors, statsmodels).
+"""Downloadable heavy add-ons (torch, maps, Bayes, connectors, statsmodels,
+boosting libraries).
 
 The core installation stays small. Packages that are large and rarely needed are
 delivered as add-ons the user installs explicitly from the Modüller screen. An

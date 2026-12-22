@@ -36,6 +36,7 @@ privacy = ["cryptography==50.0.2", "keyring==25.7.0"]
 neural = ["torch==2.13.0+cpu"]
 bayes = ["pymc==5.28.5", "arviz==0.23.4", "numba==0.68.0", "h5netcdf==1.8.1"]
 # Gradyan artırma kütüphaneleri: model aileleri ve hızlı taramada isteğe bağlı adaylar.
+# Hazır pakette "Ek modeller" eklentisiyle gelir (veri_ufku.addons).
 # xgboost-cpu resmî CPU paketidir (CUDA/NCCL çekmez); içe aktarma adı yine "xgboost".
 boosting = ["catboost==1.2.10", "lightgbm==4.7.0", "xgboost-cpu==3.4.1"]
 connectors = [

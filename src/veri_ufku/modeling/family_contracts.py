@@ -4,6 +4,7 @@ import math
 from dataclasses import asdict, dataclass
 from importlib.util import find_spec
 
+from veri_ufku.addons.catalog import addon_for_import
 from veri_ufku.storage.project_model import ProjectError
 
 FAMILY_METHODS = (
@@ -46,16 +47,47 @@ REGRESSION_FAMILIES = tuple(
     m for m in FAMILY_METHODS if m not in ("gaussian_nb", "multinomial_nb")
 )
 OPTIONAL_FAMILIES = ("xgboost", "lightgbm", "catboost")
+FAMILY_LABELS = dict(lightgbm="LightGBM", xgboost="XGBoost", catboost="CatBoost")
 SCALED_FAMILIES = ("elasticnet", "lasso", "sgd", "svm", "knn")
 
 
 def available(method):
     if method in OPTIONAL_FAMILIES and find_spec(method) is None:
+        spec = addon_for_import(method)
         return (
             False,
-            f"Optional {method} backend ortamı yok; train/evaluate/predict doğrulanmadı.",
+            f"{FAMILY_LABELS[method]} kurulu değil. Modüller ekranından “{spec.name}” "
+            f"eklentisini indirin (yaklaşık {spec.approx_mb} MB).",
         )
     return True, ""
+
+
+def _missing():
+    return [label for name, label in FAMILY_LABELS.items() if find_spec(name) is None]
+
+
+def missing_hint():
+    """Hızlı taramada olmayan kütüphaneleri ve onları getiren eklentiyi söyler."""
+    missing = _missing()
+    if not missing:
+        return ""
+    spec = addon_for_import(OPTIONAL_FAMILIES[0])
+    names = " ve ".join(filter(None, [", ".join(missing[:-1]), missing[-1]]))
+    return (
+        f"{names} bu taramada yok. Denemek için Modüller ekranından "
+        f"“{spec.name}” eklentisini indirin (yaklaşık {spec.approx_mb} MB)."
+    )
+
+
+def ranking_hint():
+    """Hiçbir sıralama kütüphanesi yoksa gereken eklentiyi söyler; varsa boş."""
+    if len(_missing()) < len(OPTIONAL_FAMILIES):
+        return ""
+    spec = addon_for_import(OPTIONAL_FAMILIES[0])
+    return (
+        f"Sıralama için “{spec.name}” eklentisi gerekir (yaklaşık {spec.approx_mb} MB). "
+        "Modüller ekranından indirebilirsiniz."
+    )
 
 
 @dataclass(frozen=True)

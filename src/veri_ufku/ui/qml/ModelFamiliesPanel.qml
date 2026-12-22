@@ -13,7 +13,9 @@ Card {
     property var protocol
     property bool protocolBlocked: false
     readonly property string purpose: (preparation.report.spec||{}).purpose||"regression"
-    readonly property var methods: validation.familyMethods(purpose)
+    // Eklenti kurulunca ya da kaldırılınca liste yeniden okunur; seçim korunur.
+    property int familyRevision: 0
+    readonly property var methods: familyRevision>=0 ? validation.familyMethods(purpose) : []
     readonly property var selected: methods[methodChoice.currentIndex]||({})
     readonly property var support: selected.support||({})
     readonly property string method: selected.id||""
@@ -29,6 +31,11 @@ Card {
         function onSelectFamily(purpose,method) {
             methodChoice.currentIndex=panel.methods.findIndex(m=>m.id===method)
             panel.expanded=true
+        }
+        function onFamiliesChanged() {
+            let kept=panel.method
+            panel.familyRevision+=1
+            methodChoice.currentIndex=Math.max(0,panel.methods.findIndex(m=>m.id===kept))
         }
     }
     ColumnLayout { visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.sm

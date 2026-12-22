@@ -1,0 +1,57 @@
+[
+  {
+    "package": "catboost",
+    "version": "1.2.10",
+    "license_expression": "Apache-2.0",
+    "files": [
+      {
+        "path": "docs/third_party/ekmodeller/catboost/LICENSE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  {
+    "package": "graphviz",
+    "version": "0.21",
+    "license_expression": "MIT",
+    "files": [
+      {
+        "path": "docs/third_party/ekmodeller/graphviz/LICENSE.txt",
+        "sha256": "0cf7b80986633eb6eef661617c2a36eba56ec679b2193d28767706aeac33ed6d"
+      }
+    ]
+  },
+  {
+    "package": "lightgbm",
+    "version": "4.7.0",
+    "license_expression": "MIT",
+    "files": [
+      {
+        "path": "docs/third_party/ekmodeller/lightgbm/LICENSE",
+        "sha256": "ca70f15d841f7e76c8bbd284d25300cd4ae2ef1035e7e5252b13b73449464305"
+      }
+    ]
+  },
+  {
+    "package": "plotly",
+    "version": "7.2.0",
+    "license_expression": "MIT",
+    "files": [
+      {
+        "path": "docs/third_party/ekmodeller/plotly/LICENSE.txt",
+        "sha256": "ba712274f8336a5f0828c8e2bf639ab8a632c623800a35f96c8b0a67b5f2ab40"
+      }
+    ]
+  },
+  {
+    "package": "xgboost-cpu",
+    "version": "3.4.1",
+    "license_expression": "Apache-2.0",
+    "files": [
+      {
+        "path": "docs/third_party/ekmodeller/xgboost-cpu/LICENSE",
+        "sha256": "b96f9cead5f4ea4c0a217bd9d879427443a353598fb72694f2d8c4428b53a6af"
+      }
+    ]
+  }
+]

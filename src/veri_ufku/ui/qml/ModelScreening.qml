@@ -52,6 +52,14 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
     }
+    UiLabel {
+        objectName: "modelScreeningAddonHint"
+        visible: text.length > 0
+        text: modelScreening.addonHint || ""
+        color: Theme.secondary
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+    }
     RowLayout {
         spacing: Theme.sm
         UiButton {

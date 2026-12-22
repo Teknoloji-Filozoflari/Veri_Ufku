@@ -16,6 +16,7 @@ from veri_ufku.addons import install as installer
 
 class AddonController(QObject):
     changed = Signal()
+    installedChanged = Signal()  # bir eklenti kuruldu ya da kaldırıldı
     _done = Signal(str, str)
     _progress = Signal(int, int)
 
@@ -114,6 +115,7 @@ class AddonController(QObject):
         else:
             self._error = ""
             self._status = spec.name + " kuruldu. Hemen kullanabilirsiniz."
+            self.installedChanged.emit()
         self.changed.emit()
 
     @Slot()
@@ -141,6 +143,7 @@ class AddonController(QObject):
             + " kaldırıldı. Dosyalar uygulama yeniden açılınca silinir."
         )
         self._error = ""
+        self.installedChanged.emit()
         self.changed.emit()
 
     @Slot(str, result=str)
@@ -157,6 +160,7 @@ class AddonController(QObject):
             installer.install_archive(self.data_home, archive, digest, spec)
             self._status = spec.name + " yerel arşivden kuruldu."
             self._error = ""
+            self.installedChanged.emit()
         except (
             installer.AddonError,
             KeyError,

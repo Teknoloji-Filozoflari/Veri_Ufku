@@ -14,6 +14,7 @@ import time
 from PySide6.QtCore import Property, Signal, Slot
 
 from veri_ufku.jobs.admission import start_controller
+from veri_ufku.modeling.family_contracts import missing_hint
 from veri_ufku.modeling.validation import ValidationSpec
 from veri_ufku.modeling.worker import screening_entry
 from veri_ufku.storage.project_model import ProjectError
@@ -60,6 +61,8 @@ class ScreeningController(PreparationController):
         ),
         notify=screeningChanged,
     )
+
+    addonHint = Property(str, lambda self: missing_hint(), notify=screeningChanged)
 
     @Slot(str, str)
     def screen(self, protocol, focus_class):

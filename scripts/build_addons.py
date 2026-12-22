@@ -37,6 +37,8 @@ from veri_ufku.addons.store import META_NAME, platform_key  # noqa: E402
 PYTORCH_CPU = "https://download.pytorch.org/whl/cpu"
 # Shared native packages the add-on wheels were compiled against.
 PINNED = ("numpy", "scipy", "pyarrow", "pandas")
+# Wheels that ship no licence text of their own; the archive must still carry it.
+LICENSES = {"catboost": ROOT / "docs/third_party/ekmodeller/catboost/LICENSE"}
 REQ = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==")
 
 
@@ -100,6 +102,11 @@ def build(spec, core_names: set[str], out: Path) -> dict:
             shutil.rmtree(cache, ignore_errors=True)
         shutil.rmtree(site / "bin", ignore_errors=True)
         shutil.rmtree(site / "Scripts", ignore_errors=True)
+        # Jupyter widget files; the app never opens a notebook.
+        shutil.rmtree(site / "share" / "jupyter", ignore_errors=True)
+        for name, text in LICENSES.items():
+            for info in site.glob(f"{name}-*.dist-info"):
+                shutil.copyfile(text, info / "LICENSE")
         meta = {
             "id": spec.addon_id,
             "version": __version__,

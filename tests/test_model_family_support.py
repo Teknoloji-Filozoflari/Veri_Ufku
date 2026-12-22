@@ -188,7 +188,7 @@ def test_optional_absence_not_computed_and_ranking_not_classification(
     )
     assert not available(method)[0]
     store, r, work, protocol = fixture(tmp_path, "classification", method)
-    with closing(store), pytest.raises(ProjectError, match="backend ortamı yok"):
+    with closing(store), pytest.raises(ProjectError, match="“Ek modeller” eklentisi"):
         calculate(r, protocol.data(), work)
     with pytest.raises(ProjectError, match="ranking"):
         FamilyOptions.from_dict(dict(objective="ranking"))
