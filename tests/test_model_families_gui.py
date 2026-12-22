@@ -6,7 +6,7 @@ import os
 import numpy as np
 import polars as pl
 import pytest
-from PySide6.QtCore import QObject, Qt
+from PySide6.QtCore import QObject, Qt, QUrl
 from PySide6.QtTest import QTest
 from test_import_gui import setup, spin, teardown
 from test_model_families import CASES
@@ -184,7 +184,7 @@ def test_family_gui_train_evaluate_predict(tmp_path, monkeypatch, method, purpos
         for p in ("regression", "classification")
     ],
 )
-def test_optional_family_gui_train_evaluate_and_explain_missing_package(
+def test_optional_family_gui_train_save_reopen_and_predict(
     tmp_path, monkeypatch, method, purpose
 ):
     pytest.importorskip(method)
@@ -262,11 +262,36 @@ def test_optional_family_gui_train_evaluate_and_explain_missing_package(
             for r in projects.draft["results"]
             if r.get("baseline", {}).get("run_id") == out["run_id"]
         )
-        # Güvenli paket yok: seçilince DBSCAN değil gerçek gerekçe gösterilir.
+        # Güvenli paket: koşunun modeli açılır, dosyaya kaydedilir, dosyadan
+        # yeniden açılır ve yeni kayıtlarda yeniden eğitim olmadan tahmin yapar.
         lifecycle.selectModel(record["id"])
-        spin(app, lambda: not lifecycle.busy)
-        assert "safe persistence" in lifecycle.errorText
-        assert "DBSCAN" not in lifecycle.errorText
+        spin(app, lambda: not lifecycle.busy, timeout=90000)
+        assert not lifecycle.errorText, lifecycle.errorText
+        assert lifecycle.card["candidate_selection"]["selected"] == method
+        package = tmp_path / (method + ".vumodel")
+        lifecycle.savePackage(QUrl.fromLocalFile(str(package)).toString())
+        spin(app, lambda: not lifecycle.busy, timeout=90000)
+        assert not lifecycle.errorText and package.is_file()
+        lifecycle.openPackage(QUrl.fromLocalFile(str(package)).toString())
+        spin(app, lambda: not lifecycle.busy, timeout=90000)
+        assert not lifecycle.errorText, lifecycle.errorText
+        lifecycle.previewData("reject", 17)
+        spin(app, lambda: not lifecycle.busy, timeout=90000)
+        assert not lifecycle.errorText and not lifecycle.previewReport["blockers"]
+        destination = tmp_path / (method + "-prediction.parquet")
+        lifecycle.predictData(
+            QUrl.fromLocalFile(str(destination)).toString(), "reject", 17
+        )
+        spin(app, lambda: not lifecycle.busy, timeout=90000)
+        assert not lifecycle.errorText, lifecycle.errorText
+        output = pl.read_parquet(destination)
+        assert len(output) == 90 and output["__vu_row_id"].n_unique() == 90
+        assert lifecycle.outputReport["details"]["fit_calls"] == 0
+        predicted = output["vu_prediction"].to_list()
+        if purpose == "classification":
+            assert set(predicted) == {"risk", "normal"}
+        else:
+            assert len(set(predicted)) > 5
         assert source.read_bytes() == before
     finally:
         teardown(app, window)

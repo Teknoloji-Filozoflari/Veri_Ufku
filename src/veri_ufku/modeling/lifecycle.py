@@ -125,6 +125,9 @@ TRUSTED = [
     "veri_ufku.modeling.families.FamilyPreparation",
     "veri_ufku.modeling.families.FamilyClassifier",
     "veri_ufku.modeling.families.FamilyRegressor",
+    # Yalnız kütüphanenin kendi veri biçimini bayt olarak taşır; kütüphane
+    # nesnesi skops'a girmez (bkz. optional_families.OptionalNative.restore).
+    "veri_ufku.modeling.optional_families.OptionalNative",
     "sklearn.tree._tree.Tree",
     "sklearn.impute._iterative._ImputerTriplet",
     # Reviewed transform already in TRANSFORMS. skops default trust for this

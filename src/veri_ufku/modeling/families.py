@@ -47,9 +47,11 @@ from sklearn.utils.metaestimators import available_if
 
 from veri_ufku.modeling.contracts import PreparationSpec
 from veri_ufku.modeling.family_contracts import (
+    HIST_GRADIENT_DEFAULT_LEAF,
     OPTIONAL_FAMILIES,
     SCALED_FAMILIES,
     FamilyOptions,
+    small_sample_leaf,
     support,
 )
 from veri_ufku.storage.project_model import ProjectError
@@ -388,7 +390,7 @@ class FamilyPreparation(BaseEstimator, TransformerMixin):
         return result
 
 
-def native_estimator(method, purpose, options, seed, categorical_mask):
+def native_estimator(method, purpose, options, seed, categorical_mask, rows=None):
     o = FamilyOptions.from_dict(options)
     classification = purpose == "classification"
     if method == "elasticnet":
@@ -480,6 +482,10 @@ def native_estimator(method, purpose, options, seed, categorical_mask):
             max_iter=o.trees,
             max_leaf_nodes=15,
             max_depth=o.depth,
+            # Varsayılan 20, 40 kaydın altındaki eğitim katında hiç bölme yapmaz.
+            min_samples_leaf=HIST_GRADIENT_DEFAULT_LEAF
+            if rows is None
+            else small_sample_leaf(rows),
             learning_rate=o.learning_rate,
             categorical_features=categorical_mask,
             early_stopping=False,
@@ -687,6 +693,7 @@ class _FamilyBase(BaseEstimator):
             self.options,
             self.seed,
             self.preparation_.categorical_mask_,
+            rows=values.shape[0],
         )
         weights = None
         if options.weight_column:
@@ -926,6 +933,7 @@ def validate_estimator(model, card):
                 child.options,
                 child.seed,
                 child.preparation_.categorical_mask_,
+                rows=len(child.fit_row_ids_),
             )
             if (
                 child.method == "hist_gradient"
@@ -976,6 +984,13 @@ def validate_estimator(model, card):
                     same = np.array_equal(a, value, equal_nan=True)
                 else:
                     same = a == value
+                if (
+                    not same
+                    and child.method == "hist_gradient"
+                    and name == "min_samples_leaf"
+                ):
+                    # Küçük veri düzeltmesinden önce kaydedilen modeller varsayılanı taşır.
+                    same = a == HIST_GRADIENT_DEFAULT_LEAF
                 if not same:
                     raise ProjectError("Family native parametre desteği değişmiş.")
             for op in child.preparation_.steps_.values():
@@ -999,5 +1014,9 @@ def validate_estimator(model, card):
                         raise ProjectError("Bilinmeyen transform engellendi.")
                 else:
                     raise ProjectError("Bilinmeyen preparation state engellendi.")
+            if child.method in OPTIONAL_FAMILIES:
+                # Şema ve parametreler kabul edildi; yerel model verisi ancak
+                # şimdi kütüphanenin kendi okuyucusuyla açılır.
+                child.estimator_.restore()
 
     check(model)
