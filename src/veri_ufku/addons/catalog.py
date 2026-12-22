@@ -77,7 +77,7 @@ ADDONS: tuple[AddonSpec, ...] = (
         "LightGBM, XGBoost ve CatBoost ile gradyan artırma modelleri ve sıralama öğrenme.",
         "boosting",
         ("lightgbm", "xgboost", "catboost"),
-        100,
+        109,
         ("Model › Model aileleri", "Model › Hızlı tarama", "Model › Sıralama öğren"),
     ),
 )
