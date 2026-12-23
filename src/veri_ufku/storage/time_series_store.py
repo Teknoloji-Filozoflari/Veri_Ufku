@@ -18,7 +18,7 @@ def check_history(state, version):
         for f in history["findings"]
     ):
         raise ProjectError(
-            "Kaynak geçmişinde tüm veriden öğrenme veya sıralı doldurma var; geleceğin etkisi dışlanamaz. Veri ekranından önceki ham/temiz kaynak sürümünü seçin. Bu yol geçmişi otomatik değiştirmez."
+            "Bu veride boşluklar sonraki değerlere bakılarak doldurulmuş ya da bütün veriden öğrenilmiş bir adım var; geleceğin bilgisi tahmine sızar. Verinin o adımdan önceki sürümünü seç."
         )
 
 

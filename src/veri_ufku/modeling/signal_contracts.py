@@ -22,6 +22,19 @@ METHODS = (
 )
 
 
+LABELS = dict(
+    sample_rate="Saniyede ölçüm sayısı",
+    target_rate="Yeni ölçüm sıklığı",
+    bandlimit_hz="Cihazın ölçtüğü en yüksek frekans",
+    prominence="Tepe için en az yükseklik",
+    segment_length="Pencere uzunluğu",
+    overlap="Ortak ölçüm sayısı",
+    order="Süzgecin keskinliği",
+    peak_distance="Tepeler arası uzaklık",
+    seed="Rastgelelik numarası",
+)
+
+
 @dataclass(frozen=True)
 class SignalSpec:
     family: str = "signal"
@@ -67,8 +80,10 @@ class SignalSpec:
             s = cls(**value)
             s.validate(base, columns)
             return s
+        except ProjectError:
+            raise
         except (TypeError, ValueError) as error:
-            raise ProjectError("Sinyal tarifi geçersiz.") from error
+            raise ProjectError("Sinyal ayarları okunamadı.") from error
 
     def validate(self, base, columns=None):
         if (
@@ -76,16 +91,16 @@ class SignalSpec:
             or self.operation not in METHODS
             or self.task not in ("analysis", "classification")
         ):
-            raise ProjectError("Desteklenmeyen sinyal görevi.")
+            raise ProjectError("Bu sinyal işlemi kullanılamıyor. Listeden seç.")
         if base.resample or base.aggregation != "none":
             raise ProjectError(
-                "Sinyal için takvim agregasyonu kapalı; target_rate seçin."
+                "Sinyalde satır birleştirme kullanılmaz; “Ölçüm sıklığını değiştir”i seç."
             )
         if self.time_unit not in ("s", "ms", "us", "ns") or self.mode not in (
             "offline",
             "online",
         ):
-            raise ProjectError("Zaman birimi s/ms/us/ns ve offline/online seçin.")
+            raise ProjectError("Zaman sütununun birimini listeden seç.")
         for name, lo, hi in (
             ("sample_rate", 1e-6, 1e6),
             ("target_rate", 0, 1e6),
@@ -99,7 +114,7 @@ class SignalSpec:
                 or not math.isfinite(v)
                 or not lo <= v <= hi
             ):
-                raise ProjectError(f"{name}: sonlu değer gerekli.")
+                raise ProjectError(f"{LABELS[name]} geçerli bir sayı olmalı.")
         for name, lo, hi in (
             ("segment_length", 32, 2048),
             ("overlap", 0, 2047),
@@ -111,37 +126,39 @@ class SignalSpec:
                 type(getattr(self, name)) is not int
                 or not lo <= getattr(self, name) <= hi
             ):
-                raise ProjectError(f"{name}: geçerli tam sayı gerekli.")
+                raise ProjectError(
+                    f"{LABELS[name]} {lo} ile {hi} arasında tam sayı olmalı."
+                )
         if (
             self.overlap >= self.segment_length
             or self.segment_length - self.overlap < 8
         ):
-            raise ProjectError("Overlap pencere boyundan küçük; stride en az8 örnek.")
+            raise ProjectError(
+                "Pencereler en az 8 ölçüm kaymalı; ortak ölçüm sayısını azalt."
+            )
         if (
             self.detrend not in ("none", "constant", "linear")
             or self.window not in ("boxcar", "hann", "hamming", "blackman")
             or self.scaling not in ("density", "spectrum")
         ):
-            raise ProjectError("Detrend/window/normalizasyon seçimi desteklenmiyor.")
+            raise ProjectError("Kayma, pencere ve güç seçimlerini listeden yap.")
         if type(self.zero_phase) is not bool or type(self.allow_band_loss) is not bool:
-            raise ProjectError("Offline/bant kaybı onayı boolean olmalı.")
+            raise ProjectError("Sinyal ayarları okunamadı.")
         if self.mode == "online" and (
             self.zero_phase or self.target_rate or self.detrend != "none"
         ):
             raise ProjectError(
-                "Zero-phase, merkezli resample ve tam-kayıt detrend geleceği kullanır: offline-only."
+                "Kaydırmadan süzme, sıklık değiştirme ve kayma çıkarma gelecekteki ölçümleri kullanır; canlı izleme seçimini kapat."
             )
         if self.bandlimit_hz >= self.sample_rate / 2:
             raise ProjectError(
-                "Nyquist/aliasing: beyan edilen bant sample_rate/2 altında olmalı."
+                "Cihazın ölçtüğü en yüksek frekans, saniyedeki ölçüm sayısının yarısından küçük olmalı."
             )
         if (
             not isinstance(self.acquisition_note, str)
             or not 3 <= len(self.acquisition_note) <= 500
         ):
-            raise ProjectError(
-                "Analog bant/anti-alias kaynağı gerekçesi gerekli; beyan kanıt değildir."
-            )
+            raise ProjectError("Cihaz ve ölçüm notu 3–500 harf olmalı.")
         fs = self.target_rate or self.sample_rate
         if (
             self.target_rate
@@ -149,7 +166,7 @@ class SignalSpec:
             and not self.allow_band_loss
         ):
             raise ProjectError(
-                "Yeni Nyquist bandı keser; anti-alias FIR ile bant kaybını açıkça onaylayın."
+                "Yeni sıklıkta yüksek frekanslar kaybolur. Kabul ediyorsan ilgili kutuyu işaretle."
             )
         if self.filter_type not in (
             "none",
@@ -158,9 +175,11 @@ class SignalSpec:
             "bandpass",
             "bandstop",
         ):
-            raise ProjectError("Butterworth SOS filtre türü geçersiz.")
+            raise ProjectError("Hangi frekansların kalacağını listeden seç.")
         if self.zero_phase and self.filter_type == "none":
-            raise ProjectError("Zero-phase için filtre seçin.")
+            raise ProjectError(
+                "Kaydırmadan süzmek için hangi frekansların kalacağını seç."
+            )
         if (
             not isinstance(self.cutoff, list)
             or len(self.cutoff) not in (1, 2)
@@ -171,13 +190,15 @@ class SignalSpec:
                 for x in self.cutoff
             )
         ):
-            raise ProjectError("Cutoff sonlu Hz listesi olmalı.")
+            raise ProjectError("Sınır frekansını sayı olarak yaz.")
         if self.filter_type != "none" and (
             len(self.cutoff) != (2 if self.filter_type.startswith("band") else 1)
             or not all(0 < x < fs / 2 for x in self.cutoff)
             or self.cutoff != sorted(set(self.cutoff))
         ):
-            raise ProjectError("Cutoff: 0 < Hz < Nyquist; band için iki artan cutoff.")
+            raise ProjectError(
+                "Sınır frekansı 0 ile saniyedeki ölçüm sayısının yarısı arasında olmalı. Aralıkta alt sınır üst sınırdan küçük olmalı."
+            )
         for name in (
             "channels",
             "block_columns",
@@ -191,9 +212,9 @@ class SignalSpec:
                 or any(not isinstance(x, str) or not x for x in v)
                 or len(set(v)) != len(v)
             ):
-                raise ProjectError(f"{name}: benzersiz kimlik listesi gerekli.")
+                raise ProjectError("Aynı sütun ya da kayıt iki kez seçilemez.")
         if not 1 <= len(self.channels) <= 8 or base.measurement not in self.channels:
-            raise ProjectError("1–8 kanal seçin; ana ölçüm kanallarda bulunmalı.")
+            raise ProjectError("Ana ölçümle birlikte en çok 8 kanal seçilebilir.")
         if (
             not isinstance(self.channel_units, dict)
             or set(self.channel_units) != set(self.channels)
@@ -202,13 +223,11 @@ class SignalSpec:
                 for x in self.channel_units.values()
             )
         ):
-            raise ProjectError(
-                "Her kanalın ölçüm birimini açıkça kaydedin (ör. V veya dimensionless)."
-            )
+            raise ProjectError("Ölçümün birimi en çok 40 harf olabilir.")
         if not all(
             isinstance(x, str) for x in (self.event, self.label, base.date, base.group)
         ):
-            raise ProjectError("Sinyal kolon seçimi geçersiz.")
+            raise ProjectError("Zaman, ölçüm ve kayıt sütunu seçimlerini denetle.")
         if self.task == "classification" and (
             not base.group
             or not self.label
@@ -217,10 +236,10 @@ class SignalSpec:
             or not self.validation_recordings
         ):
             raise ProjectError(
-                "Classification kayıt/grup, label, kişi/cihaz/oturum blok kolonları ve açık train/validation kayıtları ister."
+                "Sınıflandırma için kayıt, sınıf ve kişi ya da cihaz sütununu seç; kayıtların bir kısmını doğrulama için işaretle."
             )
         if set(self.train_recordings) & set(self.validation_recordings):
-            raise ProjectError("Aynı kayıt train/validation olamaz.")
+            raise ProjectError("Bir kayıt hem öğrenmede hem doğrulamada olamaz.")
         selected = [
             base.date,
             *self.channels,
@@ -230,13 +249,15 @@ class SignalSpec:
         ]
         if len(selected) != len(set(selected)):
             raise ProjectError(
-                "Zaman, kanal, kayıt, event ve label farklı kolonlar olmalı."
+                "Zaman, kanal, kayıt, olay ve sınıf için farklı sütunlar seç."
             )
         if set(self.block_columns) & (
             {base.date, *self.channels, self.event, self.label} - {""}
         ):
-            raise ProjectError("Blok kimliği zaman/kanal/event/label olamaz.")
+            raise ProjectError(
+                "Kişi ya da cihaz sütunu; zaman, kanal, olay ve sınıf sütunundan farklı olmalı."
+            )
         if columns is not None and not set(selected + self.block_columns) <= {
             c["id"] for c in columns
         }:
-            raise ProjectError("Bilinmeyen ColumnId.")
+            raise ProjectError("Seçilen sütun bu veride yok. Sütunları yeniden seç.")

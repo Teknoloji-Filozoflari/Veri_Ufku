@@ -1,15 +1,14 @@
 """Real QML signal operations, source protection, spawn/cancel and safe artifact reopen."""
 
-import json
 import os
 
 import pytest
-from PySide6.QtCore import QMetaObject, QObject
+from PySide6.QtCore import QMetaObject
+from qml_controls import add_column, choose, control, press, toggle, write
 from test_import_gui import setup, spin, teardown
 from test_signals import example
 
 from veri_ufku.modeling.signal_contracts import METHODS
-from veri_ufku.modeling.signals import token
 
 CAPTURE = None
 
@@ -31,49 +30,24 @@ def test_real_signal_gui(tmp_path, monkeypatch, method):
         data = engine._dataset_resources
         data.selectDataset(projects.draft["datasets"][-1]["dataset_id"])
         spin(app, lambda: not data.busy)
-        columns = data.dataset()["import_metadata"]["columns"]
-        ids = {c["name"]: c["id"] for c in columns}
-        for name, col in [
-            ("timeSeriesDate", "t"),
-            ("timeSeriesMeasurement", "voltage"),
-            ("timeSeriesGroup", "recording"),
-        ]:
-            choice = window.findChild(QObject, name)
-            choice.setProperty(
-                "currentIndex",
-                next(i for i, colinfo in enumerate(columns) if colinfo["name"] == col)
-                + (1 if name == "timeSeriesGroup" else 0),
-            )
         engine._workspace_resources.activate("model.signal." + method)
         app.processEvents()
-        assert window.findChild(QObject, "signalEnabled").property("checked")
-        window.findChild(QObject, "signalChannels").setProperty(
-            "text", json.dumps([ids["voltage"], ids["current"]])
-        )
-        window.findChild(QObject, "signalChannelUnits").setProperty(
-            "text", json.dumps({ids["voltage"]: "V", ids["current"]: "A"})
-        )
-        window.findChild(QObject, "signalEvent").setProperty(
-            "currentIndex",
-            next(i for i, col in enumerate(columns) if col["name"] == "event") + 1,
-        )
+        assert control(window, "timeSeriesExpanded").property("checked")
+        assert control(window, "timeSeriesGoal").property("currentValue") == "signal"
+        choose(app, window, "timeSeriesDate", "t")
+        choose(app, window, "timeSeriesMeasurement", "voltage")
+        choose(app, window, "timeSeriesGroup", "recording")
+        write(app, window, "signalUnit", "V")
+        add_column(app, window, "signalChannels", "signalChannelAdd", "current")
+        toggle(app, window, "signalDetails")
+        choose(app, window, "signalEvent", "event")
         if method == "classification":
-            window.findChild(QObject, "signalLabel").setProperty(
-                "currentIndex",
-                next(i for i, col in enumerate(columns) if col["name"] == "label") + 1,
-            )
-            window.findChild(QObject, "signalBlocks").setProperty(
-                "text", json.dumps([ids[x] for x in ["subject", "device", "session"]])
-            )
-            window.findChild(QObject, "signalTrain").setProperty(
-                "text", json.dumps([token("r0"), token("r1")])
-            )
-            window.findChild(QObject, "signalValidation").setProperty(
-                "text", json.dumps([token("r2"), token("r3")])
-            )
-        button = window.findChild(QObject, "signalRun")
-        assert button.property("enabled")
-        button.clicked.emit()
+            choose(app, window, "signalLabel", "label")
+            for name in ("subject", "device", "session"):
+                add_column(app, window, "signalBlocks", "signalBlockAdd", name)
+            for name in ("r2", "r3"):
+                toggle(app, window, "signalValidation_" + name)
+        press(app, window, "timeSeriesRun")
         spin(app, lambda: not c.busy, timeout=90000)
         assert not c.errorText, c.errorText
         assert c.result and c.result["worker_pid"] != os.getpid()
@@ -90,7 +64,7 @@ def test_real_signal_gui(tmp_path, monkeypatch, method):
         if method == "classification":
             assert a["classifier"]["accuracy"] == 1
         # Native help, not a link to an external website.
-        window.findChild(QObject, "signalHelp").clicked.emit()
+        press(app, window, "signalHelp")
         app.processEvents()
         learning = engine._learning_resources
         assert learning.article["id"] == "signal-sampling"
@@ -105,12 +79,13 @@ def test_real_signal_gui(tmp_path, monkeypatch, method):
         spin(app, lambda: not c.busy, timeout=90000)
         assert not c.errorText, c.errorText
         assert c.result["advanced"]["recordings"] == a["recordings"]
-        assert window.findChild(QObject, "signalEnabled").property("checked")
+        assert control(window, "timeSeriesGoal").property("currentValue") == "signal"
         if method == "spectrogram":
             saved = [r["id"] for r in projects.draft["results"]]
-            button.clicked.emit()
+            # Straight to cancel: painting the spectrogram can outlast a short run.
+            control(window, "timeSeriesRun").clicked.emit()
             assert c.busy and c.process.pid
-            window.findChild(QObject, "timeSeriesCancel").clicked.emit()
+            control(window, "timeSeriesCancel").clicked.emit()
             spin(app, lambda: not c.busy, timeout=90000)
             assert [r["id"] for r in projects.draft["results"]] == saved
             assert source.read_bytes() == before

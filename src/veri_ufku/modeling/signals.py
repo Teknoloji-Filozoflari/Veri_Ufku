@@ -23,7 +23,7 @@ from veri_ufku.storage.project_model import ProjectError, digest, encode, uid
 
 def token(value):
     if isinstance(value, float) and not math.isfinite(value):
-        raise ProjectError("Kaynak kimlik/event/label NaN/inf olamaz.")
+        raise ProjectError("Kayıt, olay ya da sınıf sütununda geçersiz değer var.")
     return encode([type(value).__name__, str(value)]).decode()
 
 
@@ -33,7 +33,7 @@ def normalize(frame, columns, base, spec):
     time_col = frame[names[base.date]]
     if not time_col.dtype.is_numeric() or time_col.null_count():
         raise ProjectError(
-            "Sinyal zamanı sayısal s/ms/us/ns olmalı; Date/Datetime açık hazırlık ister."
+            "Sinyalde zaman sütunu sayı olmalı (saniye, milisaniye gibi); tarih sütunu kullanılamaz."
         )
     selected = [
         base.date,
@@ -49,11 +49,17 @@ def normalize(frame, columns, base, spec):
         or any(frame[names[c]].null_count() for c in selected)
     ):
         raise ProjectError(
-            "32768 kayıt bütçesi/benzersiz RowId; seçili alanlarda missing desteklenmiyor."
+            "En çok 32.768 satır hesaplanır ve seçilen sütunlarda boş hücre olmamalı."
         )
+    # Fixed-point channels from a CSV are read as Float64; time keeps its exact values.
+    frame = frame.with_columns(
+        pl.col(names[c]).cast(pl.Float64)
+        for c in spec.channels
+        if isinstance(frame[names[c]].dtype, pl.Decimal)
+    )
     for c in spec.channels:
         if not frame[names[c]].dtype.is_numeric():
-            raise ProjectError("Kanallar sonlu sayısal ölçüm olmalı.")
+            raise ProjectError("Kanal için sayısal bir sütun seç.")
     labels = (
         frame[names[base.group]].to_list()
         if base.group
@@ -63,12 +69,14 @@ def normalize(frame, columns, base, spec):
     for i, label in enumerate(labels):
         groups.setdefault(token(label), []).append(i)
     if not groups or len(groups) > 16:
-        raise ProjectError("1–16 kayıt gerekli.")
+        raise ProjectError("En çok 16 kayıt birlikte incelenebilir.")
     records = []
     factor = {"s": 1.0, "ms": 1e-3, "us": 1e-6, "ns": 1e-9}[spec.time_unit]
     for key, positions in groups.items():
         if not spec.segment_length <= len(positions) <= 8192:
-            raise ProjectError("Her kayıt segment_length..8192 örnek içermeli.")
+            raise ProjectError(
+                "Her kayıtta en az bir pencere kadar, en çok 8.192 ölçüm olmalı. Pencereyi küçült ya da kaydı kısalt."
+            )
         raw_time = time_col.gather(positions).to_list()
         # Subtract integer origin before Float64 to preserve large timestamp increments.
         t = np.array([x - raw_time[0] for x in raw_time], float) * factor
@@ -76,26 +84,28 @@ def normalize(frame, columns, base, spec):
             np.diff(t), 1 / spec.sample_rate, rtol=1e-6, atol=1e-10 / spec.sample_rate
         ):
             raise ProjectError(
-                "Düzensiz/duplicate/ters sampling veya sample_rate uyumsuz: standard FFT kapalı. Sessiz interpolate/sort yok."
+                "Ölçümler eşit aralıklı değil ya da yazdığın ölçüm sıklığı zaman sütunuyla uyuşmuyor. Sıklığı ve zaman birimini denetle."
             )
         data = {}
         for c in spec.channels:
             raw = frame[names[c]].gather(positions).to_list()
             y = np.array(raw, float)
             if not np.isfinite(y).all() or any(a != float(b) for a, b in zip(raw, y)):
-                raise ProjectError("Kanal nonfinite veya Float64 hassasiyet kaybı.")
+                raise ProjectError("Kanalda geçersiz değer var. Önce temizle.")
             data[c] = y
         blocks = {}
         for c in spec.block_columns:
             vals = frame[names[c]].gather(positions).to_list()
             if len({token(x) for x in vals}) != 1:
-                raise ProjectError("Kayıt içinde kişi/cihaz/oturum kimliği değişemez.")
+                raise ProjectError(
+                    "Bir kayıt içinde kişi, cihaz ya da oturum değişemez."
+                )
             blocks[c] = token(vals[0])
         label = None
         if spec.label:
             vals = frame[names[spec.label]].gather(positions).to_list()
             if len({token(x) for x in vals}) != 1:
-                raise ProjectError("Classification label kayıt içinde sabit olmalı.")
+                raise ProjectError("Sınıf sütunu her kayıtta tek değerli olmalı.")
             label = token(vals[0])
         events = (
             frame[names[spec.event]].gather(positions).to_list() if spec.event else None
@@ -130,21 +140,19 @@ def split(records, spec):
     ids = {r["recording_id"] for r in records}
     train, val = set(spec.train_recordings), set(spec.validation_recordings)
     if train & val or train | val != ids:
-        raise ProjectError(
-            "Classification tüm kayıtları açık ve ayrık train/validation olarak seçmeli."
-        )
+        raise ProjectError("Her kayıt ya öğrenmede ya doğrulamada olmalı.")
     a, b = ([r for r in records if r["recording_id"] in side] for side in (train, val))
     for col in spec.block_columns:
         if {r["blocks"][col] for r in a} & {r["blocks"][col] for r in b}:
             raise ProjectError(
-                "Overlap sızıntısı: seçili kişi/cihaz/oturum kimliği iki tarafta ortak."
+                "Aynı kişi, cihaz ya da oturum hem öğrenmede hem doğrulamada. Kayıtları kişiye göre ayır."
             )
     if {i for r in a for i in r["row_ids"]} & {i for r in b for i in r["row_ids"]}:
-        raise ProjectError("Overlap kaynak RowId train/validation arasında ortak.")
+        raise ProjectError("Aynı satır hem öğrenmede hem doğrulamada olamaz.")
     classes = {r["label"] for r in a}
     if len(classes) < 2 or not {r["label"] for r in b} <= classes:
         raise ProjectError(
-            "Train en az2 sınıf; validation unseen class desteklenmiyor."
+            "Öğrenmede en az iki sınıf olmalı ve doğrulamadaki her sınıf öğrenmede de bulunmalı."
         )
     return a, b
 
@@ -156,7 +164,9 @@ def ratio(spec):
     if max(f.numerator, f.denominator) > 100 or not math.isclose(
         float(f), spec.target_rate / spec.sample_rate, rel_tol=1e-9
     ):
-        raise ProjectError("Resampling oranı tam up/down≤100 rasyonel oran olmalı.")
+        raise ProjectError(
+            "Yeni sıklık eskisine basit bir oranla bağlı olmalı; örnek: 128 yerine 64."
+        )
     return f.numerator, f.denominator
 
 
@@ -167,7 +177,7 @@ def preflight(records, spec, control):
         n = math.ceil(len(r["t"]) * up / down)
         if not spec.segment_length <= n <= 8192:
             raise ProjectError(
-                "Resample sonrası kayıt segment_length..8192 bütçesi dışında."
+                "Yeni sıklıkta kayıt pencereden kısa kalıyor. Pencereyi küçült."
             )
         count = 1 + (n - spec.segment_length) // (spec.segment_length - spec.overlap)
         cells += count * (spec.segment_length // 2 + 1) * len(spec.channels)
@@ -176,7 +186,7 @@ def preflight(records, spec, control):
     ram = (cells * 5 + outputs * 12) * 8
     if cells > 131072 or windows > 2000 or ram > control.budget.ram_bytes:
         raise ProjectError(
-            f"Sinyal önkontrolü: {cells} STFT hücresi, {windows} pencere, yaklaşık {ram} RAM bytes;131072cells/2000windows/budget sınırı."
+            "Bu ayarlar çok fazla pencere üretiyor. Pencereyi büyüt ya da ortak ölçüm sayısını azalt."
         )
     return dict(
         stft_cells=cells,
@@ -231,7 +241,7 @@ def process(y, spec, control):
             )
         except ValueError as error:
             raise ProjectError(
-                "Filtre için kayıt/padding uzunluğu uygun değil."
+                "Kayıt bu süzgeç için çok kısa. Süzgecin keskinliğini azalt."
             ) from error
         f, response = signal.freqz_sos(sos, worN=256, fs=fs)
         gain = abs(response) ** (2 if spec.zero_phase else 1)
@@ -258,7 +268,9 @@ def process(y, spec, control):
             else "Causal IIR; frequency-dependent delay/start transient; no silent time shift",
         )
     if not np.isfinite(out).all():
-        raise ProjectError("Filtre sonlu çıktı üretmedi.")
+        raise ProjectError(
+            "Süzgeç geçerli bir sonuç üretmedi. Sınır frekansını değiştir."
+        )
     control.check()
     return out, fs, meta
 
@@ -394,7 +406,7 @@ def event_segments(record):
             )
             start = end
     if len(result) > 512:
-        raise ProjectError("Event segmentation512 segment sınırı.")
+        raise ProjectError("En çok 512 olay aralığı çıkarılabilir.")
     return result
 
 
@@ -463,9 +475,7 @@ def classify(windows, spec, control):
         warnings.simplefilter("always")
         pipeline.fit(x, y)
     if any(issubclass(w.category, ConvergenceWarning) for w in caught):
-        raise ProjectError(
-            "Signal classifier convergence başarısız; güvenilir rozet yok."
-        )
+        raise ProjectError("Sınıflandırma kararlı bir sonuca ulaşamadı.")
     pred = pipeline.predict(np.array([w["values"] for w in b])).tolist()
     control.check()
     classes = pipeline[-1].classes_.tolist()
@@ -513,11 +523,9 @@ def calculate(request, base, workspace, control=None):
     started = time.monotonic()
     spec = SignalSpec.from_dict(base.advanced, base, request["columns"])
     if request.get("mode", "development") != "development":
-        raise ProjectError(
-            "Signal final test serving ayrı desteklenmiyor; validation test diye sunulmaz."
-        )
+        raise ProjectError("Sinyalde son sınav yok; doğrulama sonucu geçerlidir.")
     if request["row_count"] > 32768:
-        raise ProjectError("32768 signal source rows bütçesi.")
+        raise ProjectError("En çok 32.768 satır hesaplanabilir.")
     checked(request, control)
     access = datetime.now(UTC).isoformat()
     frame = pl.read_parquet(request["path"])

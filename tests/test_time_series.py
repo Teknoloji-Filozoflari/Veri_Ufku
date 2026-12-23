@@ -134,7 +134,10 @@ def test_irregular_never_silently_regular(tmp_path, issue):
     else:
         f = f.with_columns(pl.col("day").cast(pl.Datetime) + pl.duration(hours=2))
     store, r, work = prepare(tmp_path, f)
-    with closing(store), pytest.raises(ProjectError, match="duplicate|düzensiz"):
+    with (
+        closing(store),
+        pytest.raises(ProjectError, match="yineleniyor|sıklığa uymuyor"),
+    ):
         calculate(r, settings(r, timezone="UTC").data(), work)
 
 
@@ -163,7 +166,7 @@ def test_timezone_naive_requires_choice_dst_rejected(tmp_path):
         tmp_path, example().with_columns(pl.col("day").cast(pl.Datetime))
     )
     with closing(store):
-        with pytest.raises(ProjectError, match="IANA"):
+        with pytest.raises(ProjectError, match="Saat dilimini yaz"):
             calculate(r, settings(r).data(), work)
         assert (
             calculate(
@@ -175,7 +178,7 @@ def test_timezone_naive_requires_choice_dst_rejected(tmp_path):
             dict(day=[datetime(2026, 3, 29, 2, 30)], value=[1.0], __vu_row_id=["row"])
         )
         spec = settings(r, timezone="Europe/Berlin", frequency="h")
-        with pytest.raises(ProjectError, match="DST"):
+        with pytest.raises(ProjectError, match="yaz saati"):
             normalize(frame, r["columns"], spec)
 
 

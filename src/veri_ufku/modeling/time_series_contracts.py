@@ -5,6 +5,14 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from veri_ufku.storage.project_model import ProjectError
 
+LABELS = dict(
+    horizon="Tahmin edilecek dönem",
+    test_periods="Son sınav için saklanan dönem",
+    folds="Geçmişte deneme sayısı",
+    seasonal_period="Mevsim uzunluğu",
+    window="Hareketli ortalama uzunluğu",
+)
+
 
 @dataclass(frozen=True)
 class TimeSeriesSpec:
@@ -33,8 +41,10 @@ class TimeSeriesSpec:
             spec = cls(**value)
             spec.validate()
             return spec
+        except ProjectError:
+            raise
         except (ValueError, TypeError) as error:
-            raise ProjectError("Zaman serisi ayarları geçersiz.") from error
+            raise ProjectError("Zaman serisi ayarları okunamadı.") from error
 
     def data(self):
         data = asdict(self)
@@ -62,16 +72,16 @@ class TimeSeriesSpec:
             "trend",
             "seasonal",
         ):
-            raise ProjectError("Desteklenmeyen sıklık veya tahmin modeli.")
+            raise ProjectError("Bu sıklık ya da yöntem kullanılamıyor. Listeden seç.")
         if type(self.resample) is not bool or self.aggregation not in (
             "none",
             "sum",
             "mean",
         ):
-            raise ProjectError("Yeniden örnekleme/agregasyon seçimini kontrol edin.")
+            raise ProjectError("Satırları birleştirme seçimini denetle.")
         if self.resample != (self.aggregation != "none"):
             raise ProjectError(
-                "Yeniden örnekleme için toplam veya ortalamayı açıkça seçin."
+                "Birleştirilen satırlar toplansın mı, ortalaması mı alınsın? Birini seç."
             )
         for key, low, high in (
             ("horizon", 1, 60),
@@ -82,24 +92,30 @@ class TimeSeriesSpec:
         ):
             v = getattr(self, key)
             if type(v) is not int or not low <= v <= high:
-                raise ProjectError(f"{key}: {low}–{high} aralığında tam sayı gerekli.")
+                raise ProjectError(
+                    f"{LABELS[key]} {low} ile {high} arasında tam sayı olmalı."
+                )
         if self.seasonal_period == 1 or self.test_periods < self.horizon:
             raise ProjectError(
-                "Mevsim dönemi 0 veya ≥2; final aralık tahmin ufkundan kısa olamaz."
+                "Mevsim uzunluğu 0 ya da en az 2 olmalı. Son sınav, tahmin edilecek dönemden kısa olamaz."
             )
         if self.model == "seasonal" and self.seasonal_period < 2:
-            raise ProjectError("Mevsimsel model için dönem ≥2 seçin.")
+            raise ProjectError(
+                "Bu yöntem için mevsim uzunluğunu yaz. Örnek: günlük veride 7, aylık veride 12."
+            )
         if not all(
             isinstance(v, str)
             for v in (self.date, self.measurement, self.group, self.timezone)
         ):
-            raise ProjectError("Tarih/ölçüm/grup/saat dilimi seçimi geçersiz.")
+            raise ProjectError(
+                "Tarih, ölçüm, seri sütunu ve saat dilimi seçimlerini denetle."
+            )
         if self.timezone:
             try:
                 ZoneInfo(self.timezone)
             except (ZoneInfoNotFoundError, ValueError) as error:
                 raise ProjectError(
-                    "Geçerli IANA saat dilimi gerekli (ör. Europe/Istanbul)."
+                    "Saat dilimi tanınmadı. Örnek: Europe/Istanbul."
                 ) from error
         if columns is not None:
             selected = [self.date, self.measurement] + (
@@ -108,7 +124,9 @@ class TimeSeriesSpec:
             if len(set(selected)) != len(selected) or not set(selected) <= {
                 c["id"] for c in columns
             }:
-                raise ProjectError("Farklı tarih, ölçüm ve isteğe bağlı grup seçin.")
+                raise ProjectError(
+                    "Tarih, ölçüm ve seri sütunu birbirinden farklı olmalı."
+                )
 
     @property
     def minimum_history(self):

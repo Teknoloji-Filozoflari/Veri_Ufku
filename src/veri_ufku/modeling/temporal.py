@@ -34,7 +34,7 @@ def origins(n, base, extra, mode):
     first = dev - base.folds * base.horizon
     if first - gap < max(base.minimum_history, 3 * extra.lags + 4):
         raise ProjectError(
-            "İlk origin için yeterli train geçmişi yok; fold/horizon/gap azaltın."
+            "Seri bu ayarlar için çok kısa. Deneme sayısını, tahmin edilecek dönemi ya da boşluğu azalt."
         )
     return [
         (start - gap, start, base.horizon) for start in range(first, dev, base.horizon)
@@ -46,7 +46,7 @@ def scores(actual, pred, history, period=1, distribution=None, alpha=0.2):
     p = np.asarray(pred, float)
     train = np.asarray(history, float)
     if y.shape != p.shape or not np.isfinite(y).all() or not np.isfinite(p).all():
-        raise ProjectError("Forecast actual/prediction finite shape geçersiz.")
+        raise ProjectError("Yöntem geçerli bir sayı üretmedi; başarı ölçülemedi.")
     scale = (
         float(np.mean(np.abs(train[period:] - train[:-period])))
         if len(train) > period
@@ -136,7 +136,7 @@ def diagnostics(y, base, extra, control):
             if method in ("decomposition", "stl"):
                 if len(y) < 2 * base.seasonal_period:
                     raise ProjectError(
-                        "Decomposition/STL requires two complete cycles."
+                        "Seriyi parçalara ayırmak için en az iki tam mevsim gerekli."
                     )
                 fit = (
                     STL(y, period=base.seasonal_period, robust=True).fit()
@@ -222,7 +222,7 @@ def diagnostics(y, base, extra, control):
 def croston(y, alpha):
     y = np.asarray(y, float)
     if np.any(y < 0):
-        raise ProjectError("Croston requires nonnegative demand.")
+        raise ProjectError("Seyrek talep yöntemi eksi değerle çalışmaz.")
     nz = np.flatnonzero(y > 0)
     if not len(nz):
         return 0.0
@@ -260,7 +260,7 @@ def covariates(frame, group, base, extra, origin, steps, columns):
             read_ids.extend(chain.from_iterable(group["members"][:origin]))
         if len(b) != steps or not np.isfinite(a).all() or not np.isfinite(b).all():
             raise ProjectError(
-                "Covariate values missing/nonfinite within explicitly used scope; no implicit fill."
+                "Dış etken sütununda boş ya da geçersiz değer var. Temizle adımında doldur."
             )
         train.append(a)
         future.append(b)
@@ -296,11 +296,15 @@ def predict(method, history, steps, base, extra, control, exog=None, var=None):
             or np.linalg.matrix_rank(np.c_[np.ones(len(transformed)), transformed])
             != transformed.shape[1] + 1
         ):
-            raise ProjectError("VAR history/rank insufficient; no arbitrary fit.")
+            raise ProjectError(
+                "Seri, birlikte tahmin için çok kısa ya da sütunlar birbirinin aynısı."
+            )
         fit = VAR(transformed).fit(extra.lags, trend="c")
         metadata["fit_n"] = int(fit.nobs)
         if not fit.is_stable():
-            raise ProjectError("VAR is unstable; stationary VAR forecast not accepted.")
+            raise ProjectError(
+                "Serilerin düzeyi sabit değil. “Değerler yerine dönemden döneme değişimi kullan”ı aç."
+            )
         all_p = fit.forecast(transformed[-extra.lags :], steps)
         if extra.difference:
             all_p = matrix[-1] + np.cumsum(all_p, axis=0)
@@ -348,7 +352,7 @@ def predict(method, history, steps, base, extra, control, exog=None, var=None):
                 ).fit(disp=False, maxiter=100)
             if not fit.mle_retvals.get("converged", True):
                 raise ProjectError(
-                    "ARIMA/SARIMAX convergence failed; no reliable-model badge."
+                    "Yöntem kararlı bir sonuca ulaşamadı. Daha küçük p, q, P, Q dene."
                 )
             result = fit.get_forecast(steps=steps, exog=exog[1] if exog else None)
             p = np.asarray(result.predicted_mean)
@@ -386,9 +390,7 @@ def predict(method, history, steps, base, extra, control, exog=None, var=None):
         distribution
         and (not np.isfinite(distribution["sd"]).all() or min(distribution["sd"]) <= 0)
     ):
-        raise ProjectError(
-            "Nonfinite forecast/invalid distribution; intervals not fabricated."
-        )
+        raise ProjectError("Yöntem geçerli bir tahmin üretemedi.")
     control.check()
     return p, distribution, metadata
 
@@ -441,20 +443,20 @@ def hierarchy_leaves(edges, tokens):
     parents = {}
     for parent, child in edges:
         if parent == child or child in parents:
-            raise ProjectError("Hierarchy cycle/double counting/multiple parent.")
+            raise ProjectError("Serilerin toplam düzeni kendini tekrar ediyor.")
         parents[child] = parent
         children.setdefault(parent, []).append(child)
     if set(children) & set(tokens):
         raise ProjectError(
-            "Observed group cannot be both aggregate parent and leaf; double counting."
+            "Veride “Toplam” adında bir seri zaten var; iki kez sayılır."
         )
 
     def visit(node, path):
         if node in path:
-            raise ProjectError("Hierarchy cycle.")
+            raise ProjectError("Serilerin toplam düzeni kendini tekrar ediyor.")
         if node not in children:
             if node not in tokens:
-                raise ProjectError("Hierarchy leaf group token unknown.")
+                raise ProjectError("Toplama girecek seri bu veride yok.")
             return [node]
         return list(
             chain.from_iterable(visit(c, path + [node]) for c in children[node])
@@ -462,7 +464,7 @@ def hierarchy_leaves(edges, tokens):
 
     out = {p: visit(p, []) for p in children}
     if set(chain.from_iterable(out.values())) != set(tokens):
-        raise ProjectError("Hierarchy must cover all observed leaf groups.")
+        raise ProjectError("Toplam, bütün serileri içermeli.")
     return out
 
 
@@ -479,7 +481,7 @@ def series_task(groups, frame, columns, base, extra):
     if extra.task == "clustering":
         if not extra.clusters < len(groups) or len(set(cutoffs)) != 1:
             raise ProjectError(
-                "Series clustering requires equal length aligned≥k+1 groups."
+                "Gruplamak için aynı tarihleri kapsayan, grup sayısından fazla seri gerekli."
             )
         x = np.array([(v - v.mean()) / (v.std() or 1.0) for v in values])
         labels = KMeans(
@@ -507,7 +509,7 @@ def series_task(groups, frame, columns, base, extra):
     if len(train) != len(extra.training_series) or len(val) != len(
         extra.validation_series
     ):
-        raise ProjectError("Unknown whole-series identity; no approximate matching.")
+        raise ProjectError("Seçilen seri bu veride yok. Serileri yeniden işaretle.")
     names = {c["id"]: c["name"] for c in columns}
     rows = {r: i for i, r in enumerate(frame["__vu_row_id"])}
     labels = {}
@@ -519,15 +521,13 @@ def series_task(groups, frame, columns, base, extra):
             any(v is None for v in a)
             or len({(type(v).__name__, str(v)) for v in a}) != 1
         ):
-            raise ProjectError(
-                "One constant nonmissing categorical label per used series required."
-            )
+            raise ProjectError("Sınıf sütunu her seride dolu ve tek değerli olmalı.")
         labels[i] = str(a[0])
     if len({labels[i] for i in train}) < 2 or not {labels[i] for i in val} <= {
         labels[i] for i in train
     }:
         raise ProjectError(
-            "Training needs≥2 classes; unseen validation class rejected."
+            "Öğrenmede en az iki sınıf olmalı ve doğrulamadaki her sınıf öğrenmede de bulunmalı."
         )
     features = np.array(
         [
@@ -613,7 +613,7 @@ def calculate(request, base, workspace, control=None):
     mode = request.get("mode", "development")
     if request["row_count"] > 4000:
         raise ProjectError(
-            "Advanced temporal budget:4000 rows/8 groups/1000 periods/group; no hidden sample."
+            "Bu yöntem en çok 4.000 satır, 8 seri ve seri başına 1.000 dönemle çalışır. Veriyi daralt ya da üstel düzleştirmeyi seç."
         )
     checked(request, control)
     access = datetime.now(UTC).isoformat()
@@ -643,11 +643,13 @@ def calculate(request, base, workspace, control=None):
             c, request.get("semantic_metadata", {})
         ):
             raise ProjectError(
-                "Covariate/VAR requires numeric nonidentifier column; no category code distance."
+                "Eklenen sütunlar sayısal olmalı; kimlik numarası kullanılmaz."
             )
     groups = normalize(frame, columns, base, request.get("semantic_metadata"))
     if len(groups) > 8 or any(len(g["series"]) > 1000 for g in groups):
-        raise ProjectError("Advanced temporal group/period budget exceeded.")
+        raise ProjectError(
+            "Bu yöntem en çok 8 seri ve seri başına 1.000 dönemle çalışır. Veriyi daralt ya da üstel düzleştirmeyi seç."
+        )
     descendants = (
         hierarchy_leaves(extra.hierarchy, [token(g) for g in groups])
         if extra.hierarchy
@@ -659,9 +661,7 @@ def calculate(request, base, workspace, control=None):
     if shared and any(
         not g["series"].index.equals(groups[0]["series"].index) for g in groups[1:]
     ):
-        raise ProjectError(
-            "Global/hierarchy/clustering requires exact shared calendar; asynchronous future history must not leak."
-        )
+        raise ProjectError("Bu seçim için bütün seriler aynı tarihleri kapsamalı.")
     previous = request.get("development")
     if mode == "final" and (
         extra.task != "forecast"
@@ -671,7 +671,7 @@ def calculate(request, base, workspace, control=None):
         or previous["snapshot_fingerprint"] != request["fingerprint"]
     ):
         raise ProjectError(
-            "Final requires frozen same-source forecast development, not diagnostic/classification."
+            "Son sınav için önce aynı ayar ve aynı veriyle tahmini hesapla."
         )
     if mode not in ("development", "final"):
         raise ProjectError("Temporal mode invalid.")
@@ -686,13 +686,15 @@ def calculate(request, base, workspace, control=None):
         len(groups) * len(methods) * (base.folds if mode == "development" else 1)
     )
     if estimated_fits > 200:
-        raise ProjectError("Temporal fit budget200 exceeded.")
+        raise ProjectError(
+            "Bu ayarlar çok fazla hesap istiyor. Deneme ya da seri sayısını azalt."
+        )
     out = []
     global_cache = {}
     series_output = None
     if extra.task in ("classification", "clustering"):
         if mode != "development":
-            raise ProjectError("Whole-series task final reveal unsupported.")
+            raise ProjectError("Bu amaçta son sınav yok.")
         series_output = series_task(groups, frame, columns, base, extra)
     for gi, g in enumerate(groups):
         control.check()
@@ -755,7 +757,7 @@ def calculate(request, base, workspace, control=None):
                             and not np.isfinite(variables[:origin]).all()
                         ):
                             raise ProjectError(
-                                "VAR history has missing/nonfinite values."
+                                "Birlikte tahmin edilen sütunda boş ya da geçersiz değer var."
                             )
                         p, dist, meta = predict(
                             method,
@@ -864,9 +866,7 @@ def calculate(request, base, workspace, control=None):
             else "diagnostic-only"
         )
         if mode == "final" and chosen not in {f["method"] for f in folds}:
-            raise ProjectError(
-                "Frozen selected model failed final; no silent baseline replacement."
-            )
+            raise ProjectError("Seçilen yöntem son sınavda sonuç üretemedi.")
         forecast_points = []
         if mode == "final":
             forecast_points = [

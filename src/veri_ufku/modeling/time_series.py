@@ -10,7 +10,7 @@ import pandas as pd
 import polars as pl
 
 from veri_ufku.addons.lazy import lazy
-from veri_ufku.analytics.dataset import checked
+from veri_ufku.analytics.dataset import checked, measured
 from veri_ufku.importers.delimited import Control
 from veri_ufku.modeling.contracts import identifier
 from veri_ufku.modeling.time_series_contracts import TimeSeriesSpec
@@ -41,7 +41,7 @@ def historical_features(values, window):
 def metrics(actual, predicted):
     error = np.asarray(actual, float) - np.asarray(predicted, float)
     if not len(error) or not np.isfinite(error).all():
-        raise ProjectError("Sonlu gerçek değer ve tahmin olmadan skor üretilemez.")
+        raise ProjectError("Yöntem geçerli bir sayı üretmedi; başarı ölçülemedi.")
     return dict(
         mae=float(np.mean(np.abs(error))),
         rmse=float(np.sqrt(np.mean(error**2))),
@@ -58,7 +58,9 @@ def forecast(history, steps, method, period, control):
         result = np.repeat(y[-1], steps)
     elif method == "seasonal-naive":
         if period < 2 or len(y) < 2 * period:
-            raise ProjectError("Seasonal-naive için en az iki tam mevsim gerekli.")
+            raise ProjectError(
+                "Geçen mevsimi tekrarlamak için en az iki tam mevsim gerekli."
+            )
         result = np.resize(y[-period:], steps)
     else:
         with warnings.catch_warnings(record=True) as caught:
@@ -75,11 +77,9 @@ def forecast(history, steps, method, period, control):
         if any(
             "converg" in str(w.message).lower() for w in caught
         ) or not fit.mle_retvals.get("success", True):
-            raise ProjectError(
-                "ExponentialSmoothing optimizasyonu yakınsamadı; model başarılı sayılmadı."
-            )
+            raise ProjectError("Üstel düzleştirme kararlı bir sonuca ulaşamadı.")
     if not np.isfinite(result).all():
-        raise ProjectError("Model sonlu tahmin üretemedi; aralık/skor uydurulmadı.")
+        raise ProjectError("Yöntem geçerli bir tahmin üretemedi.")
     control.check()
     return result.tolist()
 
@@ -88,45 +88,50 @@ def normalize(frame, columns, spec, semantics=None):
     spec.validate(columns)
     names = {c["id"]: c for c in columns}
     dc, mc = names[spec.date], names[spec.measurement]
+    frame, _ = measured(frame, frame.schema)
     dates, measurements = frame[dc["name"]], frame[mc["name"]]
     if dates.dtype != pl.Date and not isinstance(dates.dtype, pl.Datetime):
         raise ProjectError(
-            "Tarih sütunu Date/Datetime olmalı; metni açık dönüşümle hazırlayın."
+            "Tarih sütunu tarih türünde olmalı. Temizle adımında türünü tarihe çevir."
         )
     if not measurements.dtype.is_numeric() or identifier(mc, semantics or {}):
-        raise ProjectError("Sayısal ölçüm gerekli; kimlik ölçüm değildir.")
+        raise ProjectError(
+            "Ölçüm için sayısal bir sütun seç; kimlik numarası ölçüm değildir."
+        )
     if any(
         s.null_count()
         for s in [dates, measurements]
         + ([frame[names[spec.group]["name"]]] if spec.group else [])
     ):
         raise ProjectError(
-            "Tarih, ölçüm veya grup eksik; kayıt sessizce atılmaz/doldurulmaz."
+            "Tarih, ölçüm ya da seri sütununda boş hücre var. Temizle adımında doldur ya da o satırları çıkar."
         )
     values = measurements.cast(pl.Float64).to_numpy()
     if not np.isfinite(values).all():
-        raise ProjectError("NaN/inf ölçümler desteklenmez.")
+        raise ProjectError(
+            "Ölçüm sütununda sayı olmayan ya da sonsuz değer var. Önce temizle."
+        )
     if not measurements.dtype.is_float() and any(
         a != float(b) for a, b in zip(measurements, values)
     ):
-        raise ProjectError("Float64 ölçüm dönüşümünde hassasiyet kaybı.")
+        raise ProjectError("Ölçüm değerleri çok büyük; hesapta basamak kaybı olur.")
     if (
         isinstance(dates.dtype, pl.Datetime)
         and dates.dtype.time_unit == "ns"
         and (dates.cast(pl.Int64) % 1000 != 0).any()
     ):
         raise ProjectError(
-            "Nanosaniye hassasiyeti desteklenmiyor; açık dönüşüm gerekli."
+            "Tarihler milyarda bir saniye ayrıntısında; bu ayrıntı desteklenmiyor."
         )
     index = pd.DatetimeIndex(dates.to_list())
     civil = dates.dtype == pl.Date
     if civil and spec.frequency == "h":
-        raise ProjectError("Saatlik seri için saat içeren Datetime gerekli.")
+        raise ProjectError("Saatlik seri için tarih sütununda saat de olmalı.")
     if not civil:
         if index.tz is None:
             if not spec.timezone:
                 raise ProjectError(
-                    "Saat dilimsiz Datetime için IANA saat dilimini açıkça seçin."
+                    "Tarih sütununda saat dilimi yok. Saat dilimini yaz; örnek: Europe/Istanbul."
                 )
             try:
                 index = index.tz_localize(
@@ -134,7 +139,7 @@ def normalize(frame, columns, spec, semantics=None):
                 )
             except Exception as error:
                 raise ProjectError(
-                    "Belirsiz/olmayan yerel saat (DST); saat dilimini/veriyi düzeltin."
+                    "Bir saat, yaz saati geçişinde iki kez var ya da hiç yok. Saat dilimini ya da o satırı düzelt."
                 ) from error
         elif spec.timezone:
             index = index.tz_convert(spec.timezone)
@@ -151,7 +156,7 @@ def normalize(frame, columns, spec, semantics=None):
         and frame[names[spec.group]["name"]].dtype.is_float()
         and not frame[names[spec.group]["name"]].is_finite().all()
     ):
-        raise ProjectError("NaN/inf grup anahtarı desteklenmez.")
+        raise ProjectError("Seri sütununda sayı olmayan ya da sonsuz değer var.")
     rowids = frame["__vu_row_id"].to_list()
     grouped = {}
     for i, label in enumerate(labels):
@@ -159,7 +164,7 @@ def normalize(frame, columns, spec, semantics=None):
         grouped.setdefault(key, []).append(i)
     if len(grouped) > 20 or frame.height > 100000:
         raise ProjectError(
-            "Zaman serisi bütçesi: en çok 20 grup ve 100.000 kayıt; sessiz örneklem yok."
+            "En çok 20 seri ve 100.000 satır hesaplanabilir. Keşfet adımında daralt."
         )
     output = []
     for key, positions in grouped.items():
@@ -179,7 +184,7 @@ def normalize(frame, columns, spec, semantics=None):
         else:
             if duplicate_count:
                 raise ProjectError(
-                    f"{key[1]}: {duplicate_count} duplicate tarih; açık yeniden örnekleme ve agregasyon seçin."
+                    f"{key[1]}: {duplicate_count} satırın tarihi yineleniyor. “Aynı döneme düşen satırları birleştir”i aç ya da serileri ayıran sütunu seç."
                 )
             membership = members.map(lambda v: [v])
         expected = pd.date_range(series.index[0], series.index[-1], freq=spec.frequency)
@@ -199,7 +204,7 @@ def normalize(frame, columns, spec, semantics=None):
         missing = int(series.isna().sum()) + len(expected.difference(series.index))
         if not aligned or not series.index.equals(expected) or missing:
             raise ProjectError(
-                f"{key[1]}: düzensiz sıklık / eksik dönem ({missing}). Yeniden örnekleme açık seçimdir; boş dönem sıfır sayılmaz, gelecekten doldurulmaz. Eksik dönemleri kaynakta açıkça hazırlayın."
+                f"{key[1]}: tarihler seçtiğin sıklığa uymuyor{f'; {missing} dönem eksik' if missing else ''}. “Veri ne sıklıkta?” seçimini denetle ya da eksik dönemleri Temizle adımında tamamla."
             )
         output.append(
             dict(
@@ -232,7 +237,9 @@ def calculate(request, parameters, workspace, control=None):
         raise ProjectError("Zaman serisi çalışma modu geçersiz.")
     checked(request, control)
     if request["row_count"] > 100000:
-        raise ProjectError("100.000 kayıt bütçesi aşıldı; sessiz örneklem yok.")
+        raise ProjectError(
+            "En çok 100.000 satır hesaplanabilir. Keşfet adımında daralt."
+        )
     selected = [
         next(c["name"] for c in request["columns"] if c["id"] == ident)
         for ident in [spec.date, spec.measurement]
@@ -255,7 +262,7 @@ def calculate(request, parameters, workspace, control=None):
         or previous["snapshot_fingerprint"] != request["fingerprint"]
     ):
         raise ProjectError(
-            "Final için aynı ayar/snapshot ile kayıtlı geliştirme koşusu gerekli."
+            "Son sınav için önce aynı ayar ve aynı veriyle tahmini hesapla."
         )
     groups = []
     methods = ["naive"] + (["seasonal-naive"] if spec.seasonal_period else [])
@@ -268,7 +275,7 @@ def calculate(request, parameters, workspace, control=None):
         first_origin = cutoff - spec.folds * spec.horizon
         if first_origin < spec.minimum_history:
             raise ProjectError(
-                f"{g['group']}: çok kısa seri. En az {spec.minimum_history + spec.folds * spec.horizon + spec.test_periods} dönem gerekli; her ilk eğitimde ≥{spec.minimum_history} geçmiş ve mevsimsel seçimde ≥3 tam dönem."
+                f"{g['group']}: seri çok kısa. Bu ayarlarla en az {spec.minimum_history + spec.folds * spec.horizon + spec.test_periods} dönem gerekli. Son sınavı, tahmin edilecek dönemi ya da mevsim uzunluğunu kısalt."
             )
         y = s.iloc[:cutoff].to_numpy()
         comparisons, folds, failed = [], [], []

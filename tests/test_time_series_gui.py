@@ -4,6 +4,7 @@ import json
 import os
 
 from PySide6.QtCore import QObject
+from qml_controls import choose, write
 from test_gui import visual_item
 from test_import_gui import setup, spin, teardown
 from test_time_series import example
@@ -34,18 +35,9 @@ def test_separate_qml_path_spawn_final_help_reopen(tmp_path, monkeypatch):
         chip.clicked.emit()
         app.processEvents()
         assert window.findChild(QObject, "timeSeriesPanel").property("visible")
-        d = data.dataset()
-        cols = d["import_metadata"]["columns"]
-        for name, field in (
-            ("timeSeriesDate", "day"),
-            ("timeSeriesMeasurement", "value"),
-        ):
-            control = window.findChild(QObject, name)
-            control.setProperty(
-                "currentIndex",
-                next(i for i, col in enumerate(cols) if col["name"] == field),
-            )
-        window.findChild(QObject, "timeSeriesModel").setProperty("currentIndex", 3)
+        choose(app, window, "timeSeriesDate", "day")
+        choose(app, window, "timeSeriesMeasurement", "value")
+        choose(app, window, "timeSeriesModel", "Yalnız basit yöntemler")
         window.findChild(QObject, "timeSeriesRun").clicked.emit()
         spin(app, lambda: not c.busy)
         assert not c.errorText, c.errorText
@@ -82,7 +74,7 @@ def test_separate_qml_path_spawn_final_help_reopen(tmp_path, monkeypatch):
         ):
             engine._learning_resources.openContext(context)
             assert engine._learning_resources.article["id"].startswith("timeseries-")
-        window.findChild(QObject, "timeSeriesHorizon").setProperty("text", "2")
+        write(app, window, "timeSeriesHorizon", 2)
         assert not c.current
         c.finalTest()
         assert c.errorText
