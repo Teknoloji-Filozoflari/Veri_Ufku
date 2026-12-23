@@ -58,9 +58,9 @@ def test_actual_qml_fit_mark_reopen_and_context_help(tmp_path, monkeypatch, meth
         method_choice = window.findChild(QObject, "unsupervisedMethod")
         method_choice.setProperty("currentIndex", int(method in ("dbscan", "iqr")))
         window.findChild(QObject, "unsupervisedScaling").setProperty("currentIndex", 1)
-        window.findChild(QObject, "unsupervisedClusters").setProperty("text", "2")
+        window.findChild(QObject, "unsupervisedClusters").setProperty("value", 2)
         window.findChild(QObject, "unsupervisedEps").setProperty("text", "0.3")
-        window.findChild(QObject, "unsupervisedNeighbors").setProperty("text", "3")
+        window.findChild(QObject, "unsupervisedNeighbors").setProperty("value", 3)
         button = window.findChild(QObject, "unsupervisedRun")
         assert button.property("enabled")
         button.clicked.emit()
@@ -88,10 +88,17 @@ def test_actual_qml_fit_mark_reopen_and_context_help(tmp_path, monkeypatch, meth
         assert not c.errorText, c.errorText
         assert c.report["spec"]["method"] == method
         assert source.read_bytes() == before
+        shown = window.findChild(QObject, "unsupervisedMethod")
+        assert shown.property("currentIndex") == int(method in ("dbscan", "iqr"))
+        summary = window.findChild(QObject, "unsupervisedSummary").property("text")
         if method == "dbscan":
-            assert "doğal predict" in window.findChild(
+            assert "yeni satırlara uygulanamaz" in window.findChild(
                 QObject, "unsupervisedPrediction"
             ).property("text")
+        if method == "kmeans":
+            assert "7 satır 2 gruba ayrıldı" in summary
+        if method in ("isolation_forest", "iqr"):
+            assert "sıra dışı" in summary.lower()
     finally:
         teardown(app, window)
 

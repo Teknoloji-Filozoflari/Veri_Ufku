@@ -70,10 +70,10 @@ def main():
             for name in (
                 "unsupervisedMethod",
                 "explorationCost",
-                "explorationEvaluation",
+                "unsupervisedSummary",
                 "explorationDendrogram"
                 if method == "agglomerative"
-                else "explorationState",
+                else "unsupervisedProfiles",
             ):
                 item = window.findChild(QObject, name) or visual_find(
                     window.contentItem(), name

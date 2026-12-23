@@ -78,11 +78,11 @@ def test_real_exploration_controls(tmp_path, monkeypatch, method, mode):
             item = visual_find(window.contentItem(), "unsupervisedFeature_" + name)
             item.setProperty("checked", True)
             item.clicked.emit()
-        window.findChild(QObject, "unsupervisedClusters").setProperty("text", "2")
+        window.findChild(QObject, "unsupervisedClusters").setProperty("value", 2)
         window.findChild(QObject, "unsupervisedScaling").setProperty("currentIndex", 1)
         window.findChild(QObject, "unsupervisedEps").setProperty("text", "0.8")
         if method in CLUSTER_METHODS:
-            window.findChild(QObject, "explorationStability").setProperty("text", "1")
+            window.findChild(QObject, "explorationStability").setProperty("value", 1)
         else:
             window.findChild(QObject, "explorationMode").setProperty(
                 "currentIndex", int(mode == "novelty")
@@ -92,15 +92,9 @@ def test_real_exploration_controls(tmp_path, monkeypatch, method, mode):
             checkbox.setProperty("checked", True)
             checkbox.clicked.emit()
         if method == "lof":
-            index = (
-                next(
-                    i for i, column in enumerate(c.columns) if column["name"] == "label"
-                )
-                + 1
-            )
-            window.findChild(QObject, "explorationLabel").setProperty(
-                "currentIndex", index
-            )
+            picker = window.findChild(QObject, "explorationLabel")
+            picker.setProperty("currentIndex", picker.property("count") - 1)
+            assert picker.property("currentText") == "label"
             window.findChild(QObject, "explorationFPCost").setProperty("text", "2")
             window.findChild(QObject, "explorationFNCost").setProperty("text", "3")
         window.findChild(QObject, "explorationPreflight").clicked.emit()
