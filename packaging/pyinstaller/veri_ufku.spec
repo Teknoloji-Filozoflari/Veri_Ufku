@@ -33,8 +33,9 @@ a = Analysis(
         "shapely", "pymc", "arviz", "pytensor", "numba", "llvmlite", "duckdb",
         "boto3", "botocore", "s3transfer", "psycopg", "psycopg_binary", "pymysql",
         "statsmodels", "lightgbm", "xgboost", "catboost",
-        # Derleme ortamınınki yarım girerdi; gereken eklenti kendi tam kopyasını getirir.
-        "setuptools", "_distutils_hack",
+        # Derleme ortamınınkiler yarım girerdi: gereken eklenti setuptools'un, paket sınaması
+        # da pytest'in kendi tam kopyasını getirir.
+        "setuptools", "_distutils_hack", "_pytest",
     ],
     noarchive=False,
 )
