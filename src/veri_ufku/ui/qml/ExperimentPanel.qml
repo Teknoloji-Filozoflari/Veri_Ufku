@@ -1,158 +1,620 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Format.js" as Format
 
+// İki gruplu deney: önce kişi sayısı ve dağıtım planı, deney bitince sonucun karşılaştırılması.
 Card {
     id: panel
     collapsible: true
     expanded: false
-    title: "Deney sonucunu değerlendir"
+    title: qsTr("Deney sonucunu değerlendir")
     icon: "flask-conical"
-    objectName:"experimentPanel"
-    property bool restoring:false
-    readonly property string method:methodChoice.currentValue||"power_mean"
-    readonly property bool power:method.indexOf("power_")===0
-    readonly property bool analysis:method.indexOf("experiment_")===0
-    readonly property bool proportion:method.indexOf("proportion")>=0
-    property string methodHelp:"statistics."+method.split("_").join("-")
-    property var optionalColumns:[{id:"",name:"Seçin"}].concat(statistics.columns)
-    property var baselineIds:[]
-    property var guards:[]
-    signal helpRequested(var origin,string context)
-    function key(c){return c.currentValue||""}
-    function number(v){return typeof v==="number"?Number(v).toPrecision(6):v===null||v===undefined?"sunulmuyor":String(v)}
-    function invalidate(){if(restoring)return;assumptions.checked=false;statistics.invalidate()}
-    function plan(){return {design:"two_group_independent",randomization_unit:randomUnit.text,analysis_unit:analysisUnit.text,primary_metric:metricName.text,measurement_window:measurementWindow.text,eligibility:eligibility.text,stop_rule:stopRule.text,monitoring:"fixed_horizon",alpha:Number(alpha.text),power:Number(targetPower.text),mde:Number(mde.text),baseline_value:Number(baselineValue.text),sd:Number(sd.text),allocation:Number(allocation.text),expected_attrition:Number(attrition.text),design_effect:Number(designEffect.text),planned_total:plannedTotal.value,randomized_confirmed:randomized.checked,randomization_evidence:evidence.text,horizon_complete:horizon.checked,analysis_population:key(population),protocol_column:analysis&&key(population)==="PP"?key(protocol):"",baseline_columns:analysis?baselineIds:[],guardrails:analysis?guards:[]}}
-    function spec(){return {path:"experiments",method:method,x:analysis?key(outcome):"",key:!power?key(person):"",group:analysis?key(arm):"",before:controlLabel.text,after:treatmentLabel.text,scope:"full",experiment_plan:plan(),seed:seed.value,confidence:1-Number(alpha.text),alternative:"two-sided",question:question.text,hypothesis:hypothesis.text,unit:unit.text,observation_unit:analysisUnit.text,measurement_confirmed:measurement.checked,independent:independent.checked,assumptions_confirmed:assumptions.checked}}
-    function restore(s){
-        if(!s||s.path!=="experiments"){expand.checked=false;return}
-        restoring=true;expand.checked=true
-        let p=s.experiment_plan
-        for(let pair of [[methodChoice,s.method],[outcome,s.x],[person,s.key],[arm,s.group],[protocol,p.protocol_column],[population,p.analysis_population]])for(let i=0;i<pair[0].model.length;i++)if(pair[0].model[i].id===pair[1])pair[0].currentIndex=i
-        for(let pair of [[randomUnit,p.randomization_unit],[analysisUnit,p.analysis_unit],[metricName,p.primary_metric],[measurementWindow,p.measurement_window],[eligibility,p.eligibility],[stopRule,p.stop_rule],[alpha,p.alpha],[targetPower,p.power],[mde,p.mde],[baselineValue,p.baseline_value],[sd,p.sd],[allocation,p.allocation],[attrition,p.expected_attrition],[designEffect,p.design_effect],[evidence,p.randomization_evidence],[controlLabel,s.before],[treatmentLabel,s.after],[question,s.question],[hypothesis,s.hypothesis],[unit,s.unit]])pair[0].text=String(pair[1])
-        plannedTotal.value=p.planned_total;seed.value=s.seed;randomized.checked=p.randomized_confirmed;horizon.checked=p.horizon_complete;baselineIds=p.baseline_columns;guards=p.guardrails;measurement.checked=s.measurement_confirmed;independent.checked=s.independent;assumptions.checked=false;restoring=false
+    objectName: "experimentPanel"
+    toggleName: "experimentExpanded"
+    property bool restoring: false
+    property var baselineIds: []
+    property var guards: []
+    readonly property bool wide: panel.width > 600 * Theme.scale
+    readonly property string method: methodChoice.currentValue || "power_mean"
+    readonly property bool power: method.startsWith("power_")
+    readonly property bool analysis: method.startsWith("experiment_")
+    readonly property bool proportion: method.includes("proportion")
+    readonly property bool protocolOnly: analysis && population.currentValue === "PP"
+    readonly property string methodHelp: "statistics." + method.split("_").join("-")
+    readonly property var optionalColumns: [{id: "", name: qsTr("Seçin")}].concat(statistics.columns)
+    readonly property var measures: [{id: "", name: qsTr("Seçin")}].concat(statistics.columns.filter(function(c) { return c.measure }))
+    signal helpRequested(var origin, string context)
+
+    function key(combo) { return combo.currentValue || "" }
+    function label(id) {
+        const found = statistics.columns.find(function(c) { return c.id === id })
+        return found ? found.name : String(id)
     }
-    function resultText(r){
-        if(!r||!r.experiment)return ""
-        let rows=[statistics.current?"Güncel veri / ölçüm planı sonucu":"ESKİ VERİ / PLAN: güncel diye kaydedilemez veya export edilemez",r.method_label,"Birincil metrik: "+r.plan.primary_metric+" · alpha="+number(r.plan.alpha)+" · sabit ufuk: "+r.plan.planned_total+" · ölçüm penceresi: "+r.plan.measurement_window,"Randomizasyon birimi: "+r.plan.randomization_unit+" · analiz birimi: "+r.plan.analysis_unit+" · design effect="+number(r.plan.design_effect)]
-        if(r.power_plan){let p=r.power_plan;rows.push("A priori güç="+number(r.plan.power)+" · mutlak MDE="+number(r.plan.mde)+" · allocation(B)="+number(r.plan.allocation),"Analiz edilebilir A="+p.analyzable_control+" / B="+p.analyzable_treatment+" · recruitment A="+p.recruit_control+" / B="+p.recruit_treatment,"Yuvarlanan tasarım gücü="+number(p.rounded_design_power)+" · "+p.method,"Observed power değildir; beklenen kayıp şişirmesi attrition bias düzeltmez.")}
-        if(r.assignment){let a=r.assignment;rows.push("YEREL TASLAK: gerçek kişiye atama/mesaj yapılmadı.","Bernoulli · seed="+a.seed+" · PCG64 · A="+a.control+" / B="+a.treatment+" · birim="+a.units,"Tam birim/kol listesi details.parquet içinde; kaynak değiştirilmedi.")}
-        if(r.experiment_analysis){let a=r.experiment_analysis;let e=a.effect;rows.push("Kullanıcı beyanı randomize tasarım; uygulama kanıtı doğrulamaz. Plan/kanıt: "+r.plan.randomization_evidence,"Popülasyon: "+a.analysis_population+" · "+(a.analysis_population==="ITT"?"Assigned kola göre, bütün ölçümler gerekli":"Protokol seçimi; randomize nedensel ITT etkisi değildir"),"SRM tam roster="+a.srm.denominator+" · A="+a.srm.control+" / B="+a.srm.treatment+" · beklenen B="+number(a.srm.expected_treatment_fraction)+" · exact binomial p="+number(a.srm.p_value)+(a.srm.flag?" · SRM UYARISI: çıkarım kapalı":" · eşik0.001 aşılmadı"))
-            for(let g of a.arms)rows.push(g.arm+": assigned="+g.assigned+" · popülasyon="+g.population+" · observed="+g.observed+" · missing="+g.missing+" · PP dışlanan="+g.protocol_excluded+" · attrition="+number(g.attrition_rate)+(g.events!==null?" · event="+g.events:""))
-            rows.push("Attrition oran farkı B−A="+number(a.attrition_rate_difference),"Etki durumu: "+e.status)
-            if(e.absolute_effect!==undefined)rows.push("Mutlak B−A="+number(e.absolute_effect)+" · CI="+(e.absolute_ci?e.absolute_ci.map(number).join(" / "):"sunulmuyor"),"Göreli değişim="+number(e.relative_effect)+" · CI="+(e.relative_ci?e.relative_ci.map(number).join(" / "):"sunulmuyor: "+e.relative_ci_status),"İki yönlü H0 fark0 · p="+number(e.p_value)+" · "+(e.method||""))
-            if(a.missing_binary_worst_case_effect_bounds)rows.push("Eksik sonuç0/1 worst-case sınırı (CI değil)="+a.missing_binary_worst_case_effect_bounds.map(number).join(" / "))
-            for(let b of a.baseline)rows.push("Baseline "+b.column_id+": A="+number(b.control_mean)+" / B="+number(b.treatment_mean)+" · SMD="+number(b.smd)+" · betimsel, p ile değişken seçimi yok")
-            for(let g of a.guardrails)rows.push("Guardrail "+g.plan.name+": mutlak değişim="+number(g.absolute_change)+" · eksik="+g.missing+" · betimsel zarar sınırı aşımı="+g.descriptive_limit_crossed+" · çoklu-test düzeltilmiş çıkarım değil")
+    function invalidate() {
+        if (!restoring) {
+            flow.confirmed = false
+            statistics.invalidate()
         }
-        rows.push("Sequential monitoring KAPALI. Paired/cluster/factorial ayrı, uygulanmamış alt işler.",...(r.warnings||[]));return rows.join("\n")
     }
-    Connections {target:expertWorkspace;function onSelectMethod(path,name){if(path!=="experiments"){expand.checked=false;return}expand.checked=true;for(let i=0;i<methodChoice.model.length;i++)if(methodChoice.model[i].id===name)methodChoice.currentIndex=i}function onRestorePreset(value){panel.restore(JSON.parse(value))}}
-    QtObject {id:expand;objectName:"experimentExpanded";property alias checked:panel.expanded}
-    onExpandedChanged: panel.invalidate()
+    function plan() {
+        return {
+            design: "two_group_independent", randomization_unit: analysisUnit.text, analysis_unit: analysisUnit.text,
+            primary_metric: metricName.text, measurement_window: measurementWindow.text, eligibility: eligibility.text,
+            stop_rule: stopRule.text, monitoring: "fixed_horizon", alpha: Format.toNumber(alpha.text),
+            power: Format.toNumber(targetPower.text), mde: Format.toNumber(mde.text),
+            baseline_value: Format.toNumber(baselineValue.text), sd: Format.toNumber(sd.text),
+            allocation: Format.toNumber(allocation.text), expected_attrition: Format.toNumber(attrition.text), design_effect: 1,
+            planned_total: plannedTotal.value, randomized_confirmed: randomized.checked, randomization_evidence: evidence.text,
+            horizon_complete: horizon.checked, analysis_population: analysis ? key(population) : "ITT",
+            protocol_column: protocolOnly ? key(protocol) : "", baseline_columns: analysis ? baselineIds : [],
+            guardrails: analysis ? guards : []
+        }
+    }
+    function spec() {
+        return {
+            path: "experiments", method: method, x: analysis ? key(outcome) : "", key: !power ? key(person) : "",
+            group: analysis ? key(arm) : "", before: controlLabel.text, after: treatmentLabel.text, scope: "full",
+            experiment_plan: plan(), seed: seed.value, confidence: 1 - Format.toNumber(alpha.text), alternative: "two-sided",
+            question: question.text, hypothesis: hypothesis.text, unit: unit.text, observation_unit: analysisUnit.text,
+            measurement_confirmed: measurement.checked, independent: independent.checked, assumptions_confirmed: flow.confirmed
+        }
+    }
+    function value(number, r) {
+        return r.method === "experiment_proportion" ? Format.percent(number, 1) : Format.number(number, 3) + " " + r.spec.unit
+    }
+    function range(pair, r) {
+        return pair ? value(pair[0], r) + " – " + value(pair[1], r) : qsTr("hesaplanamadı")
+    }
+    function reasons(status) {
+        const known = [
+            ["SRM flag", qsTr("Grup büyüklükleri planla uyuşmuyor. Dağıtımı ve kaydı kontrol et.")],
+            ["fixed horizon incomplete", qsTr("Deney planlanan kişi sayısına ulaşmamış ya da bitiş onayı eksik.")],
+            ["missing outcomes", qsTr("Bazı kişilerin sonucu boş. Eksik sonuçla etki hesaplanmaz.")],
+            ["her kolda en az2", qsTr("Her grupta en az 2 ölçüm gerekir.")],
+            ["constant/overflow", qsTr("Ölçümler hiç değişmiyor; fark sınanamaz.")]
+        ]
+        return known.filter(function(row) { return status.includes(row[0]) }).map(function(row) { return row[1] })
+    }
+    function powerReport(r) {
+        const p = r.power_plan
+        const total = p.recruit_control + p.recruit_treatment
+        return {
+            headline: qsTr("Toplam %1 kişi gerekir.").arg(Format.integer(total)),
+            rows: [
+                [qsTr("%1 grubu").arg(r.spec.before), Format.integer(p.recruit_control)],
+                [qsTr("%1 grubu").arg(r.spec.after), Format.integer(p.recruit_treatment)],
+                [qsTr("Kayıp olmasaydı"), Format.integer(p.analyzable_control + p.analyzable_treatment)],
+                [qsTr("Farkı yakalama olasılığı"), Format.percent(p.rounded_design_power, 1)]
+            ],
+            notes: [qsTr("Bu, deneyden önce yapılan plandır. Ara sonuçlara bakıp deneyi erken bitirmek planı bozar.")]
+        }
+    }
+    function assignmentReport(r) {
+        const a = r.assignment
+        return {
+            headline: qsTr("%1 kişi iki gruba rastgele dağıtıldı.").arg(Format.integer(a.units)),
+            rows: [
+                [qsTr("%1 grubu").arg(r.spec.before), Format.integer(a.control)],
+                [qsTr("%1 grubu").arg(r.spec.after), Format.integer(a.treatment)],
+                [qsTr("Rastgelelik numarası"), String(a.seed)]
+            ],
+            notes: [
+                qsTr("Bu yalnız bir listedir; kimseye haber gitmez. Kim hangi grupta görmek için dosyaları dışa aktar."),
+                qsTr("Ara sonuçlara bakıp deneyi erken bitirmek planı bozar.")
+            ]
+        }
+    }
+    function experimentReport(r) {
+        const a = r.experiment_analysis
+        const e = a.effect
+        const finished = !!r.result_version
+        const rows = []
+        const notes = []
+        let headline
+        if (e.status !== "available") {
+            headline = finished ? qsTr("Etki hesaplanamadı.") : qsTr("Ön kontrol bir sorun buldu; etki hesaplanamayacak.")
+            reasons(e.status).forEach(function(text) { notes.push(text) })
+        } else if (!finished) {
+            headline = qsTr("Ön kontrol tamam. Gruplar karşılaştırmaya hazır.")
+        } else {
+            const name = r.method === "experiment_proportion" ? qsTr("oranı") : qsTr("ortalaması")
+            headline = e.p_value >= r.plan.alpha ? qsTr("İki grup arasında belirgin bir fark görünmüyor.")
+                : Format.fill(e.absolute_effect > 0 ? qsTr("%1 grubunun %2 daha yüksek; fark %3.") : qsTr("%1 grubunun %2 daha düşük; fark %3."),
+                    [r.spec.after, name, r.method === "experiment_proportion" ? qsTr("%1 puan").arg(Format.number(Math.abs(e.absolute_effect) * 100, 1)) : value(Math.abs(e.absolute_effect), r)])
+            rows.push([qsTr("%1 grubu").arg(r.spec.before), value(e.control, r)])
+            rows.push([qsTr("%1 grubu").arg(r.spec.after), value(e.treatment, r)])
+            rows.push([qsTr("Fark"), value(e.absolute_effect, r)])
+            rows.push([qsTr("Farkın güven aralığı"), range(e.absolute_ci, r)])
+            if (e.relative_effect !== null)
+                rows.push([qsTr("Yüzde olarak değişim"), Format.percent(e.relative_effect, 1)])
+            rows.push([qsTr("Tesadüf olasılığı (p-değeri)"), Format.pLabel(e.p_value)])
+        }
+        a.arms.forEach(function(g) {
+            rows.push([qsTr("%1 grubundaki kişi").arg(g.arm), g.missing > 0
+                ? Format.fill(qsTr("%1 · %2 kişinin sonucu boş"), [Format.integer(g.population), Format.integer(g.missing)]) : Format.integer(g.population)])
+        })
+        rows.push([qsTr("Dağıtım planla uyumlu mu?"), (a.srm.flag ? qsTr("hayır (%1)") : qsTr("evet (%1)")).arg(Format.pLabel(a.srm.p_value))])
+        if (finished && a.missing_binary_worst_case_effect_bounds && a.arms.some(function(g) { return g.missing > 0 }))
+            rows.push([qsTr("Fark en kötü/en iyi durumda"), range(a.missing_binary_worst_case_effect_bounds, r)])
+        if (a.analysis_population === "PP")
+            notes.push(qsTr("Yalnız plana uyanlar karşılaştırıldı. Bu, rastgele dağıtımın etkisi değildir."))
+        if (finished) {
+            notes.push(qsTr("Nedensellik, gruplar gerçekten rastgele dağıtıldıysa söylenebilir; uygulama bunu doğrulayamaz."))
+            notes.push(qsTr("Ara sonuçlara bakıp deneyi erken bitirmek sonucu yanıltır."))
+        }
+        return {headline: headline, rows: rows, notes: notes}
+    }
+    function report(r) {
+        return r.power_plan ? powerReport(r) : r.assignment ? assignmentReport(r) : r.experiment_analysis ? experimentReport(r) : ({})
+    }
+    function restore(s) {
+        if (!s || s.path !== "experiments") {
+            panel.expanded = false
+            return
+        }
+        restoring = true
+        panel.expanded = true
+        const p = s.experiment_plan
+        methodChoice.select(s.method)
+        outcome.select(s.x)
+        person.select(s.key)
+        arm.select(s.group)
+        population.select(p.analysis_population)
+        protocol.select(p.protocol_column)
+        analysisUnit.text = p.analysis_unit
+        metricName.text = p.primary_metric
+        measurementWindow.text = p.measurement_window
+        eligibility.text = p.eligibility
+        stopRule.text = p.stop_rule
+        alpha.text = Format.plain(p.alpha)
+        targetPower.text = Format.plain(p.power)
+        mde.text = Format.plain(p.mde)
+        baselineValue.text = Format.plain(p.baseline_value)
+        sd.text = Format.plain(p.sd)
+        allocation.text = Format.plain(p.allocation)
+        attrition.text = Format.plain(p.expected_attrition)
+        evidence.text = p.randomization_evidence
+        controlLabel.text = s.before
+        treatmentLabel.text = s.after
+        question.text = s.question
+        hypothesis.text = s.hypothesis
+        unit.text = s.unit
+        plannedTotal.value = p.planned_total
+        seed.value = s.seed
+        randomized.checked = p.randomized_confirmed
+        horizon.checked = p.horizon_complete
+        baselineIds = p.baseline_columns
+        guards = p.guardrails
+        measurement.checked = s.measurement_confirmed
+        independent.checked = s.independent
+        flow.confirmed = false
+        restoring = false
+    }
+
+    Connections {
+        target: expertWorkspace
+        function onSelectMethod(path, name) {
+            if (path !== "experiments") {
+                panel.expanded = false
+                return
+            }
+            panel.expanded = true
+            methodChoice.select(name)
+            panel.invalidate()
+        }
+        function onRestorePreset(value) { panel.restore(JSON.parse(value)) }
+    }
+
+    HintText {
+        text: qsTr("İki gruplu deneyi (A/B testi) planlar ve sonucunu karşılaştırır. Kişi sayısını ve bitişi başlamadan belirle.")
+    }
+    UiButton {
+        visible: false
+        objectName: "experimentHelp"
+        text: qsTr("Bu ne işe yarar?")
+        helpContext: panel.methodHelp
+        onClicked: panel.helpRequested(this, helpContext)
+    }
+
+    SectionLabel { text: qsTr("1. Ne yapmak istediğini seç") }
+    ChoiceCombo {
+        id: methodChoice
+        objectName: "experimentMethod"
+        label: qsTr("Yöntem")
+        textRole: "label"
+        model: statistics.methods("experiments")
+        onActivated: panel.invalidate()
+    }
+    SettingGrid {
+        wide: panel.wide
+        visible: !panel.power
+        ChoiceCombo {
+            id: person
+            objectName: "experimentPerson"
+            label: qsTr("Kişi numarası")
+            model: panel.optionalColumns
+            onActivated: panel.invalidate()
+        }
+        ChoiceCombo {
+            id: outcome
+            objectName: "experimentOutcome"
+            visible: panel.analysis
+            label: panel.proportion ? qsTr("Sonuç (1 evet, 0 hayır)") : qsTr("Sonuç (sayı)")
+            model: panel.optionalColumns
+            onActivated: panel.invalidate()
+        }
+        ChoiceCombo {
+            id: arm
+            objectName: "experimentArm"
+            visible: panel.analysis
+            label: qsTr("Dağıtıldığı grup")
+            model: panel.optionalColumns
+            onActivated: panel.invalidate()
+        }
+    }
+    HintText {
+        visible: panel.analysis
+        text: qsTr("Grup, kişinin en başta dağıtıldığı gruptur; sonradan yaptığı değil.")
+    }
+
+    SectionLabel { text: qsTr("2. Deneyi tanımla") }
+    SettingGrid {
+        wide: panel.wide
+        UiTextField {
+            id: controlLabel
+            objectName: "experimentControlLabel"
+            label: panel.analysis ? qsTr("Kontrol grubunun sütundaki adı") : qsTr("Kontrol grubunun adı")
+            text: "A"
+            Layout.fillWidth: true
+            onTextEdited: panel.invalidate()
+        }
+        UiTextField {
+            id: treatmentLabel
+            objectName: "experimentTreatmentLabel"
+            label: panel.analysis ? qsTr("Uygulama grubunun sütundaki adı") : qsTr("Uygulama grubunun adı")
+            text: "B"
+            Layout.fillWidth: true
+            onTextEdited: panel.invalidate()
+        }
+        UiTextField {
+            id: baselineValue
+            objectName: "experimentBaselineValue"
+            visible: panel.power && panel.proportion
+            label: qsTr("Bugünkü oran (0–1)")
+            text: "0,3"
+            Layout.fillWidth: true
+            onTextEdited: panel.invalidate()
+        }
+        UiTextField {
+            id: mde
+            objectName: "experimentMde"
+            visible: panel.power
+            label: panel.proportion ? qsTr("En küçük önemli fark (0,05 = 5 puan)") : qsTr("En küçük önemli fark")
+            text: "0,2"
+            Layout.fillWidth: true
+            onTextEdited: panel.invalidate()
+        }
+        UiTextField {
+            id: sd
+            objectName: "experimentSd"
+            visible: panel.power && !panel.proportion
+            label: qsTr("Ölçümün standart sapması")
+            text: "1"
+            Layout.fillWidth: true
+            onTextEdited: panel.invalidate()
+        }
+        UiTextField {
+            id: attrition
+            objectName: "experimentAttrition"
+            visible: panel.power
+            label: qsTr("Beklenen kayıp oranı (0–0,8)")
+            text: "0,1"
+            Layout.fillWidth: true
+            onTextEdited: panel.invalidate()
+        }
+        UiTextField {
+            id: allocation
+            objectName: "experimentAllocation"
+            label: qsTr("Uygulama grubunun payı (0,1–0,9)")
+            text: "0,5"
+            Layout.fillWidth: true
+            onTextEdited: panel.invalidate()
+        }
+        UiTextField {
+            id: unit
+            objectName: "experimentMetricUnit"
+            visible: !panel.proportion && panel.method !== "random_assignment"
+            label: qsTr("Sonucun birimi")
+            text: qsTr("puan")
+            Layout.fillWidth: true
+            onTextEdited: panel.invalidate()
+        }
+        NumberBox {
+            id: plannedTotal
+            name: "experimentPlannedTotal"
+            visible: panel.analysis
+            label: qsTr("Planlanan toplam kişi")
+            from: 4
+            to: 100000
+            value: 20
+            onEdited: panel.invalidate()
+        }
+        ChoiceCombo {
+            id: population
+            objectName: "experimentPopulation"
+            visible: panel.analysis
+            label: qsTr("Kimler karşılaştırılsın?")
+            model: [{id: "ITT", name: qsTr("Herkes")}, {id: "PP", name: qsTr("Plana uyanlar")}]
+            onActivated: panel.invalidate()
+        }
+        ChoiceCombo {
+            id: protocol
+            objectName: "experimentProtocol"
+            visible: panel.protocolOnly
+            label: qsTr("Plana uyum (1 uydu, 0 uymadı)")
+            model: panel.optionalColumns
+            onActivated: panel.invalidate()
+        }
+    }
+    UiTextField {
+        id: evidence
+        objectName: "experimentEvidence"
+        visible: panel.analysis
+        label: qsTr("Gruplar nasıl rastgele dağıtıldı?")
+        placeholderText: qsTr("Örnek: her kullanıcı için yazı-tura")
+        Layout.fillWidth: true
+        onTextEdited: panel.invalidate()
+    }
+
+    UiCheckBox {
+        id: details
+        Layout.fillWidth: true
+        text: qsTr("Ayrıntılı ayarları göster")
+    }
+    SettingGrid {
+        wide: panel.wide
+        visible: details.checked
+        UiTextField {
+            id: alpha
+            objectName: "experimentAlpha"
+            label: qsTr("Yanılma payı (0,01–0,2)")
+            text: "0,05"
+            Layout.fillWidth: true
+            onTextEdited: panel.invalidate()
+        }
+        UiTextField {
+            id: targetPower
+            objectName: "experimentPower"
+            visible: panel.power
+            label: qsTr("Farkı yakalama olasılığı (0,8–0,99)")
+            text: "0,8"
+            Layout.fillWidth: true
+            onTextEdited: panel.invalidate()
+        }
+        NumberBox {
+            id: seed
+            name: "experimentSeed"
+            visible: panel.method === "random_assignment"
+            label: qsTr("Rastgelelik numarası")
+            from: 0
+            to: 2147483647
+            value: 42
+            onEdited: panel.invalidate()
+        }
+        UiTextField {
+            id: metricName
+            objectName: "experimentMetricName"
+            label: qsTr("Ana ölçünün adı")
+            text: qsTr("7 günlük sonuç")
+            Layout.fillWidth: true
+            onTextEdited: panel.invalidate()
+        }
+        UiTextField {
+            id: measurementWindow
+            objectName: "experimentWindow"
+            label: qsTr("Ölçüm süresi")
+            text: qsTr("7 gün")
+            Layout.fillWidth: true
+            onTextEdited: panel.invalidate()
+        }
+        UiTextField {
+            id: analysisUnit
+            objectName: "experimentAnalysisUnit"
+            label: qsTr("Kim ya da ne dağıtılıyor?")
+            text: qsTr("kişi")
+            Layout.fillWidth: true
+            onTextEdited: panel.invalidate()
+        }
+        UiTextField {
+            id: eligibility
+            objectName: "experimentEligibility"
+            label: qsTr("Kimler katılabilir?")
+            text: qsTr("Koşulları önceden sağlayan herkes")
+            Layout.fillWidth: true
+            onTextEdited: panel.invalidate()
+        }
+        UiTextField {
+            id: stopRule
+            objectName: "experimentStopRule"
+            label: qsTr("Deney ne zaman biter?")
+            text: qsTr("Planlanan kişi sayısı ve süre dolunca")
+            Layout.fillWidth: true
+            onTextEdited: panel.invalidate()
+        }
+        UiTextField {
+            id: question
+            objectName: "experimentQuestion"
+            label: qsTr("Kayıtta görünecek soru")
+            text: qsTr("Uygulama sonucu değiştirdi mi?")
+            Layout.fillWidth: true
+            onTextEdited: panel.invalidate()
+        }
+        UiTextField {
+            id: hypothesis
+            objectName: "experimentHypothesis"
+            label: qsTr("Sınanan varsayım")
+            text: qsTr("İki grubun sonucu aynıdır")
+            Layout.fillWidth: true
+            onTextEdited: panel.invalidate()
+        }
+    }
+    ColumnPicker {
+        visible: details.checked && panel.analysis
+        label: qsTr("Deney öncesi ölçüm")
+        columns: panel.measures
+        selected: panel.baselineIds
+        maximum: 5
+        emptyText: qsTr("İsteğe bağlı: gruplar başta benzer miydi, bununla görürsün.")
+        onEdited: function(values) {
+            panel.baselineIds = values
+            panel.invalidate()
+        }
+    }
     ColumnLayout {
-        visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.md
-        UiLabel {Layout.fillWidth:true;wrapMode:Text.WordWrap;text:"Bağımsız iki grup önce tamamlanır. Randomizasyon ve analiz birimi ayrı kaydedilir; bu yol aynı bağımsız birimi ister. Paired/cluster/factorial ve sequential alt işleri kapalı. Sabit ufukta tekrar bakarak durdurmak hata oranını korumaz."}
-        RowLayout {
-            Layout.fillWidth:true
-            UiCombo {id:methodChoice;objectName:"experimentMethod";Layout.fillWidth:true;model:statistics.methods("experiments");textRole:"label";valueRole:"id";accessibleLabel:"Deney yöntemi";onActivated:panel.invalidate()}
-            UiButton { visible: false;objectName:"experimentHelp";text:"Yöntem yardımı";helpContext:panel.methodHelp;onClicked:panel.helpRequested(this,helpContext)}
-            UiButton { visible: false;text:"Deney planı nedir?";helpContext:"experiment-plan";onClicked:panel.helpRequested(this,helpContext)}
+        visible: details.checked && panel.analysis
+        Layout.fillWidth: true
+        spacing: Theme.sm
+        HintText { text: qsTr("Koruma ölçüsü: uygulama iyi sonuç verse de kötüleşmesini istemediğin bir şey.") }
+        SettingGrid {
+            wide: panel.wide
+            ChoiceCombo {
+                id: guardColumn
+                objectName: "experimentGuardColumn"
+                label: qsTr("Koruma ölçüsü sütunu")
+                model: panel.optionalColumns
+            }
+            UiTextField {
+                id: guardName
+                objectName: "experimentGuardName"
+                label: qsTr("Koruma ölçüsünün adı")
+                text: qsTr("şikâyet")
+                Layout.fillWidth: true
+            }
+            ChoiceCombo {
+                id: guardMetric
+                objectName: "experimentGuardMetric"
+                label: qsTr("Nasıl ölçülsün?")
+                model: [{id: "mean", name: qsTr("Ortalama")}, {id: "proportion", name: qsTr("Oran (0 ve 1)")}]
+            }
+            ChoiceCombo {
+                id: guardDirection
+                objectName: "experimentGuardDirection"
+                label: qsTr("Hangisi kötü?")
+                model: [{id: "increase", name: qsTr("Artması")}, {id: "decrease", name: qsTr("Azalması")}]
+            }
+            UiTextField {
+                id: guardLimit
+                objectName: "experimentGuardLimit"
+                label: qsTr("En çok ne kadar değişebilir?")
+                text: "0,05"
+                Layout.fillWidth: true
+            }
         }
-        UiTextField {Accessible.name:placeholderText;id:question;objectName:"experimentQuestion";Layout.fillWidth:true;placeholderText:"Deney sorusu";text:"Önceden belirlenen deney sorusu";onTextEdited:panel.invalidate()}
-        UiTextField {Accessible.name:placeholderText;id:hypothesis;objectName:"experimentHypothesis";Layout.fillWidth:true;placeholderText:"Önceden belirlenen hipotez";text:"H0: tedavi−kontrol birincil metrik farkı0";onTextEdited:panel.invalidate()}
-        GridLayout {
-            Layout.fillWidth:true;columns:2
-            UiLabel {text:"Birincil metrik"}
-            UiTextField {Accessible.name:placeholderText;id:metricName;objectName:"experimentMetricName";Layout.fillWidth:true;placeholderText:"Birincil metrik adı";text:"7 günlük birincil ölçüm";onTextEdited:panel.invalidate()}
-            UiLabel {text:"Metrik birimi"}
-            UiTextField {Accessible.name:placeholderText;id:unit;objectName:"experimentMetricUnit";Layout.fillWidth:true;placeholderText:"Metrik birimi";text:panel.proportion?"kişi başına event0/1":"puan";onTextEdited:panel.invalidate()}
-            UiLabel {text:"Randomizasyon birimi"}
-            UiTextField {Accessible.name:placeholderText;id:randomUnit;objectName:"experimentRandomUnit";Layout.fillWidth:true;placeholderText:"Randomizasyon birimi";text:"kişi";onTextEdited:panel.invalidate()}
-            UiLabel {text:"Analiz birimi · ayrı sözleşme"}
-            UiTextField {Accessible.name:placeholderText;id:analysisUnit;objectName:"experimentAnalysisUnit";Layout.fillWidth:true;placeholderText:"Analiz birimi";text:"kişi";onTextEdited:panel.invalidate()}
-            UiLabel {text:"Ölçüm penceresi"}
-            UiTextField {Accessible.name:placeholderText;id:measurementWindow;objectName:"experimentWindow";Layout.fillWidth:true;placeholderText:"Ölçüm penceresi";text:"7 gün";onTextEdited:panel.invalidate()}
-            UiLabel {text:"Kayıt öncesi uygunluk"}
-            UiTextField {Accessible.name:placeholderText;id:eligibility;objectName:"experimentEligibility";Layout.fillWidth:true;placeholderText:"Uygunluk planı";text:"Önceden uygun bütün bağımsız birimler";onTextEdited:panel.invalidate()}
-            UiLabel {text:"Durdurma kuralı · fixed horizon"}
-            UiTextField {Accessible.name:placeholderText;id:stopRule;objectName:"experimentStopRule";Layout.fillWidth:true;placeholderText:"Durdurma kuralı";text:"Planlanan tam roster ve ölçüm penceresi tamamlanır";onTextEdited:panel.invalidate()}
-            UiLabel {text:"Alpha · iki yönlü; CI=1−alpha"}
-            UiTextField {Accessible.name:placeholderText;id:alpha;objectName:"experimentAlpha";Layout.fillWidth:true;placeholderText:"Alpha";text:"0.05";onTextEdited:panel.invalidate()}
-            UiLabel {text:"Hedef güç"}
-            UiTextField {Accessible.name:placeholderText;id:targetPower;objectName:"experimentPower";Layout.fillWidth:true;placeholderText:"A priori power";text:"0.8";onTextEdited:panel.invalidate()}
-            UiLabel {text:"Mutlak MDE · oran için puan farkı"}
-            UiTextField {Accessible.name:placeholderText;id:mde;objectName:"experimentMde";Layout.fillWidth:true;placeholderText:"Mutlak MDE";text:"0.2";onTextEdited:panel.invalidate()}
-            UiLabel {text:"Planlanan başlangıç · gözlenen güç hesaplanmaz"}
-            UiTextField {Accessible.name:placeholderText;id:baselineValue;objectName:"experimentBaselineValue";Layout.fillWidth:true;placeholderText:"Başlangıç varsayımı";text:"0.3";onTextEdited:panel.invalidate()}
-            UiLabel {text:"Planlanan ortak SD · mean power"}
-            UiTextField {Accessible.name:placeholderText;id:sd;objectName:"experimentSd";Layout.fillWidth:true;placeholderText:"Planlanan SD";text:"1";onTextEdited:panel.invalidate()}
-            UiLabel {text:"Allocation · bağımsız Bernoulli P(B)"}
-            UiTextField {Accessible.name:placeholderText;id:allocation;objectName:"experimentAllocation";Layout.fillWidth:true;placeholderText:"Tedavi allocation olasılığı";text:"0.5";onTextEdited:panel.invalidate()}
-            UiLabel {text:"Beklenen ölçüm kaybı · recruitment"}
-            UiTextField {Accessible.name:placeholderText;id:attrition;objectName:"experimentAttrition";Layout.fillWidth:true;placeholderText:"Beklenen attrition";text:"0.1";onTextEdited:panel.invalidate()}
-            UiLabel {text:"Design effect · bağımsız yol yalnız1"}
-            UiTextField {Accessible.name:placeholderText;id:designEffect;objectName:"experimentDesignEffect";Layout.fillWidth:true;placeholderText:"Design effect";text:"1";onTextEdited:panel.invalidate()}
-            UiLabel {text:"Sabit ufuk toplam randomize birim"}
-            UiSpinBox {id:plannedTotal;objectName:"experimentPlannedTotal";from:4;to:100000;value:20;Accessible.name:"Planlanan toplam birim";onValueModified:panel.invalidate()}
-            UiLabel {text:"Yerel taslak rastgelelik numarası · analizde rastgele atama üretmez"}
-            UiSpinBox {id:seed;objectName:"experimentSeed";from:0;to:2147483647;value:42;Accessible.name:"Atama rastgelelik numarası";onValueModified:panel.invalidate()}
-            UiLabel {visible:!panel.power;text:"Benzersiz randomizasyon/analiz birim kimliği"}
-            UiCombo {id:person;objectName:"experimentPerson";visible:!panel.power;Layout.fillWidth:true;model:panel.optionalColumns;textRole:"name";valueRole:"id";accessibleLabel:"Benzersiz birim sütunu";onActivated:panel.invalidate()}
-            UiLabel {visible:panel.analysis;text:panel.proportion?"Outcome · kişi başına0/1 event":"Outcome · sayısal ölçüm"}
-            UiCombo {id:outcome;objectName:"experimentOutcome";visible:panel.analysis;Layout.fillWidth:true;model:panel.optionalColumns;textRole:"name";valueRole:"id";accessibleLabel:"Birincil outcome sütunu";onActivated:panel.invalidate()}
-            UiLabel {visible:panel.analysis;text:"Özgün assigned arm · alınan tedavi değil"}
-            UiCombo {id:arm;objectName:"experimentArm";visible:panel.analysis;Layout.fillWidth:true;model:panel.optionalColumns;textRole:"name";valueRole:"id";accessibleLabel:"Assigned arm sütunu";onActivated:panel.invalidate()}
-            UiLabel {text:"Kontrol etiketi"}
-            UiTextField {Accessible.name:placeholderText;id:controlLabel;objectName:"experimentControlLabel";Layout.fillWidth:true;placeholderText:"Kontrol etiketi";text:"A";onTextEdited:panel.invalidate()}
-            UiLabel {text:"Tedavi etiketi"}
-            UiTextField {Accessible.name:placeholderText;id:treatmentLabel;objectName:"experimentTreatmentLabel";Layout.fillWidth:true;placeholderText:"Tedavi etiketi";text:"B";onTextEdited:panel.invalidate()}
-            UiLabel {visible:panel.analysis;text:"Analiz popülasyonu"}
-            UiCombo {id:population;objectName:"experimentPopulation";visible:panel.analysis;Layout.fillWidth:true;model:[{id:"ITT",label:"ITT · assigned kola göre bütün birimler"},{id:"PP",label:"PP · açık protokol seçimi; association"}];textRole:"label";valueRole:"id";accessibleLabel:"ITT veya PP";onActivated:panel.invalidate()}
-            UiLabel {visible:panel.analysis&&population.currentValue==="PP";text:"Protokole uygunluk · eksiksiz0/1"}
-            UiCombo {id:protocol;objectName:"experimentProtocol";visible:panel.analysis&&population.currentValue==="PP";Layout.fillWidth:true;model:panel.optionalColumns;textRole:"name";valueRole:"id";accessibleLabel:"Protokol uygunluğu sütunu";onActivated:panel.invalidate()}
+        UiButton {
+            objectName: "experimentGuardAdd"
+            text: qsTr("Koruma ölçüsü ekle")
+            leadIcon: "plus"
+            enabled: panel.guards.length < 5 && !!guardColumn.currentValue
+            onClicked: {
+                panel.guards = panel.guards.concat([{
+                    column_id: panel.key(guardColumn), name: guardName.text, metric: panel.key(guardMetric),
+                    limit: Format.toNumber(guardLimit.text), direction: panel.key(guardDirection)
+                }])
+                panel.invalidate()
+            }
+        }
+        Flow {
+            visible: panel.guards.length > 0
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            Repeater {
+                model: panel.guards
+                UiButton {
+                    required property var modelData
+                    required property int index
+                    text: modelData.name + " · " + panel.label(modelData.column_id)
+                    trailIcon: "x"
+                    Accessible.name: qsTr("%1 koruma ölçüsünü çıkar").arg(modelData.name)
+                    onClicked: {
+                        panel.guards = panel.guards.filter(function(g, i) { return i !== index })
+                        panel.invalidate()
+                    }
+                }
+            }
+        }
+    }
+
+    SectionLabel { text: qsTr("3. Onayla ve hesapla") }
+    UiCheckBox {
+        id: randomized
+        objectName: "experimentRandomized"
+        visible: panel.analysis
+        Layout.fillWidth: true
+        text: qsTr("Kişiler gruplara gerçekten rastgele dağıtıldı")
+        onToggled: panel.invalidate()
+    }
+    UiCheckBox {
+        id: horizon
+        objectName: "experimentHorizon"
+        visible: panel.analysis
+        Layout.fillWidth: true
+        text: qsTr("Deney planlandığı gibi bitti; ara sonuca bakıp durdurmadım")
+        onToggled: panel.invalidate()
+    }
+    UiCheckBox {
+        id: measurement
+        objectName: "experimentMeasurement"
+        Layout.fillWidth: true
+        text: panel.power ? qsTr("Yazdığım fark ve birim doğru") : qsTr("Sütunlar ve birimler doğru")
+        onToggled: panel.invalidate()
+    }
+    UiCheckBox {
+        id: independent
+        objectName: "experimentIndependent"
+        Layout.fillWidth: true
+        text: panel.power ? qsTr("Kişiler birbirinden bağımsız olacak") : qsTr("Her satır ayrı bir kişi ve kişiler birbirinden bağımsız")
+        onToggled: panel.invalidate()
+    }
+    AnalysisFlow {
+        id: flow
+        prefix: "experiment"
+        path: "experiments"
+        resultKey: "experiment"
+        spec: panel.spec
+        report: panel.report
+        checkHint: panel.power ? qsTr("Ön kontrol yazdığın değerleri inceler; sonuç kaydetmez.")
+            : qsTr("Ön kontrol kişi listesini, grupları ve boş sonuçları inceler; sonuç kaydetmez.")
+        confirmText: panel.power ? qsTr("Ön kontrolü okudum, plan uygun") : qsTr("Ön kontrolü okudum, varsayımlar bu veri için uygun")
+        exportFolder: "deney"
+        onRestoreRequested: function(s) { panel.restore(s) }
+
+        ColumnLayout {
+            visible: balance.rows.length > 0
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            HintText { text: qsTr("Gruplar başta benzer miydi? Fark puanı 0’a yakın olmalı.") }
+            SmallTable {
+                id: balance
+                headers: [qsTr("Deney öncesi ölçüm"), qsTr("Kontrol"), qsTr("Uygulama"), qsTr("Fark puanı")]
+                rows: flow.hasResult && flow.result.experiment_analysis ? flow.result.experiment_analysis.baseline.map(function(b) {
+                    return [panel.label(b.column_id), Format.number(b.control_mean, 3), Format.number(b.treatment_mean, 3), Format.number(b.smd, 3)]
+                }) : []
+            }
         }
         ColumnLayout {
-            visible:panel.analysis;Layout.fillWidth:true
-            UiLabel {text:"Başlangıç · önceden seçilen en fazla 5 sayısal ön ölçüm sütunu"}
-            Repeater {model:statistics.columns;UiCheckBox {required property var modelData;text:modelData.name;checked:panel.baselineIds.indexOf(modelData.id)>=0;onToggled:{let a=panel.baselineIds.slice();if(checked&&a.indexOf(modelData.id)<0)a.push(modelData.id);if(!checked)a=a.filter(v=>v!==modelData.id);panel.baselineIds=a;panel.invalidate()}}}
-            UiLabel {text:"Guardrail · en fazla5 betimsel ölçü; otomatik başarı kararı veya çoklu-test çıkarımı yok";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-            UiCombo {id:guardColumn;objectName:"experimentGuardColumn";Layout.fillWidth:true;model:panel.optionalColumns;textRole:"name";valueRole:"id";accessibleLabel:"Guardrail sütunu"}
-            UiTextField {Accessible.name:placeholderText;id:guardName;objectName:"experimentGuardName";Layout.fillWidth:true;placeholderText:"Guardrail adı";text:"zarar ölçümü"}
-            RowLayout {
-                UiCombo {id:guardMetric;objectName:"experimentGuardMetric";model:[{id:"mean",label:"Ortalama"},{id:"proportion",label:"Oran0/1"}];textRole:"label";valueRole:"id";accessibleLabel:"Guardrail metriği"}
-                UiCombo {id:guardDirection;objectName:"experimentGuardDirection";model:[{id:"increase",label:"Artış zararlı"},{id:"decrease",label:"Azalış zararlı"}];textRole:"label";valueRole:"id";accessibleLabel:"Guardrail zarar yönü"}
-                UiTextField {Accessible.name:placeholderText;id:guardLimit;objectName:"experimentGuardLimit";placeholderText:"Mutlak zarar sınırı";text:"0.05";Layout.fillWidth:true}
-                UiButton {objectName:"experimentGuardAdd";text:"Guardrail ekle";enabled:panel.guards.length<5&&!!guardColumn.currentValue;onClicked:{panel.guards=panel.guards.concat([{column_id:panel.key(guardColumn),name:guardName.text,metric:panel.key(guardMetric),limit:Number(guardLimit.text),direction:panel.key(guardDirection)}]);panel.invalidate()}}
+            visible: guarded.rows.length > 0
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            HintText { text: qsTr("Koruma ölçüleri: yalnız betimler, başarı kararı vermez.") }
+            SmallTable {
+                id: guarded
+                headers: [qsTr("Koruma ölçüsü"), qsTr("Değişim"), qsTr("Sınır aşıldı mı?")]
+                rows: flow.hasResult && flow.result.experiment_analysis ? flow.result.experiment_analysis.guardrails.map(function(g) {
+                    return [g.plan.name, Format.number(g.absolute_change, 3),
+                        g.descriptive_limit_crossed === null ? "—" : g.descriptive_limit_crossed ? qsTr("evet") : qsTr("hayır")]
+                }) : []
             }
-            UiLabel {text:panel.guards.map(g=>g.name+" · "+g.metric+" · sınır="+g.limit).join("; ");Layout.fillWidth:true;wrapMode:Text.WordWrap}
-            UiButton {text:"Guardrail listesini temizle";onClicked:{panel.guards=[];panel.invalidate()}}
-            UiTextField {Accessible.name:placeholderText;id:evidence;objectName:"experimentEvidence";Layout.fillWidth:true;placeholderText:"Gerçek randomizasyon plan/kanıt kimliği";onTextEdited:panel.invalidate()}
-            UiCheckBox {id:randomized;objectName:"experimentRandomized";text:"Gerçek bağımsız Bernoulli randomizasyon tasarımını onaylıyorum; gözlemsel veriyi randomize saymıyorum";onToggled:panel.invalidate()}
-            UiCheckBox {id:horizon;objectName:"experimentHorizon";text:"Önceden planlanan sabit ufuk ve ölçüm penceresi tamamlandı; peeking ile durdurmadım";onToggled:panel.invalidate()}
-        }
-        UiLabel {text:"Tüm katılımcı listesi kapsanmalı: sonuçtan ya da protokole uyumdan sonra süzme yapılmaz. Oranın paydası kişi sayısıdır; boş sonuç 0 sayılmaz.";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-        UiCheckBox {id:measurement;objectName:"experimentMeasurement";text:"Metrik/birim/ölçüm penceresi ve kolon rollerini doğruladım";onToggled:panel.invalidate()}
-        UiCheckBox {id:independent;objectName:"experimentIndependent";text:"Bir satır bir bağımsız randomizasyon/analiz birimi; cluster/repeated yok";onToggled:panel.invalidate()}
-        UiButton {objectName:"experimentPreflight";text:"Ölçüm planı ve roster önkontrol";enabled:!statistics.busy;onClicked:statistics.create(JSON.stringify(panel.spec()),true)}
-        UiLabel {objectName:"experimentPreflightText";text:statistics.preflightResult.experiment?JSON.stringify(statistics.preflightResult,null,2):"Önkontrol çalıştırın";visible:statistics.preflightCurrent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-        UiCheckBox {id:assumptions;objectName:"experimentAssumptions";text:"Önkontrol, missing, SRM ve fixed-horizon varsayımlarını inceledim";enabled:statistics.preflightCurrent}
-        RowLayout {
-            UiButton {objectName:"experimentRun";text:"Planı / deneyi hesapla";enabled:!statistics.busy&&assumptions.checked;onClicked:statistics.create(JSON.stringify(panel.spec()),false)}
-            UiButton {objectName:"experimentCancel";text:"İptal";enabled:statistics.busy;onClicked:statistics.cancel()}
-        }
-        UiLabel {text:statistics.errorText;visible:!!statistics.errorText;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Theme.warning}
-        UiLabel {objectName:"experimentResult";text:panel.resultText(statistics.analysisResult);visible:statistics.analysisResult.experiment===true;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-        RowLayout {
-            Layout.fillWidth:true
-            UiButton {objectName:"experimentSave";text:"Plan / sonuç / roster kaydet";enabled:statistics.current&&!statistics.busy&&statistics.analysisResult.experiment===true;onClicked:statistics.save()}
-            UiTextField {Accessible.name:placeholderText;id:exportPath;objectName:"experimentExportPath";placeholderText:"Yeni mutlak export klasörü";Layout.fillWidth:true}
-            UiButton {objectName:"experimentExport";text:"Plan / roster export";enabled:statistics.current&&!statistics.busy&&statistics.analysisResult.experiment===true;onClicked:statistics.exportAdvanced(exportPath.text)}
-        }
-        RowLayout {
-            Layout.fillWidth:true
-            UiCombo {id:saved;objectName:"experimentSaved";Layout.fillWidth:true;model:statistics.savedAnalyses.filter(v=>v.path==="experiments");textRole:"label";valueRole:"id";accessibleLabel:"Kayıtlı deney planı"}
-            UiButton {objectName:"experimentOpen";text:"Kaydı aç";enabled:!!saved.currentValue&&!statistics.busy;onClicked:{statistics.openSaved(saved.currentValue);panel.restore(statistics.analysisResult.spec)}}
         }
     }
 }

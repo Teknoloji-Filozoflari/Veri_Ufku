@@ -107,11 +107,14 @@ def test_experiment_desktop_plan_calculate_export_reopen_help(
         assert not c.errorText, (method, population, c.errorText)
         assert c.current and c.result["worker_pid"] != os.getpid()
         text = get("Result").property("text")
-        assert "Sequential monitoring KAPALI" in text and "nedensellik" in text
+        assert "Ara sonuçlara bakıp deneyi erken bitirmek" in text
+        if method.startswith("experiment_"):
+            assert "Nedensellik, gruplar gerçekten rastgele" in text
         if population in ("missing", "SRM"):
-            assert c.result["primary"]["p_value"] is None and "unavailable" in text
+            assert c.result["primary"]["p_value"] is None
+            assert "Etki hesaplanamadı" in text
         if population == "PP":
-            assert "nedensel ITT" in text
+            assert "Yalnız plana uyanlar" in text
         get("Help").clicked.emit()
         assert window.property("infoOpen")
         assert engine._learning_resources.article[
@@ -157,7 +160,7 @@ def test_experiment_desktop_plan_calculate_export_reopen_help(
         app.processEvents()
         assert get("Expanded").property("checked")
         c.invalidate()
-        assert not c.current and "ESKİ" in get("Result").property("text")
+        assert not c.current and "Eski sonuç" in get("Result").property("text")
         c.exportAdvanced(str(tmp_path / "stale-export"))
         assert c.errorText and not (tmp_path / "stale-export").exists()
         assert source.read_bytes() == original
