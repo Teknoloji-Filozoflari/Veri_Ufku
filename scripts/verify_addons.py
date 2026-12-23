@@ -44,8 +44,9 @@ IN_APP_TESTS = {
         "tests/test_classification.py",
         "tests/test_exports.py",
         "tests/test_lifecycle.py",
-        "tests/test_repro.py",
-        "tests/test_workflow.py",
+        "tests/test_repro.py::test_profile_reference_bundle_exact_and_reopen_hash",
+        "tests/test_workflow.py::test_compute_cache_and_branch_failure",
+        "tests/test_workflow.py::test_headless_shared_worker",
     ),
     "neural": ("tests/test_neural.py",),
     "harita": ("tests/test_geo.py",),
@@ -56,9 +57,11 @@ IN_APP_TESTS = {
     ),
     "istatistik": (
         "tests/test_experiments.py",
+        "tests/test_repro.py",
         "tests/test_statistical_models.py",
         "tests/test_survival.py",
         "tests/test_time_series.py",
+        "tests/test_workflow.py",
     ),
     "ekmodeller": ("tests/test_optional_boosting.py",),
 }
@@ -95,12 +98,14 @@ def run_in_app(app: Path, script: str, *args: object) -> tuple[bool, str]:
     source = Path(__file__).with_name(script).read_text("utf-8")
     env = {**os.environ, "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1", "PYTEST_ADDOPTS": ""}
     env.pop("VU_TEST_HARD_EXIT", None)  # would end the app before the last checks
-    result = subprocess.run(
-        [str(app), "-c", source, *map(str, args)], cwd=app.parent, env=env, timeout=1200
-    )
+    command = [str(app), "-c", source, *map(str, args)]
+    try:
+        code = subprocess.run(command, cwd=app.parent, env=env, timeout=1200).returncode
+    except subprocess.TimeoutExpired:
+        code = "timeout"
     report = Path(args[-1])
     text = report.read_text("utf-8", "replace") if report.is_file() else "no report\n"
-    return result.returncode == 0, f"exit {result.returncode}\n{text}"
+    return code == 0, f"exit {code}\n{text}"
 
 
 def verify_in_app(app: Path, archive: Path | None, pytest: Path) -> bool:

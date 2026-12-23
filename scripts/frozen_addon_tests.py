@@ -61,9 +61,7 @@ def install_addon(plan):
         assert any(p and data in Path(p).resolve().parents for p in places), (
             f"the app carries its own {name}: {places}"
         )
-    for name in spec.imports:
-        module = importlib.import_module(name)
-        print("ok", name, getattr(module, "__version__", ""), flush=True)
+    return spec.imports
 
 
 def main(plan):
@@ -71,16 +69,15 @@ def main(plan):
 
     app = Path(sys._MEIPASS).resolve()
     assert app in Path(veri_ufku.__file__).resolve().parents, veri_ufku.__file__
+    assert sys.flags.utf8_mode, (
+        "the app would write Turkish text in the system code page"
+    )
     missing = missing_modules(plan["modules"])
     assert not missing, f"{len(missing)} modules are not in the package: {missing}"
     sources = [name for name in plan["sources"] if not (app / name).is_file()]
     assert not sources, f"the app's own source files are not in the package: {sources}"
     print("ok", len(plan["modules"]), "modules,", len(plan["sources"]), "source files")
-    for name in plan["imports"]:
-        importlib.import_module(name)
-        print("ok", name, flush=True)
-    if plan["addon"]:
-        install_addon(plan)
+    imports = install_addon(plan) if plan["addon"] else plan["imports"]
     sys.path.append(plan["pytest"])
     os.chdir(plan["root"])
     import pytest
@@ -92,11 +89,15 @@ def main(plan):
     )
     assert code == 0 and not outcomes.failed, f"pytest {code}: {outcomes.failed}"
     assert outcomes.passed >= len(plan["tests"]), f"only {outcomes.passed} tests ran"
+    # Last: the app must be the first to load an add-on, with the settings it chooses.
+    for name in imports:
+        module = importlib.import_module(name)
+        print("ok", name, getattr(module, "__version__", ""))
 
 
 if __name__ == "__main__":
     plan, code = json.loads(Path(sys.argv[1]).read_text("utf-8")), 1
-    sys.stdout = sys.stderr = open(sys.argv[2], "w", encoding="utf-8")
+    sys.stdout = sys.stderr = open(sys.argv[2], "w", buffering=1, encoding="utf-8")
     try:
         main(plan)
         code = 0
