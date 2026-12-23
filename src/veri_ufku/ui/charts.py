@@ -294,6 +294,19 @@ class ChartController(QObject):
                 return False
             return suggest_role(c["name"], dtype, [])[0] == "identifier"
 
+        def is_measure(c):
+            """Sayısal ölçüm mü? Kod, sıra ve kimlik sütunları ölçüm sayılmaz."""
+            role = semantics.get(c["id"], {}).get("role", "")
+            try:
+                dtype = dtype_of(schema[c["name"]])
+            except Exception:
+                return False
+            return (
+                dtype.is_numeric()
+                and role not in ("category", "ordinal")
+                and not is_identifier(c)
+            )
+
         return [
             dict(
                 c,
@@ -302,6 +315,7 @@ class ChartController(QObject):
                 unit=semantics.get(c["id"], {}).get("unit", ""),
                 # Kimlik sütunları grafik eksenlerinde varsayılan olarak seçilmez.
                 identifier=is_identifier(c),
+                measure=is_measure(c),
             )
             for c in d["import_metadata"]["columns"]
         ]

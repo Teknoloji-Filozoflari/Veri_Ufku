@@ -83,23 +83,23 @@ def numeric_matrix(frame, columns, features, semantics):
             or not series.dtype.is_numeric()
         ):
             raise ProjectError(
-                "Yalnız sayısal ölçümler desteklenir; kimlik/kategori/sıra/metin ölçüm değildir. Nominal kodlara uzaklık uydurulmaz."
+                "Yalnız ölçüm sütunları seçilebilir; kimlik, kategori ve metin sütunlarını çıkar."
             )
         if series.null_count():
             raise ProjectError(
-                "Seçili ölçüm eksik; açık temizlik sonrası yeniden çalıştırın. Kayıt sessizce dışlanmaz/doldurulmaz."
+                "Seçili sütunlarda boş değer var. Önce Temizle adımında doldur ya da çıkar."
             )
         values = series.cast(pl.Float64).to_numpy()
         if not np.isfinite(values).all():
-            raise ProjectError("NaN/inf veya taşma var; sonlu ölçümler gerekli.")
+            raise ProjectError(
+                "Seçili sütunlarda aşırı büyük değer var. Birimi küçültüp yeniden dene."
+            )
         if not series.dtype.is_float():
-            # Reject rather than silently lose Decimal/large-integer precision.
-            if any(
-                original != float(converted)
-                for original, converted in zip(series, values)
-            ):
+            # Decimals round to the nearest Float64 (15 significant digits); whole
+            # numbers beyond 2**53 would merge different values, so they are refused.
+            if series.dtype.is_integer() and series.abs().max() > 2**53:
                 raise ProjectError(
-                    "Integer/Decimal → Float64 hassasiyet kaybı; bu yol yaklaşık dönüşüm yapmaz."
+                    "Bir sütunda çok büyük tam sayı var; hassas hesaplanamaz. Sütunu daha küçük bir birime çevir."
                 )
         arrays.append(values)
     return selected, np.column_stack(arrays)
@@ -119,11 +119,11 @@ def calculate(request, parameters, workspace, control=None):
         or n * len(spec.features) * 64 > control.budget.ram_bytes // 2
     ):
         raise ProjectError(
-            f"Tam fit bütçesi: 2–{LIMITS[spec.method]} kayıt/20 ölçüm; sessiz örnekleme yok."
+            f"Bu yöntem 2–{LIMITS[spec.method]} satırla çalışır. Hesap bütçesi için veriyi filtreleyip yeniden dene."
         )
     if spec.method == "dbscan" and n * n * 24 > control.budget.ram_bytes // 2:
         raise ProjectError(
-            "DBSCAN komşuluklarının en kötü durum bellek bütçesi aşılıyor."
+            "DBSCAN bu kadar satırda bellek bütçesini aşıyor. Veriyi filtrele."
         )
     cost = preflight(spec, n, control.budget)
     checked(request, control)
@@ -140,7 +140,9 @@ def calculate(request, parameters, workspace, control=None):
         columns=["__vu_row_id"] + selected_names + ([label_name] if label_name else []),
     )
     if frame.height != n or frame["__vu_row_id"].n_unique() != n:
-        raise ProjectError("Veri kapsamı/RowId uyuşmuyor.")
+        raise ProjectError(
+            "Satır kimlikleri (RowId) uyuşmuyor. Veriyi yeniden içe aktar."
+        )
     selected, raw = numeric_matrix(
         frame, request["columns"], spec.features, request.get("semantic_metadata", {})
     )
@@ -162,7 +164,7 @@ def calculate(request, parameters, workspace, control=None):
         x = scaler.transform(raw) if scaler else raw.copy()
         if not np.isfinite(x).all():
             raise ProjectError(
-                "Ölçekleme sonucu sonlu değil; değer büyüklüklerini inceleyin."
+                "Seçili sütunlarda aşırı büyük değer var. Birimi küçültüp yeniden dene."
             )
         control.check()
         control.progress(
@@ -218,7 +220,7 @@ def calculate(request, parameters, workspace, control=None):
             )
             if not np.isfinite([q1, q3, width, lower, upper]).all():
                 raise ProjectError(
-                    "IQR eşikleri taşma üretti; değer büyüklüklerini inceleyin."
+                    "Seçili sütunlarda aşırı büyük değer var. Birimi küçültüp yeniden dene."
                 )
             flags = (raw[:, 0] < lower) | (raw[:, 0] > upper)
             # Raw-unit excess beyond the selected fences: zero means within/on fence.
@@ -292,7 +294,9 @@ def calculate(request, parameters, workspace, control=None):
         )
     else:
         if not np.isfinite(scores[scored_mask]).all():
-            raise ProjectError("Anomali skorları sonlu değil.")
+            raise ProjectError(
+                "Sıra dışılık puanı hesaplanamadı. Aşırı büyük değerleri kontrol et."
+            )
         assignments = assignments.with_columns(
             pl.Series(
                 "anomaly_score",
@@ -382,7 +386,7 @@ def calculate(request, parameters, workspace, control=None):
     if label_name:
         truth_series = frame[label_name]
         if truth_series.null_count() or set(truth_series.unique().to_list()) != {0, 1}:
-            raise ProjectError("Anomali etiketi eksiksiz 0/1 olmalı.")
+            raise ProjectError("Etiket sütunu her satırda 0 ya da 1 olmalı.")
         result["evaluation"] = evaluation(truth_series.to_numpy(), scores, flags, spec)
     if spec.method not in ("kmeans", "dbscan", "isolation_forest", "iqr"):
         result["new_data"]["reason"] = (

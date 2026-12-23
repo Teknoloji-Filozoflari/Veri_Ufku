@@ -35,7 +35,7 @@ def checked(request, control):
         or hash_artifact(request["path"], control) != request["fingerprint"]
     ):
         raise ProjectError(
-            "Dataset snapshot değişmiş; tablo/profil sonucu kabul edilmedi. Projeyi sağlam kopyadan açın."
+            "Verinin kayıtlı kopyası (snapshot) değişmiş. Projeyi sağlam bir yedekten aç."
         )
 
 
@@ -146,6 +146,26 @@ def filtered(request, view):
     if view.row_ids:
         query = query.filter(pl.col("__vu_row_id").is_in(list(view.row_ids)))
     return query, schema, names
+
+
+def column_names(request):
+    """Kolon kimliğinden kullanıcının gördüğü ada geçiş."""
+    return {c["id"]: c.get("name", c["id"]) for c in request["columns"]}
+
+
+def measured(query, schema):
+    """Read fixed-point columns as Float64 for numeric methods.
+
+    A CSV column such as 7.25 is stored as Decimal(38, 6). The nearest Float64 keeps
+    15 significant digits, so methods that compute in Float64 can use it directly.
+    Whole numbers beyond 2**53 stay the caller's own check.
+    """
+    fixed = [name for name, dtype in schema.items() if isinstance(dtype, pl.Decimal)]
+    if not fixed:
+        return query, schema
+    return query.with_columns(pl.col(fixed).cast(pl.Float64)), {
+        name: pl.Float64() if name in fixed else dtype for name, dtype in schema.items()
+    }
 
 
 def display(value):
