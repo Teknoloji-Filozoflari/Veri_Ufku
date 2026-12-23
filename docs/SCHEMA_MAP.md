@@ -32,7 +32,7 @@ Yollar depo köküne görelidir. `—` = karşılığı yok.
 | I-02 | Temel özet | `src/veri_ufku/analytics/inspection.py` | `InspectSummary.qml`, `DatasetOverview.qml` | `tests/test_data_inspection.py` | var |
 | I-03 | Eksik veri | `src/veri_ufku/analytics/quality.py`, `src/veri_ufku/analytics/dataset.py`, `src/veri_ufku/ui/findings.py`, `src/veri_ufku/storage/finding_store.py` | `InspectWorkspacePanel.qml`, `MissingSamplingPanel.qml`, `QualityPanel.qml` | `tests/test_quality.py`, `tests/test_ux6_missing_impact.py`, `tests/test_findings_gui.py` | var |
 | I-04 | Kalite kontrolleri | `src/veri_ufku/analytics/quality.py`, `src/veri_ufku/ui/dataset.py` | `QualityPanel.qml`, `InspectWorkspacePanel.qml` | `tests/test_quality.py`, `tests/test_quality_gui.py` | var |
-| I-05 | Özel veri türleri (Modül) | `src/veri_ufku/modeling/vision.py`, `src/veri_ufku/modeling/audio.py`, `src/veri_ufku/modeling/time_series.py`, `src/veri_ufku/modeling/signals.py`, `src/veri_ufku/analytics/text.py` | `VisionPanel.qml`, `AudioPanel.qml`, `TextPanel.qml`, `TemporalPanel.qml`, `SignalPanel.qml` | `tests/test_vision.py`, `tests/test_audio.py`, `tests/test_text.py`, `tests/test_temporal.py`, `tests/test_signals.py` | var |
+| I-05 | Özel veri türleri (Modül) | `src/veri_ufku/modeling/vision.py`, `src/veri_ufku/modeling/audio.py`, `src/veri_ufku/modeling/time_series.py`, `src/veri_ufku/modeling/signals.py`, `src/veri_ufku/analytics/text.py` | `VisionPanel.qml`, `AudioPanel.qml`, `TextPanel.qml`, `TimeSeriesPanel.qml`, `SignalPanel.qml` | `tests/test_vision.py`, `tests/test_audio.py`, `tests/test_text.py`, `tests/test_temporal.py`, `tests/test_signals.py` | var |
 
 ## Görselleştir
 

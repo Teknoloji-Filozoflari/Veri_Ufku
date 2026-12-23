@@ -18,7 +18,7 @@ LIMIT = 16 * 1024**2
 
 def parse(raw):
     if len(raw) > LIMIT:
-        raise ProjectError("Yerel model16MiB sınırı.")
+        raise ProjectError("Model dosyası en çok 16 MB olabilir.")
 
     def unique(pairs):
         out = {}
@@ -142,18 +142,16 @@ def parse(raw):
         return m
     except (ValueError, TypeError, KeyError, RecursionError, UnicodeError) as error:
         raise ProjectError(
-            "Model bundle şeması/ağırlıkları geçersiz; script/pickle/remote-code desteklenmez."
+            "model.json beklenen biçimde değil. Yayıncının Veri_Ufku için hazırladığı dosyayı kullan."
         ) from error
 
 
 def inspect(folder):
     path = Path(folder).expanduser() / "model.json"
     if not folder or not path.is_file():
-        raise ProjectError(
-            "Model yok: yerel klasörden LocalNLPBundle/v1 model.json seçin. Transformer/spaCy/ONNX backend bu ortamda desteklenmiyor."
-        )
+        raise ProjectError("Klasörde model.json yok. İçinde bu dosya olan klasörü seç.")
     if path.is_symlink() or path.stat().st_size > LIMIT:
-        raise ProjectError("Model dosyası symlink/16MiB sınırında reddedildi.")
+        raise ProjectError("Model dosyası kısayol olamaz ve en çok 16 MB olabilir.")
     raw = path.read_bytes()
     model = parse(raw)
     return model, dict(
@@ -183,7 +181,9 @@ class Redirects(HTTPRedirectHandler):
             or urlsplit(newurl).scheme != "https"
             or urlsplit(newurl).netloc != urlsplit(req.full_url).netloc
         ):
-            raise ProjectError("Model redirect sınırı3/aynı HTTPS origin.")
+            raise ProjectError(
+                "Adres başka bir siteye yönlendiriyor. Dosyanın doğrudan adresini yaz."
+            )
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -198,7 +198,7 @@ def download(
     namespace="nlp-models",
 ):
     if namespace not in ("nlp-models", "vision-models"):
-        raise ProjectError("Model cache namespace desteklenmiyor.")
+        raise ProjectError("Model bu klasöre indirilemez.")
     """Explicit public HTTPS file only; verified before cache publication, no auth or startup fetch."""
     control = control or Control()
     u = urlsplit(url)
@@ -212,7 +212,7 @@ def download(
         or len(url) > 2048
     ):
         raise ProjectError(
-            "Public HTTPS URL gerekli; auth/query/fragment desteklenmiyor."
+            "Adres https ile başlamalı; içinde parola ya da soru işareti olmamalı."
         )
     if (
         not isinstance(expected_sha256, str)
@@ -222,7 +222,7 @@ def download(
         or not 1 <= expected_bytes <= LIMIT
     ):
         raise ProjectError(
-            "İndirme öncesi exact SHA256 ve1..16MiB byte boyutu gerekli."
+            "Dosyanın 64 karakterlik SHA-256 özetini ve en çok 16 MB olan boyutunu yaz."
         )
     target = Path(cache) / namespace / expected_sha256
     final = target / "model.json"
@@ -232,9 +232,7 @@ def download(
             len(raw) != expected_bytes
             or hashlib.sha256(raw).hexdigest() != expected_sha256
         ):
-            raise ProjectError(
-                "Offline cache hash/boyut değişmiş; otomatik üzerine yazılmaz."
-            )
+            raise ProjectError("Daha önce indirilen dosya değişmiş; üzerine yazılmadı.")
         validator(raw)
         return str(target)
     target.mkdir(parents=True, exist_ok=True)
@@ -257,10 +255,10 @@ def download(
                 response.status != 200
                 or response.headers.get("Content-Encoding", "identity") != "identity"
             ):
-                raise ProjectError("Model HTTP status/content encoding desteklenmiyor.")
+                raise ProjectError("Site dosyayı vermedi. Adresi denetle.")
             length = response.headers.get("Content-Length")
             if length is not None and int(length) != expected_bytes:
-                raise ProjectError("İndirilecek byte boyutu beyanla uyuşmuyor.")
+                raise ProjectError("Dosyanın boyutu yazdığın boyutla uyuşmuyor.")
             with tempfile.NamedTemporaryFile(
                 dir=target, delete=False, prefix="pending-"
             ) as f:
@@ -274,14 +272,18 @@ def download(
                         break
                     total += len(chunk)
                     if total > expected_bytes:
-                        raise ProjectError("Model download boyut sınırı.")
+                        raise ProjectError(
+                            "Dosya yazdığın boyuttan büyük; indirme durduruldu."
+                        )
                     f.write(chunk)
                     h.update(chunk)
-                    control.progress("Model indirme", total, expected_bytes)
+                    control.progress("Model indiriliyor", total, expected_bytes)
                 f.flush()
                 os.fsync(f.fileno())
             if total != expected_bytes or h.hexdigest() != expected_sha256:
-                raise ProjectError("Model download SHA256/boyut doğrulaması başarısız.")
+                raise ProjectError(
+                    "İnen dosya yazdığın özetle uyuşmuyor; kullanılmadı."
+                )
             validator(path.read_bytes())
             control.check()
             os.replace(path, final)
@@ -289,7 +291,7 @@ def download(
         return str(target)
     except (OSError, ValueError) as error:
         raise ProjectError(
-            "Model HTTPS/timeout/download başarısız; URL/auth/log içeriği gösterilmez."
+            "Model indirilemedi. Bağlantını ve adresi denetle."
         ) from error
     finally:
         if path is not None:

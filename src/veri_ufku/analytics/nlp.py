@@ -25,7 +25,7 @@ from veri_ufku.storage.project_model import ProjectError, digest, encode, uid
 
 def utf16_offset(text, index):
     if type(index) is not int or not 0 <= index <= len(text):
-        raise ProjectError("Original Unicode offset geçersiz.")
+        raise ProjectError("Metindeki adın yeri okunamadı.")
     return len(text[:index].encode("utf-16-le")) // 2
 
 
@@ -46,7 +46,9 @@ def annotations(values, documents, ids, extra):
             or not isinstance(a["spans"], list)
             or len(a["spans"]) > 100
         ):
-            raise ProjectError("Annotation schema/RowId/reviewer/decision geçersiz.")
+            raise ProjectError(
+                "Etiketlerden biri okunamadı: bilinmeyen satır, etiket ya da etiketleyen."
+            )
         seen.add(a["row_id"])
         text = byid[a["row_id"]]
         for span in a["spans"]:
@@ -59,7 +61,7 @@ def annotations(values, documents, ids, extra):
                 or not 0 <= span["start"] < span["end"] <= len(text)
             ):
                 raise ProjectError(
-                    "Annotation offset original Unicode codepoint exclusive end olmalı."
+                    "İşaretlenen adın yeri metnin dışında ya da türü listede yok."
                 )
     return values
 
@@ -83,7 +85,9 @@ def entities(text, model, extra):
     output = []
     for rule in model["entities"]:
         if rule["label"] not in extra.entity_labels:
-            raise ProjectError("Model NER labels seçili entity schema dışında.")
+            raise ProjectError(
+                "Modeldeki ad türleri bu ayarla uyuşmuyor. “Modeli tanı”ya basıp yeniden hesapla."
+            )
         start = 0
         while True:
             i = text.find(rule["phrase"], start)
@@ -109,7 +113,9 @@ def entities(text, model, extra):
                 )
             )
             if len(output) > 200:
-                raise ProjectError("NER200 span/document sınırı.")
+                raise ProjectError(
+                    "Bir metinde 200'den çok ad bulundu. Daha kısa metinlerle dene."
+                )
     return sorted(output, key=lambda x: (x["start"], x["end"], x["label"]))
 
 
@@ -117,10 +123,12 @@ def local_predictions(vectors, ids, model, extra):
     c = model["classifier"]
     if not c:
         raise ProjectError(
-            "Yerel bundle classifier ağırlığı yok; sentiment/classification üretilemez."
+            "Bu modelde duygu puanı yok. Duygu etiketi içeren bir model seç."
         )
     if not set(c["labels"]) <= set(extra.document_labels):
-        raise ProjectError("Model class mapping label schema dışında.")
+        raise ProjectError(
+            "Modeldeki etiketler bu ayarla uyuşmuyor. “Modeli tanı”ya basıp yeniden hesapla."
+        )
     logits = np.asarray(vectors) @ np.asarray(c["coefficient"]).T + np.asarray(
         c["intercept"]
     )
@@ -146,13 +154,15 @@ def retrieval(rank, relevance, k):
         return None
     if not all(x["row_id"] in relevance for x in rank):
         raise ProjectError(
-            "Retrieval evaluation ranked tüm corpus için gerçek relevance judgment ister; unjudged negatif sayılmaz."
+            "Uygunluk puanı bütün metinler için gerekli. Boş puanları doldur."
         )
     judged = [relevance[x["row_id"]] for x in rank]
     limit = min(k, len(relevance))
     rel = sum(x > 0 for x in relevance.values())
     if not rel:
-        raise ProjectError("Relevance positives yok; başarı/recall uydurulmaz.")
+        raise ProjectError(
+            "Hiçbir metnin uygunluk puanı 0'dan büyük değil; başarı ölçülemez."
+        )
     dcg = sum((2**v - 1) / np.log2(i + 2) for i, v in enumerate(judged[:limit]))
     ideal = sorted(relevance.values(), reverse=True)[:limit]
     idcg = sum((2**v - 1) / np.log2(i + 2) for i, v in enumerate(ideal))
@@ -170,7 +180,7 @@ def source(frame, columns, base, extra):
     col = next((c for c in columns if c["id"] == base.column), None)
     if not col or frame[col["name"]].dtype != pl.String or frame.height > 500:
         raise ProjectError(
-            "NLP String column/500 row bütçesi; missing rows otomatik atılmaz."
+            "Bu yöntem bir metin sütunu ister ve en çok 500 satırla çalışır. Temizle adımında satırları süz ya da örneklem al."
         )
     raw = frame[col["name"]].to_list()
     ids = frame["__vu_row_id"].to_list()
@@ -180,19 +190,19 @@ def source(frame, columns, base, extra):
         or sum(map(len, raw)) > 500000
     ):
         raise ProjectError(
-            "NLP unique RowId, sonlu5000 chars/doc ve500000 total chars."
+            "Boş metin olmamalı; bir metin en çok 5.000, hepsi birlikte en çok 500.000 karakter olabilir."
         )
     parts = extra.partitions or {i: "train" for i in ids}
     if set(parts) != set(ids):
         raise ProjectError(
-            "Split tüm kaynak RowIdlerini tam train/validation/test olarak kapsamalı."
+            "Eğitim ve doğrulama bölümleri bu veriyle uyuşmuyor. Etiket sütununu yeniden seç."
         )
     seen = {}
     for i, text in zip(ids, raw):
         h = digest(text.encode())
         if text.strip() and h in seen and seen[h] != parts[i]:
             raise ProjectError(
-                "Aynı kaynak metin farklı splitlerde; duplicate leakage reddedildi."
+                "Aynı metin hem eğitimde hem doğrulamada; başarı olduğundan yüksek çıkardı."
             )
         seen[h] = parts[i]
     annotations(extra.annotations, raw, ids, extra)
@@ -206,19 +216,21 @@ def calculate(request, base, workspace, control=None):
     started = time.monotonic()
     extra = NLPSpec.from_dict(base.advanced)
     if base.preview and request["row_count"] > 500:
-        raise ProjectError("NLP500 rows bütçesi.")
+        raise ProjectError(
+            "Bu yöntem en çok 500 satırla çalışır. Temizle adımında satırları süz ya da örneklem al."
+        )
     checked(request, control)
     access = datetime.now(UTC).isoformat()
     frame = pl.read_parquet(request["path"])
     raw, ids, parts = source(frame, request["columns"], base, extra)
     if any(parts.get(i) != "test" for i in request.get("protected_test_row_ids", [])):
-        raise ProjectError("Önceden ayrılmış test RowId training/active pool olamaz.")
+        raise ProjectError("Son sınav için ayrılmış metinler öğrenmede kullanılamaz.")
     if frame.height != request["row_count"]:
-        raise ProjectError("NLP source row count uyuşmuyor.")
+        raise ProjectError("Verinin satır sayısı değişmiş. Veriyi yeniden seç.")
     permitted = [j for j, i in enumerate(ids) if parts[i] != "test"]
     train = [j for j, i in enumerate(ids) if parts[i] == "train"]
     if not permitted or not train:
-        raise ProjectError("Training pool yok; test training/exploration için açılmaz.")
+        raise ProjectError("Öğrenme için metin kalmadı; hepsi son sınava ayrılmış.")
     model = None
     meta = None
     status = "completed"
@@ -243,14 +255,12 @@ def calculate(request, base, workspace, control=None):
     ):
         if not extra.model_folder:
             status = "unavailable"
-            notes.append(
-                "Model yok. Yerel model.json seçin veya explicit HTTPS download isteği başlatın. Transformer/spaCy/ONNX desteklenmiyor; kalite garanti edilmez."
-            )
+            notes.append("Model klasörü seçilmedi.")
         else:
             model, meta = inspect(extra.model_folder)
             if base.language not in model["languages"]:
                 raise ProjectError(
-                    "Yanlış model dili: seçilen dil model beyanında yok. Türkçe destek/kalite varsayılmaz."
+                    "Yanlış model dili: bu model seçtiğin dil için hazırlanmamış. Metnin dilini ya da modeli değiştir."
                 )
             notes.append(meta["backend"])
             notes.append(meta["quality"])
@@ -268,12 +278,12 @@ def calculate(request, base, workspace, control=None):
         )
         if not fit:
             raise ProjectError(
-                "Training approved human labels/token pool yok; pretrained suggestion ground truth olamaz."
+                "Öğrenmek için etiketli metin yok. Etiketleri tutan sütunu seç."
             )
         vec, m, _, _ = vectorize([raw[j] for j in fit], base, control)
         if m is None:
             raise ProjectError(
-                "Training token/vocabulary yok; topic/model oluşturulmadı."
+                "Metinlerde sayılacak sözcük kalmadı. Atlanan sözcükleri azalt."
             )
         vocabulary = vec.get_feature_names_out().tolist()
         allm = vec.transform([raw[j] for j in permitted])
@@ -286,7 +296,9 @@ def calculate(request, base, workspace, control=None):
         )
         if op in ("nmf", "lda"):
             if extra.topics > min(m.shape):
-                raise ProjectError("Topic count training n/vocabulary sınırını aşar.")
+                raise ProjectError(
+                    "Konu sayısı metin ya da sözcük sayısından çok. Daha az konu seç."
+                )
             if op == "lda":
                 counter = CountVectorizer(
                     analyzer=Analyzer(base), vocabulary=vec.vocabulary_, lowercase=False
@@ -314,7 +326,7 @@ def calculate(request, base, workspace, control=None):
                 weights = est.transform(allm)
             if any(issubclass(w.category, ConvergenceWarning) for w in caught):
                 raise ProjectError(
-                    "Topic optimizer yakınsamadı; ready/güvenilir rozeti yok."
+                    "Konular kararlı hale gelmedi. Daha az konu ya da daha çok metinle dene."
                 )
             notes.extend(str(w.message) for w in caught)
             topics = [
@@ -345,13 +357,17 @@ def calculate(request, base, workspace, control=None):
         elif op in ("classification", "active-learning"):
             y = [labels[ids[j]] for j in fit]
             if len(set(y)) < 2:
-                raise ProjectError("Training human labels en az2 sınıf gerekli.")
+                raise ProjectError(
+                    "Öğrenme satırlarında en az iki farklı etiket olmalı."
+                )
             est = LogisticRegression(max_iter=500, random_state=extra.seed)
             with warnings.catch_warnings(record=True) as caught:
                 warnings.simplefilter("always")
                 est.fit(m, y)
             if any(issubclass(w.category, ConvergenceWarning) for w in caught):
-                raise ProjectError("Text classifier convergence başarısız.")
+                raise ProjectError(
+                    "Etiket tahmini öğrenilemedi. Daha çok etiketli metinle dene."
+                )
             proba = est.predict_proba(allm)
             pred = est.predict(allm)
             predictions = [
@@ -372,7 +388,9 @@ def calculate(request, base, workspace, control=None):
                 if parts[x["row_id"]] == "validation" and x["row_id"] in labels
             ]
             if any(labels[x["row_id"]] not in est.classes_ for x in valid):
-                raise ProjectError("Validation unseen class.")
+                raise ProjectError(
+                    "Doğrulamadaki bir etiket öğrenme satırlarında hiç yok. Doğrulama payını küçült."
+                )
             if valid:
                 metrics = dict(
                     n=len(valid),
@@ -406,7 +424,9 @@ def calculate(request, base, workspace, control=None):
     if model is not None:
         if op in ("embeddings", "search", "retrieval", "sentiment"):
             if not model["vectors"]:
-                raise ProjectError("Embedding vector weights yok.")
+                raise ProjectError(
+                    "Bu modelde sözcük anlamları yok. Sözcük vektörü içeren bir model seç."
+                )
             embedded = [
                 dict(row_id=ids[j], vector=v.tolist(), coverage=c)
                 for j in permitted
@@ -428,7 +448,7 @@ def calculate(request, base, workspace, control=None):
             q, coverage = embedding(extra.query, model, base)
             if not np.linalg.norm(q):
                 raise ProjectError(
-                    "Query model vocabulary dışında/boş; semantic score uydurulmaz."
+                    "Aradığın sözcüklerin hiçbirini model tanımıyor. Başka sözcüklerle dene."
                 )
             rank = [
                 dict(
@@ -444,7 +464,7 @@ def calculate(request, base, workspace, control=None):
             if extra.relevance:
                 if set(extra.relevance) != {ids[j] for j in permitted}:
                     raise ProjectError(
-                        "Relevance tüm non-test corpus için query-specific insan judgment ister; OOV/zero-vector belgeler dahil."
+                        "Uygunluk puanı bütün metinler için gerekli. Boş puanları doldur."
                     )
                 metrics = retrieval(rank, extra.relevance, extra.top_k)
     checked(request, control)
@@ -593,7 +613,7 @@ def validate(value, dataset):
                 raise ValueError
         encode(value)
     except (KeyError, ValueError, TypeError) as error:
-        raise ProjectError("NLP archive/schema/provenance/split geçersiz.") from error
+        raise ProjectError("Kayıtlı metin sonucu bu veriyle uyuşmuyor.") from error
 
 
 def validate_source(value, frame, columns):
@@ -614,7 +634,7 @@ def validate_source(value, frame, columns):
         for i, t in zip(ids, raw)
     ]
     if expected != a["source_documents"] or parts != a["partitions"]:
-        raise ProjectError("NLP original text/RowId/offset/split hash uyuşmuyor.")
+        raise ProjectError("Kayıtlı sonuçtaki metinler bu veriyle uyuşmuyor.")
     annotations(a["annotations"], raw, ids, extra)
     if a["model_bundle"] and a["entities"]:
         expected = [
@@ -623,4 +643,4 @@ def validate_source(value, frame, columns):
             if parts[i] != "test"
         ]
         if expected != a["entities"]:
-            raise ProjectError("NER original Unicode offset eşlemesi uyuşmuyor.")
+            raise ProjectError("Kayıtlı adların yerleri metinle uyuşmuyor.")

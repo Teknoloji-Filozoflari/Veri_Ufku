@@ -20,9 +20,7 @@ def normalize(value, spec):
     if value is None:
         return ""
     if not isinstance(value, str) or len(value) > 10000:
-        raise ProjectError(
-            "Belge String olmalı ve en fazla10000 karakter içermeli; belge içeriği raporlanmaz."
-        )
+        raise ProjectError("Bir metin en çok 10.000 karakter olabilir.")
     value = unicodedata.normalize(spec.normalization, value)
     if spec.lowercase:
         if spec.language == "tr":
@@ -60,7 +58,7 @@ class Analyzer:
     def __call__(self, value):
         tokens = self.tokens(value)
         if len(tokens) > 3000:
-            raise ProjectError("Belge token sınırı3000 aşıldı; içerik loglanmaz.")
+            raise ProjectError("Bir metinde en çok 3.000 sözcük olabilir.")
         return [
             " ".join(tokens[i : i + n])
             for n in range(self.spec.ngram_min, self.spec.ngram_max + 1)
@@ -76,14 +74,14 @@ def vectorize(documents, spec, control=None):
     for i, value in enumerate(documents):
         if i % 128 == 0:
             control.check()
-            control.progress("Metin tokenizasyonu ve vocab bütçesi", i, len(documents))
+            control.progress("Sözcükler sayılıyor", i, len(documents))
         terms = analyzer(value)
         counts.update(terms)
         documents_with_term.update(set(terms))
         total += len(terms)
         if len(counts) > 50000 or total > 5000000:
             raise ProjectError(
-                "Aday vocab50000 veya n-gram5000000 sınırı aşıldı; ayarları daraltın. Sessiz örneklem yok."
+                "50.000'den çok farklı sözcük ya da ikili var. “Tek sözcükler”i seç ya da satırları süz."
             )
     if not counts:
         return None, None, counts, documents_with_term
@@ -102,7 +100,9 @@ def vectorize(documents, spec, control=None):
     )
     matrix = vectorizer.fit_transform(documents)
     if matrix.nnz > 5000000:
-        raise ProjectError("Seyrek TF-IDF5 milyon dolu hücre sınırı aşıldı.")
+        raise ProjectError(
+            "Metinler bu hesap için çok büyük. Tutulacak sözcük sayısını azalt."
+        )
     control.check()
     return vectorizer, matrix, counts, documents_with_term
 
@@ -117,10 +117,10 @@ class TextPreparation(BaseEstimator, TransformerMixin):
         config = TextSpec.from_dict(self.spec)
         name = next(c["name"] for c in self.columns if c["id"] == config.column)
         if X[name].dtype not in (pl.String, pl.Null):
-            raise ProjectError("TF-IDF yalnız String/boş metin sütununu kabul eder.")
+            raise ProjectError("Metin sütunu seçilmeli; bu sütunda yazı yok.")
         if sum(len(v) for v in X[name] if isinstance(v, str)) > 10000000:
             raise ProjectError(
-                "Eğitim/uygulama metni toplam10 milyon karakter bütçesini aşıyor."
+                "Metinlerin toplamı 10 milyon karakteri aşıyor. Satırları süz ya da örneklem al."
             )
         return [normalize(v, config) for v in X[name]]
 
@@ -130,7 +130,7 @@ class TextPreparation(BaseEstimator, TransformerMixin):
         self.vectorizer_, matrix, counts, df = vectorize(self.documents(X), config)
         if self.vectorizer_ is None:
             raise ProjectError(
-                "Eğitim fold'unda token yok; tümü boş/durak sözcük. TF-IDF sınıflandırma reddedildi."
+                "Eğitim satırlarında sayılacak sözcük yok; metinler boş ya da yalnız atlanan sözcüklerden oluşuyor."
             )
         self.summary_ = dict(
             tfidf=dict(
@@ -148,7 +148,9 @@ class TextPreparation(BaseEstimator, TransformerMixin):
     def transform(self, X):
         matrix = self.vectorizer_.transform(self.documents(X))
         if matrix.nnz > 5000000:
-            raise ProjectError("Seyrek TF-IDF bütçesi aşıldı.")
+            raise ProjectError(
+                "Metinler bu hesap için çok büyük. Tutulacak sözcük sayısını azalt."
+            )
         return matrix
 
 
@@ -162,21 +164,19 @@ def calculate(request, parameters, workspace, control=None):
     checked(request, control)
     col = next((c for c in request["columns"] if c["id"] == spec.column), None)
     if not col or not 0 <= request["row_count"] <= 100000:
-        raise ProjectError("Metin sütunu veya100000 kayıt bütçesi geçersiz.")
+        raise ProjectError("Bir metin sütunu seç; en çok 100.000 satır incelenebilir.")
     frame = pl.read_parquet(request["path"], columns=["__vu_row_id", col["name"]])
     if frame[col["name"]].dtype not in (pl.String, pl.Null):
-        raise ProjectError(
-            "Serbest metin sütunu String olmalı; boş Null kolon incelemesi desteklenir."
-        )
+        raise ProjectError("Bu sütunda yazı yok. Metin tutan bir sütun seç.")
     if (
         frame.height != request["row_count"]
         or frame["__vu_row_id"].n_unique() != frame.height
     ):
-        raise ProjectError("Metin kapsamı veya kaynak RowId sayısı uyuşmuyor.")
+        raise ProjectError("Verinin satır sayısı değişmiş. Veriyi yeniden seç.")
     raw = frame[col["name"]].to_list()
     if sum(len(v) for v in raw if isinstance(v, str)) > 10000000:
         raise ProjectError(
-            "Toplam10 milyon karakter bütçesi aşıldı; açık daha küçük veri sürümü seçin."
+            "Metinlerin toplamı 10 milyon karakteri aşıyor. Satırları süz ya da örneklem al."
         )
     documents = [normalize(v, spec) for v in raw]
     vectorizer, matrix, counts, df = vectorize(documents, spec, control)
@@ -214,7 +214,7 @@ def calculate(request, parameters, workspace, control=None):
     if spec.similarity and matrix is not None:
         if len(raw) > 1000:
             raise ProjectError(
-                "Tam çift benzerliği en fazla1000 belge; açık küçük veri sürümü seçin."
+                "Benzer metinler en çok 1.000 satırda aranır. Satırları süz ya da örneklem al."
             )
         similarity = (matrix @ matrix.T).tocoo()
         pairs = [
@@ -271,11 +271,11 @@ def validate_run(value, dataset):
         or value["dataset_version"] != dataset["version_id"]
         or value["rows"] != dataset["import_metadata"]["row_count"]
     ):
-        raise ProjectError("Metin sonuç kapsamı uyuşmuyor.")
+        raise ProjectError("Kayıtlı metin sonucu bu veriyle uyuşmuyor.")
     if value["spec"]["column"] not in {
         c["id"] for c in dataset["import_metadata"]["columns"]
     }:
-        raise ProjectError("Metin sonucu bilinmeyen sütuna bağlı.")
+        raise ProjectError("Kayıtlı sonuçtaki sütun bu veride yok.")
     counts = [
         value[k] for k in ("null_text", "empty_text", "whitespace_text", "empty_after")
     ]
@@ -283,19 +283,19 @@ def validate_run(value, dataset):
         any(type(n) is not int or not 0 <= n <= value["rows"] for n in counts)
         or sum(counts[:3]) > value["rows"]
     ):
-        raise ProjectError("Boş metin sayım bağı geçersiz.")
+        raise ProjectError("Kayıtlı sonuçtaki boş metin sayısı tutarsız.")
     if any(
         not isinstance(p["term"], str)
         or not 0 < p["document_count"] <= p["count"] <= 5000000
         or p["document_count"] > value["rows"]
         for p in value["frequencies"]
     ):
-        raise ProjectError("Metin frekans/doc-frequency kaydı geçersiz.")
+        raise ProjectError("Kayıtlı sözcük sayıları tutarsız.")
     if not 0 <= value["retained_vocab"] <= value["candidate_vocab"] <= 50000:
-        raise ProjectError("Metin vocab kaydı geçersiz.")
+        raise ProjectError("Kayıtlı sözcük sayıları tutarsız.")
     if any(
         not math.isfinite(row[k])
         for row in value["tfidf"]
         for k in ("idf", "mean_weight")
     ):
-        raise ProjectError("TF-IDF kayıt değerleri geçersiz.")
+        raise ProjectError("Kayıtlı sözcük ağırlıkları tutarsız.")
