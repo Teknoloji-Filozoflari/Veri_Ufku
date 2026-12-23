@@ -6,7 +6,7 @@ ColumnLayout {
     property var labels: []
     property var matrix: []
     id: panel
-    UiLabel { text:"Karışıklık matrisi · satırlar gerçek, sütunlar tahmin";font.bold:true;Layout.fillWidth:true;wrapMode:Text.Wrap }
+    UiLabel { text:qsTr("Karışıklık tablosu: satırlar gerçek, sütunlar tahmin");font.weight:Font.DemiBold;Layout.fillWidth:true;wrapMode:Text.Wrap }
     ScrollView {
         id: matrixScroll
         Layout.fillWidth:true
@@ -14,11 +14,15 @@ ColumnLayout {
         contentWidth: Math.max(420, 100 + 90 * panel.labels.length)
         clip:true
         Canvas {
+            id: grid
+            // Tema değişince de yeniden çizilir.
+            readonly property color ink:Theme.text
+            onInkChanged:requestPaint()
             objectName:"classificationConfusionMatrix"
             width:matrixScroll.contentWidth
             height:58+40*panel.labels.length
             onWidthChanged:requestPaint()
-            Connections { target:panel;function onLabelsChanged(){parent.requestPaint()} function onMatrixChanged(){parent.requestPaint()} }
+            Connections { target:panel;function onLabelsChanged(){grid.requestPaint()} function onMatrixChanged(){grid.requestPaint()} }
             onPaint: {
                 let ctx=getContext("2d");ctx.clearRect(0,0,width,height);ctx.font="12px sans-serif"
                 for(let i=0;i<panel.labels.length;i++){

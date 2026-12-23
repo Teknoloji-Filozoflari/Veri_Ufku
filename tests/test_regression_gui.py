@@ -13,7 +13,8 @@ def test_qml_regression_comparison_plots_final_and_retuning(tmp_path, monkeypatc
     try:
         unit = window.findChild(QObject, "regressionUnit")
         run = window.findChild(QObject, "regressionRun")
-        assert not run.property("enabled")
+        # Birim isteğe bağlıdır; ipucu "Boş bırakabilirsin." der.
+        assert run.property("enabled")
         unit.setProperty("text", "TL")
         assert run.property("enabled")
         run.clicked.emit()
@@ -41,7 +42,7 @@ def test_qml_regression_comparison_plots_final_and_retuning(tmp_path, monkeypatc
         assert visual_find(window.contentItem(), "regressionActualPlot")
         assert visual_find(window.contentItem(), "regressionResidualPlot")
         scope = window.findChild(QObject, "regressionScope")
-        assert "GELİŞTİRME" in scope.property("text")
+        assert "Model seçimi sonucu" in scope.property("text")
         card = c.comparisonCard
         assert len(card["rows"]) == 4 and card["verdict"]
         assert visual_find(window.contentItem(), "modelComparison")
@@ -53,7 +54,7 @@ def test_qml_regression_comparison_plots_final_and_retuning(tmp_path, monkeypatc
         spin(app, lambda: not c.busy)
         assert not c.errorText, c.errorText
         assert c.result["mode"] == "final" and not c.result["comparison"]
-        assert "SON TEST" in scope.property("text")
+        assert "Son test sonucu" in scope.property("text")
         assert c.testHistory[-1]["status"] == "completed"
         assert c.testHistory[-1]["selected_model"] == c.result["selected_model"]
         window.findChild(QObject, "regressionAlpha").setProperty("currentIndex", 2)
