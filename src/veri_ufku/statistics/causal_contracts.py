@@ -6,13 +6,13 @@ from veri_ufku.analytics.contracts import ViewSpec
 from veri_ufku.storage.project_model import ProjectError
 
 CAUSAL_LABELS = {
-    "causal_randomized": "44.1 · Randomize bağımsız iki kol · ATE",
-    "causal_adjustment": "44.1 · Outcome adjustment · ATE",
-    "causal_ipw": "44.1 · Cross-fitted IPW · ATE",
-    "causal_aipw": "44.1 · Cross-fitted AIPW · ATE",
-    "causal_matching": "44.2 · Caliper matching · matched ATT",
-    "causal_did": "44.3 · Dengeli iki pre / bir post · DiD",
-    "causal_iv": "44.4 · İkili instrument/treatment · Wald LATE",
+    "causal_randomized": "Rastgele atanmış iki grup",
+    "causal_adjustment": "Karıştırıcıları sonuç modeliyle düzelt",
+    "causal_ipw": "Karıştırıcıları ağırlıkla dengele (IPW)",
+    "causal_aipw": "Sonuç modeli ve ağırlık birlikte (AIPW)",
+    "causal_matching": "Benzer kişileri eşleştir",
+    "causal_did": "Önce–sonra farkını karşılaştır (farkların farkı)",
+    "causal_iv": "Dış etkenden yararlan (araç değişken)",
 }
 CAUSAL_METHODS = tuple(CAUSAL_LABELS)
 OBSERVATIONAL = CAUSAL_METHODS[1:5]

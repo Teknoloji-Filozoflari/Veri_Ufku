@@ -6,10 +6,10 @@ from veri_ufku.analytics.contracts import ViewSpec
 from veri_ufku.storage.project_model import ProjectError
 
 BAYES_LABELS = {
-    "bayes_beta_binomial": "Beta-binomial · bağımsız 0/1 sonuç",
-    "bayes_normal_mean": "Normal ortalama · bilinen gözlem SD",
-    "bayes_linear": "Gaussian doğrusal regresyon",
-    "bayes_hierarchical": "Gaussian grup random-intercept regresyon",
+    "bayes_beta_binomial": "Bir oranı önceki bilgiyle tahmin et (beta-binom)",
+    "bayes_normal_mean": "Bir ortalamayı önceki bilgiyle tahmin et (normal)",
+    "bayes_linear": "Önceki bilgiyle doğrusal regresyon",
+    "bayes_hierarchical": "Gruplara göre değişen regresyon (hiyerarşik)",
 }
 BAYES_METHODS = tuple(BAYES_LABELS)
 FIELDS = {

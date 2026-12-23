@@ -6,11 +6,11 @@ from veri_ufku.analytics.contracts import ViewSpec
 from veri_ufku.storage.project_model import ProjectError
 
 SURVIVAL_LABELS = {
-    "survival_km": "45 · Kaplan–Meier / risk table",
-    "survival_logrank": "45 · Log-rank · grup survival karşılaştırması",
-    "survival_cox": "45 · Cox PH · hazard ratio",
-    "survival_aft": "45 · Log-normal AFT · zaman oranı",
-    "survival_cif": "45 · Competing risks · cumulative incidence",
+    "survival_km": "Olayın zamanla görülmeme oranı (Kaplan–Meier)",
+    "survival_logrank": "Grupların olay zamanını karşılaştır (log-rank)",
+    "survival_cox": "Olay riskini etkileyenler (Cox modeli)",
+    "survival_aft": "Olaya kadar geçen süreyi etkileyenler (AFT modeli)",
+    "survival_cif": "Birbirini engelleyen olaylar (yarışan riskler)",
 }
 SURVIVAL_METHODS = tuple(SURVIVAL_LABELS)
 MODELS = ("survival_cox", "survival_aft")

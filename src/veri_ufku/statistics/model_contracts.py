@@ -6,14 +6,14 @@ from veri_ufku.analytics.contracts import ViewSpec
 from veri_ufku.storage.project_model import ProjectError
 
 MODEL_LABELS = {
-    "ols": "40.1 · OLS",
-    "wls": "40.1 · WLS (ters varyans)",
-    "glm_binomial": "40.2 · GLM binomial / logit",
-    "glm_poisson": "40.2 · GLM Poisson / log",
-    "glm_negative_binomial": "40.2 · GLM NB2 / log (sabit alpha)",
-    "quantile": "40.3 · Quantile regression",
-    "mixed": "40.4 · Mixed-effects (Gaussian)",
-    "repeated": "40.5 · Repeated-measures ANOVA (dengeli)",
+    "ols": "Doğrusal regresyon (OLS)",
+    "wls": "Ağırlıklı doğrusal regresyon (WLS)",
+    "glm_binomial": "Evet/hayır sonucu (lojistik regresyon)",
+    "glm_poisson": "Sayım sonucu (Poisson regresyonu)",
+    "glm_negative_binomial": "Çok dağınık sayım sonucu (negatif binom)",
+    "quantile": "Ortanca ya da başka bir yüzdelik (kantil regresyonu)",
+    "mixed": "Gruplu ya da tekrarlı ölçüm (karma etkili model)",
+    "repeated": "Aynı kişilerin tekrarlı ölçümleri (tekrarlı ANOVA)",
 }
 MODEL_METHODS = tuple(MODEL_LABELS)
 COVARIANCE = {

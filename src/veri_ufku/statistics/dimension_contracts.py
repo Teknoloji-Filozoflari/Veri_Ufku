@@ -6,19 +6,19 @@ from veri_ufku.analytics.contracts import ViewSpec
 from veri_ufku.storage.project_model import ProjectError
 
 DIMENSION_LABELS = {
-    "dimension_pca": "46 · PCA · merkezlenmiş doğrusal boyut",
-    "dimension_incremental_pca": "46 · Incremental PCA · batch fit",
-    "dimension_svd": "46 · Truncated SVD · sparse / merkezlemesiz",
-    "dimension_nmf": "46 · NMF · non-negative parçalar",
-    "dimension_ica": "46 · ICA · bağımsız bileşen varsayımı",
-    "dimension_tsne": "46 · t-SNE · yalnız görsel keşif",
-    "dimension_umap": "46 · UMAP · optional görsel keşif",
-    "dimension_variance": "46 · Variance filter · ham varyans eşiği",
-    "dimension_model": "46 · Model-based selection · top-k coefficient",
-    "dimension_univariate": "46 · Univariate selection · F score",
-    "dimension_rfe": "46 · RFE · sabit k",
-    "dimension_rfecv": "46 · RFECV · k iç CV ile seçilir",
-    "dimension_sequential": "46 · Sequential forward selection · inner CV",
+    "dimension_pca": "Sütunları birleştirip özetle (PCA)",
+    "dimension_incremental_pca": "Büyük veriyi parça parça özetle (artımlı PCA)",
+    "dimension_svd": "Çok sıfırlı veriyi özetle (kesilmiş SVD)",
+    "dimension_nmf": "Eksi değeri olmayan veriyi parçalarına ayır (NMF)",
+    "dimension_ica": "Karışmış kaynakları ayır (ICA)",
+    "dimension_tsne": "Benzer kayıtları haritada göster (t-SNE)",
+    "dimension_umap": "Benzer kayıtları haritada göster (UMAP, eklenti)",
+    "dimension_variance": "Neredeyse hiç değişmeyen sütunları ele (varyans eşiği)",
+    "dimension_model": "Modelin en çok kullandığı sütunları seç (katsayıya göre)",
+    "dimension_univariate": "Hedefle tek tek ilişkisi güçlü sütunları seç (F puanı)",
+    "dimension_rfe": "En zayıf sütunu ata ata ilerle (RFE)",
+    "dimension_rfecv": "Sütun sayısını da veriden seç (RFECV)",
+    "dimension_sequential": "Her adımda en yararlı sütunu ekle (sıralı seçim)",
 }
 DIMENSION_METHODS = tuple(DIMENSION_LABELS)
 VISUAL = ("dimension_tsne", "dimension_umap")

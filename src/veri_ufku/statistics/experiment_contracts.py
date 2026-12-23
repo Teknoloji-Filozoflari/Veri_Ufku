@@ -6,11 +6,11 @@ from veri_ufku.analytics.contracts import ViewSpec
 from veri_ufku.storage.project_model import ProjectError
 
 EXPERIMENT_LABELS = {
-    "power_mean": "42.1 · Ortalama için güç / örneklem planı",
-    "power_proportion": "42.1 · Oran için güç / örneklem planı",
-    "random_assignment": "42.2 · Yerel taslak randomizasyon listesi",
-    "experiment_mean": "42.3 · İki randomize grup · ortalama",
-    "experiment_proportion": "42.3 · İki randomize grup · oran",
+    "power_mean": "Ortalama için kaç kişi gerekir? (güç analizi)",
+    "power_proportion": "Oran için kaç kişi gerekir? (güç analizi)",
+    "random_assignment": "Katılımcıları gruplara rastgele dağıt",
+    "experiment_mean": "Deney sonucu: iki grubun ortalaması",
+    "experiment_proportion": "Deney sonucu: iki grubun oranı",
 }
 EXPERIMENT_METHODS = tuple(EXPERIMENT_LABELS)
 PLAN_FIELDS = {

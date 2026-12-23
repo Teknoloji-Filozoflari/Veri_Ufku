@@ -6,15 +6,15 @@ from veri_ufku.analytics.contracts import ViewSpec
 from veri_ufku.storage.project_model import ProjectError
 
 RESAMPLING_LABELS = {
-    "bootstrap_percentile": "41.1 · Bootstrap percentile",
-    "bootstrap_bca": "41.1 · Bootstrap BCa",
-    "permutation": "41.2 · Exchangeable group-label permutation",
-    "paired_sign_flip": "41.2 · Paired sign flip",
-    "robust_summary": "41.3 · Trimmed / robust summary",
-    "adjust_holm": "41.4 · Holm · FWER",
-    "adjust_bonferroni": "41.4 · Bonferroni · FWER",
-    "adjust_bh": "41.4 · BH · FDR",
-    "sensitivity": "41.5 · Duyarlılık karşılaştırması",
+    "bootstrap_percentile": "Yeniden örnekleyerek güven aralığı (önyükleme)",
+    "bootstrap_bca": "Yeniden örnekleyerek düzeltilmiş güven aralığı (BCa)",
+    "permutation": "Grup adlarını karıştırarak farkı sına (permütasyon)",
+    "paired_sign_flip": "Eşli farkların işaretini karıştırarak sına",
+    "robust_summary": "Uç değerlerden az etkilenen özet",
+    "adjust_holm": "Çok sayıda testi düzelt (Holm)",
+    "adjust_bonferroni": "Çok sayıda testi düzelt (Bonferroni)",
+    "adjust_bh": "Yanlış bulgu oranını sınırla (Benjamini–Hochberg)",
+    "sensitivity": "Kararlar değişirse sonuç değişir mi? (duyarlılık)",
 }
 RESAMPLING_METHODS = tuple(RESAMPLING_LABELS)
 STATISTICS = ("mean", "median", "trimmed_mean")
