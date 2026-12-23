@@ -479,7 +479,15 @@ def calculate(request, spec, workspace, control, preflight=False):
     if preflight:
         return common
     idata, w, pmv, azv = fit(
-        y, X, gi, groups, spec, p, control, "Önceki bilgiyle hesap", f["__vu_row_id"].to_list()
+        y,
+        X,
+        gi,
+        groups,
+        spec,
+        p,
+        control,
+        "Önceki bilgiyle hesap",
+        f["__vu_row_id"].to_list(),
     )
     diagnostics = diagnostic_summary(idata, spec)
     criteria = information_criteria(idata, diagnostics)
