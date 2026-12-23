@@ -552,6 +552,14 @@ arşivlenir (`scripts/build_addons.py`) ve hazır paketin içinde denenir
 (`scripts/verify_addons.py dist/addons --app PAKET`). `--all-extras` ile CI'da kurulur.
 Kurulu değilse `tests/test_optional_boosting.py` atlanır, yokluk yolu ayrıca denetlenir.
 
+PyInstaller yalnız uygulamanın çağırdığını gördüğü modülleri paketler; eklentilerin
+kullandıkları ve adı çalışırken belirlenenler ona görünmez. Bu yüzden hazır pakete standart
+kitaplık ve kilitli çekirdek paketler bütün modülleriyle girer (`scripts/package_contents.py`).
+`scripts/verify_addons.py dist/addons --app PAKET` paketi önce eklentisiz, sonra her
+eklentiyle dener: arşivi uygulamanın kendi koduyla kurar ve o eklentiyi kullanan proje
+testlerini paketin içinde koşar (`scripts/frozen_addon_tests.py`); atlanan test hata sayılır.
+Yeni bir eklenti `IN_APP_TESTS` listesine kendi testleriyle eklenir.
+
 `.venv/bin/python -m pytest -q tests/test_environment_distribution.py tests/test_environment_gui.py tests/test_packaging.py`
 ve standart docs/artifacts/learning/usability/Ruff/format/14document kapıları.
 `scripts/measure_phase74.py --output PATH` source; `--package-root TARGET` kurulu

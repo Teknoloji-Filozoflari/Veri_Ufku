@@ -230,6 +230,44 @@ def test_frozen_package_leaves_out_every_addon_package():
     assert HEAVY <= set(ast.literal_eval(excludes))
 
 
+def test_frozen_package_carries_what_addons_and_dynamic_imports_need(monkeypatch):
+    """PyInstaller sees neither an add-on's imports nor modules loaded by name."""
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    contents = importlib.import_module("package_contents")
+    stdlib, core = set(contents.stdlib_modules()), set(contents.core_modules())
+    assert {"html.parser", "unittest.mock", "sqlite3.dbapi2"} <= stdlib
+    assert {
+        "scipy.fftpack",
+        "skops.io._sklearn",
+        "matplotlib.backends.backend_svg",
+        "soundfile",
+        "vosk",
+    } <= core
+    assert not {name.partition(".")[0] for name in core} & (
+        HEAVY | {"PySide6", "pytest", "setuptools", "veri_ufku"}
+    )
+    source = (ROOT / "packaging/pyinstaller/veri_ufku.spec").read_text("utf-8")
+    assert "+ stdlib_modules() + core_modules()" in source
+    assert "include_py_files=True" in source
+
+
+def test_environment_records_survive_a_missing_addon(monkeypatch):
+    """Workflows and bundles name statsmodels, which the plain app does not have."""
+    from veri_ufku.exports import repro
+    from veri_ufku.operations import workflow_fingerprint
+
+    version = workflow_fingerprint.md.version
+
+    def without_statsmodels(name):
+        if name == "statsmodels":
+            raise workflow_fingerprint.md.PackageNotFoundError(name)
+        return version(name)
+
+    monkeypatch.setattr(workflow_fingerprint.md, "version", without_statsmodels)
+    assert repro.hardware()["backend_versions"]["statsmodels"] == "absent"
+    assert "absent" in json.dumps(workflow_fingerprint.signature())
+
+
 def test_boosting_addon_ships_licence_texts():
     folder = ROOT / "docs/third_party/ekmodeller"
     manifest = json.loads((folder / "manifest.json").read_text("utf-8"))

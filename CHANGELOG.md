@@ -8,6 +8,8 @@ Arayüz baştan tasarlandı. Defter teması: koyu tema varsayılandır, açık t
 
 Ağır ve sürekli kullanılmayan paketler çekirdek kurulumdan ayrıldı; Modüller ekranından sonradan indirilir: Sinir ağı (PyTorch), Harita ve mekânsal, Bayes analizi, Veri bağlayıcıları, İleri istatistik, Ek modeller (LightGBM, XGBoost, CatBoost). Arşivler CI'da platform başına üretilir (scripts/build_addons.py), SHA-256 ile doğrulanır, kullanıcı veri dizinine açılır ve çevrimdışı çalışır. Eksik eklenti gereken ekranda adıyla ve boyutuyla bildirilir. Ek modeller kurulunca Model aileleri, hızlı tarama ve Sıralama öğren kartı uygulama yeniden açılmadan bu modelleri sunar.
 
+Düzeltme: hazır Windows ve Linux paketinde bazı Python parçaları eksikti. Bu yüzden Bayes analizi, İleri istatistik, Sinir ağı ve S3 bağlantısı kurulsa da açılmıyordu; model eğitimi, iş akışı, yeniden üretim paketi, kod dışa aktarma, SVG grafik kaydı, ses dosyası okuma ve konuşma tanıma da çalışmıyordu. Paket artık bu parçaları taşır. Her derlemede eklentiler hazır paketin içine kurulur ve gerçek işlemlerle denenir. Önizlemeyi kullananların yeni paketi indirmesi gerekir; indirilmiş eklentiler yerinde kalır.
+
 ## 0.1.0 — yerel aday, yayınlanmadı
 
 Proje/import, kaynak hash kontrolü, geri alınabilir temizlik, grafik ve HTML/PDF rapor; deneysel istatistik ve ML yolları. Faz26 güvenilirlik düzeltmeleri ve Faz27 Flatpak paketleme. Bu sürüm numarası kamuya release yayımlandığı anlamına gelmez.

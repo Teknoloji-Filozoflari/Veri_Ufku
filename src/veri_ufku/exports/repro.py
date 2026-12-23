@@ -1,7 +1,6 @@
 """Data-only, bounded reproducibility bundles. ZIP reopening never executes code."""
 
 import hashlib
-import importlib.metadata as md
 import json
 import platform
 import re
@@ -152,6 +151,8 @@ def environment():
 
 
 def hardware():
+    from veri_ufku.operations.workflow_fingerprint import installed
+
     return dict(
         system=platform.system(),
         machine=platform.machine(),
@@ -161,7 +162,7 @@ def hardware():
         gpu="not_probed",
         scope="captured now; not attributed to historical runs",
         backend_versions={
-            n: md.version(n) for n in ("numpy", "scipy", "polars", "statsmodels")
+            n: installed(n) for n in ("numpy", "scipy", "polars", "statsmodels")
         },
     )
 

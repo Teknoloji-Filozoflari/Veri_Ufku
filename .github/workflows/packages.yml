@@ -142,7 +142,7 @@ jobs:
       - name: Resolve fixed Python and install locked runtime dependencies
         run: |
           uv sync --locked --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech
-          uv pip install pyinstaller==6.22.3
+          uv pip install pytest==9.1.1 pyinstaller==6.22.3
       - name: Build Linux package (PyInstaller, one folder)
         working-directory: packaging/pyinstaller
         run: uv run --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech --frozen pyinstaller --noconfirm --clean veri_ufku.spec
