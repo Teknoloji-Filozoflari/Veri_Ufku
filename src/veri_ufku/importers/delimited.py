@@ -461,7 +461,7 @@ class TypeInference:
 
     def __init__(self, settings):
         self.settings = settings
-        self.options = set(("int64", "decimal", "date", "boolean"))
+        self.options = set(("int64", "decimal", "float64", "date", "boolean"))
         self.seen = False
 
     def observe(self, value):
@@ -472,7 +472,14 @@ class TypeInference:
             self.options.discard("boolean")
         for candidate in tuple(self.options):
             try:
-                convert(value, candidate, self.settings)
+                result = convert(value, candidate, self.settings)
+                # Longer decimals become Float64 only when no written digit is lost.
+                if (
+                    candidate == "float64"
+                    and result is not None
+                    and Decimal(repr(result)) != number(value, self.settings)
+                ):
+                    raise ValueError("Float64 yazılan basamakları koruyamaz.")
             except (ValueError, InvalidOperation, OverflowError):
                 self.options.discard(candidate)
 
@@ -480,7 +487,7 @@ class TypeInference:
         return next(
             (
                 kind
-                for kind in ("boolean", "int64", "decimal", "date")
+                for kind in ("boolean", "int64", "decimal", "float64", "date")
                 if self.seen and kind in self.options
             ),
             "text",

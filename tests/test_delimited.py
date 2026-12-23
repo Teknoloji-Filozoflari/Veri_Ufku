@@ -478,6 +478,22 @@ def test_inference_keeps_zero_prefixed_and_ambiguous_columns_as_text(tmp_path):
     assert settings.types == ("text", "int64", "text", "text")
 
 
+def test_long_decimals_become_numbers_only_when_every_digit_survives(tmp_path):
+    from veri_ufku.importers.delimited import infer_settings
+
+    snapshot, work = captured(
+        tmp_path,
+        "time,small,too_long,price\n"
+        "0.0078125,1e-07,0.12345678901234567890123,7.25\n"
+        "-1.35980713367380,0.05,0.5,8\n",
+    )
+    settings = infer_settings(snapshot, ImportSettings(infer_types=True))
+    assert settings.types == ("float64", "float64", "text", "decimal")
+    frame = pl.read_parquet(import_snapshot(snapshot, settings, work)["path"])
+    assert frame["time"].to_list() == [0.0078125, -1.3598071336738]
+    assert frame["too_long"][0] == "0.12345678901234567890123"
+
+
 def test_integer_inference_uses_values_not_identifier_header_or_digit_count(tmp_path):
     from veri_ufku.importers.delimited import infer_settings
 
