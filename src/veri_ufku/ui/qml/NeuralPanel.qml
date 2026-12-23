@@ -56,14 +56,14 @@ Card {
     function summaryText() {
         if (!panel.report.status)
             return qsTr("Henüz bir sinir ağı eğitmedin.")
-        let head = qsTr("Eğitim %1 · %2 tur").arg(statusName(panel.report.status)).arg(panel.report.epoch)
+        let head = Format.fill(qsTr("Eğitim %1 · %2 tur"), [statusName(panel.report.status), panel.report.epoch])
         let score = panel.comparison.neural, base = panel.comparison.sklearn_baseline
         if (score === undefined || score === null || base === undefined || base === null)
             return head
         let isAccuracy = panel.comparison.metric === "accuracy"
         let line = isAccuracy
-            ? qsTr("Doğrulamada doğruluk %1; hep en sık sınıfı söyleyen başlangıç modeli %2.").arg(Format.percent(score)).arg(Format.percent(base))
-            : qsTr("Doğrulamada ortalama hata (MAE) %1; hep aynı değeri söyleyen başlangıç modeli %2.").arg(Format.number(score, 3)).arg(Format.number(base, 3))
+            ? Format.fill(qsTr("Doğrulamada doğruluk %1; hep en sık sınıfı söyleyen başlangıç modeli %2."), [Format.percent(score), Format.percent(base)])
+            : Format.fill(qsTr("Doğrulamada ortalama hata (MAE) %1; hep aynı değeri söyleyen başlangıç modeli %2."), [Format.number(score, 3), Format.number(base, 3)])
         let better = isAccuracy ? score > base : score < base
         return head + "\n" + line + (better ? "" : "\n" + qsTr("Ağ başlangıç modelinden iyi değil. Daha basit bir model bu veride daha doğru olabilir."))
     }
@@ -370,8 +370,7 @@ Card {
                 model: technical.checked ? panel.report.curves || [] : []
                 UiLabel {
                     required property var modelData
-                    text: qsTr("%1. tur · eğitim hatası %2 · doğrulama hatası %3 · öğrenme hızı %4")
-                        .arg(modelData.epoch).arg(Format.number(modelData.training_loss, 4)).arg(Format.number(modelData.validation_loss, 4)).arg(Format.compact(modelData.lr))
+                    text: Format.fill(qsTr("%1. tur · eğitim hatası %2 · doğrulama hatası %3 · öğrenme hızı %4"), [modelData.epoch, Format.number(modelData.training_loss, 4), Format.number(modelData.validation_loss, 4), Format.compact(modelData.lr)])
                     font.pixelSize: Theme.small
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap

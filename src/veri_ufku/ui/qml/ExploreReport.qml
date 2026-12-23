@@ -39,9 +39,9 @@ Card {
     function summaryLine(c) {
         let s = c.summary || {}
         if (c.kind === "numeric")
-            return qsTr("ort. %1 · medyan %2 · aralık %3 – %4").arg(fmt(s.mean)).arg(fmt(s.median)).arg(fmt(s.min)).arg(fmt(s.max))
+            return Format.fill(qsTr("ort. %1 · medyan %2 · aralık %3 – %4"), [fmt(s.mean), fmt(s.median), fmt(s.min), fmt(s.max)])
         let top = (s.top || []).slice(0, 3).map(function(t) { return t.value + " (" + t.count + ")" })
-        return qsTr("%1 farklı değer · en sık: %2").arg(s.distinct || 0).arg(top.join(", "))
+        return Format.fill(qsTr("%1 farklı değer · en sık: %2"), [s.distinct || 0, top.join(", ")])
     }
     function compareLine(c) {
         let k = c.compare
@@ -58,11 +58,11 @@ Card {
     function notebookText() {
         let parts = []
         if (result.target && (result.ranking || []).length)
-            parts.push(qsTr("%1 ile en güçlü ilişkiler: %2.").arg(result.target.name).arg(result.ranking.slice(0, 3).map(function(r) { return r.name + " (" + r.label + ")" }).join(", ")))
+            parts.push(Format.fill(qsTr("%1 ile en güçlü ilişkiler: %2."), [result.target.name, result.ranking.slice(0, 3).map(function(r) { return r.name + " (" + r.label + ")" }).join(", ")]))
         if (result.compare)
             parts.push(result.compare.flagged.length
-                ? qsTr("%1 ve %2 grupları arasında belirgin fark olan sütunlar: %3.").arg(result.compare.labels[0]).arg(result.compare.labels[1]).arg(result.compare.flagged.join(", "))
-                : qsTr("%1 ve %2 grupları arasında belirgin fark bulunmadı.").arg(result.compare.labels[0]).arg(result.compare.labels[1]))
+                ? Format.fill(qsTr("%1 ve %2 grupları arasında belirgin fark olan sütunlar: %3."), [result.compare.labels[0], result.compare.labels[1], result.compare.flagged.join(", ")])
+                : Format.fill(qsTr("%1 ve %2 grupları arasında belirgin fark bulunmadı."), [result.compare.labels[0], result.compare.labels[1]]))
         if (!parts.length)
             parts.push(qsTr("%1 sütunun kısa özeti çıkarıldı.").arg(card.summaries.length))
         return parts.join(" ")
@@ -145,7 +145,7 @@ Card {
             text: card.noted ? qsTr("Defterime eklendi") : qsTr("Defterime ekle")
             onClicked: {
                 if (findings.add("incele", qsTr("Otomatik keşif raporu ne gösteriyor?"),
-                                 qsTr("Keşif raporu (%1 / %2 kayıt)").arg(card.result.used_n).arg(card.result.population_n),
+                                 Format.fill(qsTr("Keşif raporu (%1 / %2 kayıt)"), [card.result.used_n, card.result.population_n]),
                                  card.notebookText(), ""))
                     card.noted = true
             }
@@ -164,7 +164,7 @@ Card {
         visible: card.ready && !!card.result.target
         text: card.ready && card.result.target
               ? (card.result.target.kind === "category"
-                 ? qsTr("%1 ile ilişki (odak sınıf: %2)").arg(card.result.target.name).arg(card.result.target.focus)
+                 ? Format.fill(qsTr("%1 ile ilişki (odak sınıf: %2)"), [card.result.target.name, card.result.target.focus])
                  : qsTr("%1 ile ilişki").arg(card.result.target.name))
               : ""
         font.bold: true
@@ -208,8 +208,8 @@ Card {
         visible: card.ready && !!card.result.compare
         text: card.ready && card.result.compare
               ? (card.result.compare.flagged.length
-                 ? qsTr("%1 (%2) ve %3 (%4) arasında belirgin fark: %5").arg(card.result.compare.labels[0]).arg(card.result.compare.a_n).arg(card.result.compare.labels[1]).arg(card.result.compare.b_n).arg(card.result.compare.flagged.join(", "))
-                 : qsTr("%1 (%2) ve %3 (%4) arasında belirgin fark yok.").arg(card.result.compare.labels[0]).arg(card.result.compare.a_n).arg(card.result.compare.labels[1]).arg(card.result.compare.b_n))
+                 ? Format.fill(qsTr("%1 (%2) ve %3 (%4) arasında belirgin fark: %5"), [card.result.compare.labels[0], card.result.compare.a_n, card.result.compare.labels[1], card.result.compare.b_n, card.result.compare.flagged.join(", ")])
+                 : Format.fill(qsTr("%1 (%2) ve %3 (%4) arasında belirgin fark yok."), [card.result.compare.labels[0], card.result.compare.a_n, card.result.compare.labels[1], card.result.compare.b_n]))
               : ""
         Layout.fillWidth: true
         wrapMode: Text.Wrap

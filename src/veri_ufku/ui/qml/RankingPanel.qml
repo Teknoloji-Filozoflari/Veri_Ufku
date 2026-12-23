@@ -49,7 +49,7 @@ Card {
         if (!ready) return ""
         let rows = result.metrics || []
         let model = rows[0] || {}
-        let text = qsTr("%1: NDCG@10 %2.").arg(model.label).arg(fmt(model.ndcg10))
+        let text = Format.fill(qsTr("%1: NDCG@10 %2."), [model.label, fmt(model.ndcg10)])
         if (!result.beats_random)
             text += " " + qsTr("Rastgele sıradan iyi değil; seçilen sütunlar ilgililiği açıklamıyor olabilir.")
         else if (!result.beats_single)
@@ -172,7 +172,7 @@ Card {
                 text: panel.noted ? qsTr("Defterime eklendi") : qsTr("Defterime ekle")
                 onClicked: {
                     if (findings.add("model", qsTr("Kayıtları ilgililiğe göre ne kadar iyi sıralayabiliyorum?"),
-                                     qsTr("Sıralama: %1 sorgu grubunda öğrenildi, %2 grupta ölçüldü").arg(panel.result.split.train_groups).arg(panel.result.split.evaluation_groups),
+                                     Format.fill(qsTr("Sıralama: %1 sorgu grubunda öğrenildi, %2 grupta ölçüldü"), [panel.result.split.train_groups, panel.result.split.evaluation_groups]),
                                      panel.notebookText(), ""))
                         panel.noted = true
                 }
@@ -196,7 +196,7 @@ Card {
         }
         UiLabel {
             visible: panel.ready
-            text: panel.ready ? qsTr("%1 grupla (%2 kayıt) öğrenildi, %3 grupta (%4 kayıt) ölçüldü · sorgu: %5 · ilgililik: %6").arg(panel.result.split.train_groups).arg(panel.result.split.train_rows).arg(panel.result.split.evaluation_groups).arg(panel.result.split.evaluation_rows).arg(panel.result.query_group).arg(panel.result.relevance) : ""
+            text: panel.ready ? Format.fill(qsTr("%1 grupla (%2 kayıt) öğrenildi, %3 grupta (%4 kayıt) ölçüldü · sorgu: %5 · ilgililik: %6"), [panel.result.split.train_groups, panel.result.split.train_rows, panel.result.split.evaluation_groups, panel.result.split.evaluation_rows, panel.result.query_group, panel.result.relevance]) : ""
             color: Theme.secondary
             Layout.fillWidth: true
             wrapMode: Text.Wrap
@@ -268,7 +268,7 @@ Card {
 
         UiLabel {
             visible: panel.ready
-            text: panel.ready ? qsTr("Örnek sorgu: %1 · modelin ilk %2 kaydı").arg(panel.result.example.query).arg(panel.result.example.rows.length) : ""
+            text: panel.ready ? Format.fill(qsTr("Örnek sorgu: %1 · modelin ilk %2 kaydı"), [panel.result.example.query, panel.result.example.rows.length]) : ""
             font.bold: true
             Layout.topMargin: Theme.sm
             Layout.fillWidth: true
@@ -278,7 +278,7 @@ Card {
             model: panel.ready ? panel.result.example.rows : []
             delegate: UiLabel {
                 required property var modelData
-                text: qsTr("%1. kayıt %2 · ilgililik %3 · en doğru sırada %4. olurdu").arg(modelData.rank).arg(modelData.row_id).arg(modelData.relevance).arg(modelData.ideal_rank)
+                text: Format.fill(qsTr("%1. kayıt %2 · ilgililik %3 · en doğru sırada %4. olurdu"), [modelData.rank, modelData.row_id, modelData.relevance, modelData.ideal_rank])
                 color: modelData.rank === modelData.ideal_rank ? Theme.text : Theme.secondary
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap

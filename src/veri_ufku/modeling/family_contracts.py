@@ -48,6 +48,24 @@ REGRESSION_FAMILIES = tuple(
 )
 OPTIONAL_FAMILIES = ("xgboost", "lightgbm", "catboost")
 FAMILY_LABELS = dict(lightgbm="LightGBM", xgboost="XGBoost", catboost="CatBoost")
+FAMILY_NAMES = dict(
+    elasticnet="Elastik ağ (Elastic Net)",
+    lasso="Lasso",
+    sgd="Doğrusal model (SGD)",
+    decision_tree="Karar ağacı",
+    random_forest="Rastgele orman (Random Forest)",
+    extra_trees="Ekstra ağaçlar (Extra Trees)",
+    gradient_boosting="Gradyan artırma (Gradient Boosting)",
+    hist_gradient="Hızlı gradyan artırma (HistGradient)",
+    svm="Destek vektör makinesi (SVM)",
+    knn="En yakın komşu (KNN)",
+    gaussian_nb="Naive Bayes · sayısal sütunlar",
+    multinomial_nb="Naive Bayes · sayım sütunları",
+    bagging="Torbalama (Bagging)",
+    voting="Oylama (Voting)",
+    stacking="Yığınlama (Stacking)",
+    **FAMILY_LABELS,
+)
 SCALED_FAMILIES = ("elasticnet", "lasso", "sgd", "svm", "knn")
 
 

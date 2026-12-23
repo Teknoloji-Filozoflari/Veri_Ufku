@@ -494,7 +494,7 @@ def summarize(data, uri, fingerprint, sequence, previous):
 
 def load_search(store, record):
     if record is None:
-        raise ProjectError("Kayıtlı arama bulunamadı.")
+        raise ProjectError("Kayıtlı arama bulunamadı. Listeden başka bir kayıt seç.")
     summary = record["search"]
     if not summary.get("details_uri"):
         return copy.deepcopy(summary)
@@ -535,13 +535,13 @@ def export_history(data, target):
         or path.is_symlink()
     ):
         raise ProjectError(
-            "History export yeni mutlak dosya yolu ister; mevcut dosya/source üzerine yazılmaz."
+            "Bu ada sahip bir dosya zaten mevcut ya da klasör yok. Başka bir ad ya da konum seç."
         )
     raw = json.dumps(
         data, ensure_ascii=False, sort_keys=True, allow_nan=False, indent=2
     ).encode()
     if len(raw) > 32 * 1024**2:
-        raise ProjectError("History JSON32MiB sınırını aşıyor.")
+        raise ProjectError("Deneme geçmişi 32 MB sınırını aşıyor.")
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(

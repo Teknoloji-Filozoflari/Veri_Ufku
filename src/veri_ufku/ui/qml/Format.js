@@ -25,6 +25,15 @@ function percent(ratio, digits) {
     return "%" + Number(ratio * 100).toLocaleString(tr, "f", digits === undefined ? 1 : digits)
 }
 
+// "%1 … %2" yerlerini tek seferde doldurur. Art arda .arg(), değerin içindeki "%1,5" gibi
+// yüzdeleri de yer tutucu sanır; birden çok değer yazarken bu kullanılır.
+function fill(text, values) {
+    return String(text).replace(/%([1-9])(?![0-9])/g, function(all, place) {
+        var value = values[Number(place) - 1]
+        return value === undefined ? all : String(value)
+    })
+}
+
 // Küçük sayılar için anlamlı basamak: 0.42 → "0,42", 80 → "80,0", 1234.5 → "1.234,5".
 function compact(value) {
     if (!valid(value))
@@ -77,6 +86,9 @@ function pLabel(value) {
 
 // Değerlendirme kapsamı kodlarını sade Türkçeye çevirir.
 function scopeName(scope) {
+    var fold = /^cv:(\d+)$/.exec(String(scope))
+    if (fold)
+        return "çapraz doğrulama, " + Number(fold[1]) + ". parça"
     return ({ validation: "doğrulama", final_test: "son test", cv: "çapraz doğrulama", development: "geliştirme", train: "eğitim", test: "test" })[scope] || String(scope === undefined || scope === null ? "" : scope)
 }
 // Rapor güncelliği: Python tarafındaki "STALE · …" ya da uzun açıklama yerine sade cümle.
@@ -95,4 +107,25 @@ function plainReportText(text) {
     s = s.replace(/not_recorded/g, "kayıtlı değil")
     s = s.replace(/immutable/g, "değişmez")
     return s
+}
+// Başarı ölçüsü kodlarını «sade ad (yaygın terim)» biçiminde yazar.
+function metricName(metric) {
+    return ({
+        mae: "Ortalama hata (MAE)", rmse: "Büyük hatalara duyarlı hata (RMSE)", mse: "Kare hata (MSE)", r2: "Açıklanan pay (R²)",
+        accuracy: "Doğruluk", balanced_accuracy: "Dengeli doğruluk", precision: "Kesinlik", recall: "Duyarlılık",
+        f1: "F1 (denge puanı)", f1_macro: "F1 (denge puanı)", roc_auc: "Sınıfları ayırma gücü (ROC-AUC)",
+        pr_auc: "Kesinlik–duyarlılık alanı (PR-AUC)", average_precision: "Ortalama kesinlik (AP)",
+        brier: "Olasılık hatası (Brier)", log_loss: "Olasılık hatası (log kaybı)"
+    })[metric] || String(metric === undefined || metric === null ? "" : metric)
+}
+// Doğruluk türü ölçüler yüzde, ötekiler üç basamaklı sayı olarak yazılır.
+function metricValue(metric, value) {
+    if (typeof value !== "number" || !isFinite(value))
+        return "tanımsız"
+    return ["accuracy", "balanced_accuracy", "precision", "recall"].indexOf(metric) >= 0 ? percent(value) : number(value, 3)
+}
+// "2026-12-23T10:05:00+00:00" → "23.12.2026 13:05" (bilgisayarın saatiyle).
+function dateTime(text) {
+    var d = new Date(text)
+    return isNaN(d.getTime()) ? "" : Qt.formatDateTime(d, "dd.MM.yyyy HH:mm")
 }

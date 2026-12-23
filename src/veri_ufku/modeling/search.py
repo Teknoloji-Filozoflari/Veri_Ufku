@@ -49,7 +49,9 @@ def context(request, protocol, search, work, control):
         or {k: v for k, v in fresh["plan"].items() if k != "version_id"}
         != {k: v for k, v in p["plan"].items() if k != "version_id"}
     ):
-        raise ProjectError("Arama hazırlık tarifi güncel immutable kaynakla uyuşmuyor.")
+        raise ProjectError(
+            "Veri, hazırlıktan sonra değişmiş. Hazırlığı yeniden oluştur."
+        )
     spec = PreparationSpec.from_dict(p["spec"])
     method, _, _ = protocol.resolved(p)
     if (
@@ -58,7 +60,7 @@ def context(request, protocol, search, work, control):
         or len(spec.features) > 32
     ):
         raise ProjectError(
-            "Nested search en fazla1000kayit/32feature/2–4outerfold; açık kapsam daraltın."
+            "Ayar arama en çok 1.000 satır, 32 sütun ve 2–4 dış parçayla çalışır. Veriyi ya da sütunları azalt."
         )
     pool = search.candidates(spec.purpose)
     for candidate in pool:
@@ -90,12 +92,12 @@ def context(request, protocol, search, work, control):
     if groups is not None and any(
         g is None or isinstance(g, float) and not math.isfinite(g) for g in groups
     ):
-        raise ProjectError("Arama grup anahtarı eksik/sonlu değil.")
+        raise ProjectError("Grup sütununda boş ya da geçersiz değer var.")
     times = None
     if spec.time:
         col = frame[names[spec.time]]
         if col.dtype != pl.Date and not isinstance(col.dtype, pl.Datetime):
-            raise ProjectError("Arama zaman anahtarı Date/Datetime olmalı.")
+            raise ProjectError("Zaman sütunu tarih türünde olmalı.")
         times = np.asarray(
             [
                 float("nan")
@@ -180,7 +182,7 @@ def context(request, protocol, search, work, control):
         fits *= 10
     if fits * factor > 600:
         raise ProjectError(
-            f"Nested/stacking/curve üst fit maliyeti {fits * factor};600 sınırını aşıyor."
+            f"Bu arama {fits * factor} eğitim ister; sınır 600. Deneme ya da parça sayısını azalt."
         )
     cost = dict(
         fit_upper=fits,
@@ -268,25 +270,27 @@ def _train_model(
     cls = FamilyClassifier if spec.purpose == "classification" else FamilyRegressor
     options = FamilyOptions.from_dict(candidate["options"])
     if min(len(a), len(b)) < 2 or set(a) & set(b):
-        raise ProjectError("Trial/curve training ve validation boş/küçük/örtüşüyor.")
+        raise ProjectError(
+            "Eğitim ya da doğrulama kısmında yeterli satır kalmıyor. Parça sayısını azalt."
+        )
     if protocol.structure in ("group", "group_time") and set(groups[a]) & set(
         groups[b]
     ):
-        raise ProjectError("Trial/curve grup ayrılığı bozuldu.")
+        raise ProjectError(
+            "Aynı grup hem eğitimde hem doğrulamada kalıyor. Bölme planını değiştir."
+        )
     if protocol.structure in ("time", "group_time") and max(
         times[a] + protocol.horizon_seconds
     ) >= min(times[b]):
         raise ProjectError(
-            "Trial/curve geleceği veya hedef ufkunu eğitimde kullanıyor."
+            "Eğitim kısmı gelecekteki satırları içeriyor. Bölme planını değiştir."
         )
     if protocol.entity_use == "same_future" and not set(groups[b]) <= set(groups[a]):
         raise ProjectError(
-            "Learning curve bu training kapsamıyla aynı varlığın geleceğini doğrulayamıyor."
+            "Öğrenme eğrisi bu zaman planıyla çizilemiyor. Eğri seçeneğini kapat."
         )
     if spec.purpose == "classification" and set(y[a]) != set(y[b]):
-        raise ProjectError(
-            "Learning/validation training veya evaluation sınıfları eksik."
-        )
+        raise ProjectError("Bir parçada bazı sınıflar hiç yok. Parça sayısını azalt.")
     fit = a
     stopping = []
 
@@ -500,7 +504,7 @@ def calculate(
         or search.wall_seconds > control.budget.max_wall_seconds
     ):
         raise ProjectError(
-            "Arama RAM/wall bütçesi birleşik ComputeBudget sınırını aşıyor."
+            "Süre ya da bellek sınırı uygulamanın izin verdiğinden büyük. Daha küçük bir değer yaz."
         )
     (
         frame,
@@ -521,7 +525,7 @@ def calculate(
         or resume["status"] not in ("canceled", "budget_exhausted", "failed", "running")
     ):
         raise ProjectError(
-            "Resume uyumsuz: source/seed/space/protocol/preprocessing/environment değişti veya arama terminal."
+            "Bu aramaya devam edilemez: veri, hazırlık, bölme planı ya da ayarlar değişti veya arama zaten bitti."
         )
     data = (
         copy.deepcopy(resume)

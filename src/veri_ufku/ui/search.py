@@ -19,6 +19,15 @@ from veri_ufku.storage.search_store import export_history, load_search, publish
 from veri_ufku.storage.validation_store import choice, complete, prior_uses
 from veri_ufku.ui.preparation import PreparationController
 
+SEARCH_NAMES = {"grid": "ızgara", "random": "rastgele", "bayesian": "Bayes"}
+SEARCH_STATUS = {
+    "running": "yarım kaldı",
+    "completed": "tamamlandı",
+    "canceled": "durduruldu",
+    "budget_exhausted": "süre sınırında durdu",
+    "failed": "tamamlanamadı",
+}
+
 
 class SearchController(PreparationController):
     selectMethod = Signal(str)
@@ -38,7 +47,10 @@ class SearchController(PreparationController):
         self._pending_final = None
         self._finish_status = None
         self.last_received = 0
-        self._message = "Önce hazırlık ve validation protokolünü seçin. Final test aramaya katılmaz."
+        self._message = (
+            "Önce hazırlığı tamamla ve verinin nasıl bölüneceğini seç. "
+            "Son sınav (test) kısmı aramaya katılmaz."
+        )
         preparation.changed.connect(self.changed)
 
     def selected_source(self):
@@ -77,6 +89,11 @@ class SearchController(PreparationController):
                         for k in {
                             p["name"]
                             for p in value["search_spec"]["space"]["parameters"]
+                            # Başka modele ait ayar bu denemeyi etkilemez; gösterilmez.
+                            if t["parameters"]["method"]
+                            in p.get("when", {}).get(
+                                "method", [t["parameters"]["method"]]
+                            )
                         }
                     },
                     status=t["status"],
@@ -148,9 +165,9 @@ class SearchController(PreparationController):
         from veri_ufku.domain.capabilities import CAPABILITIES, availability
 
         labels = {
-            "grid": "Grid — tüm bounded kombinasyonlar",
-            "random": "Random — unique seeded örnek",
-            "bayesian": "Bayesian — optional Optuna TPE",
+            "grid": "Izgara · bütün ayarları sırayla dene",
+            "random": "Rastgele · listeden rastgele seç",
+            "bayesian": "Bayes · önceki sonuçlara göre seç (Optuna)",
         }
         return [
             dict(
@@ -174,13 +191,12 @@ class SearchController(PreparationController):
         return [
             dict(
                 id=r["id"],
-                label=r["search"]["search_spec"]["method"]
+                label=f"{number}. arama · "
+                + SEARCH_NAMES.get(r["search"]["search_spec"]["method"], "arama")
                 + " · "
-                + r["search"]["status"]
-                + " · "
-                + r["search"]["search_id"][-8:],
+                + SEARCH_STATUS.get(r["search"]["status"], "durumu bilinmiyor"),
             )
-            for r in latest.values()
+            for number, r in enumerate(latest.values(), 1)
         ]
 
     savedSearches = Property(
@@ -210,7 +226,9 @@ class SearchController(PreparationController):
     def start(self, protocol_json, search_json, resume_id=""):
         if not self.canRun:
             return self.fail(
-                ProjectError("Geçerli hazırlık seçin; devam eden işi bekleyin.")
+                ProjectError(
+                    "Önce hazırlığı tamamla. Süren bir iş varsa bitmesini bekle."
+                )
             )
         try:
             protocol = ValidationSpec.from_dict(json.loads(protocol_json))
@@ -232,7 +250,7 @@ class SearchController(PreparationController):
                 )
                 if record is None or resume_id not in {r["id"] for r in self.saved()}:
                     raise ProjectError(
-                        "Resume yalnız en yeni kalıcı checkpointten yapılır."
+                        "Aramaya yalnız en son kaydından devam edilebilir."
                     )
                 resume = load_search(self.projects.store, record)
             if (
@@ -240,7 +258,7 @@ class SearchController(PreparationController):
                 or spec.wall_seconds > self.budget.max_wall_seconds
             ):
                 raise ProjectError(
-                    "Arama bütçesi birleşik ComputeBudget sınırını aşıyor."
+                    "Süre ya da bellek sınırı uygulamanın izin verdiğinden büyük. Daha küçük bir değer yaz."
                 )
             self.revision += 1
             self.binding = self.current_binding()
@@ -295,9 +313,7 @@ class SearchController(PreparationController):
                 config if classification else None,
                 self.request["search_id"],
             )
-            self._message = (
-                "Arama seçim kaydı kalıcı final kullanım defterine bağlanıyor…"
-            )
+            self._message = "Arama kaydediliyor ve başlatılıyor…"
             self.changed.emit()
         except (ValueError, TypeError, KeyError) as error:
             self.fail(error)
@@ -335,19 +351,19 @@ class SearchController(PreparationController):
             return
         sender.close()
         self.stage = "running"
-        self._message = "İç CV tuning; dış CV evaluation. Final test kapalı."
+        self._message = "Ayarlar deneniyor. Son sınav (test) kısmı kullanılmıyor."
         self.changed.emit()
 
     @Slot()
     def cancel(self):
         if self.future and self.stage == "choice":
             self.cancel_time = time.monotonic()
-            self._message = "Başlangıç iptali bekleniyor…"
+            self._message = "Arama durduruluyor…"
             self.changed.emit()
         elif self.process:
             self.cancel_event.set()
             self.cancel_time = self.cancel_time or time.monotonic()
-            self._message = "İptal isteniyor; kalıcı checkpointler korunur."
+            self._message = "Arama durduruluyor. Şimdiye kadarki denemeler saklanır."
             self.changed.emit()
 
     def final(self, data=None, status=None):
@@ -387,7 +403,7 @@ class SearchController(PreparationController):
                     status="canceled"
                     if status in ("canceled", "budget_exhausted")
                     else "failed",
-                    reason="worker forced stop; retry requires new attempt",
+                    reason="Deneme yarıda durduruldu.",
                 )
         self.release()
         self.final(data)
@@ -402,9 +418,7 @@ class SearchController(PreparationController):
                 if self.stage == "export":
                     self.stage = None
                     self.projects.dataset_active = False
-                    self._message = (
-                        "Trial geçmişi yeni safe JSON dosyasına export edildi."
-                    )
+                    self._message = "Deneme geçmişi dosyaya kaydedildi."
                     self.changed.emit()
                     return
                 self.projects.draft = state
@@ -437,9 +451,9 @@ class SearchController(PreparationController):
                     self.projects.dataset_active = False
                     self.stage = None
                     self._message = (
-                        "Arama tamamlandı; öneri optimum garantisi değildir. Final test ayrı eylemdir."
+                        "Arama tamamlandı. Öneri, denenen ayarların en iyisidir; daha iyisi olabilir."
                         if self._finish_status == "completed"
-                        else "Arama durdu; trial geçmişi ve önceki sonuç/model korundu."
+                        else "Arama durdu. Yapılan denemeler ve önceki sonuç duruyor."
                     )
             except (ValueError, OSError, TypeError, KeyError) as error:
                 self._error = str(error)
@@ -464,7 +478,7 @@ class SearchController(PreparationController):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
-                kind, value = "error", "Search worker bağlantısı kapandı."
+                kind, value = "error", "Arama yarıda kesildi. Yeniden dene."
             if kind == "checkpoint":
                 self.last_received = time.monotonic()
                 self._incoming = value
@@ -489,7 +503,7 @@ class SearchController(PreparationController):
             self.changed.emit()
             return
         if not self.process.is_alive():
-            self._error = "Search worker beklenmeden durdu."
+            self._error = "Arama beklenmedik biçimde durdu. Yeniden dene."
             self.forced("failed")
 
     @Slot(str, str)
@@ -504,7 +518,7 @@ class SearchController(PreparationController):
                 != self.result["preparation"]["spec"]
             ):
                 raise ProjectError(
-                    "Öneri için aynı hazırlık ve validation planı gerekir; final test dışında kalır."
+                    "Hazırlık ya da bölme planı aramadan sonra değişti. Aramayı yeniden çalıştır."
                 )
             selected = self.result["recommended"]
             config = dict(method=selected["method"], family_options=selected["options"])
@@ -512,7 +526,7 @@ class SearchController(PreparationController):
                 config["positive_class"] = positive
             if not self.validation.canRun:
                 raise ProjectError(
-                    "Model aktarımı için hazırlığın ve proje işlemlerinin hazır olmasını bekleyin."
+                    "Şu an model kurulamıyor. Süren işin bitmesini bekle."
                 )
             self.validation.createFamily(protocol_json, json.dumps(config))
         except (ValueError, KeyError) as error:
@@ -521,7 +535,7 @@ class SearchController(PreparationController):
     @Slot(str)
     def exportHistory(self, target):
         if self.busy or self.projects.busy or self.active is None:
-            return self.fail(ProjectError("Önce kayıtlı arama geçmişini açın."))
+            return self.fail(ProjectError("Önce kayıtlı bir aramayı aç."))
         self._error = ""
         self.stage = "export"
         self.projects.dataset_active = True

@@ -65,16 +65,13 @@ Card {
     function metricText() {
         let m = panel.result.metrics || {}
         if (m.accuracy !== undefined) {
-            let text = qsTr("Doğrulamadaki %1 görüntünün %2 kadarını doğru bildi. Hep en sık sınıfı söyleyen başlangıç modeli: %3.")
-                .arg(m.n).arg(Format.percent(m.accuracy)).arg(Format.percent(m.baseline_accuracy))
+            let text = Format.fill(qsTr("Doğrulamadaki %1 görüntünün %2 kadarını doğru bildi. Hep en sık sınıfı söyleyen başlangıç modeli: %3."), [m.n, Format.percent(m.accuracy), Format.percent(m.baseline_accuracy)])
             return text + (m.accuracy > m.baseline_accuracy ? "" : "\n" + qsTr("Model başlangıç modelinden iyi değil; daha çok görüntü ya da daha büyük kenar dene."))
         }
         if (m.map !== undefined)
-            return qsTr("Çerçeveleri bulma başarısı (AP ortalaması): %1. Kullanılan örtüşme eşikleri: %2.")
-                .arg(Format.number(m.map, 2)).arg(((panel.result.vision_spec || {}).iou_thresholds || []).map(function(v) { return Format.compact(v) }).join("; "))
+            return Format.fill(qsTr("Çerçeveleri bulma başarısı (AP ortalaması): %1. Kullanılan örtüşme eşikleri: %2."), [Format.number(m.map, 2), ((panel.result.vision_spec || {}).iou_thresholds || []).map(function(v) { return Format.compact(v) }).join("; ")])
         if (m.pixels !== undefined)
-            return qsTr("%1 doğrulama görüntüsünde bölgelerin örtüşme oranı (IoU): %2 · benzerlik (Dice): %3.")
-                .arg(m.images).arg(Format.number(m.macro_foreground_iou, 2)).arg(Format.number(m.macro_foreground_dice, 2))
+            return Format.fill(qsTr("%1 doğrulama görüntüsünde bölgelerin örtüşme oranı (IoU): %2 · benzerlik (Dice): %3."), [m.images, Format.number(m.macro_foreground_iou, 2), Format.number(m.macro_foreground_dice, 2)])
         return qsTr("Bu adımda model eğitilmedi, başarı ölçüsü yok.")
     }
     function predictionLine(p) {
@@ -342,7 +339,7 @@ Card {
         UiLabel {
             objectName: "visionSummary"
             text: panel.result.status
-                ? qsTr("%1: %2 · %3 görüntü").arg(panel.taskName((panel.result.vision_spec || {}).task)).arg(panel.statusName(panel.result.status)).arg((panel.result.images || []).length) + "\n" + panel.metricText()
+                ? Format.fill(qsTr("%1: %2 · %3 görüntü"), [panel.taskName((panel.result.vision_spec || {}).task), panel.statusName(panel.result.status), (panel.result.images || []).length]) + "\n" + panel.metricText()
                 : qsTr("Henüz bir görüntü işi çalıştırmadın.")
             Layout.fillWidth: true
             wrapMode: Text.Wrap
@@ -433,7 +430,7 @@ Card {
                         }
                     }
                     UiLabel {
-                        text: qsTr("Aslı %1 piksel · %2").arg(preview.modelData.original_size.join("×")).arg(panel.labelStatus(preview.modelData.annotation_status))
+                        text: Format.fill(qsTr("Aslı %1 piksel · %2"), [preview.modelData.original_size.join("×"), panel.labelStatus(preview.modelData.annotation_status)])
                             + (preview.modelData.train_augmentation_preview ? qsTr(" · ikincisi çevrilmiş hali") : "")
                             + (preview.modelData.mask ? qsTr(" · sonuncusu bölge çizimi") : "")
                         color: Theme.secondary
