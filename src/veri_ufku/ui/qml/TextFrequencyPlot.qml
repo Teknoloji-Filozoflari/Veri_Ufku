@@ -1,10 +1,13 @@
 import QtQuick
 import "Format.js" as Format
 
-// En sık sözcüklerin yatay çubukları. Aynı sayılar altındaki tabloda da durur.
+// Ad ve sayıdan oluşan yatay çubuklar (sık sözcükler, sütun önemi). Aynı sayılar altındaki tabloda da durur.
 Canvas {
     id: chart
     property var points: []
+    // Sayının virgülden sonraki basamağı; 0 ise tam sayı yazılır.
+    property int digits: 0
+    property string heading: qsTr("En sık geçen sözcükler")
     readonly property color ink: Theme.text
     readonly property color quiet: Theme.secondary
     readonly property color bar: Theme.dataTone
@@ -20,7 +23,7 @@ Canvas {
         c.reset()
         if (!points.length)
             return
-        const most = Math.max.apply(null, points.map(function(p) { return Number(p.count) }))
+        const most = Math.max.apply(null, points.map(function(p) { return Number(p.count) })) || 1
         const left = Math.min(180 * Theme.scale, width * .34), right = 56 * Theme.scale
         c.font = Math.round(Theme.small) + "px '" + Theme.fontFamily + "'"
         c.textBaseline = "middle"
@@ -35,10 +38,10 @@ Canvas {
             c.fillRect(left, y - rowHeight * .32, size, rowHeight * .64)
             c.fillStyle = quiet
             c.textAlign = "left"
-            c.fillText(Format.integer(points[i].count), left + size + 6, y)
+            c.fillText(digits ? Format.number(points[i].count, digits) : Format.integer(points[i].count), left + size + 6, y)
         }
     }
     Accessible.role: Accessible.Graphic
-    Accessible.name: qsTr("En sık geçen sözcükler")
+    Accessible.name: heading
     Accessible.description: qsTr("Aynı sayılar tabloda da yazar.")
 }

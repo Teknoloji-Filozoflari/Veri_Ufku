@@ -44,6 +44,16 @@ LIMITATIONS = (
 )
 
 
+SETTING_NAMES = dict(
+    sample_rows="Açıklanacak satır sayısı",
+    background_rows="Karşılaştırma satırı sayısı",
+    seed="Rastgelelik numarası",
+    repeats="Karıştırma tekrarı",
+    grid_points="Denenecek değer sayısı",
+    bootstrap_draws="Yeniden örnekleme sayısı",
+)
+
+
 @dataclass(frozen=True)
 class ExplainSpec:
     method: str = "permutation"
@@ -72,9 +82,11 @@ class ExplainSpec:
         try:
             s = cls(**value)
         except (TypeError, ValueError):
-            raise ProjectError("Açıklama tarifi alanları geçersiz.") from None
+            raise ProjectError(
+                "Açıklama ayarları okunamadı. Ayarları yeniden seç."
+            ) from None
         if s.method not in METHODS:
-            raise ProjectError("Desteklenmeyen model açıklaması.")
+            raise ProjectError("Bu açıklama türü yok.")
         for name, lo, hi in [
             ("sample_rows", 2, 500),
             ("background_rows", 2, 100),
@@ -85,7 +97,9 @@ class ExplainSpec:
         ]:
             v = getattr(s, name)
             if type(v) is not int or not lo <= v <= hi:
-                raise ProjectError(f"{name} bütçe sınırı {lo}..{hi}.")
+                raise ProjectError(
+                    f"{SETTING_NAMES[name]} {lo} ile {hi} arasında olmalı."
+                )
         for name, limit in [
             ("features", 16),
             ("sensitive_columns", 16),
@@ -99,11 +113,13 @@ class ExplainSpec:
                 or len(set(v)) != len(v)
             ):
                 raise ProjectError(
-                    "Feature/sensitive/immutable ColumnId listesi benzersiz olmalı."
+                    "Bir sütun iki kez seçilmiş ya da 16'dan çok sütun var."
                 )
         for name in ("class_label", "positive_class", "desired_class", "local_row_id"):
             if not isinstance(getattr(s, name), str) or len(getattr(s, name)) > 256:
-                raise ProjectError("Label/RowId alanı geçersiz.")
+                raise ProjectError(
+                    "Seçilen kategori ya da satır okunamadı. Yeniden seç."
+                )
         if (
             not isinstance(s.grid, list)
             or len(s.grid) > 20
@@ -114,16 +130,14 @@ class ExplainSpec:
             or not isinstance(s.slices, list)
             or len(s.slices) > 8
         ):
-            raise ProjectError(
-                "Grid/change/constraint/slice bounded declarative alanı geçersiz."
-            )
+            raise ProjectError("Çok fazla değer ya da sütun seçildi. Seçimi küçült.")
         for v in s.grid + list(s.changes.values()):
             if v is not None and (
                 type(v) not in (str, int, float, bool)
                 or isinstance(v, float)
                 and not math.isfinite(v)
             ):
-                raise ProjectError("Grid/what-if yalnız sonlu scalar değer alır.")
+                raise ProjectError("Yeni değerlerden biri okunamadı.")
         for sl in s.slices:
             if (
                 not isinstance(sl, dict)
@@ -131,7 +145,7 @@ class ExplainSpec:
                 or not isinstance(sl.get("column_id"), str)
                 or sl.get("kind") not in ("group", "time", "class", "range")
             ):
-                raise ProjectError("Slice group/time/class/range ve ColumnId olmalı.")
+                raise ProjectError("Bölünecek sütunlardan biri okunamadı. Yeniden seç.")
             if sl["kind"] in ("range", "time"):
                 edges = sl.get("edges", [])
                 if (
@@ -144,24 +158,24 @@ class ExplainSpec:
                     or any(a >= b for a, b in zip(edges, edges[1:]))
                 ):
                     raise ProjectError(
-                        "Range/time slice artan2..11 sonlu sınır ister; time UTC epoch seconds."
+                        "Parça sınırları küçükten büyüğe, 2 ile 11 arasında olmalı."
                     )
         for v in (s.desired_min, s.desired_max):
             if v is not None and (type(v) not in (int, float) or not math.isfinite(v)):
-                raise ProjectError("Aday hedef aralığı sonlu olmalı.")
+                raise ProjectError("İstenen aralık için iki sayı yaz.")
         if (
             s.desired_min is not None
             and s.desired_max is not None
             and s.desired_min > s.desired_max
         ):
-            raise ProjectError("Aday hedef aralığı ters.")
+            raise ProjectError("İstenen en küçük değer, en büyükten büyük olamaz.")
         if (
             require_backend
             and s.method == "shap"
             and importlib.util.find_spec("shap") is None
         ):
             raise ProjectError(
-                "Optional SHAP backend yok; hesap doğrulanmadı. Otomatik indirme yok."
+                "SHAP bileşeni bu kurulumda yok. “Hangi sütun ne kadar önemli?” hesabını kullan."
             )
         return s
 
@@ -190,7 +204,7 @@ def feature_mapping(model, card, sample):
                 ]
                 if len(matches) != 1:
                     raise ProjectError(
-                        "Family transformed-to-original eşleme belirsiz; desteklenmiyor."
+                        "Bu modelin sütunları açıklama hesabına bağlanamadı."
                     )
                 ident = matches[0]
                 rows.append(
@@ -205,11 +219,13 @@ def feature_mapping(model, card, sample):
                 )
             shape = p.transform(sample).shape
             if shape[1] != len(p.feature_names_):
-                raise ProjectError("Family transformed mapping boyutu uyuşmuyor.")
+                raise ProjectError(
+                    "Bu modelin sütunları açıklama hesabına bağlanamadı."
+                )
         return rows
     if type(prep) is not FoldPreparation or card["preparation_spec"].get("text"):
         raise ProjectError(
-            "Bu preprocessing transformed mapping adapterinde desteklenmiyor."
+            "Metin sütunlu ve özel hazırlıklı modeller burada açıklanamıyor."
         )
     blocks = {}
     for i, step in enumerate(prep.plan["steps"]):
@@ -247,12 +263,12 @@ def feature_mapping(model, card, sample):
             pass
         else:
             raise ProjectError(
-                "Bu fitted dönüşüm için mapping adapter doğrulanmadı: " + kind
+                "Bu modelin hazırlık adımlarından biri açıklama hesabında yok."
             )
     entries = []
     for ident in prep.spec.features:
         if ident not in blocks:
-            raise ProjectError("Özellik transformed eşlemesi eksik.")
+            raise ProjectError("Bu modelin sütunları açıklama hesabına bağlanamadı.")
         for label, dependencies in blocks[ident]:
             entries.append(
                 dict(
@@ -267,14 +283,12 @@ def feature_mapping(model, card, sample):
     if hasattr(prep, "selection_"):
         mask = prep.selection_.get_support()
         if len(mask) != len(entries):
-            raise ProjectError("Selection mapping mask boyutu uyuşmuyor.")
+            raise ProjectError("Bu modelin sütunları açıklama hesabına bağlanamadı.")
         entries = [e for e, keep in zip(entries, mask, strict=True) if keep]
     for j, e in enumerate(entries):
         e["index"] = j
     if checked_transform(model, sample).shape[1] != len(entries):
-        raise ProjectError(
-            "Transformed feature mapping boyutu gerçek dönüşümle uyuşmuyor."
-        )
+        raise ProjectError("Bu modelin sütunları açıklama hesabına bağlanamadı.")
     return entries
 
 
@@ -289,7 +303,7 @@ class PredictionBudget:
         self.control.check()
         if self.rows + n > self.maximum:
             raise ProjectError(
-                "Explanation ComputeBudget prediction row-pass sınırı aşıldı; açık sample/grid azaltın."
+                "Hesap için çok fazla tahmin gerekiyor. Kullanılacak satır ya da tekrar sayısını azalt."
             )
         self.rows += n
         self.calls += 1
@@ -322,18 +336,18 @@ def response(model, card, frame, spec, budget):
             or spec.class_label not in card["label_order"]
         ):
             raise ProjectError(
-                "PDP/ICE/local/SHAP için desteklenen proba ve açık class label gerekir."
+                "Bu model kategori olasılığı vermiyor ya da incelenecek kategori seçilmedi."
             )
         p = np.asarray(model.predict_proba(frame))
         if (
             p.shape != (len(frame), len(card["label_order"]))
             or not np.isfinite(p).all()
         ):
-            raise ProjectError("Response probability eşlemesi geçersiz.")
+            raise ProjectError("Modelin verdiği olasılıklar okunamadı.")
         return p[:, card["label_order"].index(spec.class_label)]
     values = np.asarray(model.predict(frame), dtype=float)
     if values.shape != (len(frame),) or not np.isfinite(values).all():
-        raise ProjectError("Sayısal response tek hedef/sonlu olmalı.")
+        raise ProjectError("Modelin tahminleri okunamadı.")
     return values
 
 
@@ -353,9 +367,7 @@ def epoch(v):
         return (v if v.tzinfo else v.replace(tzinfo=UTC)).timestamp()
     if isinstance(v, date):
         return datetime(v.year, v.month, v.day, tzinfo=UTC).timestamp()
-    raise ProjectError(
-        "Time slice Date/Datetime kolon ister; numeric epoch kolonunu range olarak seçin."
-    )
+    raise ProjectError("Zamana göre bölmek için tarih sütunu gerekir.")
 
 
 def scalar(v):
@@ -434,7 +446,7 @@ def numeric_grid(feature, sample, background, spec):
         if v is not None and (not isinstance(v, float) or math.isfinite(v))
     ]
     if not values:
-        raise ProjectError("Background seçili özellik tamamen eksik; grid üretilmedi.")
+        raise ProjectError("Seçilen sütun karşılaştırma satırlarında hep boş.")
     is_numeric = background.schema[name].is_numeric()
     if spec.grid:
         grid = spec.grid
@@ -451,30 +463,37 @@ def numeric_grid(feature, sample, background, spec):
     else:
         grid = sorted(set(str(v) for v in values))
         if len(grid) > 20:
-            raise ProjectError("Kategori grid20 üstünde; açık grid seçin.")
+            raise ProjectError("Bu sütunda 20'den çok kategori var. Başka sütun seç.")
     if is_numeric and any(
         type(v) not in (int, float) or not math.isfinite(v) for v in grid
     ):
-        raise ProjectError("Numeric grid sonlu sayı olmalı.")
+        raise ProjectError("Denenecek değerler sayı olmalı.")
     if not is_numeric and any(str(v) not in set(str(x) for x in values) for v in grid):
-        raise ProjectError("Kategori grid background içinde gözlenmiş değer ister.")
+        raise ProjectError("Denenecek kategori veride hiç görülmemiş.")
     return grid, is_numeric
 
 
 def changed_frame(frame, updates, card):
     names = {f["id"]: f["name"] for f in card["features"]}
     if set(updates) - set(names):
-        raise ProjectError("What-if change ColumnId model özelliklerinden olmalı.")
+        raise ProjectError("Değiştirilen sütun bu modelde kullanılmıyor.")
     out = frame
     for ident, v in updates.items():
         name = names[ident]
+        kind = out.schema[name]
         try:
-            out = out.with_columns(
-                pl.Series(name, [v] * len(out), dtype=out.schema[name], strict=True)
-            )
+            if kind.is_decimal() and type(v) in (int, float):
+                # The column keeps its declared number of decimals.
+                column = pl.Series(name, [float(v)] * len(out)).cast(kind)
+            elif kind.is_temporal() and isinstance(v, str):
+                column = pl.Series(name, [datetime.fromisoformat(v)] * len(out))
+                column = column.cast(pl.Datetime("us")).cast(kind)
+            else:
+                column = pl.Series(name, [v] * len(out), dtype=kind, strict=True)
+            out = out.with_columns(column)
         except (TypeError, ValueError, pl.exceptions.PolarsError):
             raise ProjectError(
-                "Grid/change model source türüyle uyuşmuyor; sessiz cast yok."
+                f"“{name}” için yazılan değer sütunun türüne uymuyor."
             ) from None
     return out
 
@@ -491,16 +510,18 @@ def local_linear(model, card, sample, background, mapping, budget, spec):
         or any(len(m["dependencies"]) != 1 for m in mapping)
     ):
         raise ProjectError(
-            "Exact local-linear yalnız FoldPreparation +linear/Ridge regression; joint imputation/family/ensemble desteklenmiyor."
+            "Tek tahminin açıklaması yalnız doğrusal ve Ridge sayı tahmininde çalışır. Bu model için “Değerler değişseydi ne derdi?”yi kullan."
         )
     row = sample.filter(pl.col("__vu_row_id") == spec.local_row_id)
     if len(row) != 1:
-        raise ProjectError("Local RowId açık seçilmiş evaluation içinde bulunmalı.")
+        raise ProjectError(
+            "Seçilen satır doğrulama kısmında değil. Listeden bir satır seç."
+        )
     x = checked_transform(model, row)
     bg = checked_transform(model, background)
     coef = np.asarray(base.coef_)
     if coef.shape != (len(mapping),):
-        raise ProjectError("Local linear coefficient/mapping boyutu uyuşmuyor.")
+        raise ProjectError("Bu modelin sütunları açıklama hesabına bağlanamadı.")
     reference = bg.mean(axis=0)
     baseline = float(base.intercept_ + reference @ coef)
     contributions = (x[0] - reference) * coef
@@ -508,7 +529,7 @@ def local_linear(model, card, sample, background, mapping, budget, spec):
     if not math.isclose(
         baseline + float(contributions.sum()), target, rel_tol=1e-9, abs_tol=1e-9
     ):
-        raise ProjectError("Local additive reference eşitliği başarısız.")
+        raise ProjectError("Katkıların toplamı tahmini vermedi; sonuç gösterilmedi.")
     by_id = {}
     for m, v in zip(mapping, contributions, strict=True):
         by_id[m["column_id"]] = by_id.get(m["column_id"], 0) + float(v)
@@ -528,13 +549,11 @@ def local_linear(model, card, sample, background, mapping, budget, spec):
 
 def shap_values(model, card, sample, background, mapping, spec, budget):
     if importlib.util.find_spec("shap") is None:
-        raise ProjectError("Optional SHAP ortamı yok/notvalidated.")
+        raise ProjectError("SHAP bileşeni bu kurulumda yok.")
     # Reviewed backend only. A future environment/version needs its own real reference acceptance.
     version = importlib.metadata.version("shap")
     if version not in ("0.51.0",):
-        raise ProjectError(
-            "SHAP sürümü doğrulanmış adapter sınırında değil; compute kapalı."
-        )
+        raise ProjectError("Kurulu SHAP sürümü desteklenmiyor. 0.51.0 sürümü gerekir.")
     import shap
 
     prep = model.named_steps["prepare"]
@@ -546,7 +565,7 @@ def shap_values(model, card, sample, background, mapping, spec, budget):
         or any(len(m["dependencies"]) != 1 for m in mapping)
     ):
         raise ProjectError(
-            "Exact SHAP dense8transformedfeatures/20rows/FoldPreparation; joint imputation kapalı."
+            "SHAP hesabı en çok 8 sütunlu, basit hazırlıklı modellerde çalışır."
         )
     X = checked_transform(model, sample)
     B = checked_transform(model, background)
@@ -558,7 +577,9 @@ def shap_values(model, card, sample, background, mapping, spec, budget):
                 not hasattr(base, "predict_proba")
                 or spec.class_label not in card["label_order"]
             ):
-                raise ProjectError("SHAP proba/classlabel gerekli.")
+                raise ProjectError(
+                    "Bu model kategori olasılığı vermiyor ya da incelenecek kategori seçilmedi."
+                )
             return base.predict_proba(values)[
                 :, card["label_order"].index(spec.class_label)
             ]
@@ -577,7 +598,7 @@ def shap_values(model, card, sample, background, mapping, spec, budget):
         or not np.isfinite(v).all()
         or not np.allclose(v.sum(axis=1) + baseline, target, rtol=1e-7, atol=1e-7)
     ):
-        raise ProjectError("SHAP additive reference/shape başarısız.")
+        raise ProjectError("Katkıların toplamı tahmini vermedi; sonuç gösterilmedi.")
     grouped = {
         ident: np.zeros(len(sample)) for ident in {m["column_id"] for m in mapping}
     }
@@ -682,17 +703,19 @@ def slices_report(sample, actual, pred, card, spec):
     ]
     for sl in selections:
         if sl["column_id"] not in columns:
-            raise ProjectError("Slice ColumnId source içinde olmalı.")
+            raise ProjectError("Bölünecek sütun veride yok.")
         name = columns[sl["column_id"]]
         values = sample[name].to_list()
         kind = sl["kind"]
         if kind == "class" and sl["column_id"] != card["target"]["id"]:
-            raise ProjectError("Class slice model target ColumnId ister.")
+            raise ProjectError(
+                "Kategoriye göre bölme yalnız tahmin edilen sütunda olur."
+            )
         if kind == "time":
             values = [epoch(v) for v in values]
         elif kind == "range":
             if not sample.schema[name].is_numeric():
-                raise ProjectError("Range slice numeric kolon ister.")
+                raise ProjectError("Aralıklara bölmek için sayı sütunu gerekir.")
             values = [float(v) if v is not None else None for v in values]
         masks = []
         if kind in ("time", "range"):
@@ -727,7 +750,7 @@ def slices_report(sample, actual, pred, card, spec):
             distinct = sorted(set(str(v) for v in values if v is not None))
             if len(distinct) > 20:
                 raise ProjectError(
-                    "Slice kategori20 üstünde; açık yeni veri daraltması gerekir."
+                    "Bölünecek sütunda 20'den çok kategori var. Başka sütun seç."
                 )
             masks = [
                 (v, np.array([x is not None and str(x) == v for x in values]))
@@ -778,16 +801,14 @@ def fairness_report(sample, actual, pred, card, spec):
         or not spec.sensitive_columns
     ):
         raise ProjectError(
-            "Fairness binary classification +explicit positive class/sensitive ColumnIds ister; otomatik korunan nitelik seçimi yok."
+            "Gruplar yalnız iki kategorili tahminde karşılaştırılır. Grup sütununu ve “olumlu” sonucu seç."
         )
     names = {c["id"]: c["name"] for c in card["columns"]}
     if (
         set(spec.sensitive_columns) - set(names)
         or card["target"]["id"] in spec.sensitive_columns
     ):
-        raise ProjectError(
-            "Hassas kaynak nitelikleri açık seçilmeli; hedef sensitive olamaz."
-        )
+        raise ProjectError("Grup sütunu, tahmin edilen sütunun kendisi olamaz.")
     groups = []
     iid = card["split"]["method"] in ("random", "stratified")
     for ident in spec.sensitive_columns:
@@ -795,7 +816,7 @@ def fairness_report(sample, actual, pred, card, spec):
         levels = sorted(set(str(v) for v in values if v is not None))
         if len(levels) > 20:
             raise ProjectError(
-                "Fairness sensitive groups20 üstünde; continuous attribute için açık kategorileştirilmiş sürüm gerekir."
+                "Grup sütununda 20'den çok farklı değer var. Önce aralıklara böl ya da başka sütun seç."
             )
         for label in levels + [None]:
             mask = np.array(
@@ -884,7 +905,9 @@ def fairness_report(sample, actual, pred, card, spec):
 def what_if(model, card, sample, background, spec, budget):
     row = sample.filter(pl.col("__vu_row_id") == spec.local_row_id)
     if len(row) != 1:
-        raise ProjectError("What-if local RowId evaluation havuzunda olmalı.")
+        raise ProjectError(
+            "Seçilen satır doğrulama kısmında değil. Listeden bir satır seç."
+        )
     changed = changed_frame(row, spec.changes, card)
     return dict(
         kind="what-if model prediction; not causal counterfactual",
@@ -913,7 +936,7 @@ def constrained(model, card, sample, background, spec, budget):
         or spec.changes
     ):
         raise ProjectError(
-            "Kısıtlı aday tüm özellikleri explicit immutable veya constraint-domain olarak ister; immutable boş/çakışma/eksik reddedilir."
+            "Her sütun ya sabit ya da değişebilir olmalı; en az biri sabit kalmalı."
         )
     names = {f["id"]: f["name"] for f in card["features"]}
     domains = []
@@ -929,20 +952,22 @@ def constrained(model, card, sample, background, spec, budget):
             or rule["cost"] <= 0
         ):
             raise ProjectError(
-                "Constraint finite values1..10/direction/cost>0 zorunlu; kod değil declarative domain."
+                "Değişebilen her sütun için 1 ile 10 arasında değer gerekir."
             )
         domains.append(rule["values"])
     size = math.prod(len(v) for v in domains)
     if size > 100:
-        raise ProjectError("Kısıtlı finite aday önkontrol100 üstünde; domain daraltın.")
+        raise ProjectError("En çok 100 birleşim denenebilir. Daha az sütunu değiştir.")
     row = sample.filter(pl.col("__vu_row_id") == spec.local_row_id)
     if len(row) != 1:
-        raise ProjectError("Constrained RowId evaluation havuzunda olmalı.")
+        raise ProjectError(
+            "Seçilen satır doğrulama kısmında değil. Listeden bir satır seç."
+        )
     if card["purpose"] == "classification":
         if spec.desired_class not in card["label_order"]:
-            raise ProjectError("Aday hedef sınıfı açık seçin.")
+            raise ProjectError("İstediğin sonucu seç.")
     elif spec.desired_min is None or spec.desired_max is None:
-        raise ProjectError("Sayısal aday desired_min/max açık ister.")
+        raise ProjectError("İstediğin sonucun en az ve en çok değerini yaz.")
     candidates = []
     skipped = 0
     for values in itertools.product(*domains):
@@ -959,7 +984,9 @@ def constrained(model, card, sample, background, spec, budget):
                 or isinstance(v, float)
                 and not math.isfinite(v)
             ):
-                raise ProjectError("Kısıtlı missing/invalid value desteklenmiyor.")
+                raise ProjectError(
+                    "Değişecek sütunlardan biri bu satırda boş. Sabit tut ya da başka satır seç."
+                )
             if row.schema[names[ident]].is_numeric():
                 bg = [
                     float(x)
@@ -968,7 +995,7 @@ def constrained(model, card, sample, background, spec, budget):
                 ]
                 if type(v) not in (int, float) or not bg or not min(bg) <= v <= max(bg):
                     raise ProjectError(
-                        "Constraint numeric değer background observed range içinde olmalı."
+                        "Denenecek sayı, veride görülen aralığın dışında."
                     )
                 if (
                     rule["direction"] == "increase"
@@ -984,16 +1011,14 @@ def constrained(model, card, sample, background, spec, budget):
                 if rule["direction"] != "any" or str(v) not in {
                     str(x) for x in background[names[ident]]
                 }:
-                    raise ProjectError(
-                        "Kategori constraint observed background ve direction any ister."
-                    )
+                    raise ProjectError("Denenecek kategori veride hiç görülmemiş.")
                 cost += rule["cost"] * int(str(v) != str(original))
         if not valid:
             skipped += 1
             continue
         modified = changed_frame(row, updates, card)
         if any(modified[names[i]][0] != row[names[i]][0] for i in immutable):
-            raise ProjectError("Immutable feature değişti; aday reddedildi.")
+            raise ProjectError("Sabit tutulan bir sütun değişti; sonuç gösterilmedi.")
         value = prediction(model, card, modified, budget)[0]
         match = (
             str(value) == spec.desired_class
@@ -1039,7 +1064,7 @@ def calculate(
     spec = ExplainSpec.from_dict(value)
     if card["purpose"] not in ("regression", "classification") or not card["split"]:
         raise ProjectError(
-            "Açıklama adapter supervised safe model +stored validation split ister."
+            "Yalnız sayı ve kategori tahmini yapan modeller açıklanabilir."
         )
     if (
         source["version_id"] != card["dataset_version"]
@@ -1047,16 +1072,12 @@ def calculate(
         or background_source["version_id"] != card["dataset_version"]
         or background_source["fingerprint"] != card["snapshot_fingerprint"]
     ):
-        raise ProjectError(
-            "Bu bounded adapter evaluation/model-source ve background aynı immutable training-source snapshot ister; yeni veri/background mapping ayrı desteklenmiyor."
-        )
+        raise ProjectError("Model yalnız eğitildiği veri sürümüyle açıklanabilir.")
     if len(frame) > 5000 or len(card["features"]) > 16:
-        raise ProjectError(
-            "Explanation preflight5000source rows/16original features; explicit separate dataset needed."
-        )
+        raise ProjectError("Açıklama en çok 5.000 satır ve 16 sütunla çalışır.")
     if card["fit_scope"].startswith("development_train_plus_validation"):
         raise ProjectError(
-            "Final refitted modelde bağımsız validation kalmadı; development paketi seçin. Final test burada tekrar açılmaz."
+            "Bu model bütün satırlarla yeniden eğitilmiş; sınanacak satır kalmamış. Model seçimi adımındaki kaydı aç."
         )
     # Always exclude fit, calibration and final test; never a second test ledger.
     ids = card["split"]["membership"]["validation"]
@@ -1064,9 +1085,7 @@ def calculate(
     eligible = frame.filter(pl.col("__vu_row_id").is_in(ids))
     bg = background.filter(pl.col("__vu_row_id").is_in(bg_ids))
     if len(eligible) != len(ids) or len(bg) != len(bg_ids):
-        raise ProjectError(
-            "Evaluation/background RowId membership source ile uyuşmuyor."
-        )
+        raise ProjectError("Modelin satırları bu veri sürümünde bulunamadı.")
     report = preview(
         model,
         card,
@@ -1077,7 +1096,7 @@ def calculate(
     )
     if report["blockers"] or report["invalid_rows"]:
         raise ProjectError(
-            "Explanation geçersiz kayıtları sessiz dışlamaz; önce model feature/invalid source sorununu inceleyin."
+            "Bazı satırlar modele verilemiyor. “Kayıtlı modeli yeni veriye uygula” kartında ön kontrol yap."
         )
     sample, sampled = select_sample(eligible, spec.sample_rows, spec.seed)
     bg, bg_sampled = select_sample(bg, spec.background_rows, spec.seed + 1)
@@ -1085,7 +1104,7 @@ def calculate(
         row = eligible.filter(pl.col("__vu_row_id") == spec.local_row_id)
         if len(row) != 1:
             raise ProjectError(
-                "Local RowId validation içinde olmalı; final veya training row açıklama hedefi yapılamaz."
+                "Seçilen satır doğrulama kısmında değil. Listeden bir satır seç."
             )
         sample = pl.concat([sample.head(spec.sample_rows - 1), row]).unique(
             "__vu_row_id", maintain_order=True
@@ -1093,9 +1112,9 @@ def calculate(
     features = {f["id"]: f for f in card["features"]}
     selected = spec.features or list(features)
     if set(selected) - set(features):
-        raise ProjectError("Seçili feature ColumnId model kartında olmalı.")
+        raise ProjectError("Seçilen sütun bu modelde kullanılmıyor.")
     if spec.method in ("pdp", "ice") and len(selected) != 1:
-        raise ProjectError("PDP/ICE tek original feature seçimi ister.")
+        raise ProjectError("Bu hesap için tek sütun seç.")
     mapping = feature_mapping(model, card, sample.head(2))
     budget = PredictionBudget(control)
     required = (
@@ -1110,18 +1129,18 @@ def calculate(
         or len(sample) * max(1, len(mapping)) * 64 > control.budget.ram_bytes // 4
     ):
         raise ProjectError(
-            "Explanation sample/grid/transform bütçesi aşıldı; açık seçim küçültün."
+            "Hesap çok büyük. Kullanılacak satır ya da tekrar sayısını azalt."
         )
     if (
         spec.method == "shap"
         and len(sample) * len(bg) * (2 ** len(mapping)) > budget.maximum
     ):
         raise ProjectError(
-            "Exact SHAP preflight prediction row-pass bütçesi aşıldı; sample/background/feature azaltın."
+            "SHAP hesabı çok büyük. Kullanılacak satır sayılarını azalt."
         )
     columns = {c["id"]: c["name"] for c in source["columns"]}
     if set(spec.sensitive_columns) - set(columns):
-        raise ProjectError("Sensitive ColumnId source içinde olmalı.")
+        raise ProjectError("Grup sütunu veride yok.")
     target = card["target"]
     target_name = target["name"]
     y = sample[target_name].to_list()
@@ -1129,7 +1148,9 @@ def calculate(
     if classification:
         y = np.array([str(v) for v in y])
         if not set(y) <= set(card["label_order"]):
-            raise ProjectError("Slice/importance unseen target class engellendi.")
+            raise ProjectError(
+                "Doğrulama kısmında, modelin eğitimde görmediği bir kategori var."
+            )
     else:
         y = numeric(y, model.named_steps["prepare"].spec).ravel()
     if (
@@ -1137,7 +1158,7 @@ def calculate(
         and not np.isfinite(y).all()
         or any(v is None for v in sample[target_name])
     ):
-        raise ProjectError("Evaluation target missing/nonfinite; sessiz dışlama yok.")
+        raise ProjectError("Tahmin edilen sütun bazı doğrulama satırlarında boş.")
     pred = prediction(model, card, sample, budget)
     output = {}
     if spec.method == "permutation":

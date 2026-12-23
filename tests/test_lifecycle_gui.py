@@ -126,6 +126,6 @@ def test_qml_pipeline_package_roundtrip_new_data_no_overwrite_help(
         lifecycle.previewData("reject", 2)
         lifecycle.cancel()
         spin(app, lambda: not lifecycle.busy)
-        assert "İptal" in lifecycle.message and not lifecycle.current
+        assert "Vazgeçildi" in lifecycle.message and not lifecycle.current
     finally:
         teardown(app, window)
