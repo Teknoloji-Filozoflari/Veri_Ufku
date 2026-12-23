@@ -29,6 +29,19 @@ def test_classification_higher_is_better_and_small_gain_warns():
     assert "küçük" in card["verdict"]
 
 
+def test_explicit_model_worse_than_baseline_is_not_called_better():
+    card = comparison_card(report([("baseline", 5.0), ("svm", 7.0)], "svm"))
+    assert "referansı geçemedi" in card["verdict"]
+    assert "daha iyi" not in card["verdict"]
+
+
+def test_small_gain_uses_decimal_comma():
+    card = comparison_card(
+        report([("baseline", 100.0), ("linear", 97.7)], "linear", key="cv_mae")
+    )
+    assert "%2,3" in card["verdict"]
+
+
 def test_baseline_winning_and_empty_cases():
     card = comparison_card(report([("baseline", 5.0), ("linear", 7.0)], "baseline"))
     assert "referansı geçemedi" in card["verdict"]

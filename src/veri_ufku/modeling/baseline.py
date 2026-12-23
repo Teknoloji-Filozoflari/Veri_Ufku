@@ -647,7 +647,7 @@ def calculate(request, parameters, workspace, control=None):
             invalid = dict(
                 scope=scope,
                 status="invalid",
-                reason="Eğitim katında dönüşüm/seçim veya kategori uygulanamadı.",
+                reason="Bu bölümde hazırlık adımları uygulanamadı ya da model öğrenemedi.",
                 train_n=len(a),
                 evaluation_n=len(b),
             )

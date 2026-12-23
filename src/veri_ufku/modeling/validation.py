@@ -33,7 +33,7 @@ class ValidationSpec:
         try:
             return cls(**value)
         except (TypeError, ValueError):
-            raise ProjectError("Değerlendirme protokolü alanları geçersiz.") from None
+            raise ProjectError("Veriyi bölme ayarları okunamadı.") from None
 
     def data(self):
         return asdict(self)
@@ -43,14 +43,14 @@ class ValidationSpec:
             not isinstance(v, str)
             for v in (self.structure, self.method, self.entity_use, self.baseline)
         ):
-            raise ProjectError("Protokol seçimleri metin olmalı.")
+            raise ProjectError("Veriyi bölme ayarlarından biri geçersiz.")
         p = preparation["spec"]
         if p["purpose"] not in ("regression", "classification"):
             raise ProjectError(
-                "Baseline yalnız regresyon/sınıflandırma içindir; bu amaç desteklenmiyor."
+                "Bu değerlendirme yalnız sayı ya da sınıf tahmini içindir."
             )
         if self.structure not in ("independent", "group", "time", "group_time"):
-            raise ProjectError("Kayıt yapısı desteklenmiyor.")
+            raise ProjectError("Bu veri yapısı desteklenmiyor.")
         expected = {
             "independent": "stratified"
             if p["purpose"] == "classification"
@@ -69,24 +69,26 @@ class ValidationSpec:
             )
         ):
             raise ProjectError(
-                "Seçilen protokol kayıt yapısıyla uyumsuz; rastgele fallback yok."
+                "Seçtiğin bölme yolu verinin yapısına uymuyor. Bölme yolunu «Otomatik» bırakabilirsin."
             )
         if method == "stratified" and p["purpose"] != "classification":
-            raise ProjectError("Stratified yalnız sınıflandırmada destekleniyor.")
+            raise ProjectError(
+                "Sınıf oranını koruyan bölme yalnız sınıf tahmininde kullanılır."
+            )
         if self.entity_use not in ("new", "same_future") or (
             self.entity_use == "same_future" and self.structure != "time"
         ):
             raise ProjectError(
-                "Aynı varlığın geleceği yalnız zaman protokolünde desteklenir; grup ayrılığıyla çakışan kullanım engellendi."
+                "Aynı kişinin geleceğini tahmin etmek için veriyi zaman sırasına göre böl."
             )
         if self.entity_use == "same_future" and not p["group"]:
             raise ProjectError(
-                "Aynı varlığın geleceğini doğrulamak için kişi/cihaz grup sütunu seçin."
+                "Aynı kişinin geleceğini tahmin etmek için kişi ya da cihaz sütununu seç."
             )
         if self.structure in ("group", "group_time") and not p["group"]:
-            raise ProjectError("Kişi/cihaz grubu için grup sütunu seçin.")
+            raise ProjectError("Gruba göre bölmek için kişi ya da cihaz sütununu seç.")
         if self.structure in ("time", "group_time") and not p["time"]:
-            raise ProjectError("Zaman sırası için Date/Datetime sütunu seçin.")
+            raise ProjectError("Zaman sırasına göre bölmek için bir tarih sütunu seç.")
         if (
             self.structure == "independent"
             and (p["group"] or p["time"])
@@ -97,7 +99,7 @@ class ValidationSpec:
             and self.entity_use != "same_future"
         ):
             raise ProjectError(
-                "Hazırlıkta seçilen grup/zaman kısıtlarını birlikte koruyan protokol seçin."
+                "Hazırlıkta grup ya da tarih sütunu seçtin. Bunları koruyan bir bölme yolu seç."
             )
         if (
             type(self.seed) is not int
@@ -105,12 +107,16 @@ class ValidationSpec:
             or type(self.folds) is not int
             or not 2 <= self.folds <= 10
         ):
-            raise ProjectError("Seed 0..2³²−1; fold sayısı 2..10 olmalı.")
+            raise ProjectError(
+                "Rastgelelik numarası 0 ya da daha büyük bir tam sayı, parça sayısı 2 ile 10 arasında olmalı."
+            )
         if (
             type(self.horizon_seconds) is not int
             or not 0 <= self.horizon_seconds <= 10**10
         ):
-            raise ProjectError("Hedef ufku negatif olmayan saniye olmalı.")
+            raise ProjectError(
+                "Tahmin süresi 0 ya da daha büyük bir tam sayı (saniye) olmalı."
+            )
         if (
             any(
                 type(v) not in (float, int) or not 0.05 <= v <= 0.4
@@ -119,14 +125,14 @@ class ValidationSpec:
             or self.test_fraction + self.validation_fraction >= 0.8
         ):
             raise ProjectError(
-                "Validation/test oranı ayrı ayrı %5..40 olmalı; train en az %20 ayrılmalı."
+                "Doğrulama ve test payı ayrı ayrı %5 ile %40 arasında olmalı; öğrenmeye en az %20 kalmalı."
             )
         if (
             not isinstance(self.prediction_moment, str)
             or not self.prediction_moment.strip()
             or len(self.prediction_moment) > 1000
         ):
-            raise ProjectError("Tahmin anını açıkça belirtin.")
+            raise ProjectError("Tahminin ne zaman yapılacağını yaz.")
         if not isinstance(self.availability, dict) or set(self.availability) != set(
             p["features"]
         ):
@@ -145,7 +151,7 @@ class ValidationSpec:
                 or len(value["note"]) > 1000
             ):
                 raise ProjectError(
-                    "Özellik bilgisi tahmin anında/öncesinde mevcut olmalı; saniye farkı ve gerekçe belirtin."
+                    "Her sütun tahmin anında ya da öncesinde biliniyor olmalı. Ne kadar önce bilindiğini ve nedenini yaz."
                 )
         strategy = (
             self.baseline
@@ -157,7 +163,7 @@ class ValidationSpec:
             if p["purpose"] == "regression"
             else ("prior", "most_frequent", "stratified")
         ):
-            raise ProjectError("Baseline yaklaşımı amaçla uyumsuz.")
+            raise ProjectError("Seçtiğin başlangıç modeli bu amaca uymuyor.")
         return (
             method,
             strategy,
@@ -198,24 +204,28 @@ def split_plan(
     classes = set(y) if classification else None
     if n < 8:
         raise ProjectError(
-            "En az 8 kullanılabilir kayıt gerekiyor; bu teknik minimum yeterlilik garantisi değildir."
+            "En az 8 kullanılabilir satır gerekiyor. Güvenilir sonuç için çok daha fazlası iyi olur."
         )
     if classification and len(classes) < 2:
-        raise ProjectError("En az iki sınıf gerekiyor.")
+        raise ProjectError("Tahmin edilecek sütunda en az iki farklı sınıf olmalı.")
     if (method in ("group", "group_time") or spec.entity_use == "same_future") and (
         groups is None or any(g is None for g in groups)
     ):
-        raise ProjectError("Grup anahtarı eksik/geçersiz; ayrım reddedildi.")
+        raise ProjectError(
+            "Grup sütununda boş değer var. Önce Temizle adımında tamamla."
+        )
     if method in ("time", "group_time") and (
         times is None or not np.isfinite(times).all()
     ):
-        raise ProjectError("Zaman anahtarı eksik/geçersiz; ayrım reddedildi.")
+        raise ProjectError(
+            "Tarih sütununda boş ya da okunamayan değer var. Önce Temizle adımında düzelt."
+        )
     invalid = []
 
     def check(train, evaluation, label):
         reason = None
         if len(train) < 2 or len(evaluation) < 2:
-            reason = "Train/değerlendirme katı en az 2 kayıt olmalı."
+            reason = "Her bölümde en az 2 satır olmalı."
         elif classification and (
             set(y[train]) != classes
             or (
@@ -223,7 +233,7 @@ def split_plan(
                 and not (allow_missing_test_class and label == "final_test")
             )
         ):
-            reason = "Küçük/sınıfı eksik fold veya bölüm; her sınıf iki tarafta da bulunmalı."
+            reason = "Bir sınıf bölümlerden birinde hiç yok; her sınıf iki tarafta da bulunmalı."
         elif method in ("group", "group_time") and set(groups[train]) & set(
             groups[evaluation]
         ):
@@ -231,11 +241,11 @@ def split_plan(
         elif spec.entity_use == "same_future" and not set(groups[evaluation]) <= set(
             groups[train]
         ):
-            reason = "Aynı varlığın geleceği protokolünde değerlendirmede yeni varlık var; bu ayrım reddedildi."
+            reason = "Sınama bölümünde, öğrenme bölümünde hiç görülmemiş bir kişi ya da cihaz var."
         elif method in ("time", "group_time") and max(
             times[train] + spec.horizon_seconds
         ) >= min(times[evaluation]):
-            reason = "Gelecek/hedef ufku eğitimde; sıkı zaman ayrımı imkânsız."
+            reason = "Geleceğin bilgisi öğrenme bölümüne karışıyor; bu tarihlerle ayırmak mümkün değil."
         if reason:
             invalid.append(
                 dict(
@@ -280,7 +290,7 @@ def split_plan(
                 < spec.folds
             ):
                 raise ProjectError(
-                    "Geliştirme sınıf sayısı fold sayısından az; CV reddedildi."
+                    "En küçük sınıfın satırı parça sayısından az. Parça sayısını azalt."
                 )
             folds = [
                 (development[a], development[b])
@@ -347,7 +357,7 @@ def split_plan(
             val_k = max(1, int(np.ceil(k * spec.validation_fraction)))
             if k - test_k - val_k < 1 or k - test_k < spec.folds + 1:
                 raise ProjectError(
-                    "Grup/zaman blokları çok az veya çakışıyor; geçerli birleşik ayrım/CV yok. Rastgele fallback yapılmadı."
+                    "Gruplar çok az ya da tarihleri çakışıyor; veri hem gruba hem zamana göre bölünemedi."
                 )
             test = np.concatenate(units[-test_k:])
             val = np.concatenate(units[-test_k - val_k : -test_k])
@@ -370,12 +380,12 @@ def split_plan(
         raise
     except ValueError as error:
         raise ProjectError(
-            "Ayrım/sınıf/grup sayısı bu protokol için yetersiz; oranları/fold sayısını inceleyin."
+            "Bu bölme için satır, sınıf ya da grup sayısı yetersiz. Payları küçült ya da parça sayısını azalt."
         ) from error
     if invalid:
         error = ProjectError(
-            "Ayrım reddedildi: "
-            + "; ".join(x["scope"] + ": " + x["reason"] for x in invalid)
+            "Veri bu ayarlarla bölünemedi. "
+            + " ".join(dict.fromkeys(x["reason"] for x in invalid))
         )
         error.invalid_folds = invalid
         raise error
@@ -425,21 +435,29 @@ def development_folds(row_ids, y, groups, times, spec, method, classification):
         try:
             folds = list(splitter.split(indices, y))
         except ValueError as error:
-            raise ProjectError("Inner CV kayıt/sınıf sayısı yetersiz.") from error
+            raise ProjectError(
+                "Ayar aramasının iç parçaları için satır ya da sınıf sayısı yetersiz."
+            ) from error
     elif method == "group":
         if groups is None or any(g is None for g in groups):
-            raise ProjectError("Inner CV grup anahtarı gerekli.")
+            raise ProjectError("Ayar araması için grup sütunu gerekli.")
         try:
             folds = list(GroupKFold(spec.folds).split(indices, y, groups))
         except ValueError as error:
-            raise ProjectError("Inner CV grup sayısı yetersiz.") from error
+            raise ProjectError(
+                "Ayar aramasının iç parçaları için grup sayısı yetersiz."
+            ) from error
     else:
         if times is None or not np.isfinite(times).all():
-            raise ProjectError("Inner CV geçerli zaman anahtarı gerektirir.")
+            raise ProjectError(
+                "Ayar araması için boş değeri olmayan bir tarih sütunu gerekli."
+            )
         buckets = defaultdict(list)
         for i, key in enumerate(times if method == "time" else groups):
             if key is None:
-                raise ProjectError("Inner CV grup/zaman eksik.")
+                raise ProjectError(
+                    "Ayar aramasında grup ya da tarih sütununda boş değer var."
+                )
             buckets[key].append(i)
         if method == "time":
             units = [np.asarray(buckets[t], dtype=int) for t in sorted(buckets)]
@@ -466,7 +484,7 @@ def development_folds(row_ids, y, groups, times, spec, method, classification):
                 )
         if len(units) < spec.folds + 1:
             raise ProjectError(
-                "Inner CV birleşik grup/zaman blokları yetersiz; random fallback yok."
+                "Ayar aramasının iç parçaları için grup ve zaman aralığı sayısı yetersiz."
             )
         chunks = np.array_split(np.arange(len(units)), spec.folds + 1)
         folds = []
@@ -478,19 +496,25 @@ def development_folds(row_ids, y, groups, times, spec, method, classification):
     classes = set(y) if classification else None
     for a, b in folds:
         if len(a) < 2 or len(b) < 2 or set(a) & set(b):
-            raise ProjectError("Inner CV boş/küçük/örtüşen fold.")
+            raise ProjectError(
+                "Ayar aramasının iç parçalarından biri çok küçük. Parça sayısını azalt."
+            )
         if classification and (set(y[a]) != classes or set(y[b]) != classes):
-            raise ProjectError("Inner CV fold sınıfları eksik; fallback yok.")
+            raise ProjectError(
+                "Ayar aramasının iç parçalarından birinde bir sınıf hiç yok. Parça sayısını azalt."
+            )
         if method in ("group", "group_time") and set(groups[a]) & set(groups[b]):
-            raise ProjectError("Inner CV grupları karışıyor.")
+            raise ProjectError("Ayar aramasının iç parçalarında gruplar karışıyor.")
         if spec.entity_use == "same_future" and not set(groups[b]) <= set(groups[a]):
             raise ProjectError(
-                "Inner CV aynı varlığın geleceği planında yeni grup var."
+                "Ayar aramasının iç parçalarında daha önce görülmemiş bir grup var."
             )
         if method in ("time", "group_time") and max(
             times[a] + spec.horizon_seconds
         ) >= min(times[b]):
-            raise ProjectError("Inner CV geleceği/hedef ufkunu eğitimde kullanıyor.")
+            raise ProjectError(
+                "Ayar aramasının iç parçalarında geleceğin bilgisi öğrenmeye karışıyor."
+            )
     membership = [
         dict(
             train=[str(row_ids[i]) for i in a], validation=[str(row_ids[i]) for i in b]

@@ -53,7 +53,7 @@ class UncertaintySpec:
         try:
             spec = cls(**value)
         except (TypeError, ValueError):
-            raise ProjectError("Kalibrasyon/belirsizlik tarifi geçersiz.") from None
+            raise ProjectError("Güven ölçümü ayarları okunamadı.") from None
         allowed = (
             ("logistic", "forest")
             if purpose == "classification"
@@ -65,13 +65,11 @@ class UncertaintySpec:
             or spec.prediction not in ("none", "sets", "interval", "quantile", "cqr")
             or spec.threshold not in ("default", "cost", "precision", "recall")
         ):
-            raise ProjectError(
-                "Bu model/yöntem belirsizlik adaptöründe desteklenmiyor."
-            )
+            raise ProjectError("Bu model ya da yöntem güven ölçümünde desteklenmiyor.")
         if purpose == "classification":
             if spec.prediction not in ("none", "sets"):
                 raise ProjectError(
-                    "Sınıflandırmada predictive interval değil prediction set seçin."
+                    "Sınıf tahmininde aralık değil, olası sınıflar kullanılır."
                 )
         elif purpose == "regression":
             if (
@@ -83,10 +81,12 @@ class UncertaintySpec:
                 != (spec.prediction in ("quantile", "cqr"))
             ):
                 raise ProjectError(
-                    "Quantile/CQR yalnız quantile model; diğer regresyonda split residual interval desteklenir."
+                    "Alt ve üst sınırı öğrenen yöntemler yalnız quantile modeliyle çalışır."
                 )
         else:
-            raise ProjectError("Belirsizlik yalnız supervised tek hedef içindir.")
+            raise ProjectError(
+                "Güven ölçümü yalnız sayı ya da sınıf tahmininde kullanılır."
+            )
         for key in (
             "alpha",
             "false_positive_cost",
@@ -96,7 +96,7 @@ class UncertaintySpec:
         ):
             v = getattr(spec, key)
             if type(v) not in (int, float) or not math.isfinite(v):
-                raise ProjectError("Coverage/maliyet/constraint sonlu sayı olmalı.")
+                raise ProjectError("Kutulara yalnız sayı yaz.")
         if (
             not 0.05 <= spec.alpha <= 0.5
             or type(spec.bins) is not int
@@ -109,7 +109,7 @@ class UncertaintySpec:
             or len(spec.positive_class) > 256
         ):
             raise ProjectError(
-                "Alpha .05.. .5; bins2..20; maliyet ≥0 ve toplam >0; constraint0..1 olmalı."
+                "Sınırları aşan bir ayar var: dışarıda kalma payı 0,05–0,5; aralık sayısı 2–20; maliyetler 0 ya da daha büyük; kesinlik ve duyarlılık 0–1 olmalı."
             )
         return spec
 
@@ -191,15 +191,17 @@ def threshold_choice(y, p, labels, spec):
             or spec.min_recall
         ):
             raise ProjectError(
-                "Çok sınıflı modelde binary eşik/maliyet yolu kapalı; argmax kullanılır."
+                "Çok sınıflı modelde karar eşiği seçilmez; en olası sınıf kullanılır."
             )
         return None
     if spec.positive_class not in labels:
-        raise ProjectError("Binary pozitif sınıfı label order içinden açıkça seçin.")
+        raise ProjectError("Yakalamak istediğin sınıfı seç.")
     p = checked_probability(p, len(y), labels)[:, labels.index(spec.positive_class)]
     actual = np.asarray(y) == spec.positive_class
     if not actual.any() or actual.all():
-        raise ProjectError("Threshold validation her iki sınıfı içermeli.")
+        raise ProjectError(
+            "Karar eşiği için doğrulama bölümünde iki sınıf da bulunmalı."
+        )
     grid = sorted(set([0.0, 0.5, 1.0, float(np.nextafter(1.0, 2.0))] + p.tolist()))
     history = []
     for t in grid:
@@ -232,17 +234,19 @@ def threshold_choice(y, p, labels, spec):
     if spec.threshold == "default":
         winner = next(h for h in history if h["threshold"] == 0.5)
         if not winner["feasible"]:
-            raise ProjectError("Default eşik validation constraint sağlamıyor.")
+            raise ProjectError(
+                "0,5 eşiği istediğin en düşük kesinlik ya da duyarlılığı sağlamıyor."
+            )
     else:
         feasible = [h for h in history if h["feasible"]]
         if not feasible:
             raise ProjectError(
-                "Validation eşik constraint karşılanamıyor; test görülmedi."
+                "İstediğin kesinlik ve duyarlılık hiçbir eşikte karşılanamıyor. Sınırları düşür."
             )
         if spec.threshold == "precision":
             feasible = [h for h in feasible if h["precision"] is not None]
             if not feasible:
-                raise ProjectError("Precision eşik constraint tanımsız.")
+                raise ProjectError("Kesinlik bu eşiklerde hesaplanamıyor.")
             winner = min(
                 feasible,
                 key=lambda h: (-h["precision"], h["cost_per_record"], h["threshold"]),
@@ -299,7 +303,7 @@ def conformal_quantile(scores, alpha):
     rank = math.ceil((len(scores) + 1) * (1 - alpha))
     if rank > len(scores):
         raise ProjectError(
-            "Calibration n nominal coverage için yetersiz; sonlu aralık uydurulmadı. Daha fazla calibration kaydı veya daha büyük alpha seçin."
+            "Ayarlamaya ayrılan satır bu kadar yüksek bir hedef için yetersiz. Dışarıda kalma payını büyüt ya da daha çok veri kullan."
         )
     return float(np.sort(scores)[rank - 1]), rank
 
@@ -469,13 +473,9 @@ def calculate_run(
     )
     spec = UncertaintySpec.from_dict(config["uncertainty"], p["spec"]["purpose"])
     if len(frame) > 1000 or len(p["spec"]["features"]) > 32:
-        raise ProjectError(
-            "Belirsizlik adapter ComputeBudget: 1000 kayıt/32 özellik üst sınırı."
-        )
+        raise ProjectError("Güven ölçümü en çok 1.000 satır ve 32 sütunla çalışır.")
     if config.get("family_options") or p["spec"].get("text"):
-        raise ProjectError(
-            "Bu belirsizlik adapter family weight/sparse/ensemble/TF-IDF desteklemiyor."
-        )
+        raise ProjectError("Bu model ayarları güven ölçümünde desteklenmiyor.")
     row_ids = frame["__vu_row_id"].to_list()
     pools, inner_plan = partitions(
         row_ids,
@@ -598,14 +598,12 @@ def calculate_run(
                 or set(y[pools["validation"]]) != set(labels)
             ):
                 raise ProjectError(
-                    "Train/calibration/validation sınıfları tam olmalı; unseen class engellendi."
+                    "Her sınıf öğrenme, ayarlama ve doğrulama bölümlerinin hepsinde bulunmalı."
                 )
             if len(labels) != 2 and (
                 spec.threshold != "default" or spec.positive_class
             ):
-                raise ProjectError(
-                    "Multiclass eşik desteklenmiyor; default argmax seçin."
-                )
+                raise ProjectError("Çok sınıflı tahminde karar eşiğini «Olağan» bırak.")
             maps, response = [], "predict_proba"
             if spec.calibration != "none":
                 calibrated = CalibratedClassifierCV(
@@ -634,7 +632,7 @@ def calculate_run(
                         )
                     )
                 metadata["warnings"] = (
-                    ["Isotonic küçük calibration örneğinde aşırı öğrenebilir; n<1000."]
+                    ["İzotonik düzeltme 1.000 satırdan az veride ezberleyebilir."]
                     if spec.calibration == "isotonic" and len(pc) < 1000
                     else []
                 )

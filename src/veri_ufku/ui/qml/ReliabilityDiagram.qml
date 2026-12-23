@@ -5,11 +5,9 @@ ColumnLayout {
     id:chart
     property var points:[]
     property string classLabel:""
-    property string scope:""
-    property int n:0
-    property int bins:0
     spacing:Theme.xs
-    UiLabel { text:"Reliability diagram · sınıf="+chart.classLabel+" · "+chart.scope+" · n="+chart.n+" · uniform bins="+chart.bins+"\nX: mean predicted probability · Y: observed selected-class fraction · 0..1";Layout.fillWidth:true;wrapMode:Text.Wrap }
+    UiLabel { text: qsTr("Söylenen olasılık ve gerçekte görülen oran · %1").arg(chart.classLabel); font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
+    UiLabel { text: qsTr("Noktalar kesik çizgiye yakınsa olasılıklara güvenebilirsin. Yatay eksen söylenen olasılık, dikey eksen görülen oran."); color: Theme.secondary; Layout.fillWidth: true; wrapMode: Text.Wrap }
     Canvas {
         id:canvas
         Layout.fillWidth:true
@@ -17,6 +15,9 @@ ColumnLayout {
         onWidthChanged:requestPaint()
         onHeightChanged:requestPaint()
         Connections { target:chart;function onPointsChanged(){canvas.requestPaint()} }
+        // Tema değişince eksen ve çizgi rengi de yenilenir.
+        readonly property color ink:Theme.secondary
+        onInkChanged:requestPaint()
         onPaint:{
             let c=getContext("2d");c.clearRect(0,0,width,height)
             let left=35,top=8,w=Math.max(1,width-50),h=Math.max(1,height-35)
