@@ -153,7 +153,7 @@ def test_real_graph_cancel_and_view_failure(tmp_path, monkeypatch):
         window.findChild(QObject, "graphRun").clicked.emit()
         spin(app, lambda: not controller.busy, timeout=90000)
         assert (
-            controller.active["status"] == "failed" and "bütçe" in controller.errorText
+            controller.active["status"] == "failed" and "sığmayacak" in controller.errorText
         ), (
             controller.active["status"],
             controller.errorText,

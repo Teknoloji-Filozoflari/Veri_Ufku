@@ -132,6 +132,7 @@ Card {
     Component.onCompleted: matchColumns()
 
     component ColumnChoice: UiCombo {
+        accessibleLabel: qsTr("Sütun")
         model: graphs.columns
         textRole: "name"
         valueRole: "id"

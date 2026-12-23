@@ -101,6 +101,7 @@ Card {
         Layout.fillWidth: true
     }
     component Setting: UiTextField {
+        Accessible.name: label
         Layout.fillWidth: true
     }
     component Note: UiLabel {
