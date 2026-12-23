@@ -15,7 +15,7 @@ Card {
     property var formats:["csv","json","jsonl","parquet","xlsx"]
     property var description:({})
     property string describedBinding:""
-    Connections { target:dataView; function onChanged(){ var binding=dataView.viewSummary; if(binding!==panel.describedBinding){ panel.describedBinding=binding; panel.description=({}); loss.checked=false } } }
+    Connections { target:dataView; function onChanged(){ var binding=(dataView.dataContent.version || "")+dataView.viewSummary; if(binding!==panel.describedBinding){ panel.describedBinding=binding; panel.description=({}); loss.checked=false } } }
     property string pendingKind:"data"
     property string pendingFormat:"csv"
     function describe(){ description=exports.describe(formats[format.currentIndex],scope.currentIndex===0 ? "view":"full",safe.checked,nullMarker.text) }

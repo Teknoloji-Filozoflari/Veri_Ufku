@@ -190,6 +190,21 @@ def latest_datasets(state):
     return [d for d in active_datasets(state) if d.get("import_metadata")]
 
 
+def dataset_label(state, dataset):
+    """What a list calls an imported table: its file and size, never its internal id."""
+    files = {s["id"]: Path(s["path"]).name for s in state["sources"]}
+    name = files.get(dataset["source_id"], "Veri")
+    twins = [
+        d["dataset_id"]
+        for d in latest_datasets(state)
+        if files.get(d["source_id"], "Veri") == name
+    ]
+    if len(twins) > 1 and dataset["dataset_id"] in twins:
+        name += f" ({twins.index(dataset['dataset_id']) + 1})"
+    rows = f"{dataset['import_metadata']['row_count']:,}".replace(",", ".")
+    return f"{name} · {rows} satır"
+
+
 class DatasetController(QObject):
     changed = Signal()
     rowSelected = Signal(str)
@@ -248,9 +263,9 @@ class DatasetController(QObject):
             dict(
                 id=d["dataset_id"],
                 version=d["version_id"],
-                label=f"Veri {i + 1} · {d['import_metadata']['row_count']} kayıt · {d['version_id'][-8:]}",
+                label=dataset_label(self.projects.draft, d),
             )
-            for i, d in enumerate(latest_datasets(self.projects.draft))
+            for d in latest_datasets(self.projects.draft)
         ],
         notify=changed,
     )
@@ -509,8 +524,7 @@ class DatasetController(QObject):
                 )
                 if part
             )
-        narrowed = bool(self.view.filters or self.view.row_ids)
-        return f"Salt okunur · Görünüm: {'filtreli alt küme' if narrowed else 'tüm veri'} · {self.total} / {d['import_metadata']['row_count']} kayıt · {len(d['import_metadata']['columns'])} sütun\nVeri sürümü: {d['version_id']}\nAktif filtreler: {filters or 'yok'}. Gizli sütun: {len(self.view.hidden)}. Görünüm filtreleri analiz dataset’ini değiştirmez; profil kapsamını ayrıca seçin."
+        return f"Görünen: {self.total} / {d['import_metadata']['row_count']} satır · {len(d['import_metadata']['columns'])} sütun\nFiltre: {filters or 'yok'}. Gizli sütun: {len(self.view.hidden)}. Filtre yalnız görünümü daraltır; veri değişmez."
 
     def project_changed(self):
         signature = (

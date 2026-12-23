@@ -17,7 +17,7 @@ from veri_ufku.operations.contracts import activate, active_datasets, build, mov
 from veri_ufku.operations.worker import process_entry
 from veri_ufku.storage import finding_store, plan_store
 from veri_ufku.storage.project_model import ProjectError, decode, uid
-from veri_ufku.ui.dataset import DatasetTableModel
+from veri_ufku.ui.dataset import DatasetTableModel, dataset_label
 from veri_ufku.ui.projects import project_error_text
 
 MOD2_LEARNED_METHODS = ("mean", "median", "mode")
@@ -593,20 +593,7 @@ class OperationsController(QObject):
         lambda self: [
             dict(
                 version_id=d["version_id"],
-                label=Path(
-                    next(
-                        (
-                            s["path"]
-                            for s in self.projects.draft["sources"]
-                            if s["id"] == d["source_id"]
-                        ),
-                        "Dataset",
-                    )
-                ).name
-                + " · "
-                + str(d["import_metadata"]["row_count"])
-                + " kayıt · "
-                + d["version_id"][-8:],
+                label=dataset_label(self.projects.draft, d),
                 columns=self.native_columns(d),
             )
             for d in active_datasets(self.projects.draft)
