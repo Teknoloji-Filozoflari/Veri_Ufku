@@ -57,8 +57,9 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
     a.scripts,
-    # UTF-8 mode: Turkish text must not depend on the Windows code page.
-    [("X utf8_mode=1", None, "OPTION")],
+    # UTF-8 mode: Turkish text must not depend on the Windows code page. The bootloader
+    # ignores any other spelling silently; frozen_addon_tests.py checks the result.
+    [("X utf8=1", None, "OPTION")],
     exclude_binaries=True,
     name="Veri_Ufku",
     icon="../../src/veri_ufku/assets/branding/icon-256.png",

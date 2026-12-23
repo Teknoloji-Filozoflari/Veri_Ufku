@@ -2,6 +2,8 @@
 
 import copy
 import json
+import locale
+import ntpath
 import os
 import signal
 import sqlite3
@@ -12,7 +14,13 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from veri_ufku.storage.project_model import ProjectError, digest, encode
+from veri_ufku.compat import read_saved_json
+from veri_ufku.storage.project_model import (
+    ProjectError,
+    digest,
+    encode,
+    validate_state,
+)
 from veri_ufku.storage.project_store import CRASH_POINTS, ProjectStore
 
 
@@ -245,6 +253,45 @@ def test_future_version_and_invalid_fields_paths_sizes(tmp_path):
         rewrite_manifest(path, change)
         with pytest.raises(ProjectError):
             ProjectStore.open(path)
+
+
+def test_marks_written_by_the_app_are_valid_sources_on_windows(tmp_path, monkeypatch):
+    # "/..." is not an absolute path for Windows; the marks name no file on any system.
+    source = tmp_path / "source.csv"
+    source.write_text("value\n1\n", encoding="utf-8")
+    store = ProjectStore.create(tmp_path / "project")
+    populate(store, source)
+    state = copy.deepcopy(store.state)
+    store.close()
+    mark = "00000000-0000-4000-8000-000000000009"
+    with monkeypatch.context() as patch:
+        patch.setattr(os.path, "isabs", ntpath.isabs)
+        for path in (
+            "/veri-ufku-connector-snapshots/" + mark,
+            "/unresolved-source/" + mark,
+            "C:\\veri\\source.csv",
+        ):
+            state["sources"][0]["path"] = path
+            validate_state(state)
+        for path in ("source.csv", "/etc/passwd", "../source.csv"):
+            state["sources"][0]["path"] = path
+            with pytest.raises(ProjectError, match="Kaynak yolu"):
+                validate_state(state)
+
+
+def test_saved_result_of_an_early_windows_preview_still_opens(tmp_path, monkeypatch):
+    value = {"title": "Çağrı ışığı: ğüşiöç İ"}
+    text = json.dumps(value, ensure_ascii=False)
+    saved = tmp_path / "chart-result.json"
+    saved.write_text(text, encoding="utf-8")
+    assert read_saved_json(saved) == value
+    saved.write_text(text, encoding="cp1254")
+    monkeypatch.setattr(locale, "getencoding", lambda: "cp1254")
+    assert read_saved_json(saved) == value
+    # Where the system already writes UTF-8, such a file is damaged and stays refused.
+    monkeypatch.setattr(locale, "getencoding", lambda: "utf-8")
+    with pytest.raises(ValueError):
+        read_saved_json(saved)
 
 
 def test_samefile_symlink_collision_cleanup_and_fs_policy(tmp_path, monkeypatch):

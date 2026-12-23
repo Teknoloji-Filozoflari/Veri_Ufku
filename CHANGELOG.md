@@ -10,6 +10,8 @@ Ağır ve sürekli kullanılmayan paketler çekirdek kurulumdan ayrıldı; Modü
 
 Düzeltme: hazır Windows ve Linux paketinde bazı Python parçaları eksikti. Bu yüzden Bayes analizi, İleri istatistik, Sinir ağı ve S3 bağlantısı kurulsa da açılmıyordu; model eğitimi, iş akışı, yeniden üretim paketi, kod dışa aktarma, SVG grafik kaydı, ses dosyası okuma ve konuşma tanıma da çalışmıyordu. Paket artık bu parçaları taşır. Her derlemede eklentiler hazır paketin içine kurulur ve gerçek işlemlerle denenir. Önizlemeyi kullananların yeni paketi indirmesi gerekir; indirilmiş eklentiler yerinde kalır.
 
+Düzeltme (Windows): hazır pakette UTF-8 ayarı yanlış yazıldığı için hiç işlemiyordu. Dosyalar Windows'un kendi kod sayfasıyla yazılıyordu; grafik, model eğitimi, istatistik ve iş akışı Türkçe harfte hata verebiliyordu. Ayar artık etkindir ve her derlemede denenir. Eski önizlemede kaydedilmiş grafik ve istatistik sonuçları açılmaya devam eder. Ayrıca veri bağlayıcısından alınan verinin ve paylaşım dosyasından açılan projenin Windows'ta "Kaynak yolu geçersiz" hatasıyla kaydedilememesi giderildi.
+
 ## 0.1.0 — yerel aday, yayınlanmadı
 
 Proje/import, kaynak hash kontrolü, geri alınabilir temizlik, grafik ve HTML/PDF rapor; deneysel istatistik ve ML yolları. Faz26 güvenilirlik düzeltmeleri ve Faz27 Flatpak paketleme. Bu sürüm numarası kamuya release yayımlandığı anlamına gelmez.
