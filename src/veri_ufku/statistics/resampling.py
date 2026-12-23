@@ -14,7 +14,7 @@ from scipy import stats
 from scipy.special import ndtr, ndtri
 
 from veri_ufku.analytics.contracts import ViewSpec
-from veri_ufku.analytics.dataset import checked, filtered
+from veri_ufku.analytics.dataset import checked, filtered, measured
 from veri_ufku.importers.delimited import hash_artifact
 from veri_ufku.statistics.engine import adjusted
 from veri_ufku.statistics.resampling_contracts import RESAMPLING_LABELS
@@ -48,6 +48,7 @@ def statistic(values, name, trim):
 def load(request, spec, control):
     view = ViewSpec.from_dict(spec.view) if spec.scope == "view" else ViewSpec()
     query, schema, names = filtered(request, view)
+    query, schema = measured(query, schema)
     columns = list(
         dict.fromkeys(
             [spec.x]
@@ -66,23 +67,22 @@ def load(request, spec, control):
         or n * max(1, spec.resamples) * 128 > control.budget.ram_bytes // 2
     ):
         raise ProjectError(
-            "Resampling bütçesi: en fazla2000 satır,2000000 satır×tekrar; açık filtre/tekrar seçin, sessiz sample yok."
+            "Hesap bütçesi aşıldı. En fazla 2.000 satır kullan ya da tekrar sayısını azalt."
         )
     for c in columns:
         dtype = schema[names[c]]
         if (
             dtype.is_nested()
             or dtype == pl.Binary
-            or isinstance(dtype, pl.Decimal)
             or dtype.is_temporal()
             and c != spec.time_column
         ):
             raise ProjectError(
-                "Resampling scalar sayı/kimlik gerektirir; decimal/nested/binary veya ölçümde tarih sessiz dönüştürülmez."
+                "Ölçüm sütunları sayı olmalı; tarih yalnız zaman sütununda kullanılır."
             )
     for c in [spec.x] + ([spec.y] if spec.y else []):
         if not schema[names[c]].is_numeric():
-            raise ProjectError("Ölçüm/p-değeri/paired response sayısal olmalı.")
+            raise ProjectError("Ölçüm sütunları sayı olmalı.")
     frame = query.select(
         "__vu_row_id", *[pl.col(names[c]).alias(c) for c in columns]
     ).collect(engine="streaming")
@@ -93,7 +93,7 @@ def load(request, spec, control):
             and frame[c].drop_nulls().abs().max() > 2**53
         ):
             raise ProjectError(
-                "Float64 ölçüm/kimlik için kayıpsız olmayan büyük integer reddedilir."
+                "Bir sütunda çok büyük tam sayı var; hassas hesaplanamaz. Sütunu daha küçük bir birime çevir."
             )
     structural = [
         c for c in (spec.group, spec.key, spec.cluster, spec.time_column) if c
@@ -112,7 +112,7 @@ def load(request, spec, control):
         ).height
     ):
         raise ProjectError(
-            "Label/pair/cluster/time kimliği eksik veya sonlu değil; birim bütünlüğü için sessiz düşürülmez."
+            "Grup, kişi, küme ya da zaman sütununda boş değer var. Temizle adımında düzelt."
         )
     if spec.time_column:
         dtype = schema[names[spec.time_column]]
@@ -121,7 +121,7 @@ def load(request, spec, control):
             or frame[spec.time_column].n_unique() != frame.height
         ):
             raise ProjectError(
-                "Time block açık numeric/temporal, benzersiz sıralama sütunu ister; duplicate zamanın tie sırası tahmin edilmez."
+                "Zaman sütunu sayı ya da tarih olmalı ve yinelenen değer içermemeli."
             )
         frame = frame.sort(spec.time_column)
     return frame, names
@@ -135,18 +135,18 @@ def clean_frame(frame, spec):
     missing = frame.filter(~valid)
     if missing.height and spec.missing_policy == "reject":
         raise ProjectError(
-            "Eksik/NaN/inf ölçüm var; açık complete-case seçin. Eksik mekanizması veriden kanıtlanamaz."
+            "Ölçümde boş ya da sonsuz değer var. “Boş satırları dışarıda bırak”ı seç ya da veriyi temizle."
         )
     clean = frame.filter(valid)
     if clean.height < (1 if spec.method.startswith("adjust_") else 3):
-        raise ProjectError("En az3 geçerli gözlem/pair/test gerekli.")
+        raise ProjectError("En az 3 geçerli değer gerekir.")
     if spec.resampling_unit == "time_block" and missing.height:
         raise ProjectError(
-            "Zaman serisinde missing satırı düşürmek sahte bitişiklik üretir; blok resampling tam seri ister."
+            "Zaman sıralı veride boş satır atlanamaz. Boş değerleri önce Temizle adımında doldur."
         )
     if spec.resampling_unit == "cluster" and missing.height:
         raise ProjectError(
-            "Grup resampling eksik ölçümlü grubu parçalayamaz; eksiksiz grup kapsamını açık filtreyle seçin."
+            "Boş ölçümler kümeleri bölüyor. Eksiksiz kümeleri filtrele ya da veriyi temizle."
         )
     return clean, missing.height
 
@@ -157,17 +157,13 @@ def units_for(frame, spec):
         labels = [str(v) for v in frame[spec.cluster].to_list()]
         keys = sorted(set(labels))
         if len(keys) < 3:
-            raise ProjectError(
-                "En az3 bağımsız cluster gerekli; küçük cluster sayısı CI doğruluğunu garanti etmez."
-            )
+            raise ProjectError("En az 3 bağımsız küme gerekir.")
         units = {k: np.flatnonzero(np.asarray(labels) == k) for k in keys}
     elif spec.resampling_unit == "time_block":
         n = frame.height
         L = spec.block_length
         if n < 2 * L:
-            raise ProjectError(
-                "Moving block için en az2 block uzunluğu gözlem gerekli."
-            )
+            raise ProjectError("Blok uzunluğunun en az iki katı kadar satır gerekir.")
         units = {f"block:{i}": np.arange(i, i + L) for i in range(n - L + 1)}
     else:
         units = {rid: np.array([i]) for i, rid in enumerate(row_ids)}
@@ -300,7 +296,7 @@ def bootstrap(frame, spec, rng, control):
             for j, i in enumerate(selected)
         )
         if b % 100 == 0:
-            control.progress("Bootstrap", b, spec.resamples)
+            control.progress("Yeniden örnekleniyor", b, spec.resamples)
     jack = []
     if spec.method == "bootstrap_bca":
         for key in keys:
@@ -348,7 +344,7 @@ def permutation(frame, spec, rng, control):
     if spec.method == "paired_sign_flip":
         if frame[spec.key].n_unique() != frame.height:
             raise ProjectError(
-                "Paired wide veri: kişi key benzersiz olmalı; positional/eşleşmemiş çift yok."
+                "Her kişi tek satırda olmalı; önce ve sonra değerleri yan yana sütunlarda durmalı."
             )
         values = frame[spec.y].to_numpy() - y - spec.null_value
         estimates = (
@@ -375,17 +371,13 @@ def permutation(frame, spec, rng, control):
     else:
         labels = np.asarray([str(v) for v in frame[spec.group].to_list()])
         if set(labels) != {spec.before, spec.after}:
-            raise ProjectError(
-                "Permutation tam iki seçili label ister; diğer label sessiz dışlanmaz."
-            )
+            raise ProjectError("Grup sütununda tam iki grup olmalı.")
         unit_labels = []
         estimates = []
         for k in keys:
             local = set(labels[units[k]])
             if len(local) != 1:
-                raise ProjectError(
-                    "Cluster permutation grup label cluster içinde sabit olmalı; bağımlı satır label shuffle yok."
-                )
+                raise ProjectError("Bir kümedeki tüm satırlar aynı grupta olmalı.")
             unit_labels.append(next(iter(local)))
             estimates.append(np.mean(y[units[k]]))
         estimates = np.asarray(estimates)
@@ -393,7 +385,7 @@ def permutation(frame, spec, rng, control):
         n1 = int(mask.sum())
         n0 = len(mask) - n1
         if min(n0, n1) < 2:
-            raise ProjectError("Her label için en az2 bağımsız birim gerekli.")
+            raise ProjectError("Her grupta en az 2 bağımsız birim olmalı.")
         observed = statistic(
             estimates[mask], spec.statistic, spec.trim_fraction
         ) - statistic(estimates[~mask], spec.statistic, spec.trim_fraction)
@@ -420,16 +412,16 @@ def permutation(frame, spec, rng, control):
         if spec.method == "paired_sign_flip"
         else np.std(estimates) == 0
     ):
-        raise ProjectError(
-            "Null dağılımını tanımlayacak değişken bağımsız birimler gerekli; sabit ölçüm kabul edilmedi."
-        )
+        raise ProjectError("Sütunda hiç değişkenlik yok; sınama yapılamaz.")
     details = []
     hits = 0
     for i, allocation in enumerate(iterator):
         control.check()
         value = function(allocation)
         if value is None:
-            raise ProjectError("Eksik/nonfinite null replicate; p üretilmedi.")
+            raise ProjectError(
+                "Tekrarların bir kısmı hesaplanamadı; p-değeri üretilmedi."
+            )
         hits += extreme(value, observed, spec.alternative)
         details.append(
             dict(
@@ -489,7 +481,7 @@ def robust(values, spec):
     if spec.outlier_policy == "mad_exclude":
         if mad == 0:
             raise ProjectError(
-                "MAD0: outlier sınırı tanımlanamaz; keep veya açık winsor seçin."
+                "Değerlerin çoğu aynı; uç değer sınırı hesaplanamıyor. Başka bir uç değer ayarı seç."
             )
         mask = np.abs(values - median) <= 3 * 1.4826 * mad
         used = values[mask]
@@ -500,7 +492,9 @@ def robust(values, spec):
         mask = np.ones(len(values), bool)
         used = values
     if len(used) < 3:
-        raise ProjectError("Outlier politikası sonrası en az3 değer gerekli.")
+        raise ProjectError(
+            "Uç değerler çıkınca 3'ten az değer kaldı. Uç değer ayarını değiştir."
+        )
     return dict(
         estimate=statistic(used, spec.statistic, spec.trim_fraction),
         mean=float(np.mean(used)),
@@ -523,15 +517,13 @@ def robust(values, spec):
 def family(frame, spec):
     ids = [str(v) for v in frame[spec.key].to_list()]
     if len(set(ids)) != len(ids):
-        raise ProjectError(
-            "TestID benzersiz olmalı; duplicate hipotez/aile reddedildi."
-        )
+        raise ProjectError("Test adları birbirinden farklı olmalı.")
     lookup = {k: float(v) for k, v in zip(ids, frame[spec.x].to_list())}
     if not set(spec.family_ids) <= set(lookup):
-        raise ProjectError("Seçili ailede eksik testID var; aile sessiz küçültülmez.")
+        raise ProjectError("Seçtiğin testlerden bazıları veride yok.")
     ps = [lookup[k] for k in spec.family_ids]
     if any(not 0 <= p <= 1 for p in ps):
-        raise ProjectError("Ailede her p-değeri0–1 aralığında olmalı.")
+        raise ProjectError("p-değerleri 0 ile 1 arasında olmalı.")
     method = spec.method.removeprefix("adjust_")
     corrected = adjusted(ps, method)
     return dict(
@@ -601,9 +593,7 @@ def sensitivity(request, spec, control, baseline):
         if s["missing_policy"] == "delta" and missing:
             observed = frame.filter(valid)[spec.x].to_numpy()
             if len(observed) < 3:
-                raise ProjectError(
-                    "Delta missing scenario en az3 observed değer ister."
-                )
+                raise ProjectError("Bu senaryo için en az 3 dolu değer gerekir.")
             replacement = float(np.mean(observed) + s["missing_delta"])
             frame = frame.with_columns(
                 pl.when(valid)
@@ -665,9 +655,9 @@ def calculate(request, spec, workspace, control, preflight=False):
         ids = [str(v) for v in frame[spec.key].to_list()]
         selected = frame.filter(pl.col(spec.key).cast(pl.String).is_in(spec.family_ids))
         if len(set(ids)) != len(ids):
-            raise ProjectError("TestID benzersiz olmalı.")
+            raise ProjectError("Test adları birbirinden farklı olmalı.")
         if not set(spec.family_ids) <= set(ids):
-            raise ProjectError("Seçili test ailesi kapsamda eksik.")
+            raise ProjectError("Seçtiğin testlerden bazıları veride yok.")
         frame, excluded = clean_frame(selected, replace(spec, missing_policy="reject"))
     else:
         frame, excluded = clean_frame(frame, spec)
@@ -700,14 +690,16 @@ def calculate(request, spec, workspace, control, preflight=False):
             "Moving blocks: seri seçili sıralamaya göre durağan/yerel bağımlı kabul edilir; trend/seasonality otomatik giderilmez. Block uzunluğu bilimsel tasarım kararıdır; uç bloklar farklı inclusion probability taşır."
         )
     if spec.method == "paired_sign_flip" and frame[spec.key].n_unique() != frame.height:
-        raise ProjectError("Kişi key benzersiz olmalı.")
+        raise ProjectError("Kişi sütununda yinelenen değerler var.")
     if spec.method == "permutation":
         labels = set(map(str, frame[spec.group].to_list()))
         if labels != {spec.before, spec.after}:
-            raise ProjectError("Tam iki seçili exchangeable label gerekli.")
+            raise ProjectError(
+                "Tam iki grup adı yaz; adlar grup sütunundakilerle aynı olmalı."
+            )
         for indexes in units.values():
             if len(set(str(frame[spec.group][int(i)]) for i in indexes)) != 1:
-                raise ProjectError("Cluster içinde label sabit olmalı.")
+                raise ProjectError("Bir kümedeki tüm satırlar aynı grupta olmalı.")
     if preflight:
         return dict(
             info,
@@ -816,7 +808,9 @@ def verify_details(result, details, members):
         or members.height != result["used_rows"]
         or members["row_id"].n_unique() != members.height
     ):
-        raise ProjectError("Resampling details / RowId üyeliği uyuşmuyor.")
+        raise ProjectError(
+            "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
+        )
     spec = result["spec"]
     ids = set(members["row_id"].to_list())
     mapping = result["unit_members"]
@@ -828,7 +822,9 @@ def verify_details(result, details, members):
             or distribution["replicate"].n_unique() != spec["resamples"]
             or not set(draws["unit_id"].to_list()) <= set(mapping)
         ):
-            raise ProjectError("Bootstrap seed/tekrar/unit artifact bağı geçersiz.")
+            raise ProjectError(
+                "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
+            )
         counts = draws.group_by("replicate").len()
         if (
             counts.height != spec["resamples"]
@@ -836,7 +832,9 @@ def verify_details(result, details, members):
             != {result["bootstrap"]["draws_per_replicate"]}
             or any(not set(v) <= ids for v in mapping.values())
         ):
-            raise ProjectError("Bootstrap cluster/block draw üyeliği geçersiz.")
+            raise ProjectError(
+                "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
+            )
     if spec["method"].startswith("adjust_"):
         if (
             result["family"]["ids"] != spec["family_ids"]
@@ -845,7 +843,9 @@ def verify_details(result, details, members):
             or details["value"].to_list()
             != [t["p_adjusted"] for t in result["family"]["tests"]]
         ):
-            raise ProjectError("Export/kayıt test ailesi kimliği uyuşmuyor.")
+            raise ProjectError(
+                "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
+            )
 
 
 def verify_source(path, columns, result):
@@ -878,7 +878,7 @@ def verify_source(path, columns, result):
         expected["outside_family"] = outside
         if expected != result["family"]:
             raise ProjectError(
-                "Kaydedilen test ailesi/original p/source bağı uyuşmuyor."
+                "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
             )
     else:
         frame, _ = clean_frame(frame, spec)
@@ -887,8 +887,10 @@ def verify_source(path, columns, result):
     _, expected = units_for(frame, spec)
     if expected != result["unit_members"]:
         raise ProjectError(
-            "Cluster/block/gözlem kimlik mapping kaynak RowId ile uyuşmuyor."
+            "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
         )
     digest = hashlib.sha256(json.dumps(expected, sort_keys=True).encode()).hexdigest()
     if digest != result["provenance"]["unit_members_digest"]:
-        raise ProjectError("Resampling birim kimliği hash uyuşmuyor.")
+        raise ProjectError(
+            "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
+        )

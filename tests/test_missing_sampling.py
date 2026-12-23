@@ -439,6 +439,6 @@ def test_parent_rejects_forged_mi_covariance_before_active(tmp_path):
         )
         result["fingerprints"]["result"] = hash_artifact(path, Control())
         before = store.commit_id
-        with pytest.raises(ProjectError, match="kovaryans"):
+        with pytest.raises(ProjectError, match="bozuk"):
             publish(store, store.state, result)
         assert store.commit_id == before and not store.state["results"]

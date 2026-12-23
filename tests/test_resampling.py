@@ -670,5 +670,5 @@ def test_cluster_source_mapping_tamper_rejected(tmp_path):
             fake["unit_members"]["c1"],
             fake["unit_members"]["c0"],
         )
-        with pytest.raises(ProjectError, match="mapping"):
+        with pytest.raises(ProjectError, match="kaynak veriyle"):
             verify_source(r["path"], r["columns"], fake)

@@ -13,7 +13,7 @@ import polars as pl
 
 from veri_ufku.addons.lazy import lazy
 from veri_ufku.analytics.contracts import ViewSpec
-from veri_ufku.analytics.dataset import checked, filtered
+from veri_ufku.analytics.dataset import checked, filtered, measured
 from veri_ufku.importers.delimited import hash_artifact
 from veri_ufku.statistics.model_contracts import MODEL_LABELS
 from veri_ufku.storage.project_model import ProjectError, uid
@@ -37,6 +37,7 @@ def prepare(request, spec, control):
     checked(request, control)
     view = ViewSpec.from_dict(spec.view) if spec.scope == "view" else ViewSpec()
     query, schema, names = filtered(request, view)
+    query, schema = measured(query, schema)
     chosen = list(
         dict.fromkeys(
             [spec.x]
@@ -63,18 +64,13 @@ def prepare(request, spec, control):
         > control.budget.ram_bytes // 3
     ):
         raise ProjectError(
-            "Model kapsamı boş veya bütçe dışında; en fazla10000 satır. Açık filtre kullanın; sessiz örnekleme yok."
+            "Bu analiz 1–10.000 satırla çalışır. Veriyi filtreleyip yeniden dene."
         )
     for ident in chosen:
         dtype = schema[names[ident]]
-        if (
-            dtype.is_nested()
-            or dtype.is_temporal()
-            or dtype == pl.Binary
-            or isinstance(dtype, pl.Decimal)
-        ):
+        if dtype.is_nested() or dtype.is_temporal() or dtype == pl.Binary:
             raise ProjectError(
-                "Model alanı skaler sayı/kategori olmalı; tarih/nested/binary/decimal sessiz dönüştürülmez."
+                "Seçtiğin sütunlar sayı ya da kategori olmalı; tarih kullanılamaz."
             )
     numeric = (
         [spec.x]
@@ -84,7 +80,7 @@ def prepare(request, spec, control):
     for ident in numeric:
         if not schema[names[ident]].is_numeric():
             raise ProjectError(
-                "Sayısal response/predictor/ağırlık rolü gerekli; kategorik predictor için referans seçin."
+                "Sonuç ve ağırlık sütunları sayı olmalı. Metin sütunları için karşılaştırma kategorisi seç."
             )
     data = query.select(
         "__vu_row_id", *[pl.col(names[c]).alias(c) for c in chosen]
@@ -97,7 +93,7 @@ def prepare(request, spec, control):
             and data[ident].drop_nulls().abs().max() > 2**53
         ):
             raise ProjectError(
-                "Float64 için kayıpsız olmayan büyük tamsayı; açık dönüşüm/ölçek seçin."
+                "Bir sütunda çok büyük tam sayı var; hassas hesaplanamaz. Sütunu daha küçük bir birime çevir."
             )
     valid = pl.all_horizontal(
         [pl.col(c).is_not_null() for c in chosen]
@@ -107,28 +103,26 @@ def prepare(request, spec, control):
     excluded = data.height - clean.height
     if excluded and spec.missing_policy == "reject":
         raise ProjectError(
-            "Eksik/sonlu olmayan model alanı var; açık complete-case politikasını seçin veya veriyi düzeltin."
+            "Seçili sütunlarda boş değer var. “Boş satırları dışarıda bırak”ı seç ya da veriyi temizle."
         )
     if clean.height < 4:
-        raise ProjectError("En az4 geçerli model gözlemi gerekli.")
+        raise ProjectError("En az 4 geçerli satır gerekir.")
     values = {c: clean[c].to_list() for c in chosen}
     y = np.asarray(values[spec.x], dtype=float)
     if spec.method == "glm_binomial" and (
         not np.isin(y, [0, 1]).all() or len(np.unique(y)) != 2
     ):
-        raise ProjectError(
-            "Binomial response iki sınıflı 0/1 olmalı; successes/trials veya otomatik event seçimi yok."
-        )
+        raise ProjectError("Evet/hayır modeli için sonuç sütunu 0 ve 1 içermeli.")
     if spec.method in ("glm_poisson", "glm_negative_binomial") and (
         (y < 0).any() or not np.equal(y, np.floor(y)).all() or y.sum() == 0
     ):
         raise ProjectError(
-            "Count response sıfır dahil negatif olmayan tamsayı ve pozitif toplam olmalı."
+            "Sayım modeli için sonuç sütunu negatif olmayan tam sayılardan oluşmalı."
         )
     for c in (spec.weight, spec.exposure):
         if c and (np.asarray(values[c], dtype=float) <= 0).any():
             raise ProjectError(
-                "WLS ters-varyans ağırlığı/exposure kesin pozitif olmalı."
+                "Ağırlık ya da takip süresi sütunundaki değerler sıfırdan büyük olmalı."
             )
     design = [dict(label="Intercept", factors=[])]
     blocks, levels = {}, {}
@@ -139,11 +133,13 @@ def prepare(request, spec, control):
             if len(set(labels)) != len(
                 set((type(v).__name__, str(v)) for v in values[c])
             ):
-                raise ProjectError("Kategorik etiket dönüşümü çakışıyor.")
+                raise ProjectError(
+                    "İki kategori yazıya çevrilince aynı oluyor. Kategori adlarını düzelt."
+                )
             categories = sorted(set(labels))
             if not 2 <= len(categories) <= 20 or spec.references[c] not in categories:
                 raise ProjectError(
-                    "Kategorik baseline mevcut olmalı;2–20 gözlenen kategori gerekir."
+                    "Karşılaştırma kategorisi sütunda bulunmalı; sütunda 2–20 kategori olmalı."
                 )
             levels[c] = dict(
                 reference=spec.references[c], levels=categories, name=names[c]
@@ -168,11 +164,13 @@ def prepare(request, spec, control):
                 )
             )
     if len(design) > 60 or clean.height <= len(design) + 1:
-        raise ProjectError("En fazla60 design terimi ve pozitif residual df gerekli.")
+        raise ProjectError(
+            "Satır sayısı bu kadar açıklayıcı için az. Sütun sayısını azalt."
+        )
     X = matrix(values, design)
     if np.linalg.matrix_rank(X) != X.shape[1] or np.linalg.cond(X) > 1e12:
         raise ProjectError(
-            "Singular / tam rank değil veya kötü koşullu design. Redundant predictor/interaction ve ölçeği düzeltin."
+            "Açıklayıcı sütunlar birbirinin tekrarı gibi. Birini ya da ortak etkiyi çıkar."
         )
     if spec.method == "wls":
         weighted_design = (
@@ -183,7 +181,7 @@ def prepare(request, spec, control):
             or np.linalg.cond(weighted_design) > 1e12
         ):
             raise ProjectError(
-                "WLS ağırlıklı design singular / kötü koşullu; ağırlık ölçeğini ve predictorları inceleyin."
+                "Ağırlıklar yüzünden açıklayıcı sütunlar birbirine karışıyor. Ağırlık sütununu kontrol et."
             )
     notes = [CAUTION]
     clusters = None
@@ -191,9 +189,7 @@ def prepare(request, spec, control):
         clusters = np.asarray([str(v) for v in values[spec.cluster]])
         nclusters = len(set(clusters))
         if nclusters < 5:
-            raise ProjectError(
-                "Cluster SE için en az5 bağımsız küme (uygulama alt sınırı) gerekli; az kümede asimptotik çıkarım güvenilmez."
-            )
+            raise ProjectError("Kümeye göre hata payı için en az 5 küme gerekir.")
         notes.append(
             f"Cluster sayısı={nclusters}.5 alt sınır güvenilirlik garantisi değildir;50 altı küçük-küme yanlılığına dikkat. Small-sample correction kullanılır; CR2/wild bootstrap değildir."
         )
@@ -223,7 +219,7 @@ def prepare(request, spec, control):
             < len(spec.random_slopes) + 2
         ):
             raise ProjectError(
-                "Mixed için en az5 grup ve her grupta random design boyutundan fazla gözlem gerekli."
+                "Gruplu model için en az 5 grup ve her grupta yeterli satır gerekir."
             )
         notes.append(
             "Gaussian random intercept"
@@ -267,7 +263,9 @@ def matrix(values, design):
         columns.append(a)
     result = np.column_stack(columns)
     if not np.isfinite(result).all():
-        raise ProjectError("Design/interaction sonlu olmayan değer üretti.")
+        raise ProjectError(
+            "Sütunların çarpımı aşırı büyük değer üretti. Birimi küçültüp yeniden dene."
+        )
     return result
 
 
@@ -281,7 +279,7 @@ def repeated(spec, y, values):
     )
     if len(y) > 300 or frame.subject.nunique() > 100:
         raise ProjectError(
-            "AnovaRM saturated design bütçesi: en fazla300 hücre /100 kişi; açık daha küçük kapsam seçin."
+            "Tekrarlı ölçüm analizi en fazla 300 ölçüm noktası ve 100 kişiyle çalışır."
         )
     factors = [f"w{i}" for i in range(len(spec.within))]
     if (
@@ -289,14 +287,16 @@ def repeated(spec, y, values):
         or frame.subject.nunique() < 3
     ):
         raise ProjectError(
-            "Repeated: en az3 kişi ve within faktör başına2–10 düzey gerekli."
+            "En az 3 kişi ve her koşul sütununda 2–10 farklı değer gerekir."
         )
     if frame.duplicated(["subject"] + factors).any():
-        raise ProjectError("Tekrarlı kişi×within hücresi; otomatik agregasyon yok.")
+        raise ProjectError(
+            "Bir kişinin aynı koşulda birden fazla ölçümü var. Önce ortalamasını al."
+        )
     expected = math.prod(frame[c].nunique() for c in factors)
     if not (frame.groupby("subject").size() == expected).all():
         raise ProjectError(
-            "Repeated-measures dengeli tam kişi×within grid ister; eksik hücre reddedilir."
+            "Her kişinin her koşulda bir ölçümü olmalı; eksik ölçüm var."
         )
     fit = _sm_anova.AnovaRM(frame, "response", "subject", within=factors).fit()
     return [
@@ -357,11 +357,13 @@ def fit_model(spec, y, X, values, clusters):
         for g in set(map(str, values[spec.group])):
             local = Z[np.asarray([str(v) == g for v in values[spec.group]])]
             if np.linalg.matrix_rank(local) != Z.shape[1]:
-                raise ProjectError("Grup içi random slope design singular.")
+                raise ProjectError(
+                    "Bir grubun içinde açıklayıcı sütun hiç değişmiyor. Gruba göre değişen etkiyi kaldır."
+                )
         return sm.MixedLM(
             y, X, groups=np.asarray([str(v) for v in values[spec.group]]), exog_re=Z
         ).fit(reml=spec.reml, method="lbfgs", maxiter=spec.max_iterations, disp=False)
-    raise ProjectError("Model adaptörü desteklenmiyor.")
+    raise ProjectError("Bu model desteklenmiyor.")
 
 
 def diagnostic_plot(path, fitted, residual, leverage, info):
@@ -384,13 +386,12 @@ def _diagnostic_plot(path, fitted, residual, leverage, info):
     positions = np.linspace(0, len(residual) - 1, n, dtype=int)
     axes[0, 0].scatter(np.asarray(fitted)[positions], residual[positions], s=8)
     axes[0, 0].axhline(0, color="black", lw=0.7)
-    axes[0, 0].set(
-        xlabel="Fitted (in-sample)", ylabel="Residual", title="Residual vs fitted"
-    )
+    axes[0, 0].set(xlabel="Modelin tahmini", ylabel="Hata", title="Tahmin ve hata")
     sm.qqplot(residual[positions], line="s", ax=axes[0, 1])
-    axes[0, 1].set_title("QQ: residual distribution; not a normality proof")
+    axes[0, 1].set_title("Hatalar normal dağılıma yakın mı? (Q-Q)")
     axes[1, 0].hist(residual[positions], bins=min(25, n))
-    axes[1, 0].set(xlabel="Residual", ylabel="Count")
+    axes[0, 1].set(xlabel="Beklenen", ylabel="Gözlenen")
+    axes[1, 0].set(xlabel="Hata", ylabel="Satır sayısı", title="Hataların dağılımı")
     axes[1, 1].scatter(
         np.arange(n),
         np.asarray(leverage)[positions]
@@ -399,12 +400,14 @@ def _diagnostic_plot(path, fitted, residual, leverage, info):
         s=8,
     )
     axes[1, 1].set(
-        xlabel="Sample position (not time)",
-        ylabel="Leverage" if leverage is not None else "Residual",
+        xlabel="Satır sırası",
+        ylabel="Etki gücü (leverage)" if leverage is not None else "Hata",
+        title="Sonucu tek başına çeken satırlar"
+        if leverage is not None
+        else "Satır sırasına göre hata",
     )
     fig.suptitle(
-        MODEL_LABELS[info["method"]]
-        + f" · n={info['used_rows']} · plot ≤1000; statistics use all rows",
+        MODEL_LABELS[info["method"]] + f" · {info['used_rows']} satır",
         fontsize=10,
     )
     fig.savefig(
@@ -431,7 +434,7 @@ def calculate(request, spec, workspace, control, preflight=False):
             dataset_version=request["version_id"],
             config_revision=request.get("config_revision", 0),
         )
-    control.progress("İstatistiksel model fit", 0, None)
+    control.progress("Model hesaplanıyor", 0, None)
     coefficients, fitstats, diag, tests = [], {}, {}, []
     leverage = None
     try:
@@ -452,7 +455,7 @@ def calculate(request, spec, workspace, control, preflight=False):
                 fitted = y - residual
                 if any(t["f"] is None or t["p"] is None for t in tests):
                     raise ProjectError(
-                        "Repeated test tanımsız; sıfır residual varyansını inceleyin."
+                        "Ölçümlerde hiç değişkenlik kalmadı; sınama yapılamaz."
                     )
                 info["warnings"].append(
                     "AnovaRM balanced within-subject ANOVA: sphericity varsayımı; GG/HF correction ve between-subject etkisi desteklenmiyor. QQ kişi ve within hücre etkileri çıkarılmış residual gösterir; omnibus F için katsayı CI yok."
@@ -471,7 +474,7 @@ def calculate(request, spec, workspace, control, preflight=False):
                     for w in caught
                 ):
                     raise ProjectError(
-                        "Model convergence / separation kontrolü başarısız; sonuç kabul edilmedi. İterasyon, ölçek ve designı inceleyin."
+                        "Model çözüme ulaşamadı. Açıklayıcı sütun sayısını azalt ya da birimi küçült."
                     )
                 params = np.asarray(
                     fitted_model.fe_params
@@ -485,7 +488,7 @@ def calculate(request, spec, workspace, control, preflight=False):
                 ps = np.asarray(fitted_model.pvalues)[: len(params)]
                 if not all(np.isfinite(a).all() for a in (params, ci, bse, ps)):
                     raise ProjectError(
-                        "Model katsayı/CI/SE tanımsız; singular veya boundary fit kabul edilmedi."
+                        "Modelin güven aralığı hesaplanamadı. Açıklayıcı sütun sayısını azalt."
                     )
                 for i, term in enumerate(info["design"]):
                     transformed = spec.method.startswith("glm_")
@@ -535,7 +538,9 @@ def calculate(request, spec, workspace, control, preflight=False):
                     else fitted_model.resid
                 )
                 if not np.isfinite(fitted).all() or not np.isfinite(residual).all():
-                    raise ProjectError("Model fitted/residual sonlu değil.")
+                    raise ProjectError(
+                        "Model bazı satırlar için geçersiz değer üretti. Aşırı değerleri kontrol et."
+                    )
                 if spec.method in ("ols", "wls"):
                     bp = (
                         _sm_diagnostic.het_breuschpagan(fitted_model.wresid, X)
@@ -597,7 +602,7 @@ def calculate(request, spec, workspace, control, preflight=False):
                         covariance = np.asarray(fitted_model.cov_re)
                         if np.min(np.linalg.eigvalsh(covariance)) <= 1e-10:
                             raise ProjectError(
-                                "Random covariance singular/boundary; mixed fit kabul edilmedi."
+                                "Gruplar arası fark hesaplanamadı. Gruba göre değişen etkiyi kaldır."
                             )
                         fitstats.update(
                             random_covariance=covariance.tolist(),
@@ -769,30 +774,32 @@ def calculate(request, spec, workspace, control, preflight=False):
 
 def predict(result, inputs, offset=0.0, exposure=1.0):
     if not result["model_support"]["prediction"]:
-        raise ProjectError(
-            "Repeated-measures ANOVA yeni gözlem prediction desteklemez."
-        )
+        raise ProjectError("Tekrarlı ölçüm analizi yeni satır için tahmin yapmaz.")
     schema = result["prediction_schema"]
     if not isinstance(inputs, dict) or set(inputs) != set(schema["features"]):
-        raise ProjectError("Prediction bütün seçili predictor kimliklerini gerektirir.")
+        raise ProjectError("Tahmin için her açıklayıcı sütuna bir değer yaz.")
     values = {}
     for c, value in inputs.items():
         if c in schema["baselines"]:
             if str(value) not in schema["baselines"][c]["levels"]:
-                raise ProjectError("Yeni kategori eğitim baseline sözleşmesinde yok.")
+                raise ProjectError(
+                    "Bu kategori modelin öğrendiği veride yok. Listeden bir kategori seç."
+                )
         elif (
             type(value) not in (int, float)
             or not math.isfinite(value)
             or type(value) is int
             and abs(value) > 2**53
         ):
-            raise ProjectError("Prediction sayısal değeri sonlu/kayıpsız olmalı.")
+            raise ProjectError("Tahmin için geçerli bir sayı yaz.")
         values[c] = [value]
     if not values:
         values = {"_intercept": [0]}
     for value in (offset, exposure):
         if type(value) not in (int, float) or not math.isfinite(value):
-            raise ProjectError("Prediction offset/exposure sonlu olmalı.")
+            raise ProjectError(
+                "Takip süresi ya da sabit katkı geçerli bir sayı olmalı."
+            )
     if (
         exposure <= 0
         or not schema["exposure"]
@@ -800,7 +807,9 @@ def predict(result, inputs, offset=0.0, exposure=1.0):
         or not schema["offset"]
         and offset != 0
     ):
-        raise ProjectError("Prediction offset/exposure eğitim sözleşmesiyle uyuşmuyor.")
+        raise ProjectError(
+            "Tahmin için takip süresi (ya da sabit katkı) değerini de yaz."
+        )
     eta = (
         float(matrix(values, schema["design"])[0] @ np.asarray(schema["coefficients"]))
         + (offset if schema["offset"] else 0)
@@ -817,7 +826,9 @@ def predict(result, inputs, offset=0.0, exposure=1.0):
             else eta
         )
     if not math.isfinite(output):
-        raise ProjectError("Prediction link dönüşümünde taşma; sonuç kabul edilmedi.")
+        raise ProjectError(
+            "Bu değerlerle tahmin aşırı büyüyor. Daha tipik değerler yaz."
+        )
     return dict(
         value=output,
         kind=result["model_support"]["prediction_kind"],
@@ -832,7 +843,7 @@ def compare_information(a, b):
         r["fit"].get("aic") is None or r["fit"].get("bic") is None for r in (a, b)
     ):
         raise ProjectError(
-            "AIC/BIC için aynı response, satırlar, likelihood/link, ağırlık/offset ve ML bağlamı gerekli; REML/quantile desteklenmiyor."
+            "AIC ve BIC yalnız aynı satırlar, aynı sonuç ve aynı bağlam ile karşılaştırılır."
         )
     return dict(
         delta_aic=a["fit"]["aic"] - b["fit"]["aic"],

@@ -341,9 +341,9 @@ def test_pairing_and_degenerate_failures_are_explained(tmp_path, bad):
         with pytest.raises(
             ProjectError,
             match={
-                "duplicate": "birden çok",
+                "duplicate": "birden fazla",
                 "unmatched": "yalnız bir",
-                "key_missing": "anahtarı",
+                "key_missing": "kişi bilgisi boş",
                 "zero": "Sıfır varyans",
                 "few": "Yetersiz",
             }[bad],

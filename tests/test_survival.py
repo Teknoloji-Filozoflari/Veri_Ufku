@@ -201,7 +201,7 @@ def test_negative_invalid_entry_and_unsupported_censoring(tmp_path):
     p.mkdir()
     store, r, w = prepare(p, fixture().with_columns(pl.col("duration").alias("entry")))
     with closing(store):
-        with pytest.raises(ProjectError, match="Invalid entry"):
+        with pytest.raises(ProjectError, match="giriş zamanı"):
             calculate(r, recipe(r, entry=True), w, Control())
         for method in ("survival_aft", "survival_cif"):
             with pytest.raises(ProjectError):
@@ -402,7 +402,7 @@ def test_unit_metadata_mismatch_and_published_unit_provenance(tmp_path):
         a = calculate(r, s, w, Control())
         assert a["provenance"]["semantic_units"] == {s.x: "day"}
         # Dataset metadata mutation requires its normal versioned protocol; forged request is not accepted.
-        with pytest.raises(ProjectError, match="metadata"):
+        with pytest.raises(ProjectError, match="birimi"):
             publish(store, store.state, a)
 
 

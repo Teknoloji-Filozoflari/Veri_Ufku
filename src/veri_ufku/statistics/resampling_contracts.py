@@ -26,17 +26,19 @@ def validate(spec, columns, run=False):
 
     ids = {c["id"] for c in columns}
     if spec.method not in RESAMPLING_METHODS or spec.x not in ids:
-        reject("Mevcut ölçüm sütunu ve Faz41 yöntemi seçin.")
+        reject("Bir ölçüm sütunu ve yöntem seç.")
     for name in ("y", "group", "key", "cluster", "time_column"):
         v = getattr(spec, name)
         if not isinstance(v, str) or v and (v not in ids or v == spec.x):
-            reject("Resampling rolleri mevcut ve ölçümden farklı ColumnId olmalı.")
+            reject("Ölçüm, grup, kişi, küme ve zaman için farklı sütunlar seç.")
     if spec.resampling_unit not in (
         "observation",
         "cluster",
         "time_block",
     ) or spec.dependence not in ("independent", "grouped", "temporal"):
-        reject("Gözlem / grup / zaman blok birimi ve bağımlılık tasarımı seçin.")
+        reject(
+            "Satırların nasıl bağlı olduğunu seç: bağımsız, kümeli ya da zaman sıralı."
+        )
     if (
         spec.resampling_unit
         != {
@@ -46,34 +48,34 @@ def validate(spec, columns, run=False):
         }[spec.dependence]
     ):
         reject(
-            "Bağımlı ölçümler tek satır örneklenemez: tasarım ve resampling birimi uyuşmuyor."
+            "Seçtiğin bağımlılık ile yeniden örnekleme birimi uyuşmuyor. İkisini aynı yap."
         )
     if bool(spec.cluster) != (spec.resampling_unit == "cluster") or bool(
         spec.time_column
     ) != (spec.resampling_unit == "time_block"):
-        reject("Grup birimi cluster, zaman blok birimi açık sıralama sütunu ister.")
+        reject("Kümeli veri için küme, zaman sıralı veri için zaman sütunu seç.")
     if (
         spec.cluster
         and spec.cluster in (spec.group, spec.y, spec.key)
         or spec.time_column
         and spec.time_column in (spec.group, spec.y, spec.key)
     ):
-        reject("Cluster/zaman sütunu test label/pair anahtarından farklı olmalı.")
+        reject("Küme ya da zaman sütunu; grup ve kişi sütunundan farklı olmalı.")
     if (
         type(spec.seed) is not int
         or not 0 <= spec.seed < 2**32
         or type(spec.resamples) is not int
         or not 100 <= spec.resamples <= 10000
     ):
-        reject("Seed0–2³²−1 ve tekrar100–10000 olmalı.")
+        reject("Tekrar sayısı 100–10.000 arasında olmalı.")
     if type(spec.block_length) is not int or not 2 <= spec.block_length <= 500:
-        reject("Zaman block uzunluğu2–500 olmalı.")
+        reject("Zaman bloğu uzunluğu 2–500 arasında olmalı.")
     if (
         spec.statistic not in STATISTICS
         or spec.alternative not in ("two-sided", "less", "greater")
         or spec.scope not in ("view", "full")
     ):
-        reject("İstatistik/tail/kapsam seçimi geçersiz.")
+        reject("İstatistik, yön ya da kapsam seçimi geçersiz.")
     for name, lo, hi in (
         ("confidence", 0.8, 0.99),
         ("trim_fraction", 0.0, 0.4),
@@ -81,7 +83,7 @@ def validate(spec, columns, run=False):
     ):
         v = getattr(spec, name)
         if type(v) not in (int, float) or not math.isfinite(v) or not lo <= v <= hi:
-            reject("CI / trim oranı / null değeri geçersiz.")
+            reject("Güven düzeyi, kırpma oranı ya da sıfır değeri geçersiz.")
     for name in (
         "measurement_confirmed",
         "independent",
@@ -90,18 +92,20 @@ def validate(spec, columns, run=False):
         "symmetry_confirmed",
     ):
         if type(getattr(spec, name)) is not bool:
-            reject("Tasarım/varsayım onayı boolean olmalı.")
+            reject("Varsayım onaylarını kontrol et.")
     if (
         not spec.measurement_confirmed
         or not spec.independent
         or run
         and not spec.assumptions_confirmed
     ):
-        reject("Ölçüm ve bağımsız birimleri, çalıştırmadan önce önkontrolü onaylayın.")
+        reject(
+            "Onay kutularını işaretle: satırlar bağımsız, ölçüm doğru, varsayımlar uygun."
+        )
     if spec.method in ("permutation", "paired_sign_flip"):
         if not spec.exchangeability_confirmed or spec.resampling_unit == "time_block":
             reject(
-                "Exchangeability açık onay ister; zaman blok label/sign permütasyonu bu adapterda yok."
+                "Grupların karıştırılabilir olduğunu onayla. Zaman sıralı veride bu yöntem çalışmaz."
             )
     if spec.method == "permutation":
         if (
@@ -114,7 +118,7 @@ def validate(spec, columns, run=False):
             or spec.null_value != 0
         ):
             reject(
-                "Permutation iki açık label ve H0 exchangeable distribution / fark0 ister; key/y/nonzero null desteklenmez."
+                "Bu yöntem için grup sütunu ve iki grup adı gerekir; sıfır değeri 0 olmalı."
             )
     elif spec.method == "paired_sign_flip":
         if (
@@ -125,33 +129,29 @@ def validate(spec, columns, run=False):
             or not spec.symmetry_confirmed
         ):
             reject(
-                "Paired wide before=x / after=y, benzersiz kişi key ve null etrafında simetrik fark / random sign tasarımı onayı gerekli."
+                "Önce ve sonra sütunlarını, kişi sütununu seç ve simetri onayını işaretle."
             )
     elif spec.group or spec.y:
-        reject(
-            "Group label veya paired y yalnız ilgili permütasyon yönteminde seçilebilir."
-        )
+        reject("Grup ya da ikinci ölçüm sütunu bu yöntemde kullanılmaz. Seçimi kaldır.")
     if spec.method == "bootstrap_bca" and (
         spec.resampling_unit == "time_block" or spec.statistic != "mean"
     ):
         reject(
-            "BCa bu adapterda yalnız iid/cluster mean ve delete-one independent-unit jackknife; median/trim/block desteklenmiyor."
+            "Düzeltilmiş aralık (BCa) yalnız ortalama ile ve bağımsız ya da kümeli veriyle çalışır."
         )
     if (
         spec.missing_policy not in ("reject", "complete")
         or spec.missing_assumption not in ("MCAR", "MAR", "MNAR")
         or spec.outlier_policy not in ("keep", "mad_exclude", "winsorize")
     ):
-        reject("Eksik varsayımı ve açık outlier politikası seçin.")
+        reject("Eksik değerler için varsayım ve uç değer ayarı seç.")
     if (
         spec.method not in ("robust_summary", "sensitivity")
         and spec.outlier_policy != "keep"
     ):
-        reject(
-            "Çıkarımda outlier filtreleme otomatik uygulanmaz; duyarlılık yolu kullanın."
-        )
+        reject("Uç değer ayarı bu yöntemde kullanılmaz. “Olduğu gibi bırak”ı seç.")
     if spec.family_dependence not in ("arbitrary", "independent", "positive"):
-        reject("Test ailesi bağımlılık varsayımı geçersiz.")
+        reject("Testler arasındaki ilişkiyi seç.")
     if spec.method.startswith("adjust_"):
         if (
             spec.resampling_unit != "observation"
@@ -165,14 +165,14 @@ def validate(spec, columns, run=False):
             )
         ):
             reject(
-                "Düzeltme: p sütunu, benzersiz testID sütunu, açık aile adı ve1–200 seçili test kimliği gerekli."
+                "p-değeri ve test adı sütunlarını seç, aile adını yaz, 1–200 test belirt."
             )
         if spec.method == "adjust_bh" and spec.family_dependence not in (
             "independent",
             "positive",
         ):
             reject(
-                "BH bağımsız veya PRDS/pozitif bağımlılık varsayımı ister; keyfi bağımlılıkta Holm/Bonferroni seçin."
+                "Testler bağımsız ya da aynı yönde bağlı değilse Holm ya da Bonferroni yöntemini seç."
             )
     elif (
         spec.family_ids
@@ -180,16 +180,18 @@ def validate(spec, columns, run=False):
         or spec.key
         and spec.method != "paired_sign_flip"
     ):
-        reject("Test ailesi alanları yalnız multiple-testing yolunda kullanılabilir.")
+        reject(
+            "Test ailesi alanları yalnız “çok sayıda testi düzelt” yöntemlerinde kullanılır."
+        )
     if (
         not isinstance(spec.scenarios, list)
         or len(spec.scenarios) > 8
         or spec.scenarios
         and spec.method != "sensitivity"
     ):
-        reject("En fazla8 senaryo yalnız duyarlılık yolundadır.")
+        reject("Senaryolar yalnız duyarlılık yönteminde kullanılır; en fazla 8 tane.")
     if spec.method == "sensitivity" and not spec.scenarios:
-        reject("En az1 önceden belirlenmiş duyarlılık senaryosu ekleyin.")
+        reject("En az bir senaryo ekle.")
     scenario_names = set()
     for scenario in spec.scenarios:
         if not isinstance(scenario, dict) or set(scenario) != {
@@ -201,7 +203,7 @@ def validate(spec, columns, run=False):
             "missing_assumption",
             "missing_delta",
         }:
-            reject("Duyarlılık senaryosu alanları geçersiz.")
+            reject("Bir senaryonun bilgileri eksik.")
         if (
             not isinstance(scenario["name"], str)
             or not scenario["name"].strip()
@@ -209,7 +211,7 @@ def validate(spec, columns, run=False):
             or len(scenario["name"]) > 100
             or scenario["name"] in scenario_names
         ):
-            reject("Senaryo adı benzersiz/açık olmalı.")
+            reject("Her senaryoya farklı bir ad ver.")
         scenario_names.add(scenario["name"])
         if (
             scenario["statistic"] not in STATISTICS
@@ -219,12 +221,14 @@ def validate(spec, columns, run=False):
             or type(scenario["missing_delta"]) not in (int, float)
             or not math.isfinite(scenario["missing_delta"])
         ):
-            reject("Senaryo yöntem/outlier/missing/delta seçimi geçersiz.")
+            reject("Bir senaryonun ayarları geçersiz.")
         ViewSpec.from_dict(scenario["view"]).validate(columns)
     for name in ("question", "hypothesis", "unit", "observation_unit"):
         v = getattr(spec, name)
         if not isinstance(v, str) or not v.strip() or len(v) > 1000:
-            reject("Soru, null hypothesis, ölçüm ve bağımsız birim açıklaması gerekli.")
+            reject(
+                "Araştırma sorusunu, sıfır hipotezini, ölçüm birimini ve bir satırın neyi gösterdiğini yaz."
+            )
     if (
         spec.features
         or spec.references
@@ -235,7 +239,5 @@ def validate(spec, columns, run=False):
         or spec.weight_type != "none"
         or spec.posthoc != "none"
     ):
-        reject(
-            "Faz41 resampling yolu model/ağırlık/offset/posthoc kombinasyonunu desteklemez."
-        )
+        reject("Bu analizde ağırlık ya da ek model ayarı kullanılamaz.")
     ViewSpec.from_dict(spec.view).validate(columns)

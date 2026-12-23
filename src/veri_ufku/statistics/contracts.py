@@ -141,7 +141,9 @@ class AnalysisSpec:
         try:
             return cls(**data)
         except (TypeError, ValueError):
-            raise ProjectError("Analiz tarifi alanları geçersiz.") from None
+            raise ProjectError(
+                "Analiz ayarları eksik. Kartı yeniden açıp ayarları seç."
+            ) from None
 
     def data(self):
         return asdict(self)
@@ -162,23 +164,23 @@ class AnalysisSpec:
             "correction",
         ):
             if not isinstance(getattr(self, name), str):
-                raise ProjectError("Analiz seçimi/sütun kimliği metin olmalı.")
+                raise ProjectError("Sütun seçimi geçersiz.")
         if self.path != "dimensions" and self.dimension_plan:
-            raise ProjectError("Dimension plan başka analizde sessizce yok sayılamaz.")
+            raise ProjectError("Bu ayarlar seçtiğin yöntemle kullanılamaz.")
         if self.path == "dimensions":
             from veri_ufku.statistics.dimension_contracts import validate
 
             validate(self, columns, run)
             return
         if self.path != "survival" and self.survival_plan:
-            raise ProjectError("Sağkalım planı başka yöntemde sessizce yok sayılamaz.")
+            raise ProjectError("Bu ayarlar seçtiğin yöntemle kullanılamaz.")
         if self.path == "survival":
             from veri_ufku.statistics.survival_contracts import validate
 
             validate(self, columns, run)
             return
         if self.path != "causal" and self.causal_plan:
-            raise ProjectError("Nedensel plan başka analizde sessizce yok sayılamaz.")
+            raise ProjectError("Bu ayarlar seçtiğin yöntemle kullanılamaz.")
         if self.path == "causal":
             from veri_ufku.statistics.causal_contracts import validate
 
@@ -211,49 +213,40 @@ class AnalysisSpec:
             return
         if self.weight_type != "none" or self.weight or self.strata or self.psu:
             raise ProjectError(
-                "Bu yöntem seçilen ağırlık/tasarımı desteklemiyor; ağırlık sessizce yok sayılmaz."
+                "Bu yöntem seçilen ağırlığı desteklemiyor. Ağırlık seçimini kaldır."
             )
         if self.path not in METHODS or self.method not in METHODS[self.path]:
-            raise ProjectError("Soru yolu ve istatistik yöntemi uyuşmuyor.")
+            raise ProjectError("Soru ile yöntem uyuşmuyor. Yöntemi yeniden seç.")
         for name in ("question", "hypothesis", "unit", "observation_unit"):
             value = getattr(self, name)
             if not isinstance(value, str) or not value.strip() or len(value) > 1000:
                 raise ProjectError(
-                    "Soru, hipotez, ölçüm birimi ve gözlem birimini yazın."
+                    "Araştırma sorusunu, hipotezi, ölçüm birimini ve bir satırın neyi gösterdiğini yaz."
                 )
         for name in ("independent", "measurement_confirmed", "assumptions_confirmed"):
             if type(getattr(self, name)) is not bool:
-                raise ProjectError("Ölçüm/bağımsızlık onayı geçersiz.")
+                raise ProjectError("Ölçüm ve bağımsızlık onayı geçersiz.")
         if self.repeated_measures not in ("no", "yes", "unsure"):
-            raise ProjectError(
-                "Bağımlılık sorusu (aynı kayıtlar tekrar ölçülmüş mü) "
-                "yanıtlanmalı: no/yes/unsure."
-            )
+            raise ProjectError("Aynı kayıtların tekrar ölçülüp ölçülmediğini belirt.")
         if type(self.bootstrap) is not bool:
-            raise ProjectError("Önyükleme seçimi boolean olmalı.")
+            raise ProjectError("Yeniden örnekleme seçimi geçersiz.")
         if self.bootstrap and (
             type(self.resamples) is not int
             or not 200 <= self.resamples <= 10000
             or type(self.seed) is not int
             or not 0 <= self.seed < 2**32
         ):
-            raise ProjectError(
-                "Önyükleme için tekrar200–10000 ve seed 0–2³²−1 aralığında olmalı."
-            )
+            raise ProjectError("Yeniden örnekleme için 200–10.000 arasında tekrar seç.")
         if not self.independent or not self.measurement_confirmed:
-            raise ProjectError(
-                "Ölçüm/kategori rolünü ve bağımsız gözlem birimlerini onaylayın."
-            )
+            raise ProjectError("Ölçümün ve satırların bağımsız olduğunu onayla.")
         if run and not self.assumptions_confirmed:
-            raise ProjectError(
-                "Önkontrolü, dağılımı ve seçilen hipotezin varsayımlarını inceleyip onaylayın."
-            )
+            raise ProjectError("Ön kontrol sonucunu inceleyip varsayımları onayla.")
         if (
             self.alternative not in ("two-sided", "less", "greater")
             or self.method in ("anova", "welch_anova", "kruskal", "chi2")
             and self.alternative != "two-sided"
         ):
-            raise ProjectError("Bu yöntemde seçilen yönlü hipotez desteklenmiyor.")
+            raise ProjectError("Bu yöntem tek yönlü sınama yapmaz. İki yönlüyü seç.")
         if (
             type(self.confidence) not in (float, int)
             or not 0.8 <= self.confidence <= 0.99
@@ -265,7 +258,7 @@ class AnalysisSpec:
             and self.path != "groups"
             or self.correction not in ("none", "holm", "bonferroni", "bh")
         ):
-            raise ProjectError("Güven/kapsam/eşleştirme/çoklu test seçimi geçersiz.")
+            raise ProjectError("Güven düzeyi, kapsam ya da eşleştirme seçimi geçersiz.")
         ids = {c["id"] for c in columns}
         required = [self.x]
         if self.path in ("numeric", "categorical"):
@@ -282,19 +275,19 @@ class AnalysisSpec:
                 or self.before == self.after
                 or max(len(self.before), len(self.after)) > 256
             ):
-                raise ProjectError("Önce ve sonra için farklı, açık etiketler girin.")
+                raise ProjectError("Önce ve sonra için farklı etiketler yaz.")
         if not set(required) <= ids or len(set(required)) != len(required):
-            raise ProjectError("Farklı ve mevcut ölçüm/grup/kişi sütunlarını seçin.")
+            raise ProjectError("Ölçüm, grup ve kişi için farklı sütunlar seç.")
         ViewSpec.from_dict(self.view).validate(columns)
 
 
 def validate_saved(record, versions):
     result = record["analysis"]
     if result["provenance"]["schema"] != "AnalysisResult/v1":
-        raise ProjectError("İstatistik sonuç şeması desteklenmiyor.")
+        raise ProjectError("Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır.")
     version = result["dataset_version"]
     if record["dataset_version_ids"] != [version] or version not in versions:
-        raise ProjectError("İstatistik sonuç veri sürümü bağı geçersiz.")
+        raise ProjectError("Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır.")
     spec = AnalysisSpec.from_dict(result["spec"])
     spec.validate(versions[version]["import_metadata"]["columns"], run=True)
     from veri_ufku.domain.capabilities import CAPABILITIES
@@ -302,7 +295,7 @@ def validate_saved(record, versions):
     if record["capability_id"] in CAPABILITIES and record[
         "capability_id"
     ] != "statistics." + spec.method.replace("_", "-"):
-        raise ProjectError("İstatistik capability bağı geçersiz.")
+        raise ProjectError("Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır.")
     if set(result["artifact_uris"]) != (
         {"result", "members", "details", "diagnostic_png"}
         if spec.path in ("survival", "dimensions")
@@ -314,9 +307,9 @@ def validate_saved(record, versions):
         if spec.path in ("advanced", "resampling", "experiments", "causal", "survival")
         else {"result", "members"}
     ):
-        raise ProjectError("İstatistik artifact bağları eksik.")
+        raise ProjectError("Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır.")
     if result["method"] != spec.method or result["primary"]["method"] != spec.method:
-        raise ProjectError("Kayıtlı istatistik yöntemi tarifle uyuşmuyor.")
+        raise ProjectError("Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır.")
     p = result["primary"]["p_value"]
     if not (
         spec.path
@@ -332,6 +325,6 @@ def validate_saved(record, versions):
         )
         and p is None
     ) and (type(p) not in (int, float) or not 0 <= p <= 1):
-        raise ProjectError("Kayıtlı p-değeri geçersiz.")
+        raise ProjectError("Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır.")
     if record["result_version"] != result["result_version"]:
-        raise ProjectError("İstatistik sonuç sürümü uyuşmuyor.")
+        raise ProjectError("Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır.")

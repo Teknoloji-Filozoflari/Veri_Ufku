@@ -36,24 +36,26 @@ def rubin_pool(estimates, covariances, complete_df, confidence=0.95):
         or not np.isfinite(u).all()
         or complete_df <= 0
     ):
-        raise ProjectError("MI havuzlama şekli/sonluluğu/serbestlik derecesi geçersiz.")
+        raise ProjectError("Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır.")
     if any(not np.allclose(a, a.T) or np.linalg.eigvalsh(a).min() < -1e-10 for a in u):
         raise ProjectError(
-            "MI kovaryans matrisi simetrik ve pozitif yarı tanımlı olmalı."
+            "Doldurulmuş kopyaların kovaryans hesabı geçersiz çıktı. Kopya sayısını artır."
         )
     mean, within = q.mean(axis=0), u.mean(axis=0)
     between = np.atleast_2d(np.cov(q, rowvar=False, ddof=1))
     total = within + (1 + 1 / len(q)) * between
     variance = np.diag(total)
     if (variance <= 0).any():
-        raise ProjectError("MI toplam varyansı sıfır/geçersiz; çıkarım sunulamaz.")
+        raise ProjectError(
+            "Doldurulmuş kopyalarda değişkenlik yok; sonuç hesaplanamadı."
+        )
     fraction = (1 + 1 / len(q)) * np.diag(between) / variance
     old_df = np.divide(
         len(q) - 1, fraction**2, out=np.full_like(fraction, np.inf), where=fraction > 0
     )
     observed_df = (complete_df + 1) / (complete_df + 3) * complete_df * (1 - fraction)
     if (observed_df <= 0).any():
-        raise ProjectError("MI gözlenen serbestlik derecesi yetersiz.")
+        raise ProjectError("Dolu satır sayısı bu hesap için az.")
     df = 1 / (1 / old_df + 1 / observed_df)
     se = np.sqrt(variance)
     margin = stats.t.ppf((1 + confidence) / 2, df) * se
@@ -84,9 +86,7 @@ def survey_mean(values, weights, strata, psu, confidence):
     for (h, _), v in clusters.items():
         buckets.setdefault(h, []).append(v)
     if any(len(v) < 2 for v in buckets.values()):
-        raise ProjectError(
-            "Her stratada en az2 PSU gerekli; lonely-PSU sessizce düzeltilmez."
-        )
+        raise ProjectError("Her tabakada en az 2 ana örnekleme birimi (PSU) olmalı.")
     variance = sum(
         len(v) / (len(v) - 1) * sum((z - np.mean(v)) ** 2 for z in v)
         for v in buckets.values()
@@ -112,18 +112,20 @@ def survey_mean(values, weights, strata, psu, confidence):
 
 def numeric(frame, name, precision, missing=False):
     if not frame.schema[name].is_numeric():
-        raise ProjectError("Ölçüm/özellik/ağırlık fiziksel sayısal olmalı.")
+        raise ProjectError("Ölçüm, açıklayıcı ve ağırlık sütunları sayı olmalı.")
     out = []
     for v in frame[name]:
         if v is None:
             if not missing:
-                raise ProjectError("Ölçüm/ağırlık eksik; sessiz satır düşürme yok.")
+                raise ProjectError(
+                    "Ölçüm ya da ağırlık sütununda boş değer var. Önce Temizle adımında düzelt."
+                )
             out.append(np.nan)
             continue
         z = float(v)
         if not math.isfinite(z) or abs(z) > 1e100:
             raise ProjectError(
-                "Sonlu olmayan/güvenli aralık dışı sayılar reddedildi; otomatik eksik sayılmaz."
+                "Seçili sütunlarda sonsuz ya da aşırı büyük değer var. Temizle adımında düzelt."
             )
         if (
             precision == "reject"
@@ -131,7 +133,7 @@ def numeric(frame, name, precision, missing=False):
             and Decimal.from_float(z) != Decimal(v)
         ):
             raise ProjectError(
-                "Float64 hassasiyet kaybı; açık yaklaşık hesap izni gerekir."
+                "Bazı sayılar küçük bir yuvarlamayla hesaplanır. Devam etmek için “Ondalık sayılarla yaklaşık hesapla”yı işaretle."
             )
         out.append(z)
     return np.asarray(out)
@@ -146,7 +148,7 @@ def fit_ols(values, features, weights=None, inference=True):
         or np.linalg.matrix_rank(weighted) < design.shape[1]
     ):
         raise ProjectError(
-            "OLS/WLS için tam rank ve pozitif artık serbestliği gerekli."
+            "Satır sayısı az ya da açıklayıcı sütunlar birbirinin tekrarı gibi."
         )
     beta = np.linalg.lstsq(weighted, values * np.sqrt(w), rcond=None)[0]
     residual = values - design @ beta
@@ -174,14 +176,16 @@ def calculate(request, spec, workspace, control, preflight=False):
         > control.budget.ram_bytes // 2
     ):
         raise ProjectError(
-            "İleri hesap kapsamı boş/bütçe dışı: MI5000, diğerleri10000 satır. Sessiz örnekleme yok."
+            "Bu analiz en fazla 10.000 satırla çalışır (çoklu doldurmada 5.000). Veriyi filtreleyip yeniden dene."
         )
     frame = query.collect()
     for ident in [spec.x, *spec.features]:
         if spec.method.startswith(("mi_", "weighted_", "survey_")) and request.get(
             "semantic_metadata", {}
         ).get(ident, {}).get("role") in ("identifier", "category", "time", "ignored"):
-            raise ProjectError("Kimlik/kategori/zaman ölçüm olarak kullanılamaz.")
+            raise ProjectError(
+                "Kimlik, kategori ya da zaman sütunu ölçüm olarak kullanılamaz."
+            )
     warnings = [
         "MCAR/MAR/MNAR gözlenen veriden kesin tespit edilmez; seçilen mekanizma bir varsayımdır."
     ]
@@ -191,7 +195,7 @@ def calculate(request, spec, workspace, control, preflight=False):
         )
         if spec.scope == "view" and ViewSpec.from_dict(spec.view).filters:
             raise ProjectError(
-                "Filtreli survey domain çıkarımı desteklenmiyor; tam dataset kullanın."
+                "Anket tasarımı tüm satırlarla çalışır. Tablo filtresini kaldır."
             )
     info = dict(
         source_columns=request["columns"],
@@ -225,22 +229,22 @@ def calculate(request, spec, workspace, control, preflight=False):
         )
         if np.isnan(matrix).all(axis=0).any():
             raise ProjectError(
-                "Tamamen eksik sayısal alan için MI dağılımı öğrenilemez."
+                "Bir sütun tamamen eksik; doldurulacak değer öğrenilemez. Onu listeden çıkar."
             )
         x = matrix[:, 0]
     weights = None
     if spec.weight:
         weights = numeric(frame, names[spec.weight], spec.precision)
         if (weights < 0).any() or weights.sum() <= 0:
-            raise ProjectError("Negatif veya toplamı sıfır ağırlık reddedildi.")
+            raise ProjectError(
+                "Ağırlıklar negatif olamaz ve toplamları sıfırdan büyük olmalı."
+            )
         if spec.weight_type in ("analytic", "survey") and (weights <= 0).any():
-            raise ProjectError("Analitik/survey ağırlık kesin pozitif olmalı.")
+            raise ProjectError("Bu ağırlık türünde tüm değerler sıfırdan büyük olmalı.")
         if spec.weight_type == "frequency" and (
             (weights != np.floor(weights)).any() or weights.sum() > 1e9
         ):
-            raise ProjectError(
-                "Frekans ağırlığı tamsayı tekrar sayısı; toplam en fazla1e9."
-            )
+            raise ProjectError("Tekrar sayısı ağırlığı tam sayı olmalı.")
         info["weight_summary"] = dict(
             type=spec.weight_type,
             sum=float(weights.sum()),
@@ -255,7 +259,9 @@ def calculate(request, spec, workspace, control, preflight=False):
             or col.dtype.is_float()
             and not col.is_finite().all()
         ):
-            raise ProjectError("Grup/strata/PSU skaler ve eksiksiz/sonlu olmalı.")
+            raise ProjectError(
+                "Grup, tabaka ve örnekleme birimi sütunlarında boş değer olamaz."
+            )
     if spec.method == "survey_mean":
         survey_mean(
             x,
@@ -273,7 +279,9 @@ def calculate(request, spec, workspace, control, preflight=False):
     rowids = frame["__vu_row_id"].to_list()
     sourcecol = "__vu_source_record_id"
     if sourcecol not in frame.columns:
-        raise ProjectError("Kaynak kayıt kimliği snapshot'ta yok.")
+        raise ProjectError(
+            "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
+        )
     identity = frame.select(
         pl.col("__vu_row_id").alias("row_id"),
         pl.col(sourcecol).alias("source_record_id"),
@@ -302,7 +310,9 @@ def calculate(request, spec, workspace, control, preflight=False):
             .sort(["len", *fields], descending=[True] + [False] * len(fields))
         )
         if patterns.height > 1024:
-            raise ProjectError("Eksiklik deseni1024 sınırını aştı; sütunları daraltın.")
+            raise ProjectError(
+                "Çok fazla farklı eksiklik düzeni var. Sütun sayısını azalt."
+            )
         data = dict(
             patterns=patterns.to_dicts(),
             column_missing={i: mask[i].sum() for i in fields},
@@ -316,13 +326,11 @@ def calculate(request, spec, workspace, control, preflight=False):
         groups = []
         if {"row_id", "source_record_id"} & set(frame.columns):
             raise ProjectError(
-                "Örnek çıktı için row_id/source_record_id adları ayrılmış; kullanıcı sütunlarını açık rename ile değiştirin."
+                "Bir sütunun adı uygulamanın kendi alan adıyla aynı. Sütunu yeniden adlandır."
             )
         if spec.method == "sample_random":
             if spec.sample_size > count:
-                raise ProjectError(
-                    "Örnek sayısı kapsamı aşıyor; yerine koymadan örnekleme."
-                )
+                raise ProjectError("Örnek sayısı satır sayısından fazla olamaz.")
             indices = rng.choice(count, spec.sample_size, replace=False).tolist()
             groups = [
                 dict(
@@ -343,7 +351,7 @@ def calculate(request, spec, workspace, control, preflight=False):
                     b = buckets[label]
                     if spec.sample_size > len(b):
                         raise ProjectError(
-                            "Strata örnek sayısı en küçük stratayı aşıyor; sessiz daraltma yok."
+                            "Örnek sayısı en küçük tabakadaki satır sayısından fazla olamaz."
                         )
                     indices += rng.choice(b, spec.sample_size, replace=False).tolist()
                     groups.append(
@@ -356,7 +364,9 @@ def calculate(request, spec, workspace, control, preflight=False):
                     )
             else:
                 if spec.sample_size > len(ordered):
-                    raise ProjectError("Seçilecek küme sayısı mevcut kümeleri aşıyor.")
+                    raise ProjectError(
+                        "Seçilecek küme sayısı, verideki küme sayısından fazla olamaz."
+                    )
                 selected = rng.choice(len(ordered), spec.sample_size, replace=False)
                 for j in selected:
                     indices += buckets[ordered[j]]
@@ -390,14 +400,12 @@ def calculate(request, spec, workspace, control, preflight=False):
             )
         if not missing.any():
             raise ProjectError(
-                "MI için en az bir null alan gerekli; tek tam veri analizi kullanın."
+                "Çoklu doldurma için en az bir sütunda eksik değer olmalı."
             )
         if any((~missing[:, j]).sum() < 3 for j in range(matrix.shape[1])):
-            raise ProjectError("Her MI sayısal alanı en az3 gözlenen değer ister.")
+            raise ProjectError("Her sütunda en az 3 dolu değer gerekir.")
         if spec.method == "mi_mean" and matrix.shape[1] < 2:
-            raise ProjectError(
-                "Posterior MI için ölçüme ek en az bir yardımcı sayısal özellik seçin."
-            )
+            raise ProjectError("Ölçüme ek olarak en az bir yardımcı sayısal sütun seç.")
         draws = []
         estimates = {str(delta): [] for delta in spec.deltas}
         covariances = {str(delta): [] for delta in spec.deltas}
@@ -411,7 +419,9 @@ def calculate(request, spec, workspace, control, preflight=False):
             if not np.isfinite(filled).all() or not np.array_equal(
                 filled[~missing], matrix[~missing]
             ):
-                raise ProjectError("MI gözlenen hücre/sonluluk doğrulaması başarısız.")
+                raise ProjectError(
+                    "Doldurma sonucu geçersiz çıktı. Aşırı değerleri kontrol et."
+                )
             draws.append(
                 identity.with_columns(
                     pl.lit(k + 1).alias("imputation"),
@@ -498,7 +508,7 @@ def calculate(request, spec, workspace, control, preflight=False):
         if spec.weight_type == "frequency":
             n = float(weights.sum())
             if n <= 1:
-                raise ProjectError("Frekans çıkarımı toplam tekrar sayısı>1 ister.")
+                raise ProjectError("Tekrar sayılarının toplamı 1'den büyük olmalı.")
             variance = float(np.dot(weights, (x - mean) ** 2) / (n - 1) / n)
             df = n - 1
         else:
@@ -624,14 +634,20 @@ def verify_details(path, spec, result, details, members):
         .join(ids, on=["row_id", "source_record_id"], how="anti")
         .height
     ):
-        raise ProjectError("İleri çıktı kaynak kayıt kimliği uyuşmuyor.")
+        raise ProjectError(
+            "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
+        )
     if set(details["row_id"]) != set(members["row_id"]):
-        raise ProjectError("İleri çıktı ve RowId üyeliği farklı.")
+        raise ProjectError(
+            "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
+        )
     if spec.method.startswith("mi_"):
         if details.height != len(members) * spec.imputations or sorted(
             details["imputation"].unique()
         ) != list(range(1, spec.imputations + 1)):
-            raise ProjectError("MI realizasyon üyeliği/sayısı geçersiz.")
+            raise ProjectError(
+                "Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır."
+            )
         names = {c["id"]: c["name"] for c in result["source_columns"]}
         originals = source.filter(
             pl.col("__vu_row_id").is_in(members["row_id"].implode())
@@ -643,7 +659,9 @@ def verify_details(path, spec, result, details, members):
         for k in range(1, spec.imputations + 1):
             draw = details.filter(pl.col("imputation") == k)
             if draw["row_id"].n_unique() != len(members):
-                raise ProjectError("MI realizasyonunda yinelenen/eksik RowId.")
+                raise ProjectError(
+                    "Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır."
+                )
             aligned = draw.join(
                 expected, left_on="row_id", right_on="__vu_row_id", how="left"
             )
@@ -661,10 +679,12 @@ def verify_details(path, spec, result, details, members):
                     matrix[~mask, j], aligned[names[ident]].to_numpy()[~mask]
                 ):
                     raise ProjectError(
-                        "MI özgün gözlenen hücre/eksiklik maskesi değişti."
+                        "Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır."
                     )
             if not np.isfinite(matrix).all():
-                raise ProjectError("MI realizasyon değeri sonlu değil.")
+                raise ProjectError(
+                    "Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır."
+                )
             if spec.method == "mi_mean":
                 q = np.array([matrix[:, 0].mean()])
                 u = np.array([[matrix[:, 0].var(ddof=1) / len(matrix)]])
@@ -679,7 +699,9 @@ def verify_details(path, spec, result, details, members):
         ) or not np.allclose(
             us, data["per_imputation_covariances"], rtol=1e-10, atol=1e-12
         ):
-            raise ProjectError("MI realizasyon/katsayı/kovaryans bağı uyuşmuyor.")
+            raise ProjectError(
+                "Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır."
+            )
         baseline = next(s for s in data["scenarios"] if s["delta"] == 0)
         pooled = rubin_pool(qs, us, df, spec.confidence)
         for key in (
@@ -690,9 +712,11 @@ def verify_details(path, spec, result, details, members):
             "confidence_intervals",
         ):
             if not np.allclose(pooled[key], baseline[key], rtol=1e-10, atol=1e-12):
-                raise ProjectError("MI Rubin havuzlama çıktısı uyuşmuyor.")
+                raise ProjectError(
+                    "Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır."
+                )
     elif details.height != len(members) or details["row_id"].n_unique() != len(members):
-        raise ProjectError("İleri çıktı RowId sayımı geçersiz.")
+        raise ProjectError("Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır.")
     if spec.method.startswith("sample_"):
         expected = source.filter(
             pl.col("__vu_row_id").is_in(members["row_id"].implode())
@@ -701,4 +725,6 @@ def verify_details(path, spec, result, details, members):
             not details.sort("row_id").equals(expected.sort("row_id"))
             or result["advanced"]["selected_row_ids"] != members["row_id"].to_list()
         ):
-            raise ProjectError("Örneklem çıktısı kaynak satırlarını değiştirdi.")
+            raise ProjectError(
+                "Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır."
+            )

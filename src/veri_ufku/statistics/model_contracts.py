@@ -36,7 +36,7 @@ def validate(spec, columns, run=False):
         spec.method not in MODEL_METHODS
         or spec.covariance not in COVARIANCE[spec.method]
     ):
-        reject("Bu model / SE kombinasyonu desteklenmiyor.")
+        reject("Bu yöntemde seçtiğin hata payı türü kullanılamaz.")
     ids = {c["id"] for c in columns}
     if (
         not isinstance(spec.features, list)
@@ -44,15 +44,15 @@ def validate(spec, columns, run=False):
         or len(set(spec.features)) != len(spec.features)
         or not set(spec.features) <= ids
     ):
-        reject("En fazla12 farklı predictor ColumnId seçin.")
+        reject("En fazla 12 açıklayıcı sütun seçebilirsin.")
     if spec.x not in ids or spec.x in spec.features:
-        reject("Response ve predictors farklı mevcut sütunlar olmalı.")
+        reject("Sonuç sütunu açıklayıcı sütunlar arasında olamaz.")
     if (
         not isinstance(spec.references, dict)
         or not set(spec.references) <= set(spec.features)
         or any(not isinstance(v, str) or len(v) > 256 for v in spec.references.values())
     ):
-        reject("Kategorik predictor için açık referans kategori seçin.")
+        reject("Metin sütunları için bir karşılaştırma kategorisi seç.")
     if (
         not isinstance(spec.interactions, list)
         or len(spec.interactions) > 12
@@ -64,9 +64,9 @@ def validate(spec, columns, run=False):
             for p in spec.interactions
         )
     ):
-        reject("Interaction yalnız iki seçili predictor kimliği ile oluşturulur.")
+        reject("Ortak etki yalnız seçtiğin iki açıklayıcı sütun arasında kurulur.")
     if len({tuple(sorted(p)) for p in spec.interactions}) != len(spec.interactions):
-        reject("Tekrarlanan interaction seçilemez.")
+        reject("Aynı ortak etkiyi iki kez ekleyemezsin.")
     if (
         not isinstance(spec.random_slopes, list)
         or len(spec.random_slopes) > 3
@@ -74,14 +74,14 @@ def validate(spec, columns, run=False):
         or not set(spec.random_slopes) <= set(spec.features)
         or set(spec.random_slopes) & set(spec.references)
     ):
-        reject("Random slope en fazla3 seçili sayısal predictor olabilir.")
+        reject("Gruba göre değişen etki için en fazla 3 sayısal sütun seç.")
     if (
         not isinstance(spec.within, list)
         or len(spec.within) > 2
         or len(set(spec.within)) != len(spec.within)
         or not set(spec.within) <= ids
     ):
-        reject("Within faktörleri en fazla2 farklı sütun olabilir.")
+        reject("En fazla 2 koşul sütunu seçebilirsin.")
     for name in ("weight", "offset", "exposure", "cluster", "group"):
         value = getattr(spec, name)
         if (
@@ -89,35 +89,33 @@ def validate(spec, columns, run=False):
             or value
             and (value not in ids or value == spec.x or value in spec.features)
         ):
-            reject("Ağırlık/offset/exposure/group/cluster rolü ayrı ColumnId olmalı.")
+            reject("Ağırlık, takip süresi, grup ve küme için farklı sütunlar seç.")
     if bool(spec.weight) != (spec.method == "wls") or spec.weight_type != "none":
-        reject(
-            "Yalnız WLS ayrı pozitif ters-varyans ağırlığı destekler; frekans/survey ağırlığı değildir."
-        )
+        reject("Ağırlık sütunu yalnız ağırlıklı regresyonda kullanılır.")
     count = spec.method in ("glm_poisson", "glm_negative_binomial")
     if (spec.offset or spec.exposure) and not count or spec.offset and spec.exposure:
         reject(
-            "Offset veya exposure yalnız log-count GLM için; ikisini birlikte seçmeyin."
+            "Takip süresi ve sabit katkı yalnız sayım modellerinde, ayrı ayrı kullanılır."
         )
     if bool(spec.cluster) != (spec.covariance == "cluster"):
         reject(
-            "Cluster SE için açık küme sütunu gerekli; diğer SE için cluster seçilemez."
+            "Kümeye göre hata payı için küme sütunu seç; diğerlerinde seçimi kaldır."
         )
     if (
         bool(spec.group) != (spec.method in ("mixed", "repeated"))
         or spec.random_slopes
         and spec.method != "mixed"
     ):
-        reject("Group/random etkiler yalnız mixed/repeated yoluna uygundur.")
+        reject("Grup sütunu yalnız gruplu ve tekrarlı modellerde kullanılır.")
     if spec.method == "repeated":
         if not spec.within or spec.features or spec.interactions or spec.references:
             reject(
-                "Repeated: kişi + within faktörleri seçin; between/predictor/interaction yolu desteklenmiyor."
+                "Kişi ve koşul sütunlarını seç; açıklayıcı sütun bu yöntemde kullanılmaz."
             )
         if spec.x in spec.within or spec.group in spec.within:
-            reject("Response, kişi ve within faktörleri farklı olmalı.")
+            reject("Sonuç, kişi ve koşul için farklı sütunlar seç.")
     elif spec.within:
-        reject("Within yalnız repeated-measures yolundadır.")
+        reject("Koşul sütunları yalnız tekrarlı ölçüm yönteminde kullanılır.")
     for name, low, high in (
         ("confidence", 0.8, 0.99),
         ("quantile", 0.05, 0.95),
@@ -129,26 +127,26 @@ def validate(spec, columns, run=False):
             or not math.isfinite(value)
             or not low <= value <= high
         ):
-            reject("CI / quantile / NB alpha aralığı geçersiz.")
+            reject("Güven düzeyi, yüzdelik ya da dağınıklık değeri geçersiz.")
     if (
         type(spec.max_iterations) is not int
         or not 1 <= spec.max_iterations <= 2000
         or type(spec.reml) is not bool
     ):
-        reject("Iteration / REML seçimi geçersiz.")
+        reject("Yineleme sayısı geçersiz.")
     if (
         spec.missing_policy not in ("reject", "complete")
         or spec.scope not in ("view", "full")
         or spec.posthoc != "none"
         or spec.alternative != "two-sided"
     ):
-        reject(
-            "Model kapsamı/eksik veri veya yönlü/posthoc kombinasyonu desteklenmiyor."
-        )
+        reject("Kapsam ya da eksik veri ayarı bu yöntemde kullanılamaz.")
     for name in ("question", "hypothesis", "unit", "observation_unit"):
         v = getattr(spec, name)
         if not isinstance(v, str) or not v.strip() or len(v) > 1000:
-            reject("Soru, hipotez, birim ve gözlem birimini açıkça yazın.")
+            reject(
+                "Araştırma sorusunu, hipotezi, ölçüm birimini ve bir satırın neyi gösterdiğini yaz."
+            )
     if (
         any(
             type(getattr(spec, n)) is not bool
@@ -160,6 +158,6 @@ def validate(spec, columns, run=False):
         and not spec.assumptions_confirmed
     ):
         reject(
-            "Ölçüm ve bağımsız gözlem/küme birimini; çalıştırmadan önce önkontrolü onaylayın."
+            "Onay kutularını işaretle: satırlar bağımsız, ölçüm doğru, varsayımlar uygun."
         )
     ViewSpec.from_dict(spec.view).validate(columns)

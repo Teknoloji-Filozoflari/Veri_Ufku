@@ -85,7 +85,7 @@ def process_entry(action, request, parameters, workspace, cancel, connection, bu
                 "error",
                 resource_error_text(
                     error,
-                    f"İstatistik işi tamamlanamadı ({type(error).__name__}); veri korunuyor.",
+                    f"Hesap tamamlanamadı ({type(error).__name__}); verin değişmedi.",
                 ),
             )
         )

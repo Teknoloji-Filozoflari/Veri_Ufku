@@ -33,31 +33,29 @@ def validate(spec, columns, run=False):
 
     p = spec.bayes_plan
     if spec.method not in BAYES_METHODS or not isinstance(p, dict) or set(p) != FIELDS:
-        reject(
-            "Bayes şablonu ve tam declarative prior/sampling tarifi gerekli; kod kabul edilmez."
-        )
+        reject("Yöntem seçimi eksik. Kartı yeniden açıp yöntemi seç.")
     for name in ("question", "unit", "observation_unit"):
         v = getattr(spec, name)
         if not isinstance(v, str) or not v.strip() or len(v) > 1000:
-            reject("Soru, ölçüm birimi ve gözlem birimini yazın.")
+            reject(
+                "Araştırma sorusunu, ölçüm birimini ve bir satırın neyi gösterdiğini yaz."
+            )
     for name in ("alpha", "beta", "scale", "noise_scale", "group_scale"):
         if (
             type(p[name]) not in (float, int)
             or not math.isfinite(p[name])
             or not 1e-6 <= p[name] <= 1e6
         ):
-            reject("Prior şekil/SD ölçekleri sonlu ve pozitif olmalı (1e-6–1e6).")
+            reject("Önceki bilgi ayarları sıfırdan büyük bir sayı olmalı.")
     if (
         type(p["location"]) not in (float, int)
         or not math.isfinite(p["location"])
         or abs(p["location"]) > 1e6
     ):
-        reject("Prior merkezi sonlu ve sınırlı olmalı.")
+        reject("Önceki bilginin merkezi geçerli bir sayı olmalı.")
     for name, lo, hi in (("chains", 2, 4), ("draws", 100, 2000), ("warmup", 100, 2000)):
         if type(p[name]) is not int or not lo <= p[name] <= hi:
-            reject(
-                "Sampling: chains2–4, draws/warmup100–2000; tek chain tanısı kabul edilmez."
-            )
+            reject("2–4 bağımsız deneme, her biri için 100–2.000 örnek seç.")
     for name, lo, hi in (("target_accept", 0.8, 0.99), ("sensitivity_factor", 1.1, 4)):
         if (
             type(p[name]) not in (float, int)
@@ -65,7 +63,7 @@ def validate(spec, columns, run=False):
             or not lo <= p[name] <= hi
         ):
             reject(
-                "Target accept0.8–0.99 ve alternatif prior ölçek çarpanı1.1–4 olmalı."
+                "Kabul hedefi 0,80–0,99, karşılaştırma katsayısı 1,1–4 arasında olmalı."
             )
     if (
         type(spec.seed) is not int
@@ -73,14 +71,14 @@ def validate(spec, columns, run=False):
         or type(spec.confidence) not in (float, int)
         or not 0.8 <= spec.confidence <= 0.99
     ):
-        reject("Seed ve credible interval düzeyi geçersiz.")
+        reject("Rastgelelik numarası ya da aralık düzeyi geçersiz.")
     ids = {c["id"] for c in columns}
     if (
         not isinstance(spec.features, list)
         or len(spec.features) > 5
         or any(not isinstance(c, str) for c in spec.features)
     ):
-        reject("En fazla5 sayısal predictor seçin.")
+        reject("En fazla 5 sayısal açıklayıcı sütun seçebilirsin.")
     if (
         not isinstance(spec.bayes_feature_units, dict)
         or set(spec.bayes_feature_units) != set(spec.features)
@@ -89,9 +87,7 @@ def validate(spec, columns, run=False):
             for v in spec.bayes_feature_units.values()
         )
     ):
-        reject(
-            "Her predictor için ölçüm birimi açık olmalı; dimensionless ise 1 yazın."
-        )
+        reject("Her açıklayıcı sütunun birimini yaz. Birimi yoksa 1 yaz.")
     regression = spec.method in ("bayes_linear", "bayes_hierarchical")
     required = (
         [spec.x]
@@ -99,14 +95,14 @@ def validate(spec, columns, run=False):
         + ([spec.group] if spec.method == "bayes_hierarchical" else [])
     )
     if not set(required) <= ids or len(set(required)) != len(required):
-        reject("Mevcut ve farklı outcome/predictor/grup sütunları seçin.")
+        reject("Sonuç, açıklayıcı ve grup alanları için farklı sütunlar seç.")
     if (
         regression != bool(spec.features)
         or spec.group
         and spec.method != "bayes_hierarchical"
     ):
         reject(
-            "Regresyon predictor ister; random-intercept şablonu dışında grup desteklenmez."
+            "Regresyon için en az bir açıklayıcı sütun gerekir. Grup yalnız gruplu regresyonda seçilir."
         )
     if (
         spec.weight_type != "none"
@@ -127,11 +123,9 @@ def validate(spec, columns, run=False):
         or spec.precision != "reject"
         or spec.missing_policy != "reject"
     ):
-        reject(
-            "Weight/offset/etkileşim/random slope veya sessiz missing/precision dönüşümü desteklenmez."
-        )
+        reject("Bu analizde ağırlık, küme ya da eksik veri doldurma kullanılamaz.")
     if spec.scope not in ("full", "view"):
-        reject("Kapsam full veya view olmalı.")
+        reject("Kapsam seçimi geçersiz.")
     ViewSpec.from_dict(spec.view).validate(columns)
     if (
         any(
@@ -144,5 +138,5 @@ def validate(spec, columns, run=False):
         and not spec.assumptions_confirmed
     ):
         reject(
-            "Ölçüm/birim ve bağımsız birim (hierarchical: gruplar arası); önkontrol varsayımlarını onaylayın."
+            "Onay kutularını işaretle: satırlar bağımsız, ölçüm doğru, varsayımlar uygun."
         )

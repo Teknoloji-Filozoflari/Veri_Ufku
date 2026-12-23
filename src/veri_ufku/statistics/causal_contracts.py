@@ -57,44 +57,44 @@ def validate(spec, columns, run=False):
         or not isinstance(p, dict)
         or set(p) != PLAN_FIELDS
     ):
-        reject("Nedensel şablon ve tam declarative plan gerekli.")
+        reject("Yöntem seçimi eksik. Kartı yeniden açıp yöntemi seç.")
     for name in ("question", "unit", "observation_unit"):
         v = getattr(spec, name)
         if not isinstance(v, str) or not v.strip() or len(v) > 1000:
-            reject("Soru, outcome birimi ve analiz birimi gerekli.")
+            reject("Soruyu, sonucun birimini ve her satırın neyi anlattığını yaz.")
     if (
         not isinstance(spec.features, list)
         or len(spec.features) > 5
         or any(not isinstance(v, str) for v in spec.features)
     ):
-        reject("En fazla5 ön-tedavi sayısal covariate seçin.")
+        reject("En fazla 5 sayısal karıştırıcı sütun seçebilirsin.")
     if any(
         not isinstance(v, str)
         for v in (spec.time_column, p["instrument"], p["placebo"])
     ):
-        reject("Zaman/instrument/placebo ColumnId metin olmalı.")
+        reject(
+            "Zaman, araç değişken ya da kontrol sonucu seçimi geçersiz. Yeniden seç."
+        )
     ids = {c["id"] for c in columns}
     fields = [spec.x, spec.y, spec.key, spec.time_column] + spec.features
     fields += [v for v in (p["instrument"], p["placebo"]) if v]
     if not set(fields) <= ids or len(set(fields)) != len(fields):
-        reject(
-            "Farklı mevcut treatment/outcome/covariate/zaman/analiz birimi sütunları seçin."
-        )
+        reject("Sonuç, uygulama, kişi ve zaman için birbirinden farklı sütunlar seç.")
     if spec.method in OBSERVATIONAL and not spec.features:
-        reject("Gözlemsel şablon en az1 ön-tedavi covariate ister; randomize yol ayrı.")
+        reject("Bu yöntem en az bir karıştırıcı sütun ister. Sütunu ekle.")
     if spec.method not in OBSERVATIONAL and spec.features:
-        reject(
-            "Bu randomize/DiD/IV şablonunda covariate adjustment yok; sessizce yok sayılmaz."
-        )
+        reject("Bu yöntem karıştırıcı sütun kullanmaz. Eklediğin sütunları çıkar.")
     if bool(p["instrument"]) != (spec.method == "causal_iv"):
-        reject("Instrument yalnız ikili IV şablonunda gereklidir.")
+        reject("Araç değişken yalnız “Dış etkenden yararlan” yönteminde seçilir.")
     if (
         type(p["folds"]) is not int
         or not 2 <= p["folds"] <= 5
         or type(spec.seed) is not int
         or not 0 <= spec.seed < 2**32
     ):
-        reject("Fold2–5 ve seed0–2³²−1 olmalı.")
+        reject(
+            "Parça sayısı 2 ile 5 arasında olmalı; rastgelelik numarasını da kontrol et."
+        )
     for name, lo, hi in (
         ("allocation", 0.1, 0.9),
         ("overlap_epsilon", 0.01, 0.2),
@@ -103,7 +103,9 @@ def validate(spec, columns, run=False):
     ):
         v = p[name]
         if type(v) not in (int, float) or not math.isfinite(v) or not lo <= v <= hi:
-            reject("Allocation/overlap/extreme-weight/caliper geçersiz.")
+            reject(
+                "Ayrıntılı ayarlardaki oran ve eşiklerden biri izin verilen aralığın dışında."
+            )
     for name in (
         "alternatives",
         "randomization_evidence",
@@ -111,19 +113,15 @@ def validate(spec, columns, run=False):
         "post_time",
     ):
         if not isinstance(p[name], str) or len(p[name]) > 2000:
-            reject("Gerekçe/kanıt/zaman metni geçersiz.")
+            reject("Yazdığın bir açıklama çok uzun. En fazla 2.000 karakter yaz.")
     if not p["alternatives"].strip():
-        reject("Alternatif açıklamaları kaydedin.")
+        reject("Farkı başka ne açıklayabilir? En az bir olasılık yaz.")
     if p["placebo"] and not p["placebo_reason"].strip():
-        reject(
-            "Placebo ölçümünün neden tedavi öncesi ve etkilenemez olduğunu açıklayın."
-        )
+        reject("Kontrol sonucunun uygulamadan neden etkilenemeyeceğini yaz.")
     if spec.method == "causal_randomized" and not p["randomization_evidence"].strip():
-        reject(
-            "Gerçek randomizasyon plan/kanıt referansı gerekli; gözlemsel veri randomize sayılmaz."
-        )
+        reject("Kişilerin gruplara nasıl rastgele dağıtıldığını yaz.")
     if spec.method == "causal_did" and not p["post_time"].strip():
-        reject("DiD için sayısal post dönemini açık yazın.")
+        reject("Uygulamadan sonraki dönemin numarasını yaz.")
     if (
         not isinstance(p["bias_deltas"], list)
         or not 1 <= len(p["bias_deltas"]) <= 5
@@ -132,21 +130,19 @@ def validate(spec, columns, run=False):
             for x in p["bias_deltas"]
         )
     ):
-        reject("1–5 sonlu additive-bias sensitivity senaryosu seçin.")
+        reject("Yanlılık denemesi için 1–5 sayı yaz.")
     a = p["assumptions"]
     if (
         not isinstance(a, dict)
         or set(a) != set(ASSUMPTIONS)
         or any(not isinstance(v, str) or len(v) > 2000 for v in a.values())
     ):
-        reject("Varsayım gerekçeleri metin olarak kaydolmalı.")
+        reject("Varsayım açıklamalarından biri çok uzun. En fazla 2.000 karakter yaz.")
     # Blank explanations are allowed to yield a durable non-identification result.
     if type(spec.confidence) not in (int, float) or not 0.8 <= spec.confidence <= 0.99:
-        reject("CI düzeyi0.8–0.99 olmalı.")
+        reject("Güven düzeyi 0,80 ile 0,99 arasında olmalı.")
     if spec.scope != "full" or ViewSpec.from_dict(spec.view).filters:
-        reject(
-            "Bu şablon tam seçili veri sürümü ister; selection/filter estimand sessiz değişmez."
-        )
+        reject("Bu analiz tüm satırlarla çalışır. Tablo filtresini kaldır.")
     if (
         spec.weight_type != "none"
         or any(
@@ -168,7 +164,7 @@ def validate(spec, columns, run=False):
         or spec.precision != "reject"
         or spec.missing_policy != "reject"
     ):
-        reject("Weight/başka model/tasarım/missing kombinasyonu desteklenmez.")
+        reject("Bu analizde ağırlık, küme ya da eksik veri doldurma kullanılamaz.")
     if (
         any(
             type(getattr(spec, n)) is not bool
@@ -180,7 +176,7 @@ def validate(spec, columns, run=False):
         and not spec.assumptions_confirmed
     ):
         reject(
-            "Analiz birimi, zaman/ölçüm ve önkontrol onayı gerekli; DiD birimleri arasında bağımsızlık."
+            "Onay kutularını işaretle: ölçüm sırası, bağımsız kişiler ve ön kontrol."
         )
     validate_dag(p["dag"], spec, ids)
 
@@ -194,7 +190,9 @@ def validate_dag(dag, spec, ids):
         or not isinstance(dag["edges"], list)
         or len(dag["edges"]) > 30
     ):
-        raise ProjectError("DAG2–12node/30edge sınırı veya şeması geçersiz.")
+        raise ProjectError(
+            "Neden-sonuç haritası 2–12 kutu ve en fazla 30 ok içerebilir."
+        )
     nodes = dag["nodes"]
     names = []
     for node in nodes:
@@ -205,7 +203,7 @@ def validate_dag(dag, spec, ids):
             "x",
             "y",
         }:
-            raise ProjectError("DAG node alanları geçersiz.")
+            raise ProjectError("Haritadaki bir kutunun bilgileri eksik.")
         cid = node["id"]
         if (
             not isinstance(cid, str)
@@ -217,19 +215,17 @@ def validate_dag(dag, spec, ids):
             or not node["reason"].strip()
             or len(node["reason"]) > 2000
         ):
-            raise ProjectError(
-                "DAG rolü, mevcut/latent node ve kullanıcı gerekçesi gerekli."
-            )
+            raise ProjectError("Haritadaki her kutunun bir rolü ve gerekçesi olmalı.")
         if any(
             type(node[k]) not in (int, float)
             or not math.isfinite(node[k])
             or not 0 <= node[k] <= 1
             for k in ("x", "y")
         ):
-            raise ProjectError("DAG konumu0–1 aralığında olmalı.")
+            raise ProjectError("Haritadaki bir kutunun konumu geçersiz.")
         names.append(cid)
     if len(set(names)) != len(names):
-        raise ProjectError("DAG node kimliği yineleniyor.")
+        raise ProjectError("Haritada aynı kutu iki kez var.")
     byid = {n["id"]: n for n in nodes}
     if (
         spec.y not in byid
@@ -245,7 +241,7 @@ def validate_dag(dag, spec, ids):
         )
     ):
         raise ProjectError(
-            "DAG treatment/outcome rolleri seçili kolonlarla aynı olmalı."
+            "Haritadaki uygulama ve sonuç kutuları, seçtiğin sütunlarla aynı olmalı."
         )
     edges = set()
     for edge in dag["edges"]:
@@ -261,10 +257,10 @@ def validate_dag(dag, spec, ids):
             or not edge["reason"].strip()
             or len(edge["reason"]) > 2000
         ):
-            raise ProjectError("DAG yönlü edge ve gerekçesi geçersiz.")
+            raise ProjectError("Haritadaki her okun yönü ve gerekçesi olmalı.")
         pair = (edge["from"], edge["to"])
         if pair in edges:
-            raise ProjectError("DAG edge yineleniyor.")
+            raise ProjectError("Haritada aynı ok iki kez var.")
         edges.add(pair)
     pending = set(names)
     while pending:
@@ -272,5 +268,7 @@ def validate_dag(dag, spec, ids):
             n for n in pending if not any(b == n and a in pending for a, b in edges)
         }
         if not roots:
-            raise ProjectError("DAG cycle içeriyor; nedensel DAG acyclic olmalı.")
+            raise ProjectError(
+                "Haritada döngü var: oklar başladığı kutuya geri dönüyor. Bir oku kaldır."
+            )
         pending -= roots

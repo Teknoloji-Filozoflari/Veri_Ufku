@@ -93,13 +93,13 @@ def prepare(request, spec, control):
         or count * (160 + 64 * len(chosen)) > control.budget.ram_bytes // 2
     ):
         raise ProjectError(
-            "Seçili kapsam boş veya istatistik bütçesini aşıyor (en fazla100000 kayıt). Açık tablo filtresi kullanın; sessiz örnekleme yapılmaz."
+            "Bu analiz 1–100.000 satırla çalışır. Hesap bütçesi için veriyi filtreleyip yeniden dene."
         )
     for ident in chosen:
         dtype = schema[names[ident]]
         if dtype.is_nested() or dtype.is_temporal() or dtype == pl.Binary:
             raise ProjectError(
-                "İstatistik alanları skaler sayı/kategori/kişi anahtarı olmalı; tarih/nested/binary desteklenmiyor."
+                "Seçtiğin sütunlar sayı ya da kategori olmalı; tarih kullanılamaz."
             )
     numeric = (
         [spec.x, spec.y]
@@ -110,13 +110,11 @@ def prepare(request, spec, control):
     )
     for ident in numeric:
         if not schema[names[ident]].is_numeric():
-            raise ProjectError(
-                "Ölçüm fiziksel sayısal tür olmalı; sayısal kimliği ölçüm diye seçmeyin."
-            )
+            raise ProjectError("Ölçüm sütunu sayı olmalı.")
         role = request.get("semantic_metadata", {}).get(ident, {}).get("role")
         if role in ("identifier", "category", "time", "ignored"):
             raise ProjectError(
-                "Seçilen sütun ölçüm rolünde değil; Veri ekranında rolü düzeltin."
+                "Bu sütun ölçüm olarak işaretlenmemiş. İlk bakış adımında rolünü değiştir."
             )
     frame = query.select("__vu_row_id", *[names[c] for c in chosen]).collect(
         engine="streaming"
@@ -150,15 +148,13 @@ def prepare(request, spec, control):
         nonlocal losses
         out = float(value)
         if not math.isfinite(out) or abs(out) > 1e100:
-            raise ProjectError(
-                "Ölçüm Float64 güvenli hesap aralığını aşıyor; birimi/ölçeği açık dönüşümle düzenleyin."
-            )
+            raise ProjectError("Değerler çok büyük. Birimi küçültüp yeniden dene.")
         if isinstance(value, (int, Decimal)) and Decimal.from_float(out) != Decimal(
             value
         ):
             if spec.precision == "reject":
                 raise ProjectError(
-                    "Integer/Decimal → Float64 hassasiyet kaybı var; yaklaşık hesap iznini açıkça seçin."
+                    "Bazı sayılar küçük bir yuvarlamayla hesaplanır (hassasiyet). Devam etmek için “Ondalık sayılarla yaklaşık hesapla”yı işaretle."
                 )
             losses += 1
         return out
@@ -183,12 +179,12 @@ def prepare(request, spec, control):
             tag = str(phase)
             if tag in person:
                 raise ProjectError(
-                    "Aynı kişi anahtarı/ölçüm etiketi birden çok kez var. Eşleştirme belirsiz; önce tekrarları inceleyin."
+                    "Aynı kişinin aynı ölçümü birden fazla kez var. Önce tekrarları Temizle adımında kaldır."
                 )
             person[tag] = row
         if excluded["missing_key_rows"]:
             raise ProjectError(
-                f"{excluded['missing_key_rows']} kayıtta kişi anahtarı eksik/geçersiz; satır sırasıyla eşleştirme yapılmaz."
+                f"{excluded['missing_key_rows']} satırda kişi bilgisi boş. Önce Temizle adımında düzelt."
             )
         before, after = [], []
         for person in pairs.values():
@@ -205,7 +201,7 @@ def prepare(request, spec, control):
             members.extend([a["__vu_row_id"], b["__vu_row_id"]])
         if excluded["unmatched_people"] and spec.pair_policy == "reject":
             raise ProjectError(
-                f"{excluded['unmatched_people']} kişi yalnız bir ölçümde var. Anahtarı/etiketi düzeltin veya 'yalnız tam eşler' seçimini açıkça yapın."
+                f"{excluded['unmatched_people']} kişinin yalnız bir ölçümü var. Etiketi düzelt ya da “Yalnız tam eşler”i seç."
             )
         arrays = [np.asarray(after), np.asarray(before)]
         groups, labels = arrays, [spec.after, spec.before]
@@ -226,7 +222,7 @@ def prepare(request, spec, control):
             members.append(row["__vu_row_id"])
             if len(buckets) > MAX_GROUPS:
                 raise ProjectError(
-                    "En fazla20 grup desteklenir; açık kapsam filtresi seçin."
+                    "En fazla 20 grup karşılaştırılabilir. Veriyi filtrele."
                 )
         # "0 / 1" tek başına anlamsız: grup sütununun adı etikete eklenir ("hayatta = 0").
         labels = [
@@ -244,7 +240,7 @@ def prepare(request, spec, control):
             and not 3 <= len(groups) <= MAX_GROUPS
         ):
             raise ProjectError(
-                "Bu soruda tam iki veya en az üç geçerli grup gerekir; grup sütununu/kapsamı kontrol edin."
+                "Grup sayısı bu teste uymuyor. Grup sütununu kontrol et."
             )
     elif spec.path == "numeric":
         a, b = [], []
@@ -268,9 +264,7 @@ def prepare(request, spec, control):
             for i in (0, 1)
         ]
         if any(not 2 <= len(c) <= MAX_GROUPS for c in cats):
-            raise ProjectError(
-                "Kategorik ilişki için her alanda2–20 gözlenen kategori gerekir."
-            )
+            raise ProjectError("Her iki sütunda da 2–20 kategori olmalı.")
         table = np.zeros((len(cats[0]), len(cats[1])), dtype=int)
         lookup = [{v: i for i, v in enumerate(c)} for c in cats]
         for a, b in complete:
@@ -288,7 +282,7 @@ def prepare(request, spec, control):
         minimum = 5 if spec.method == "kruskal" else 3 if spec.path == "numeric" else 2
         if any(len(g) < minimum for g in groups):
             raise ProjectError(
-                f"Yetersiz veri: her grupta/eş çiftinde en az{minimum} geçerli gözlem gerekir."
+                f"Yetersiz veri: her grupta en az {minimum} dolu değer gerekir."
             )
         if spec.method in (
             "welch_t",
@@ -301,25 +295,19 @@ def prepare(request, spec, control):
             check_groups = [arrays[0] - arrays[1]] if spec.path == "paired" else groups
             if any(np.ptp(g) == 0 or np.var(g, ddof=1) <= 0 for g in check_groups):
                 raise ProjectError(
-                    "Sıfır varyans/sabit ölçüm veya sabit kişi içi fark; bu sürümde seçili yöntemin pozitif varyans önkoşulu sağlanmıyor."
+                    "Sıfır varyans: ölçüm hiç değişmiyor. Başka bir sütun ya da yöntem seç."
                 )
         if spec.method == "wilcoxon" and np.all(arrays[0] == arrays[1]):
-            raise ProjectError(
-                "Bütün kişi içi farklar sıfır; Wilcoxon sıraları tanımlanamıyor."
-            )
+            raise ProjectError("Tüm kişilerde fark sıfır; sınama yapılamaz.")
         if spec.method == "wilcoxon":
             active_n = int(np.sum(arrays[0] != arrays[1]))
             if active_n < 2:
-                raise ProjectError(
-                    "Wilcoxon için sıfır farklar çıkarıldıktan sonra en az2 eş gerekir."
-                )
+                raise ProjectError("Farkı sıfır olmayan en az 2 kişi gerekir.")
             notes.append(
                 f"Wilcoxon: {len(arrays[0]) - active_n} sıfır fark sıralardan çıkarılır; {active_n} eş sıralanır. Bağlı/sıfır fark varsa p asimptotiktir; küçük örneklem sınırlıdır."
             )
         if spec.method == "kruskal" and np.ptp(np.concatenate(groups)) == 0:
-            raise ProjectError(
-                "Bütün gruplarda ölçüm sabit; Kruskal–Wallis tanımlanamıyor."
-            )
+            raise ProjectError("Tüm gruplarda ölçüm aynı; sınama yapılamaz.")
         if any(len(g) < 30 for g in groups):
             notes.append(
                 "Küçük örneklem: dağılım/uç değer varsayımlarını özellikle inceleyin; önkontrol geçmesi yeterli güç garantisi değildir."
@@ -342,15 +330,11 @@ def prepare(request, spec, control):
         table = arrays[0]
         expected = stats.contingency.expected_freq(table)
         if spec.method == "fisher" and table.shape != (2, 2):
-            raise ProjectError(
-                "Fisher exact bu sürümde yalnız2×2 tabloda kullanılabilir."
-            )
+            raise ProjectError("Fisher testi yalnız 2×2 tabloda çalışır.")
         if spec.method == "chi2" and np.any(expected < 5):
             if table.shape == (2, 2):
                 raise ProjectError(
-                    "Beklenen hücre frekansı5'ten küçük; ki-kare önkoşulu "
-                    "sağlanmıyor. 2×2 tabloda Fisher exact seçin; büyük "
-                    "tablolarda Monte Carlo yolu kullanılır."
+                    "Beklenen sayı bazı hücrelerde 5'ten küçük; ki-kare güvenilir değil. Fisher testini seç."
                 )
             notes.append(
                 "Beklenen hücre frekansları5'ten küçük: asimptotik ki-kare yerine "
@@ -725,9 +709,7 @@ def test(method, groups, arrays, alternative, confidence, seed=42):
         )
     p = float(result.pvalue)
     if not math.isfinite(p) or not 0 <= p <= 1 or scalar(result.statistic) is None:
-        raise ProjectError(
-            "Sayısal sonuç tanımlanamadı; sabit/çok küçük varyansı ve ölçüm ölçeğini inceleyin."
-        )
+        raise ProjectError("Sonuç hesaplanamadı. Sütunda hiç değişkenlik olmayabilir.")
     return dict(
         method=method,
         statistic=scalar(result.statistic),
@@ -742,10 +724,7 @@ def _monte_carlo_chi2(table, seed):
     """Monte Carlo p-value for a sparse table; the asymptotic assumption fails."""
     method = getattr(stats, "MonteCarloMethod", None)
     if method is None:
-        raise ProjectError(
-            "Bu scipy sürümü Monte Carlo ki-kareyi desteklemiyor; seyrek tabloda "
-            "sonuç uydurulmaz."
-        )
+        raise ProjectError("Bu tablo çok seyrek; ki-kare testi güvenilir değil.")
     return stats.chi2_contingency(
         table,
         correction=False,

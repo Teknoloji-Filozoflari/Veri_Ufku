@@ -383,6 +383,6 @@ def test_cancellation_and_details_source_tamper_atomic_rollback(tmp_path):
         detail.write_parquet(path)
         out["fingerprints"]["details"] = hash_artifact(path, Control())
         commit = store.commit_id
-        with pytest.raises(ProjectError, match="source|seed"):
+        with pytest.raises(ProjectError, match="kaynak veriyle"):
             publish(store, store.state, out)
         assert store.commit_id == commit and not store.state["results"]

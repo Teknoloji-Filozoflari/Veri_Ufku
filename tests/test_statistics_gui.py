@@ -153,7 +153,7 @@ def test_stale_and_cancel_keep_previous_result(tmp_path, monkeypatch):
         controller.create(json.dumps(spec), True)
         controller.invalidate()
         spin(app, lambda: not controller.busy)
-        assert controller.preflight_result is None and "Eski" in controller.message
+        assert controller.preflight_result is None and "eski" in controller.message
         controller.create(json.dumps(spec), True)
         spin(app, lambda: not controller.busy)
         assert controller.preflightCurrent

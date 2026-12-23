@@ -13,7 +13,7 @@ from sklearn.preprocessing import StandardScaler
 
 from veri_ufku.addons.lazy import lazy
 from veri_ufku.analytics.contracts import ViewSpec
-from veri_ufku.analytics.dataset import checked, filtered
+from veri_ufku.analytics.dataset import checked, filtered, measured
 from veri_ufku.importers.delimited import Control, hash_artifact
 from veri_ufku.modeling.validation import ValidationSpec, split_plan
 from veri_ufku.statistics.causal_contracts import CAUSAL_LABELS, OBSERVATIONAL
@@ -129,28 +129,33 @@ def identification(spec):
 
 def load(request, spec, control):
     q, schema, names = filtered(request, ViewSpec())
+    q, schema = measured(q, schema)
     n = q.select(pl.len()).collect(engine="streaming").item()
     limit = 3000 if spec.method == "causal_did" else 2000
     if not n or n > limit or n * 8192 > control.budget.ram_bytes // 2:
-        raise ProjectError("Nedensel tam veri boş veya satır/RAM bütçesi aşıldı.")
+        raise ProjectError(
+            "Bu analiz en fazla 2.000 satırla çalışır (önce–sonra karşılaştırmasında 3.000). Veriyi filtreleyip yeniden dene."
+        )
     p = spec.causal_plan
     columns = [spec.x, spec.y, spec.key, spec.time_column, *spec.features]
     columns += [v for v in (p["instrument"], p["placebo"]) if v]
     numeric = set(columns) - {spec.key}
     for c in columns:
         dtype = schema[names[c]]
-        if c in numeric and (not dtype.is_numeric() or isinstance(dtype, pl.Decimal)):
+        if c in numeric and not dtype.is_numeric():
             raise ProjectError(
-                "Bu şablon eksiksiz sayısal ölçüm/zaman ister; tarih açık dönem sütunuyla hazırlanmalı."
+                "Sonuç, uygulama ve karıştırıcı sütunlar sayı olmalı. Tarihi dönem numarasına çevir."
             )
         if dtype.is_nested() or dtype == pl.Binary:
-            raise ProjectError("Birim kimliği skaler olmalı.")
+            raise ProjectError("Birim sütunu metin ya da sayı olmalı.")
         if dtype.is_integer() and c in numeric:
             maximum = (
                 q.select(pl.col(names[c]).cast(pl.Float64).abs().max()).collect().item()
             )
             if maximum is not None and maximum > 2**53:
-                raise ProjectError("Kayıpsız Float64 sınırını aşan integer reddi.")
+                raise ProjectError(
+                    "Bir sütunda çok büyük tam sayı var; hassas hesaplanamaz. Sütunu daha küçük bir birime çevir."
+                )
     frame = q.select(
         "__vu_row_id",
         *[
@@ -174,20 +179,24 @@ def load(request, spec, control):
             for v in vals
         ):
             raise ProjectError(
-                "Eksik/sonsuz nedensel alan; sessiz drop/imputasyon yapılmaz."
+                "Seçili sütunlarda boş ya da sonsuz değer var. Önce Temizle adımında düzelt."
             )
         if c in numeric and any(abs(float(v)) > 1e20 for v in vals):
-            raise ProjectError("Sayısal kararlılık ölçüm sınırı aşıldı.")
+            raise ProjectError(
+                "Seçili sütunlarda aşırı büyük değer var. Birimi küçültüp yeniden dene."
+            )
     if set(frame[spec.y].to_list()) != {0, 1}:
-        raise ProjectError("Treatment eksiksiz ikili0/1 ve iki kol olmalı.")
+        raise ProjectError(
+            "Uygulama sütunu 0 ve 1 içermeli; ikisinden de satır bulunmalı."
+        )
     if min(frame.filter(pl.col(spec.y) == a).height for a in (0, 1)) < 3:
-        raise ProjectError("Her kolda en az3 kayıt gerekli.")
+        raise ProjectError("Uygulanan ve uygulanmayan grupta en az 3'er satır gerekir.")
     if spec.method != "causal_did" and frame[spec.key].n_unique() != n:
         raise ProjectError(
-            "Bağımsız analiz birimi tek satır olmalı; repeated/cluster uygun şablon ister."
+            "Her birim tek satırda olmalı. Birim sütununda yinelenen değerler var."
         )
     if p["instrument"] and set(frame[p["instrument"]].to_list()) != {0, 1}:
-        raise ProjectError("Bu IV şablonu ikili0/1 instrument ister.")
+        raise ProjectError("Araç değişken 0 ve 1 içermeli.")
     control.check()
     return frame.sort("__vu_row_id")
 
@@ -475,10 +484,10 @@ def analyze(frame, spec, request, control):
         try:
             post = float(p["post_time"])
         except ValueError:
-            raise ProjectError("Post dönem sayısal olmalı.") from None
+            raise ProjectError("“Sonra” dönemi sayı olmalı.") from None
         if len(periods) != 3 or post != periods[-1]:
             raise ProjectError(
-                "DiD tam2pre/1post ortak dönem ister; staggered/TWFE desteklenmez."
+                "Önce–sonra karşılaştırması tam 3 dönem ister: iki önce, bir sonra."
             )
         deltas, pre, arms = [], [], []
         for unit in frame.partition_by(spec.key):
@@ -489,7 +498,7 @@ def analyze(frame, spec, request, control):
                 or unit[spec.y].n_unique() != 1
             ):
                 raise ProjectError(
-                    "DiD balanced unique unit×period ve sabit ever-treated group ister."
+                    "Her birim her dönemde tam bir kez bulunmalı ve grubu değişmemeli."
                 )
             values = unit[spec.x].to_list()
             deltas.append(values[2] - values[1])
@@ -497,7 +506,7 @@ def analyze(frame, spec, request, control):
             arms.append(unit[spec.y][0])
         arms = np.array(arms)
         if min(np.sum(arms == a) for a in (0, 1)) < 3:
-            raise ProjectError("DiD her grupta en az3 bağımsız birim ister.")
+            raise ProjectError("Her grupta en az 3 bağımsız birim gerekir.")
         trend = difference(np.array(pre), arms, spec.confidence)
         trend["interpretation"] = (
             "Two pre periods only; non-rejection does not establish parallel trends; no anticipation assumption required."
@@ -515,7 +524,7 @@ def analyze(frame, spec, request, control):
         )
         z = frame[p["instrument"]].to_numpy().astype(int)
         if min(np.sum(z == a) for a in (0, 1)) < 3:
-            raise ProjectError("IV her instrument kolunda en az3 birim ister.")
+            raise ProjectError("Araç değişkenin her değerinde en az 3 birim gerekir.")
         first = difference(t.astype(float), z, spec.confidence)
         reduced = difference(y, z, spec.confidence)
         f = first["estimate"] ** 2 / first["se"] ** 2 if first["se"] else None
@@ -684,10 +693,14 @@ def verify_source(path, columns, result, details, members):
     if not frame.rename({"__vu_row_id": "row_id"}).equals(details) or not frame.select(
         pl.col("__vu_row_id").alias("row_id")
     ).equals(members):
-        raise ProjectError("Nedensel kaynak/RowId üyeliği değişmiş.")
+        raise ProjectError(
+            "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
+        )
     request = dict(
         version_id=result["dataset_version"],
         fingerprint=result["provenance"]["snapshot_fingerprint"],
     )
     if analyze(frame, spec, request, control) != result["causal_analysis"]:
-        raise ProjectError("Nedensel hesap/split/pair/varsayım source bağı uyuşmuyor.")
+        raise ProjectError(
+            "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
+        )
