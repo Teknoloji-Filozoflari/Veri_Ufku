@@ -8,6 +8,14 @@ from pathlib import Path
 from veri_ufku.modeling.validation import digest
 
 
+def installed(name):
+    """statsmodels bir eklentidir; kurulu olmaması da ortamın kaydıdır, hata değil."""
+    try:
+        return md.version(name)
+    except md.PackageNotFoundError:
+        return "absent"
+
+
 def signature():
     root = Path(__file__).parents[1]
     modules = [
@@ -42,7 +50,7 @@ def signature():
             python=platform.python_version(),
             machine=platform.machine(),
             **{
-                n: md.version(n)
+                n: installed(n)
                 for n in ("polars", "numpy", "scipy", "statsmodels", "scikit-learn")
             },
         ),

@@ -1,11 +1,15 @@
 """Literal values, real TLS servers, read-only grants and consistency failures."""
 
+import hashlib
+import io
 import json
 import os
 import threading
 import time
+from contextlib import contextmanager
 from dataclasses import replace
 from decimal import Decimal
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import duckdb
@@ -296,6 +300,73 @@ def test_duckdb_native_readonly_external_disabled_and_source_hash(tmp_path):
             db.execute("DELETE FROM records")
         with pytest.raises(Exception):
             db.execute("SELECT * FROM read_csv('/etc/passwd')")
+
+
+@contextmanager
+def object_store(content):
+    """One S3 object on this machine, given only to a request signed for it."""
+    signed = "AWS4-HMAC-SHA256 Credential=fixture-reader/"
+    seen = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def answer(self):
+            allowed = self.headers.get("Authorization", "").startswith(signed)
+            found = allowed and self.path == "/fixture-data/records.parquet"
+            body = content if found else b""
+            seen.append((self.command, self.path, self.headers.get("If-Match")))
+            self.send_response(200 if found else 404 if allowed else 403)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("ETag", f'"{hashlib.sha256(content).hexdigest()}"')
+            self.send_header("Last-Modified", "Tue, 01 Dec 2026 10:00:00 GMT")
+            self.end_headers()
+            if self.command == "GET":
+                self.wfile.write(body)
+
+        do_GET = do_HEAD = answer
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}", seen
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(5)
+
+
+def test_s3_object_signed_read_publish_without_an_account(tmp_path):
+    """The real client against a local stand-in; not evidence for a real S3 server."""
+    buffer = io.BytesIO()
+    pl.DataFrame(dict(id=[1, 2], ad=["Çağrı", "Işıl"])).write_parquet(buffer)
+    secret = json.dumps(dict(access_key="fixture-reader", secret_key="fixture-key"))
+    with object_store(buffer.getvalue()) as (endpoint, seen):
+        spec = ConnectorSpec(
+            kind="s3",
+            endpoint=endpoint,
+            allow_loopback_http=True,
+            credential_ref="s3-reference",
+            bucket="fixture-data",
+            object_key="records.parquet",
+            terms_acknowledged=True,
+        )
+        frame, result, _ = publish_roundtrip(tmp_path, spec, secret)
+        assert [row[0] for row in seen] == ["HEAD", "GET"]
+        for name, asked, auth in (
+            ("missing-object", replace(spec, object_key="yok"), secret),
+            ("unsigned", spec, None),
+        ):
+            work = tmp_path / name
+            work.mkdir()
+            with pytest.raises(ProjectError, match="S3"):
+                capture(asked, auth, work, Control())
+    details = result["capture"]["connector"]["details"]
+    assert seen[1][2] == details["etag"]
+    assert frame["ad"].to_list() == ["Çağrı", "Işıl"]
+    assert "fixture-key" not in json.dumps(result["settings"])
 
 
 def test_connection_contract_no_ambient_network_credentials_or_sql_execution():

@@ -16,6 +16,7 @@ from PySide6.QtQuick import QQuickImageProvider
 from veri_ufku.charts.contracts import COMPOSITION_KINDS, MULTIVARIATE_KINDS, ChartSpec
 from veri_ufku.charts.engine import suggest
 from veri_ufku.charts.worker import process_entry
+from veri_ufku.compat import read_saved_json
 from veri_ufku.jobs.admission import close_process, start_controller
 from veri_ufku.storage.chart_store import publish
 from veri_ufku.storage.project_model import ProjectError, uid
@@ -596,7 +597,7 @@ class ChartController(QObject):
                     k: info[k] for k in ("size", "sha256")
                 }:
                     raise ProjectError("Kayıtlı grafik artifact değişmiş.")
-            result = json.loads(path.read_text())
+            result = read_saved_json(path)
             result["paths"] = {
                 k: str(self.projects.store.path(uri)).replace(
                     "/proc/self/", f"/proc/{os.getpid()}/", 1

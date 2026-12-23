@@ -4,30 +4,28 @@ import importlib.util
 import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
+from PyInstaller.utils.hooks import (
+    collect_data_files, collect_dynamic_libs, collect_submodules, copy_metadata
+)
 
-datas = collect_data_files("veri_ufku")
-hiddenimports = collect_submodules("veri_ufku")
-for name in (
-    "veri-ufku",
-    "polars",
-    "pyarrow",
-    "PySide6",
-    "scikit-learn",
-    "scipy",
-    "numpy",
-    "matplotlib",
-    "skops",
-    "defusedxml",
-    "threadpoolctl",
-    "joblib",
-):
+sys.path.insert(0, str(Path(SPECPATH).parents[1] / "scripts"))
+from package_contents import core_distributions, core_modules, stdlib_modules
+
+# Uygulama, bir sonucun hangi kodla üretildiğini kaydetmek için kendi .py dosyalarını okur.
+datas = collect_data_files("veri_ufku", include_py_files=True)
+for name in core_distributions():
     datas += copy_metadata(name)
+# Eklentiler standart kitaplığı ve ortak paketleri uygulamadan kullanır. PyInstaller yalnız
+# uygulamanın çağırdığını görür; kalanı burada eklenir (bkz. scripts/package_contents.py).
+hiddenimports = collect_submodules("veri_ufku") + stdlib_modules() + core_modules()
+# Bu iki paket kitaplığını dosya yolundan açar; PyInstaller onu da göremez.
+binaries = collect_dynamic_libs("vosk") + collect_dynamic_libs("_soundfile_data")
 
 a = Analysis(
     ["veri_ufku_launcher.py"],
     pathex=["../../src"],
     datas=datas,
+    binaries=binaries,
     hiddenimports=hiddenimports,
     # Ağır paketler eklenti olarak sonradan indirilir (veri_ufku.addons).
     excludes=[
@@ -35,6 +33,9 @@ a = Analysis(
         "shapely", "pymc", "arviz", "pytensor", "numba", "llvmlite", "duckdb",
         "boto3", "botocore", "s3transfer", "psycopg", "psycopg_binary", "pymysql",
         "statsmodels", "lightgbm", "xgboost", "catboost",
+        # Derleme ortamınınkiler yarım girerdi: gereken eklenti setuptools'un, paket sınaması
+        # da pytest'in kendi tam kopyasını getirir.
+        "setuptools", "_distutils_hack", "_pytest",
     ],
     noarchive=False,
 )
@@ -56,8 +57,9 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
     a.scripts,
-    # UTF-8 mode: Turkish text must not depend on the Windows code page.
-    [("X utf8_mode=1", None, "OPTION")],
+    # UTF-8 mode: Turkish text must not depend on the Windows code page. The bootloader
+    # ignores any other spelling silently; frozen_addon_tests.py checks the result.
+    [("X utf8=1", None, "OPTION")],
     exclude_binaries=True,
     name="Veri_Ufku",
     icon="../../src/veri_ufku/assets/branding/icon-256.png",
