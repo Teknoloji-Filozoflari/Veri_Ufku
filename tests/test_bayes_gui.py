@@ -65,7 +65,8 @@ def test_bayes_gui_offline_templates(tmp_path, monkeypatch, method, capture=None
         spin(app, lambda: not c.busy, timeout=120000)
         assert not c.errorText, c.errorText
         assert c.current and c.result["worker_pid"] != os.getpid()
-        assert "diagnostic_fail" in get("Status").property("text")
+        assert get("Status").property("visible")
+        assert "Bu sonuca henüz güvenme" == get("Status").property("heading")
         assert "p-değeri değildir" in get("Result").property("text")
         get("Help").clicked.emit()
         assert window.property("infoOpen")
@@ -105,7 +106,7 @@ def test_bayes_gui_offline_templates(tmp_path, monkeypatch, method, capture=None
         if capture:
             capture(app, window, c, method, export)
         get("Compare").clicked.emit()
-        assert "diagnostic" in c.errorText.lower()
+        assert "güvenilirlik kontrolü" in c.errorText
         assert source.read_bytes() == original
     finally:
         teardown(app, window)
