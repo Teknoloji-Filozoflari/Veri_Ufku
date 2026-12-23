@@ -121,13 +121,13 @@ def test_full_pause_resume_bitwise_cpu(tmp_path, optimizer, template):
         assert resumed["curves"] == original["curves"]
         assert resumed["model_weights"] == original["model_weights"]
         assert paused == saved
-        with pytest.raises(ProjectError, match="Resume uyumsuz"):
+        with pytest.raises(ProjectError, match="veri, bölme ya da ayarlar"):
             calculate(r, p.data(), replace(s, lr=0.1).data(), work, resume=paused)
         broken = copy.deepcopy(paused)
         broken["runtime"]["pairs"] = [
             pair for pair in broken["runtime"]["pairs"] if pair[0] != "optimizer"
         ]
-        with pytest.raises(ProjectError, match="Tam resume"):
+        with pytest.raises(ProjectError, match="ara durumu eksik"):
             calculate(r, p.data(), s.data(), work, resume=broken)
 
 

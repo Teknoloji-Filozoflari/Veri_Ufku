@@ -38,7 +38,9 @@ class NeuralSpec:
             result = cls(**value)
             result = cls(**dict(asdict(result), image_shape=tuple(result.image_shape)))
         except (ValueError, TypeError):
-            raise ProjectError("Tensor eğitim tarifi geçersiz.") from None
+            raise ProjectError(
+                "Sinir ağı ayarları okunamadı. Kutulara yalnız sayı yaz."
+            ) from None
         result.validate(require_backend)
         return result
 
@@ -59,7 +61,9 @@ class NeuralSpec:
                 type(getattr(self, field)) is not int
                 or not low <= getattr(self, field) <= high
             ):
-                raise ProjectError("Epoch/batch/hidden/patience/seed bütçesi geçersiz.")
+                raise ProjectError(
+                    "Sınırları aşan bir ayar var: tur 1–100, parti 1–128, nöron 2–64, gizli katman 1–3, evrişim katmanı 1–2, bekleme 1–100."
+                )
         for field, low, high in (
             ("lr", 1e-6, 1),
             ("gradient_clip", 0.01, 100),
@@ -72,32 +76,34 @@ class NeuralSpec:
                 or not math.isfinite(v)
                 or not low <= v <= high
             ):
-                raise ProjectError("LR/gradient/süre bütçesi geçersiz.")
+                raise ProjectError(
+                    "Sınırları aşan bir ayar var: öğrenme hızı en çok 1, nöron kapatma oranı 0–0,5, süre 1–600 saniye."
+                )
         if (
             self.template not in ("mlp", "cnn")
             or self.optimizer not in ("adam", "sgd")
             or self.scheduler not in ("step", "none")
             or self.activation not in ("relu", "tanh")
         ):
-            raise ProjectError(
-                "Yalnız kapalı MLP/CNN ve Adam/SGD/StepLR şablonları desteklenir."
-            )
+            raise ProjectError("Bu ağ türü ya da öğrenme yöntemi desteklenmiyor.")
         if self.device != "cpu" or self.mixed_precision is not False:
             raise ProjectError(
-                "Bu doğrulanmış adapter CPU float32; GPU/VRAM/mixed precision bu ortamda doğrulanmadı ve kapalı."
+                "Eğitim yalnız işlemcide çalışır; ekran kartı desteği yok."
             )
         if type(self.deterministic) is not bool or self.class_weights not in (
             "none",
             "balanced",
         ):
-            raise ProjectError("Determinism/class weights seçimi geçersiz.")
+            raise ProjectError(
+                "Sınıf ağırlığı ya da aynı sonucu verme seçimi geçersiz."
+            )
         if (
             self.augmentation not in ("none", "horizontal_flip")
             or self.template == "mlp"
             and self.augmentation != "none"
         ):
             raise ProjectError(
-                "Horizontal flip yalnız açık görüntü CNN eğitiminde desteklenir."
+                "Sağa sola çevirme yalnız görüntü için olan evrişimli ağda (CNN) kullanılır."
             )
         if (
             self.template == "cnn"
@@ -106,7 +112,7 @@ class NeuralSpec:
             and (self.conv_blocks != 1)
         ):
             raise ProjectError(
-                "Gizli katman sayısı yalnız MLP'de, evrişim bloğu sayısı yalnız CNN'de değişir."
+                "Gizli katman sayısı yalnız çok katmanlı ağda (ANN), evrişim katmanı sayısı yalnız CNN'de değişir."
             )
         if self.template == "cnn":
             if (
@@ -117,10 +123,10 @@ class NeuralSpec:
                 or not self.image_ack.strip()
             ):
                 raise ProjectError(
-                    "CNN: kanal/yükseklik/genişlik ve row-major piksel sırası gerekçesi gerekir."
+                    "CNN için görüntünün kanal, yükseklik ve genişliğini (en çok 16) ve piksel sütunlarının sırasını yaz."
                 )
         elif self.image_shape:
-            raise ProjectError("MLP görüntü boyutu almaz.")
+            raise ProjectError("Çok katmanlı ağ (ANN) görüntü boyutu almaz.")
         if require_backend and importlib.util.find_spec("torch") is None:
             raise ProjectError(
                 "Sinir ağı eklentisi kurulu değil (yaklaşık 122 MB). Modüller ekranından “Sinir ağı” eklentisini indirin; kendiliğinden ağ isteği yapılmaz."

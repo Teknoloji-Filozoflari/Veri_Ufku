@@ -21,7 +21,28 @@ from veri_ufku.storage.experiment_store import capture
 from veri_ufku.storage.project_model import ProjectError, uid
 from veri_ufku.storage.validation_store import choice, prior_uses
 from veri_ufku.storage.vision_store import export_annotations, export_weights, review
-from veri_ufku.ui.neural import NeuralController
+from veri_ufku.ui.neural import STATUS_NAMES, NeuralController
+
+# Kayıt listelerinde görünen adlar; kayıtlı değerler değişmez.
+TASK_NAMES = {
+    "scan": "Denetim",
+    "classification": "Sınıf tahmini",
+    "transfer": "Kayıtlı modelden devam",
+    "detection": "Nesne bulma",
+    "segmentation": "Bölgelere ayırma",
+}
+LABEL_STATUS = {
+    "human": "onaylı",
+    "proposed": "onay bekliyor",
+    "model": "modelin tahmini",
+}
+
+
+def run_label(run):
+    task = TASK_NAMES.get(run["vision_spec"]["task"], "Görüntü işi")
+    if run.get("mode") == "annotation_revision":
+        return task + " · etiket onayı"
+    return task + " · " + STATUS_NAMES.get(run["status"], run["status"])
 
 
 class VisionController(NeuralController):
@@ -59,7 +80,9 @@ class VisionController(NeuralController):
         lambda self: [
             dict(
                 row_id=r["row_id"],
-                label=r["image_id"] + " · " + r["annotation"]["status"],
+                label=r["image_id"]
+                + " · "
+                + LABEL_STATUS.get(r["annotation"]["status"], ""),
             )
             for r in (self.active or {}).get("images", [])
         ],
@@ -70,11 +93,7 @@ class VisionController(NeuralController):
         return [
             dict(
                 id=r["id"],
-                label=r["neural"]["vision_spec"]["task"]
-                + " · "
-                + r["neural"]["status"]
-                + " · "
-                + r["neural"].get("mode", ""),
+                label=run_label(r["neural"]),
             )
             for r in self.projects.draft["results"]
             if r.get("neural", {}).get("schema") == "VisionRun/v1"
@@ -87,7 +106,7 @@ class VisionController(NeuralController):
         )
         if not source["copy_uri"]:
             raise ProjectError(
-                "Görüntü bundle immutable kopyası gerekli; yeniden import edin."
+                "Aktarılan görüntülerin kopyası bulunamadı. Klasörü yeniden aktar."
             )
         fp = self.projects.store.manifest["artifacts"][source["copy_uri"]]
         request.update(
@@ -107,16 +126,16 @@ class VisionController(NeuralController):
     @Slot(str)
     def startVision(self, parameters):
         if not self.canVisionRun:
-            return self.fail(
-                ProjectError("Önce yerel görüntü klasörü/images.json import edin.")
-            )
+            return self.fail(ProjectError("Önce bir görüntü klasörü aktar."))
         try:
             spec = VisionSpec.from_dict(json.loads(parameters))
             if (
                 spec.task in ("classification", "transfer")
                 and not self.backend_available()
             ):
-                raise ProjectError("Optional CPU PyTorch yok; model indirilmez.")
+                raise ProjectError(
+                    "Sınıf tahmini için Modüller ekranından «Sinir ağı» eklentisini kur."
+                )
             self.revision += 1
             self.binding = self.current_binding()
             d = self.selected_source()
@@ -207,13 +226,13 @@ class VisionController(NeuralController):
                     self.projects.draft = state
                     self.projects.saved = copy.deepcopy(state)
                 elif self.stage == "vision_download":
-                    self._message = "Safe model cache hazır: " + str(value)
+                    self._message = "Model indirildi: " + str(value)
                 else:
-                    self._message = "Yeni dosyaya export tamamlandı; reviewer masked, insan/model statüsü korunur."
+                    self._message = (
+                        "Dosya kaydedildi. Onaylayan kişinin adı dosyaya yazılmadı."
+                    )
             except Canceled:
-                self._message = (
-                    "Model indirme iptal edildi; cache tamamlanmış gibi sunulmadı."
-                )
+                self._message = "Model indirmekten vazgeçildi."
             except (ValueError, KeyError, TypeError, OSError) as e:
                 self.fail(e)
             self.stage = None
@@ -255,7 +274,9 @@ class VisionController(NeuralController):
             .get("adapter_id")
             != "image_dataset"
         ):
-            return self.fail(ProjectError("Prediction için yeni image snapshot seçin."))
+            return self.fail(
+                ProjectError("Tahmin için yeni bir görüntü klasörü aktar.")
+            )
         try:
             super().predictData()
         except (ValueError, KeyError, OSError) as error:
@@ -265,7 +286,7 @@ class VisionController(NeuralController):
     def cancel(self):
         if self.stage == "vision_download" and self.future:
             self._download_cancel.set()
-            self._message = "Optional model download iptal isteniyor."
+            self._message = "İndirme durduruluyor."
             self.changed.emit()
         else:
             super().cancel()
@@ -297,7 +318,7 @@ class VisionController(NeuralController):
         if self.busy or not consent or not self.backend_available():
             return self.fail(
                 ProjectError(
-                    "Açık HTTPS download onayı ve CPU backend gerekli; auth desteklenmez."
+                    "İndirmek için lisans onayı ve kurulu «Sinir ağı» eklentisi gerekir."
                 )
             )
         self._download_cancel = threading.Event()

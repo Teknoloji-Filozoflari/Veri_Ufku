@@ -33,7 +33,7 @@ def framework():
 
     if str(torch.__version__) != "2.13.0+cpu":
         raise ProjectError(
-            "Bu adapter doğrulanmış torch2.13.0+cpu ister; farklı framework ortamı desteklenmiyor."
+            "Sinir ağı eklentisinin sürümü uygun değil. Modüller ekranından eklentiyi yeniden kur."
         )
     return torch
 
@@ -179,7 +179,7 @@ def context(request, protocol, spec, work, control):
         or {k: v for k, v in fresh["plan"].items() if k != "version_id"}
         != {k: v for k, v in p["plan"].items() if k != "version_id"}
     ):
-        raise ProjectError("Tensor hazırlığı immutable kaynakla uyuşmuyor.")
+        raise ProjectError("Hazırlık bu veri sürümüne ait değil. Hazırlığı yenile.")
     prep = PreparationSpec.from_dict(p["spec"])
     if (
         prep.purpose not in ("regression", "classification")
@@ -190,11 +190,11 @@ def context(request, protocol, spec, work, control):
         or prep.numeric_imputation not in ("median", "mean", "none")
     ):
         raise ProjectError(
-            "Tensor şablonu yalnız sayısal dense özellikler; ileri selection/text/imputation bu adapterde kapalı."
+            "Sinir ağı yalnız sayı ya da sınıf tahmini hazırlığıyla ve sayısal sütunlarla çalışır; metin ve sütun seçimi adımları kullanılamaz."
         )
     if request["row_count"] > 2000 or len(prep.features) > 1024:
         raise ProjectError(
-            "Tensor preflight: en fazla2000satır/1024özellik; açık kapsam daraltın."
+            "Sinir ağı en fazla 2.000 satır ve 1.024 sütun alır. Satır ya da sütun sayısını azalt."
         )
     method, strategy, _ = protocol.resolved(p)
     f = pl.read_parquet(request["path"])
@@ -202,7 +202,7 @@ def context(request, protocol, spec, work, control):
     feature_names = [names[c] for c in prep.features]
     if any(not f[n].dtype.is_numeric() for n in feature_names):
         raise ProjectError(
-            "Tensor MLP/CNN yalnız sayısal kolonlar; kategorilere doğal uzaklık atanmaz."
+            "Sinir ağı yalnız sayısal sütun alır. Kategorileri Temizle adımında sayıya çevir."
         )
     target = f[names[prep.target]]
     mask = target.is_not_null()
@@ -216,7 +216,7 @@ def context(request, protocol, spec, work, control):
         else np.asarray(f[names[prep.target]], dtype=np.float32)
     )
     if prep.purpose == "regression" and not np.isfinite(y).all():
-        raise ProjectError("Hedef sonlu olmalı.")
+        raise ProjectError("Tahmin edilecek sütunda sonsuz değer var.")
     groups = (
         np.asarray(f[names[prep.group]].to_list(), dtype=object) if prep.group else None
     )
@@ -224,7 +224,7 @@ def context(request, protocol, spec, work, control):
     if prep.time:
         col = f[names[prep.time]]
         if col.dtype != pl.Date and not isinstance(col.dtype, pl.Datetime):
-            raise ProjectError("Tensor zaman anahtarı Date/Datetime olmalı.")
+            raise ProjectError("Zaman sütunu tarih türünde olmalı.")
         times = np.asarray(
             [
                 np.nan
@@ -249,17 +249,21 @@ def context(request, protocol, spec, work, control):
     a, b, _, _, _ = parts
     x = np.column_stack([np.asarray(f[n], dtype=np.float64) for n in feature_names])
     if np.isinf(x).any():
-        raise ProjectError("Sonsuz özellik reddedildi.")
+        raise ProjectError("Seçilen sütunlardan birinde sonsuz değer var.")
     if spec.template == "cnn" and math.prod(spec.image_shape) != x.shape[1]:
-        raise ProjectError("CNN explicit tensor shape × kolon sayısı uyuşmuyor.")
+        raise ProjectError(
+            "Kanal × yükseklik × genişlik, seçilen sütun sayısına eşit olmalı."
+        )
     if prep.purpose != "classification" and spec.class_weights != "none":
-        raise ProjectError("Class weights yalnız sınıflandırma eğitim loss'u içindir.")
+        raise ProjectError("Sınıf ağırlığı yalnız sınıf tahmininde kullanılır.")
     estimated = (
         x.nbytes * 12
         + spec.hidden * (x.shape[1] + spec.hidden * (spec.layers - 1)) * 4 * 12
     )
     if estimated > control.budget.ram_bytes // 4:
-        raise ProjectError("Tensor/gradient/optimizer preflight RAM bütçesini aşıyor.")
+        raise ProjectError(
+            "Bu ayarlar ayrılan belleği aşıyor. Nöron, katman ya da sütun sayısını azalt."
+        )
     return f, x, y, a, b, prep, plan, excluded, strategy, estimated
 
 
@@ -267,7 +271,7 @@ def fitted_input(x, indices, method):
     train = x[indices]
     if np.isnan(train).all(axis=0).any() or method == "none" and np.isnan(x).any():
         raise ProjectError(
-            "Train tamamen eksik kolon/imputasyonsuz missing reddedildi."
+            "Eğitim kısmında boş değer var. Hazırlıkta doldurma seç ya da tamamen boş sütunu çıkar."
         )
     center = (np.nanmean if method == "mean" else np.nanmedian)(train, axis=0)
     filled = np.where(np.isnan(train), center, train)
@@ -288,7 +292,7 @@ def transform(x, prep, spec):
     ) / np.asarray(prep["scale"])
     z = np.asarray(z, dtype=np.float32)
     if not np.isfinite(z).all():
-        raise ProjectError("Tensor float32 taşması/geçersiz yeni veri.")
+        raise ProjectError("Sütunlardan birinde çok büyük ya da geçersiz sayı var.")
     v = t.from_numpy(z)
     return v.reshape(-1, *spec.image_shape) if spec.template == "cnn" else v
 
@@ -302,7 +306,7 @@ def validate_weights(model, weights):
         or not framework().isfinite(v).all()
         for k, v in weights.items()
     ):
-        raise ProjectError("Safe ağırlıklar kapalı mimariyle uyuşmuyor.")
+        raise ProjectError("Kayıtlı model bu ağ türüyle uyuşmuyor.")
     model.load_state_dict(weights, strict=True)
 
 
@@ -464,7 +468,7 @@ def calculate(
             or resume["epoch"] >= spec.epochs
         ):
             raise ProjectError(
-                "Resume uyumsuz: kaynak/split/ayar/framework/thread/test geçmişi değişti veya terminal checkpoint."
+                "Bu kayıt sürdürülemez: veri, bölme ya da ayarlar değişmiş. Ağı baştan eğit."
             )
         data = copy.deepcopy(resume)
         data.update(run_id=request["run_id"], status="running")
@@ -478,7 +482,7 @@ def calculate(
             "loader_rng",
         }:
             raise ProjectError(
-                "Tam resume optimizer/scheduler/RNG gerektirir; weight reload yeterli değil."
+                "Bu kayıt sürdürülemez: eğitimin ara durumu eksik. Ağı baştan eğit."
             )
         validate_weights(model, state["weights"])
         validate_weights(architecture(spec, x.shape[1], outputs), state["best"])
@@ -490,7 +494,9 @@ def calculate(
         rng.set_state(state["loader_rng"])
         elapsed_before = data["elapsed_seconds"]
         if data["preprocessing"] != preprocess:
-            raise ProjectError("Resume train preprocessing uyuşmuyor.")
+            raise ProjectError(
+                "Bu kayıt sürdürülemez: eğitim satırlarının hazırlığı değişmiş."
+            )
     tensors = transform(x, preprocess, spec)
 
     def snapshot(status):
@@ -507,7 +513,9 @@ def calculate(
             )
         )
         if len(json.dumps(data, allow_nan=False).encode()) > MAX_BYTES:
-            raise ProjectError("Checkpoint16MiB sınırını aşıyor.")
+            raise ProjectError(
+                "Kayıt 16 MB sınırını aşıyor. Nöron ya da katman sayısını azalt."
+            )
         control.disk(work, force=True)
         checkpoint(copy.deepcopy(data))
 
@@ -548,7 +556,7 @@ def calculate(
                 loss = criterion(model(xb), yb)
                 if not t.isfinite(loss):
                     raise ProjectError(
-                        "Training loss sonlu değil; convergence başarısız."
+                        "Eğitim sonuç vermedi. Öğrenme hızını düşürüp yeniden dene."
                     )
                 loss.backward()
                 grad = t.nn.utils.clip_grad_norm_(
@@ -561,7 +569,9 @@ def calculate(
                 train_loss = float(criterion(model(tensors[a]), yi[a]))
                 val_loss = float(criterion(model(tensors[b]), yi[b]))
             if not math.isfinite(val_loss):
-                raise ProjectError("Validation loss sonlu değil.")
+                raise ProjectError(
+                    "Doğrulama hatası hesaplanamadı. Öğrenme hızını düşürüp yeniden dene."
+                )
             data["curves"].append(
                 dict(
                     epoch=epoch + 1,
@@ -583,7 +593,7 @@ def calculate(
                 scheduler.step()
             snapshot("running")
             boundary = copy.deepcopy(data)
-            control.progress("Tensor epoch / validation", epoch + 1, spec.epochs)
+            control.progress("Ağ eğitiliyor", epoch + 1, spec.epochs)
             if control.cancel.is_set() if control.cancel is not None else False:
                 raise Canceled()
             if pause is not None and pause.is_set():
@@ -624,9 +634,7 @@ def predict(data, frame, mapping=None, control=None):
     control = control or Control()
     control.check()
     if data["status"] != "completed":
-        raise ProjectError(
-            "Yeni veri prediction yalnız completed safe modelle yapılır."
-        )
+        raise ProjectError("Önce tamamlanmış bir modeli aç.")
     spec = NeuralSpec.from_dict(data["spec"])
     schema = data["tensor_schema"]
     mapping = mapping or {n: n for n in schema["feature_names"]}
@@ -640,7 +648,7 @@ def predict(data, frame, mapping=None, control=None):
         or frame.height > 2000
     ):
         raise ProjectError(
-            "Yeni veri kolon mapping/dtype/boyut geçersiz; hedef gerekmez."
+            "Yeni verinin sütunları eğitimdekilerle aynı adda ve türde olmalı. Tahmin edilecek sütun gerekmez."
         )
     x = np.column_stack(
         [
@@ -653,7 +661,7 @@ def predict(data, frame, mapping=None, control=None):
         or data["preparation_spec"]["numeric_imputation"] == "none"
         and np.isnan(x).any()
     ):
-        raise ProjectError("Yeni veri missing/nonfinite kuralı ihlali.")
+        raise ProjectError("Yeni veride boş ya da sonsuz değer var.")
     t = framework()
     model = architecture(spec, len(mapping), len(schema["class_labels"]) or 1)
     validate_weights(model, unpack(data["model_weights"]))

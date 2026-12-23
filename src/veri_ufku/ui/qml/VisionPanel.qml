@@ -1,83 +1,660 @@
 import QtQuick
+import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
+import "Format.js" as Format
 
+// Görüntü yolu: küçük bir görüntü klasöründe denetim, sınıf tahmini, nesne bulma ve bölge ayırma.
+// Denetleyici ve kayıt biçimi değişmez; ekran yalnız seçilen işin gerektirdiği alanları gösterir.
 Card {
-    id:panel
+    id: panel
     title: qsTr("Görüntü")
     icon: "image"
     collapsible: true
     expanded: false
     toggleName: "visionExpanded"
-    objectName:"visionPanel"
-    property string helpContext:"model.vision"
-    signal helpRequested(var origin,string context)
-    readonly property var result:visionAnalysis.historyReport
-    readonly property var tasks:["scan","classification","transfer","detection","segmentation"]
-    function config(){return {task:tasks[task.currentIndex],size:Number(size.text),crop:JSON.parse(crop.text),flip:flip.checked,epochs:Number(epochs.text),seed:Number(seed.text),learning_rate:0.01,model_folder:folder.text,score_threshold:Number(score.text),iou_thresholds:JSON.parse(iou.text)}}
-    function metricText(){var m=panel.result.metrics||{};if(m.accuracy!==undefined)return "Validation n="+m.n+" · accuracy="+m.accuracy.toFixed(3)+" · aynı split baseline="+m.baseline_accuracy.toFixed(3)+"\nEtiket sırası: "+m.labels.join(", ")+"\nConfusion (gerçek → tahmin):\n"+m.confusion.map(function(r){return r.join("  ")}).join("\n");if(m.map!==undefined)return "Validation AP ortalaması="+m.map+" · IoU eşikleri="+((panel.result.vision_spec||{}).iou_thresholds||[]).join(", ");if(m.pixels!==undefined)return "Validation görüntü="+m.images+" · pixel="+m.pixels+" · foreground macro IoU="+m.macro_foreground_iou+" · Dice="+m.macro_foreground_dice;return "Model/metric hesabı yok"}
-    Connections {target:visionAnalysis;function onSelectVision(value){panel.expanded=true;task.currentIndex=panel.tasks.indexOf(value)}}
-    ColumnLayout {visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.sm
-        UiLabel {text:"Yerel görüntü · insan etiketi · subject/video split";font.bold:true;Layout.fillWidth:true;wrapMode:Text.Wrap}
-        UiLabel {text:"Veri ekranından görüntü klasörünü ya da images.json dosyasını içe aktarın. VisionManifest/v1: classes, mask_labels, images. Sınıf klasöründen gelen etiket öneri olarak kalır; modelin ön etiketi gerçek etiket değildir. Görüntüler değişmez bir kaynak kopyasına alınır; kaynak değişmez.";Layout.fillWidth:true;wrapMode:Text.Wrap}
-        UiTextField {id:source;objectName:"visionSource";Accessible.name:"Yerel görüntü klasörü veya images.json yolu";placeholderText:"Mutlak yerel görüntü klasörü / images.json";Layout.fillWidth:true}
-        UiButton {objectName:"visionChoose";text:"Görüntü kaynağını import önizlemesine gönder";multiline:true;Layout.fillWidth:true;enabled:!visionAnalysis.busy&&!imports.busy&&!projects.busy;onClicked:imports.choose(source.text)}
-        UiButton {objectName:"visionImport";text:"Önizlenen görüntü verisini içe aktar";Layout.fillWidth:true;enabled:imports.ready;onClicked:imports.importData(true)}
-        StateNotice {heading:"Görüntü import durumu";detail:imports.errorText||imports.message;kind:imports.errorText?"error":"info";Layout.fillWidth:true}
-        UiLabel {text:"4M piksel / 16 MiB dosya / 256 görüntü; RGB/L tek kareli PNG/JPEG/WebP. EXIF yönü kopyada uygulanır; çerçeve ve maske yönlendirilmiş olmalı. Bozuk, saydam, CMYK, hareketli ya da çok büyük görüntüde durur. Birebir özet + dHash/RGB sezgisi tüm anlamsal kopyaları bulacağını garanti etmez.";Layout.fillWidth:true;wrapMode:Text.Wrap}
-        ColumnLayout {enabled:!visionAnalysis.busy;Layout.fillWidth:true
-            UiCombo {id:task;objectName:"visionTask";accessibleLabel:"Görüntü alt aşaması";model:["1 — manifest/duplicate/transform preview","2 — küçük RGB CNN classification","3 — safe yerel CNN frozen transfer","4 — bounded RGB pixel detection","5 — bounded RGB pixel segmentation"];Layout.fillWidth:true}
-            UiLabel {text:"Nesne bulma ve bölütleme genel YOLO/U-Net değildir: renk-piksel lojistik şablonu, zayıf denetimli çerçeve ve 4 komşulu bileşenler kullanılır. Yalnız CPU; GPU kapalı. Son sınav değerlendirilmez; doğrulama ayrılmış kısmı kapsar.";color:Theme.warning;Layout.fillWidth:true;wrapMode:Text.Wrap}
-            UiLabel {text:"Yeniden boyutlama 4..16 / normalleştirilmiş kırpma XYXY / tur 1..50 / rastgelelik numarası";Layout.fillWidth:true}
-            UiTextField {id:size;objectName:"visionSize";Accessible.name:"Görüntü resize kenarı";text:"8";Layout.fillWidth:true}
-            UiTextField {id:crop;objectName:"visionCrop";Accessible.name:"Görüntü crop XYXY JSON";text:"[0,0,1,1]";Layout.fillWidth:true}
-            UiTextField {id:epochs;objectName:"visionEpochs";Accessible.name:"Görüntü training epoch";text:"6";Layout.fillWidth:true}
-            UiTextField {id:seed;objectName:"visionSeed";Accessible.name:"Görüntü bölme rastgelelik numarası";text:"57";Layout.fillWidth:true}
-            UiCheckBox {id:flip;objectName:"visionFlip";text:"Horizontal flip anlamlı: yalnız CNN train augmentation";Layout.fillWidth:true}
-            UiTextField {id:folder;objectName:"visionModelFolder";Accessible.name:"Safe pretrained VisionWeights yerel klasörü";placeholderText:"Transfer: yerel model.json klasörü";Layout.fillWidth:true}
-            UiTextField {id:score;objectName:"visionScore";Accessible.name:"Detection pixel score threshold";text:"0.5";Layout.fillWidth:true}
-            UiTextField {id:iou;objectName:"visionIoU";Accessible.name:"Detection IoU thresholds JSON";text:"[0.5,0.75,0.95]";Layout.fillWidth:true}
-            UiLabel {text:"Group/subject/video-source ve exact/near ilişkileri union component olur; bileşenler split arasında bölünmez. Review/refit aynı frozen split'i korur. Pretrained bilinen training kaynağı held-out near/grupla örtüşürse transfer reddi. Image bilinear, mask nearest; RGB/255, CNN mean0.5/std0.5. Crop dışı bbox kaybı kayıtlı.";Layout.fillWidth:true;wrapMode:Text.Wrap}
-            UiButton {objectName:"visionRun";text:"Görüntü alt aşamasını CPU'da çalıştır";primary:true;enabled:visionAnalysis.canVisionRun;Layout.fillWidth:true;onClicked:{try{visionAnalysis.startVision(JSON.stringify(panel.config()))}catch(error){localError.text="Tarif alanlarını kontrol edin: "+error}}}
+    objectName: "visionPanel"
+    property string helpContext: "model.vision"
+    signal helpRequested(var origin, string context)
+    readonly property var result: visionAnalysis.historyReport
+    readonly property var tasks: ["scan", "classification", "transfer", "detection", "segmentation"]
+    readonly property string currentTask: tasks[Math.max(0, task.currentIndex)]
+    readonly property bool learnsClasses: currentTask === "classification" || currentTask === "transfer"
+    readonly property var taskNotes: ({
+        scan: qsTr("Bozuk ya da birbirinin kopyası olan görüntüleri arar ve modelin göreceği küçük hali gösterir. Model eğitilmez."),
+        classification: qsTr("Her görüntünün hangi sınıfa ait olduğunu öğrenir. Her sınıftan onaylı görüntü gerekir."),
+        transfer: qsTr("Daha önce kaydettiğin bir görüntü modelinden başlar; az görüntüyle yetinebilir."),
+        detection: qsTr("Nesnenin yerini çerçeveyle gösterir. Yalnız renge bakar; YOLO gibi hazır bir ağ değildir."),
+        segmentation: qsTr("Görüntüyü renge göre bölgelere ayırır. U-Net gibi hazır bir ağ değildir.")
+    })
+
+    function decimal(text) {
+        return Number(String(text).trim().replace(",", "."))
+    }
+    // "0,5; 0,75" gibi bir listeyi sayılara çevirir.
+    function decimals(text) {
+        return String(text).split(";").filter(function(v) { return v.trim().length > 0 }).map(decimal)
+    }
+    function cropBox() {
+        return [decimal(cropLeft.text) / 100, decimal(cropTop.text) / 100,
+                1 - decimal(cropRight.text) / 100, 1 - decimal(cropBottom.text) / 100]
+    }
+    function config() {
+        return {
+            task: currentTask, size: Number(size.text), crop: cropBox(), flip: flip.checked && learnsClasses,
+            epochs: Number(epochs.text), seed: Number(seed.text), learning_rate: 0.01, model_folder: folder.text,
+            score_threshold: decimal(score.text), iou_thresholds: decimals(iou.text)
         }
-        UiLabel {id:localError;text:"";color:Theme.warning;Layout.fillWidth:true;wrapMode:Text.Wrap}
-        UiButton {objectName:"visionCancel";visible:visionAnalysis.busy;text:"Görüntü işini iptal et";onClicked:visionAnalysis.cancel();Layout.fillWidth:true}
-        StateNotice {heading:"Görüntü hesap durumu";detail:visionAnalysis.errorText||visionAnalysis.message;kind:visionAnalysis.errorText?"error":visionAnalysis.busy?"loading":"info";Layout.fillWidth:true}
-        UiLabel {objectName:"visionSummary";text:panel.result.status?panel.result.status+" · "+((panel.result.vision_spec||{}).task||"")+" · görüntü="+(panel.result.images||[]).length+" · model="+(panel.result.model_kind||"öğrenme yok")+"\n"+panel.metricText():"Henüz image run yok";Layout.fillWidth:true;wrapMode:Text.Wrap}
-        Repeater {model:(panel.result.transform||{}).preview||[];ColumnLayout {required property var modelData;Layout.fillWidth:true
-            UiLabel {text:"Transform preview · "+modelData.partition+" · "+modelData.annotation_status+" · "+modelData.row_id+" · original="+modelData.original_size.join("×");Layout.fillWidth:true;wrapMode:Text.Wrap}
-            Canvas {objectName:"visionPreview";Layout.preferredWidth:160;Layout.preferredHeight:160;property var pixels:modelData.transformed;onPixelsChanged:requestPaint();onPaint:{var c=getContext("2d"),n=pixels.length;for(var y=0;y<n;y++)for(var x=0;x<n;x++){var p=pixels[y][x];c.fillStyle="rgb("+p[0]+","+p[1]+","+p[2]+")";c.fillRect(x*width/n,y*height/n,width/n+1,height/n+1)}c.strokeStyle="#ff8a35";c.lineWidth=2;for(var b of modelData.boxes||[]){var z=b.xyxy;c.strokeRect(z[0]*width/n,z[1]*height/n,(z[2]-z[0])*width/n,(z[3]-z[1])*height/n)}}}
-            UiLabel {visible:!!modelData.mask;text:"İnsan mask şeması · seçili resize/crop · background=0";Layout.fillWidth:true}
-            Canvas {visible:!!modelData.mask;Layout.preferredWidth:160;Layout.preferredHeight:160;property var pixels:modelData.mask||[];onPixelsChanged:requestPaint();onPaint:{var c=getContext("2d"),n=pixels.length;for(var y=0;y<n;y++)for(var x=0;x<n;x++){c.fillStyle=pixels[y][x]===0?"#202532":"hsl("+(pixels[y][x]*67%360)+",80%,60%)";c.fillRect(x*width/n,y*height/n,width/n+1,height/n+1)}}}
-            UiLabel {visible:!!modelData.train_augmentation_preview;text:"Yalnız train — horizontal flip önizlemesi";Layout.fillWidth:true}
-            Canvas {visible:!!modelData.train_augmentation_preview;Layout.preferredWidth:160;Layout.preferredHeight:160;property var pixels:modelData.train_augmentation_preview||[];onPixelsChanged:requestPaint();onPaint:{var c=getContext("2d"),n=pixels.length;for(var y=0;y<n;y++)for(var x=0;x<n;x++){var p=pixels[y][x];c.fillStyle="rgb("+p[0]+","+p[1]+","+p[2]+")";c.fillRect(x*width/n,y*height/n,width/n+1,height/n+1)}}}
-        }}
-        UiLabel {text:"Model bbox/mask koordinatları seçili resize/crop içindedir; insan annotation koordinatları EXIF-oriented orijinaldedir. Öneriyi onaylamadan önce bu farkı kontrol edin.";color:Theme.warning;Layout.fillWidth:true;wrapMode:Text.Wrap}
-        UiLabel {text:"Confusion rows=true/columns=predicted; label order kayıtlı. Detection AP all-point interpolation, score-ranked per class/per-image unique IoU matching; COCO101/crowd/area mAP değil. Mask pooled pixels + present foreground macro IoU/Dice; absent-both undefined, background ayrı. Softmax/region score kalibre değildir. Saliency nedensel açıklama değildir; bu template üretmez.";Layout.fillWidth:true;wrapMode:Text.Wrap}
-        UiCombo {id:row;objectName:"visionReviewRow";accessibleLabel:"İnsan review görüntü RowId";model:visionAnalysis.visionRows;textRole:"label";valueRole:"row_id";Layout.fillWidth:true}
-        UiTextArea {id:annotation;objectName:"visionAnnotation";Accessible.name:"Annotation label bbox mask JSON";text:'{"label":"red","boxes":[],"mask":""}';Layout.fillWidth:true;Layout.preferredHeight:100}
-        UiTextField {id:reviewer;objectName:"visionReviewer";Accessible.name:"İnsan reviewer kimliği";placeholderText:"Review yapan kişi kimliği";Layout.fillWidth:true}
-        UiCheckBox {id:consent;objectName:"visionHumanConsent";text:"Etiket/bbox/mask'ı insan olarak inceledim; model önerisini otomatik ground truth yapmıyorum";Layout.fillWidth:true}
-        UiButton {objectName:"visionReview";text:"İnsan onayını yeni annotation revision olarak kaydet";multiline:true;enabled:!visionAnalysis.busy&&consent.checked&&row.currentIndex>=0;onClicked:{visionAnalysis.reviewAnnotation(row.currentValue,annotation.text,reviewer.text);consent.checked=false} Layout.fillWidth:true}
-        UiLabel {text:"Review önceki model/metric'i korur; yeni revision metric/model'i invalid eder, refit gerekir. Bbox id/label/xyxy half-open oriented pixel. Mask aynı boyutlu uint8 L PNG. Extracted video frame video-source/sequence/index/time kimliği taşır; tüm video analizi var denmez.";Layout.fillWidth:true;wrapMode:Text.Wrap}
-        UiTextField {id:exportPath;objectName:"visionExportPath";Accessible.name:"Annotation yeni export yolu";placeholderText:"Yeni mutlak annotations.json";Layout.fillWidth:true}
-        UiButton {objectName:"visionExport";text:"Annotation/review/identity ve split export";enabled:!visionAnalysis.busy&&!!panel.result.status;onClicked:visionAnalysis.exportAnnotations(exportPath.text);Layout.fillWidth:true}
-        UiTextField {id:weightPath;objectName:"visionWeightPath";Accessible.name:"Safe VisionWeights export dosyası";placeholderText:"Yeni mutlak model.json";Layout.fillWidth:true}
-        UiTextField {id:license;objectName:"visionLicense";Accessible.name:"Model lisans beyanı";placeholderText:"Model/data lisansı";Layout.fillWidth:true}
-        UiTextField {id:datasetNote;objectName:"visionDatasetNote";Accessible.name:"Eğitim verisi beyanı";placeholderText:"Eğitim verisi ve varsayımlar";Layout.fillWidth:true}
-        UiButton {objectName:"visionWeights";text:"Kapalı CNN safe weights export";enabled:!visionAnalysis.busy&&panel.result.model_kind==="tiny_rgb_cnn/v1";onClicked:visionAnalysis.exportWeights(weightPath.text,license.text,datasetNote.text);Layout.fillWidth:true}
-        UiCombo {id:saved;objectName:"visionSaved";accessibleLabel:"Kalıcı vision kayıtları";model:visionAnalysis.savedRuns;textRole:"label";valueRole:"id";Layout.fillWidth:true}
-        UiButton {objectName:"visionOpen";text:"Kayıtlı görüntü modelini, incelemeyi ya da verisini aç";enabled:!visionAnalysis.busy&&saved.currentIndex>=0;onClicked:visionAnalysis.openRun(saved.currentValue);Layout.fillWidth:true}
-        UiButton {objectName:"visionPredict";text:"Etkin yeni görüntü verisinde tahmin";enabled:!visionAnalysis.busy&&!!panel.result.model_kind&&panel.result.mode!=="annotation_revision";onClicked:visionAnalysis.predictData();Layout.fillWidth:true}
-        UiLabel {objectName:"visionPrediction";text:(visionAnalysis.predictionReport.predictions||[]).length?"Yeni görüntü prediction: "+visionAnalysis.predictionReport.predictions.length+" kayıt · öğrenme yapılmadı · model önerisin"+JSON.stringify((visionAnalysis.predictionReport.predictions||[]).slice(0,2)):"Yeni görüntü prediction yok";Layout.fillWidth:true;wrapMode:Text.Wrap}
-        UiCheckBox {id:network;objectName:"visionNetwork";text:"Optional public HTTPS model indirmeyi göster";Layout.fillWidth:true}
-        ColumnLayout {visible:network.checked;Layout.fillWidth:true
-            UiLabel {text:"Yalnız güvenli VisionWeights/v1; rastgele .pt/pickle ya da uzak kod yoktur. Kimlik doğrulamalı ya da sorgulu adres desteklenmez. Tam boyut, dosya özeti, lisans ve veri beyanı gerekir; aynı kaynakta 3 TLS yönlendirmesi ve çevrimdışı önbellek. Başlangıçta, açarken ve tahminde indirme yapılmaz.";Layout.fillWidth:true;wrapMode:Text.Wrap}
-            UiTextField {id:url;objectName:"visionURL";Accessible.name:"Model public HTTPS URL";Layout.fillWidth:true}
-            UiTextField {id:sha;objectName:"visionSHA";Accessible.name:"Görüntü modeli dosya özeti";Layout.fillWidth:true}
-            UiTextField {id:bytes;objectName:"visionBytes";Accessible.name:"Model download byte boyutu";Layout.fillWidth:true}
-            UiCheckBox {id:terms;objectName:"visionTerms";text:"Kaynak/model lisansı ve servis koşullarını inceledim; indirmeyi açıkça başlatıyorum";Layout.fillWidth:true}
-            UiButton {objectName:"visionDownload";text:"Optional doğrulanmış modeli indir";enabled:terms.checked&&!visionAnalysis.busy;onClicked:visionAnalysis.downloadModel(url.text,sha.text,Number(bytes.text),terms.checked);Layout.fillWidth:true}
+    }
+    function localPath(url) {
+        return decodeURIComponent(String(url).replace(/^file:\/\//, ""))
+    }
+    function taskName(id) {
+        let i = tasks.indexOf(id)
+        return i < 0 ? "" : task.model[i]
+    }
+    function statusName(id) {
+        return ({ running: qsTr("sürüyor"), completed: qsTr("tamamlandı"), canceled: qsTr("vazgeçildi"), failed: qsTr("tamamlanamadı") })[id] || String(id || "")
+    }
+    function labelStatus(id) {
+        return ({ human: qsTr("onaylı etiket"), proposed: qsTr("klasör adından öneri"), model: qsTr("modelin tahmini") })[id] || ""
+    }
+    function partName(id) {
+        return ({ train: qsTr("eğitim"), validation: qsTr("doğrulama"), test: qsTr("son sınav") })[id] || ""
+    }
+    function metricText() {
+        let m = panel.result.metrics || {}
+        if (m.accuracy !== undefined) {
+            let text = qsTr("Doğrulamadaki %1 görüntünün %2 kadarını doğru bildi. Hep en sık sınıfı söyleyen başlangıç modeli: %3.")
+                .arg(m.n).arg(Format.percent(m.accuracy)).arg(Format.percent(m.baseline_accuracy))
+            return text + (m.accuracy > m.baseline_accuracy ? "" : "\n" + qsTr("Model başlangıç modelinden iyi değil; daha çok görüntü ya da daha büyük kenar dene."))
         }
-        UiButton { visible: false;objectName:"visionHelp";text:"Çerçeve/maske, IoU ve kopya sızıntısını öğren";helpContext:"model.vision";onClicked:panel.helpRequested(this,helpContext);Layout.fillWidth:true}
+        if (m.map !== undefined)
+            return qsTr("Çerçeveleri bulma başarısı (AP ortalaması): %1. Kullanılan örtüşme eşikleri: %2.")
+                .arg(Format.number(m.map, 2)).arg(((panel.result.vision_spec || {}).iou_thresholds || []).map(function(v) { return Format.compact(v) }).join("; "))
+        if (m.pixels !== undefined)
+            return qsTr("%1 doğrulama görüntüsünde bölgelerin örtüşme oranı (IoU): %2 · benzerlik (Dice): %3.")
+                .arg(m.images).arg(Format.number(m.macro_foreground_iou, 2)).arg(Format.number(m.macro_foreground_dice, 2))
+        return qsTr("Bu adımda model eğitilmedi, başarı ölçüsü yok.")
+    }
+    function predictionLine(p) {
+        if (p.label !== undefined)
+            return p.image_id + ": " + p.label + (p.probabilities ? " · " + Format.percent(Math.max.apply(null, p.probabilities), 0) : "")
+        return p.image_id + ": " + qsTr("%1 nesne bulundu").arg((p.boxes || []).length)
+    }
+    function drawPixels(c, w, h, pixels) {
+        let n = pixels.length
+        for (let y = 0; y < n; y++)
+            for (let x = 0; x < n; x++) {
+                let p = pixels[y][x]
+                c.fillStyle = "rgb(" + p[0] + "," + p[1] + "," + p[2] + ")"
+                c.fillRect(x * w / n, y * h / n, w / n + 1, h / n + 1)
+            }
+    }
+    readonly property var reviewImage: (panel.result.images || [])[row.currentIndex] || null
+    function reviewValue() {
+        if (editRaw.checked)
+            return annotation.text
+        let a = (reviewImage || {}).annotation || {}
+        return JSON.stringify({ label: reviewLabel.currentText || a.label || "", boxes: a.boxes || [], mask: a.mask || "" })
+    }
+
+    FolderPicker {
+        id: sourcePicker
+        objectName: "visionFolderPicker"
+        title: qsTr("Görüntü klasörünü seç")
+        onChosen: function(chosen) { source.text = panel.localPath(chosen); imports.choose(chosen) }
+    }
+    FolderPicker {
+        id: modelPicker
+        objectName: "visionModelFolderPicker"
+        title: qsTr("Kayıtlı görüntü modelinin klasörünü seç")
+        onChosen: function(chosen) { folder.text = panel.localPath(chosen) }
+    }
+    FileDialog {
+        id: exportDialog
+        title: qsTr("Etiketleri yeni dosyaya kaydet")
+        fileMode: FileDialog.SaveFile
+        nameFilters: ["JSON (*.json)"]
+        onAccepted: exportPath.text = panel.localPath(selectedFile)
+    }
+    FileDialog {
+        id: weightDialog
+        title: qsTr("Modeli yeni dosyaya kaydet")
+        fileMode: FileDialog.SaveFile
+        nameFilters: ["JSON (*.json)"]
+        onAccepted: weightPath.text = panel.localPath(selectedFile)
+    }
+    Connections {
+        target: visionAnalysis
+        function onSelectVision(value) {
+            panel.expanded = true
+            task.currentIndex = panel.tasks.indexOf(value)
+        }
+    }
+
+    ColumnLayout {
+        visible: panel.expanded
+        Layout.fillWidth: true
+        spacing: Theme.md
+
+        UiLabel {
+            text: qsTr("Bir klasördeki görüntüleri denetler, sınıflara ayırır ya da içlerindeki nesneyi bulur. Küçük denemeler içindir: en fazla 256 görüntü. Kaynak dosyaların değişmez.")
+            color: Theme.secondary
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+        }
+
+        // --- 1. Görüntüler ---
+        UiLabel { text: qsTr("Görüntüleri al"); font.bold: true; Layout.fillWidth: true }
+        UiLabel {
+            text: qsTr("Her sınıf için ayrı bir alt klasör aç: kediler, köpekler gibi. PNG, JPEG ve WebP dosyaları okunur; dosya başına sınır 16 MB.")
+            color: Theme.secondary
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            UiTextField {
+                id: source
+                objectName: "visionSource"
+                label: qsTr("Görüntü klasörü")
+                placeholderText: qsTr("Klasör seç ya da yolunu yaz")
+                Layout.fillWidth: true
+            }
+            UiButton {
+                objectName: "visionBrowse"
+                text: qsTr("Klasör seç")
+                leadIcon: "folder-open"
+                enabled: !visionAnalysis.busy && !imports.busy && !projects.busy
+                onClicked: sourcePicker.open()
+            }
+        }
+        Flow {
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            UiButton {
+                objectName: "visionChoose"
+                text: qsTr("Klasörü önizle")
+                enabled: source.text.length > 0 && !visionAnalysis.busy && !imports.busy && !projects.busy
+                onClicked: imports.choose(source.text)
+            }
+            UiButton {
+                objectName: "visionImport"
+                text: qsTr("Görüntüleri içe aktar")
+                enabled: imports.ready
+                onClicked: imports.importData(true)
+            }
+        }
+        StateNotice {
+            visible: detail.length > 0
+            heading: qsTr("Görüntü aktarma durumu")
+            detail: imports.errorText || imports.message
+            kind: imports.errorText ? "error" : "info"
+            Layout.fillWidth: true
+        }
+
+        // --- 2. İş ---
+        ColumnLayout {
+            enabled: !visionAnalysis.busy
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            UiLabel { text: qsTr("Ne yapmak istiyorsun?"); font.bold: true; Layout.fillWidth: true }
+            UiCombo {
+                id: task
+                objectName: "visionTask"
+                accessibleLabel: qsTr("Görüntü işi")
+                model: [qsTr("Görüntüleri denetle ve önizle"), qsTr("Sınıfını tahmin et (küçük CNN)"), qsTr("Kayıtlı modelden devam et (aktarım)"), qsTr("Nesnenin yerini bul (renge göre)"), qsTr("Bölgelere ayır (renge göre)")]
+                Layout.fillWidth: true
+            }
+            UiLabel {
+                objectName: "visionTaskNote"
+                text: panel.taskNotes[panel.currentTask] || ""
+                color: Theme.secondary
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+            }
+            RowLayout {
+                visible: panel.currentTask === "transfer"
+                Layout.fillWidth: true
+                spacing: Theme.sm
+                UiTextField {
+                    id: folder
+                    objectName: "visionModelFolder"
+                    label: qsTr("Kayıtlı modelin klasörü")
+                    placeholderText: qsTr("İçinde model.json olan klasör")
+                    Layout.fillWidth: true
+                }
+                UiButton {
+                    text: qsTr("Model seç")
+                    leadIcon: "folder-open"
+                    onClicked: modelPicker.open()
+                }
+            }
+            GridLayout {
+                columns: panel.width > 600 * Theme.scale ? 2 : 1
+                columnSpacing: Theme.md
+                rowSpacing: Theme.sm
+                Layout.fillWidth: true
+                UiTextField {
+                    id: size
+                    objectName: "visionSize"
+                    label: qsTr("Küçültülmüş görüntü kenarı (4–16 piksel)")
+                    text: "8"
+                    Layout.fillWidth: true
+                }
+                UiTextField {
+                    id: epochs
+                    objectName: "visionEpochs"
+                    visible: panel.learnsClasses
+                    label: qsTr("Tur sayısı (1–50)")
+                    text: "6"
+                    Layout.fillWidth: true
+                }
+                UiTextField {
+                    id: score
+                    objectName: "visionScore"
+                    visible: panel.currentTask === "detection" || panel.currentTask === "segmentation"
+                    label: qsTr("Kabul eşiği (0–1)")
+                    text: "0,5"
+                    Layout.fillWidth: true
+                }
+                UiTextField {
+                    id: iou
+                    objectName: "visionIoU"
+                    visible: panel.currentTask === "detection"
+                    label: qsTr("Örtüşme eşikleri (; ile ayır)")
+                    text: "0,5; 0,75; 0,95"
+                    Layout.fillWidth: true
+                }
+            }
+            UiCheckBox {
+                id: flip
+                objectName: "visionFlip"
+                visible: panel.learnsClasses
+                text: qsTr("Eğitimde görüntüleri sağa sola çevirerek çoğalt (yazı içeren görüntülerde kapalı tut)")
+                Layout.fillWidth: true
+            }
+            UiCheckBox {
+                id: more
+                objectName: "visionMore"
+                text: qsTr("Kırpma ve rastgelelik ayarını göster")
+                Layout.fillWidth: true
+            }
+            GridLayout {
+                visible: more.checked
+                columns: panel.width > 600 * Theme.scale ? 2 : 1
+                columnSpacing: Theme.md
+                rowSpacing: Theme.sm
+                Layout.fillWidth: true
+                UiTextField { id: cropLeft; objectName: "visionCropLeft"; label: qsTr("Soldan kırp (%)"); text: "0"; Layout.fillWidth: true }
+                UiTextField { id: cropRight; objectName: "visionCropRight"; label: qsTr("Sağdan kırp (%)"); text: "0"; Layout.fillWidth: true }
+                UiTextField { id: cropTop; objectName: "visionCropTop"; label: qsTr("Üstten kırp (%)"); text: "0"; Layout.fillWidth: true }
+                UiTextField { id: cropBottom; objectName: "visionCropBottom"; label: qsTr("Alttan kırp (%)"); text: "0"; Layout.fillWidth: true }
+                UiTextField { id: seed; objectName: "visionSeed"; label: qsTr("Rastgelelik numarası"); text: "57"; Layout.fillWidth: true }
+            }
+            UiButton {
+                objectName: "visionRun"
+                text: panel.currentTask === "scan" ? qsTr("Görüntüleri denetle") : qsTr("Modeli eğit")
+                primary: true
+                enabled: visionAnalysis.canVisionRun
+                onClicked: {
+                    localError.text = ""
+                    try {
+                        visionAnalysis.startVision(JSON.stringify(panel.config()))
+                    } catch (error) {
+                        localError.text = qsTr("Ayarlardan biri okunamadı. Kutulara yalnız sayı yaz.")
+                    }
+                }
+            }
+            UiLabel {
+                visible: !visionAnalysis.canVisionRun && !visionAnalysis.busy
+                text: qsTr("Önce yukarıdan bir görüntü klasörü aktar ya da görüntü verisini seç.")
+                color: Theme.secondary
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+            }
+        }
+        UiLabel {
+            id: localError
+            visible: text.length > 0
+            text: ""
+            color: Theme.warning
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+        }
+        UiButton {
+            objectName: "visionCancel"
+            visible: visionAnalysis.busy
+            text: qsTr("Vazgeç")
+            onClicked: visionAnalysis.cancel()
+        }
+        StateNotice {
+            visible: detail.length > 0
+            heading: qsTr("Görüntü işinin durumu")
+            detail: visionAnalysis.errorText || visionAnalysis.message
+            kind: visionAnalysis.errorText ? "error" : visionAnalysis.busy ? "loading" : "info"
+            Layout.fillWidth: true
+        }
+
+        // --- 3. Sonuç ---
+        UiLabel {
+            objectName: "visionSummary"
+            text: panel.result.status
+                ? qsTr("%1: %2 · %3 görüntü").arg(panel.taskName((panel.result.vision_spec || {}).task)).arg(panel.statusName(panel.result.status)).arg((panel.result.images || []).length) + "\n" + panel.metricText()
+                : qsTr("Henüz bir görüntü işi çalıştırmadın.")
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+        }
+        ColumnLayout {
+            objectName: "visionConfusion"
+            readonly property var metrics: panel.result.metrics || ({})
+            visible: metrics.confusion !== undefined
+            Layout.fillWidth: true
+            spacing: Theme.xs
+            UiLabel { text: qsTr("Gerçek sınıfa göre tahminler"); font.bold: true; Layout.fillWidth: true }
+            Repeater {
+                model: parent.metrics.confusion || []
+                delegate: UiLabel {
+                    required property var modelData
+                    required property int index
+                    readonly property var names: (panel.result.metrics || {}).labels || []
+                    text: qsTr("Gerçekte %1: ").arg(names[index]) + modelData.map(function(n, i) { return names[i] + " " + n }).join(" · ")
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                }
+            }
+        }
+        UiLabel {
+            visible: (panel.result.metrics || {}).accuracy !== undefined || (panel.result.metrics || {}).map !== undefined || (panel.result.metrics || {}).pixels !== undefined
+            text: qsTr("Bu sonuç doğrulama görüntülerinden gelir; son sınav kısmı kullanılmadı.")
+            color: Theme.secondary
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+        }
+        Flow {
+            Layout.fillWidth: true
+            spacing: Theme.md
+            Repeater {
+                model: (panel.result.transform || {}).preview || []
+                delegate: ColumnLayout {
+                    id: preview
+                    required property var modelData
+                    spacing: Theme.xs
+                    UiLabel {
+                        text: qsTr("Modelin gördüğü hali · %1").arg(panel.partName(preview.modelData.partition))
+                        font.pixelSize: Theme.small
+                        Layout.maximumWidth: 260
+                        wrapMode: Text.Wrap
+                    }
+                    Row {
+                        spacing: Theme.sm
+                        Canvas {
+                            objectName: "visionPreview"
+                            width: 128
+                            height: 128
+                            property var pixels: preview.modelData.transformed
+                            onPixelsChanged: requestPaint()
+                            onPaint: {
+                                let c = getContext("2d")
+                                panel.drawPixels(c, width, height, pixels)
+                                let n = pixels.length
+                                c.strokeStyle = String(Theme.warning)
+                                c.lineWidth = 2
+                                for (let b of preview.modelData.boxes || []) {
+                                    let z = b.xyxy
+                                    c.strokeRect(z[0] * width / n, z[1] * height / n, (z[2] - z[0]) * width / n, (z[3] - z[1]) * height / n)
+                                }
+                            }
+                        }
+                        Canvas {
+                            visible: !!preview.modelData.train_augmentation_preview
+                            width: 128
+                            height: 128
+                            property var pixels: preview.modelData.train_augmentation_preview || []
+                            onPixelsChanged: requestPaint()
+                            onPaint: panel.drawPixels(getContext("2d"), width, height, pixels)
+                        }
+                        Canvas {
+                            visible: !!preview.modelData.mask
+                            width: 128
+                            height: 128
+                            property var pixels: preview.modelData.mask || []
+                            onPixelsChanged: requestPaint()
+                            onPaint: {
+                                let c = getContext("2d"), n = pixels.length
+                                for (let y = 0; y < n; y++)
+                                    for (let x = 0; x < n; x++) {
+                                        c.fillStyle = pixels[y][x] === 0 ? String(Theme.hover) : "hsl(" + (pixels[y][x] * 67 % 360) + ",80%,60%)"
+                                        c.fillRect(x * width / n, y * height / n, width / n + 1, height / n + 1)
+                                    }
+                            }
+                        }
+                    }
+                    UiLabel {
+                        text: qsTr("Aslı %1 piksel · %2").arg(preview.modelData.original_size.join("×")).arg(panel.labelStatus(preview.modelData.annotation_status))
+                            + (preview.modelData.train_augmentation_preview ? qsTr(" · ikincisi çevrilmiş hali") : "")
+                            + (preview.modelData.mask ? qsTr(" · sonuncusu bölge çizimi") : "")
+                        color: Theme.secondary
+                        font.pixelSize: Theme.small
+                        Layout.maximumWidth: 260
+                        wrapMode: Text.Wrap
+                    }
+                }
+            }
+        }
+
+        // --- 4. Etiket onayı ---
+        ColumnLayout {
+            visible: !!panel.result.status
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            UiLabel { text: qsTr("Etiketleri onayla"); font.bold: true; Layout.fillWidth: true }
+            UiLabel {
+                text: qsTr("Klasör adından gelen etiket bir öneridir. Model yalnız senin onayladığın görüntülerden öğrenir. Onay yeni bir kayıt açar; önceki model saklanır ama yeniden eğitmen gerekir.")
+                color: Theme.secondary
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+            }
+            GridLayout {
+                columns: panel.width > 600 * Theme.scale ? 2 : 1
+                columnSpacing: Theme.md
+                rowSpacing: Theme.sm
+                Layout.fillWidth: true
+                UiCombo {
+                    id: row
+                    objectName: "visionReviewRow"
+                    accessibleLabel: qsTr("Onaylanacak görüntü")
+                    model: visionAnalysis.visionRows
+                    textRole: "label"
+                    valueRole: "row_id"
+                    Layout.fillWidth: true
+                }
+                UiCombo {
+                    id: reviewLabel
+                    objectName: "visionReviewLabel"
+                    visible: !editRaw.checked
+                    accessibleLabel: qsTr("Doğru sınıf")
+                    model: panel.result.classes || []
+                    currentIndex: Math.max(0, (panel.result.classes || []).indexOf(((panel.reviewImage || {}).annotation || {}).label || ""))
+                    Layout.fillWidth: true
+                }
+                UiTextField {
+                    id: reviewer
+                    objectName: "visionReviewer"
+                    label: qsTr("Onaylayan kişi")
+                    placeholderText: qsTr("Adın")
+                    Layout.fillWidth: true
+                }
+            }
+            UiCheckBox {
+                id: editRaw
+                objectName: "visionEditRaw"
+                text: qsTr("Çerçeve ve bölge çizimini de elle yaz (JSON)")
+                Layout.fillWidth: true
+            }
+            UiTextArea {
+                id: annotation
+                objectName: "visionAnnotation"
+                visible: editRaw.checked
+                Accessible.name: qsTr("Etiket, çerçeve ve bölge çizimi")
+                text: '{"label":"","boxes":[],"mask":""}'
+                Layout.fillWidth: true
+                Layout.preferredHeight: 100
+            }
+            UiCheckBox {
+                id: consent
+                objectName: "visionHumanConsent"
+                text: qsTr("Görüntüye kendim baktım, etiketi doğru")
+                Layout.fillWidth: true
+            }
+            UiButton {
+                objectName: "visionReview"
+                text: qsTr("Etiketi onayla")
+                enabled: !visionAnalysis.busy && consent.checked && row.currentIndex >= 0
+                onClicked: {
+                    visionAnalysis.reviewAnnotation(row.currentValue, panel.reviewValue(), reviewer.text)
+                    consent.checked = false
+                }
+            }
+        }
+
+        // --- 5. Yeni görüntüler ve kayıtlar ---
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            UiLabel { text: qsTr("Kayıtlar ve yeni görüntüler"); font.bold: true; Layout.fillWidth: true }
+            UiCombo {
+                id: saved
+                objectName: "visionSaved"
+                accessibleLabel: qsTr("Kayıtlı görüntü işleri")
+                model: visionAnalysis.savedRuns
+                textRole: "label"
+                valueRole: "id"
+                Layout.fillWidth: true
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.sm
+                UiButton {
+                    objectName: "visionOpen"
+                    text: qsTr("Kaydı aç")
+                    enabled: !visionAnalysis.busy && saved.currentIndex >= 0
+                    onClicked: visionAnalysis.openRun(saved.currentValue)
+                }
+                UiButton {
+                    objectName: "visionPredict"
+                    text: qsTr("Yeni görüntüleri tahmin et")
+                    enabled: !visionAnalysis.busy && !!panel.result.model_kind && panel.result.mode !== "annotation_revision"
+                    onClicked: visionAnalysis.predictData()
+                }
+            }
+            UiLabel {
+                objectName: "visionPrediction"
+                readonly property var rows: visionAnalysis.predictionReport.predictions || []
+                text: rows.length
+                    ? qsTr("%1 görüntü için tahmin hazır. İlk sonuçlar:").arg(rows.length) + "\n" + rows.slice(0, 5).map(panel.predictionLine).join("\n")
+                    : qsTr("Tahmin için önce modeli eğit ya da aç, sonra yeni görüntü klasörünü aktar.")
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+            }
+        }
+
+        // --- 6. Dosyalar ---
+        UiCheckBox {
+            id: files
+            objectName: "visionFiles"
+            text: qsTr("Etiketleri ya da modeli dosyaya kaydet, internetten model al")
+            Layout.fillWidth: true
+        }
+        ColumnLayout {
+            visible: files.checked
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.sm
+                UiTextField {
+                    id: exportPath
+                    objectName: "visionExportPath"
+                    label: qsTr("Etiket dosyası")
+                    placeholderText: qsTr("Yeni bir dosya seç")
+                    Layout.fillWidth: true
+                }
+                UiButton { text: qsTr("Konum seç"); onClicked: exportDialog.open() }
+            }
+            UiButton {
+                objectName: "visionExport"
+                text: qsTr("Etiketleri kaydet")
+                enabled: !visionAnalysis.busy && !!panel.result.status && exportPath.text.length > 0
+                onClicked: visionAnalysis.exportAnnotations(exportPath.text)
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.sm
+                UiTextField {
+                    id: weightPath
+                    objectName: "visionWeightPath"
+                    label: qsTr("Model dosyası")
+                    placeholderText: qsTr("Yeni bir dosya seç")
+                    Layout.fillWidth: true
+                }
+                UiButton { text: qsTr("Konum seç"); onClicked: weightDialog.open() }
+            }
+            GridLayout {
+                columns: panel.width > 600 * Theme.scale ? 2 : 1
+                columnSpacing: Theme.md
+                rowSpacing: Theme.sm
+                Layout.fillWidth: true
+                UiTextField { id: license; objectName: "visionLicense"; label: qsTr("Modelin lisansı"); placeholderText: qsTr("Örnek: CC0-1.0"); Layout.fillWidth: true }
+                UiTextField { id: datasetNote; objectName: "visionDatasetNote"; label: qsTr("Hangi görüntülerle eğitildi?"); Layout.fillWidth: true }
+            }
+            UiButton {
+                objectName: "visionWeights"
+                text: qsTr("Modeli kaydet")
+                enabled: !visionAnalysis.busy && panel.result.model_kind === "tiny_rgb_cnn/v1" && weightPath.text.length > 0
+                onClicked: visionAnalysis.exportWeights(weightPath.text, license.text, datasetNote.text)
+            }
+            UiCheckBox {
+                id: network
+                objectName: "visionNetwork"
+                text: qsTr("İnternetten model indirmeyi göster")
+                Layout.fillWidth: true
+            }
+            ColumnLayout {
+                visible: network.checked
+                Layout.fillWidth: true
+                spacing: Theme.sm
+                UiLabel {
+                    text: qsTr("Yalnız bu uygulamanın kaydettiği model dosyaları alınır. Adres, boyut ve dosya özeti yayımlayan kişinin verdiğiyle aynı olmalı. İndirme kendiliğinden başlamaz.")
+                    color: Theme.secondary
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                }
+                UiTextField { id: url; objectName: "visionURL"; label: qsTr("Modelin adresi (https)"); Layout.fillWidth: true }
+                UiTextField { id: sha; objectName: "visionSHA"; label: qsTr("Dosya özeti (SHA-256)"); Layout.fillWidth: true }
+                UiTextField { id: bytes; objectName: "visionBytes"; label: qsTr("Dosya boyutu (bayt)"); Layout.fillWidth: true }
+                UiCheckBox {
+                    id: terms
+                    objectName: "visionTerms"
+                    text: qsTr("Modelin lisansını okudum, indirmeyi ben başlatıyorum")
+                    Layout.fillWidth: true
+                }
+                UiButton {
+                    objectName: "visionDownload"
+                    text: qsTr("Modeli indir")
+                    enabled: terms.checked && !visionAnalysis.busy
+                    onClicked: visionAnalysis.downloadModel(url.text, sha.text, Number(bytes.text), terms.checked)
+                }
+            }
+        }
+        UiButton {
+            visible: false
+            objectName: "visionHelp"
+            text: qsTr("Görüntü yolunu öğren")
+            helpContext: "model.vision"
+            onClicked: panel.helpRequested(this, helpContext)
+        }
     }
 }

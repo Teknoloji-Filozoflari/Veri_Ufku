@@ -44,7 +44,9 @@ def transform(pixels, spec, mask=None):
     h, w = pixels.shape[:2]
     x1, y1, x2, y2 = [int(v * s) for v, s in zip(spec.crop, (w, h, w, h), strict=True)]
     if x1 >= x2 or y1 >= y2:
-        raise ProjectError("Crop gerçek pikselde boş.")
+        raise ProjectError(
+            "Kırpma sonrası görüntüden geriye bir şey kalmıyor. Kırpma paylarını küçült."
+        )
     rgb = np.asarray(
         Image.fromarray(pixels[y1:y2, x1:x2]).resize(
             (spec.size, spec.size), Image.Resampling.BILINEAR
@@ -93,7 +95,7 @@ def boxes_after(boxes, crop, size):
 
 def parse_weights(raw):
     if len(raw) > LIMIT:
-        raise ProjectError("Vision model16MiB sınırı.")
+        raise ProjectError("Model dosyası 16 MB sınırını aşıyor.")
     model = json_data(raw)
     if (
         not isinstance(model, dict)
@@ -119,18 +121,18 @@ def parse_weights(raw):
         or len(set(model["labels"])) != len(model["labels"])
     ):
         raise ProjectError(
-            "Safe VisionWeights/v1 kapalı tiny RGB CNN şeması gerekli; .pt/pickle/remote-code yok."
+            "Bu dosya uygulamanın kaydettiği bir görüntü modeli değil. Başka programların model dosyaları açılmaz."
         )
     for k in ("license", "training_dataset", "assumptions"):
         if not isinstance(model[k], str) or not 1 <= len(model[k]) <= 1000:
             raise ProjectError(
-                "Pretrained model lisans/dataset/varsayım beyanı gerekli."
+                "Model dosyasında lisans ya da hangi görüntülerle eğitildiği yazmıyor."
             )
     if (
         not isinstance(model["training_catalog"], list)
         or not 1 <= len(model["training_catalog"]) <= 256
     ):
-        raise ProjectError("Pretraining kaynak kimlik/fingerprint kataloğu gerekli.")
+        raise ProjectError("Model dosyasında eğitim görüntülerinin kaydı yok.")
     for r in model["training_catalog"]:
         if (
             not isinstance(r, dict)
@@ -140,7 +142,7 @@ def parse_weights(raw):
             or len(r["signature"].get("dhash", [])) != 64
             or len(r["signature"].get("color", [])) != 3
         ):
-            raise ProjectError("Pretrained kaynak hash/near signature geçersiz.")
+            raise ProjectError("Model dosyasındaki eğitim görüntüsü kaydı bozuk.")
     # Closed tensor tree only; backend availability is checked on actual use.
     s = NeuralSpec(
         template="cnn",
@@ -163,7 +165,7 @@ def local_weights(folder):
         or path.stat().st_size > LIMIT
     ):
         raise ProjectError(
-            "Yerel safe VisionWeights/v1 model.json yok veya boyut/link sınırı."
+            "Seçilen klasörde model.json bulunamadı ya da dosya 16 MB sınırını aşıyor."
         )
     raw = path.read_bytes()
     model = parse_weights(raw)
@@ -183,7 +185,9 @@ def catalog_arrays(request, spec, control):
         request["row_count"] > 256
         or file_hash(request["image_bundle"]) != request["image_fingerprint"]
     ):
-        raise ProjectError("Görüntü immutable bundle hash/count değişti.")
+        raise ProjectError(
+            "Görüntü sayısı 256'yı aşıyor ya da aktarılan görüntüler değişmiş. Klasörü yeniden aktar."
+        )
     f = pl.read_parquet(request["path"])
     records = [json.loads(v) for v in f["metadata"]]
     overrides = request.get("annotations", {})
@@ -198,10 +202,14 @@ def catalog_arrays(request, spec, control):
             safe_member(r["member"])
             raw = bundle.read(r["member"])
             if hashlib.sha256(raw).hexdigest() != r["sha256"]:
-                raise ProjectError("Görüntü/snapshot eşlemesi hash değişti.")
+                raise ProjectError(
+                    "Aktarılan bir görüntü sonradan değişmiş. Klasörü yeniden aktar."
+                )
             pixels, info = decode(raw)
             if info["decoded_sha256"] != r["decoded_sha256"]:
-                raise ProjectError("Decoded görüntü fingerprint uyuşmuyor.")
+                raise ProjectError(
+                    "Aktarılan bir görüntü ilk okunduğu haliyle aynı değil. Klasörü yeniden aktar."
+                )
             r["row_id"] = row["__vu_row_id"]
             r["source_record_id"] = row["__vu_source_record_id"]
             r["annotation"] = annotation(
@@ -258,7 +266,7 @@ def plan_for(request, spec, f, records):
     frozen = request.get("frozen_plan")
     if frozen and plan != frozen:
         raise ProjectError(
-            "Kalıcı görüntü split değişti; review/yeni training test üyeliğini sıfırlayamaz. Aynı seed/config kullanın."
+            "Eğitim ve sınav ayrımı değişti. Etiket onayından sonra aynı rastgelelik numarasını kullan."
         )
     return protocol, plan, parts
 
@@ -457,7 +465,7 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
             and masks[i] is None
         ):
             raise ProjectError(
-                "Fit/evaluation yalnız insan onaylı label/bbox/mask ile; model/proposed ground truth değildir."
+                "Model yalnız insan onaylı etiketlerden öğrenir. Önce «Görüntüleri denetle» ile işe başla, sonra «Etiketleri onayla» bölümünde her görüntünün etiketini onayla."
             )
     data["tensor_schema"]["fit_row_ids"] = f[a.tolist()]["__vu_row_id"].to_list()
     try:
@@ -472,7 +480,7 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
                 records[i]["annotation"]["label"] not in labels for i in b
             ):
                 raise ProjectError(
-                    "Train en az2sınıf ve validation sınıfları train'de bulunmalı."
+                    "Eğitim kısmında en az iki sınıf olmalı ve doğrulamadaki her sınıf eğitimde de bulunmalı. Az görüntülü sınıfa görüntü ekle."
                 )
             ns = NeuralSpec(
                 template="cnn",
@@ -500,10 +508,12 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
                     for h in held
                 ):
                     raise ProjectError(
-                        "Pretrained kaynakları held validation/test ile near/group örtüşüyor; transfer reddedildi."
+                        "Kayıtlı modelin eğitim görüntüleri bu verinin sınav görüntüleriyle örtüşüyor. Sonuç yanıltıcı olacağı için aktarım yapılmadı."
                     )
                 if pretrained["size"] != spec.size:
-                    raise ProjectError("Transfer preprocessing/input size uyuşmuyor.")
+                    raise ProjectError(
+                        "Görüntü kenarı kayıtlı modelinkiyle aynı olmalı."
+                    )
                 old = unpack(pretrained["weights"])
                 current = model.state_dict()
                 for key in ("0.weight", "0.bias"):
@@ -559,7 +569,9 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
                     tl = float(criterion(model(x[a]), y[a]))
                     vl = float(criterion(model(x[b]), y[b]))
                 if not np.isfinite(tl + vl):
-                    raise ProjectError("Vision loss nonfinite.")
+                    raise ProjectError(
+                        "Eğitim sonuç vermedi: hata değeri hesaplanamadı."
+                    )
                 if vl < best_loss:
                     best_loss = vl
                     best = copy.deepcopy(model.state_dict())
@@ -582,7 +594,7 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
                     )
                 )
                 emit("running")
-                control.progress("CPU görüntü epoch", epoch + 1, spec.epochs)
+                control.progress("Görüntü modeli eğitiliyor", epoch + 1, spec.epochs)
             validate_weights(model, best)
             model.eval()
             with t.no_grad():
@@ -642,17 +654,19 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
                         )
                         if (target[area] > 0).any():
                             raise ProjectError(
-                                "Overlapping weak bbox pixel targets ambiguous; native template rejects."
+                                "Bir görüntüde üst üste binen çerçeveler var; bu yöntem onları ayıramaz."
                             )
                         target[area] = cls
                 targets.append(target)
             if any(targets[i] is None for i in np.concatenate((a, b))):
-                raise ProjectError("Human mask gerekli.")
+                raise ProjectError(
+                    "Bölgelere ayırmak için her görüntünün onaylı bir bölge çizimi olmalı."
+                )
             trainx = np.concatenate([rgb[i].reshape(-1, 3) / 255 for i in a])
             trainy = np.concatenate([targets[i].ravel() for i in a])
             if len(set(trainy)) < 2:
                 raise ProjectError(
-                    "Pixel eğitiminde background ve foreground sınıfı gerekir."
+                    "Eğitim için hem arka plan hem nesne içeren görüntüler gerekir."
                 )
             control.check()
             classifier = LogisticRegression(
@@ -717,7 +731,7 @@ def predict(data, request, control=None):
     control = control or Control()
     spec = VisionSpec.from_dict(data["vision_spec"])
     if data["status"] != "completed" or not data["model_weights"]:
-        raise ProjectError("Completed trained vision model gerekli.")
+        raise ProjectError("Önce tamamlanmış bir görüntü modelini aç.")
     f, records, rgb, _, _, _ = catalog_arrays(request, spec, control)
     if data["model_kind"] == "tiny_rgb_cnn/v1":
         t = framework()

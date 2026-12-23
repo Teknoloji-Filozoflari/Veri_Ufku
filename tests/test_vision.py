@@ -333,7 +333,7 @@ def test_model_proposals_not_ground_truth_and_frozen_plan(tmp_path):
             calculate(r, VisionSpec(epochs=1).data(), work)
         r.pop("annotations")
         r["frozen_plan"] = scanrun["plan"]
-        with pytest.raises(ProjectError, match="split değişti"):
+        with pytest.raises(ProjectError, match="sınav ayrımı değişti"):
             calculate(r, VisionSpec(seed=10).data(), work)
 
 

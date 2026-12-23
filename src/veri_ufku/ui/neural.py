@@ -19,6 +19,17 @@ from veri_ufku.storage.project_model import ProjectError, uid
 from veri_ufku.storage.validation_store import choice, complete, prior_uses
 from veri_ufku.ui.preparation import PreparationController
 
+# Kayıt listelerinde görünen adlar; kayıtlı değerler değişmez.
+STATUS_NAMES = {
+    "running": "sürüyor",
+    "paused": "duraklatıldı",
+    "canceled": "vazgeçildi",
+    "completed": "tamamlandı",
+    "budget_exhausted": "süre sınırında durdu",
+    "failed": "tamamlanamadı",
+}
+TEMPLATE_NAMES = {"mlp": "Çok katmanlı ağ (ANN)", "cnn": "Evrişimli ağ (CNN)"}
+
 
 class NeuralController(PreparationController):
     selectNeural = Signal(str)
@@ -32,7 +43,7 @@ class NeuralController(PreparationController):
         self.prediction = {}
         self.stage = None
         self.resume = None
-        self._message = "CPU MLP/CNN; optional backend. Final test bu panelde kapalı; validation keşifseldir."
+        self._message = ""
         preparation.changed.connect(self.changed)
 
     def selected_source(self):
@@ -103,11 +114,7 @@ class NeuralController(PreparationController):
         return [
             dict(
                 id=r["id"],
-                label=r["neural"]["spec"]["template"]
-                + " · "
-                + r["neural"]["status"]
-                + " · epoch "
-                + str(r["neural"]["epoch"]),
+                label=f"{TEMPLATE_NAMES.get(r['neural']['spec']['template'], 'Sinir ağı')} · {STATUS_NAMES.get(r['neural']['status'], r['neural']['status'])} · {r['neural']['epoch']} tur",
             )
             for r in latest.values()
         ]
@@ -135,7 +142,7 @@ class NeuralController(PreparationController):
         if not self.canRun:
             return self.fail(
                 ProjectError(
-                    "Engelsiz hazırlık, optional CPU backend ve yazılabilir proje gerekir."
+                    "Önce hedefi seçip hazırlığı tamamla. Sinir ağı eklentisi kurulu, proje de kaydedilebilir olmalı."
                 )
             )
         try:
@@ -143,10 +150,12 @@ class NeuralController(PreparationController):
             protocol = ValidationSpec.from_dict(json.loads(protocol_json))
             protocol.resolved(self.preparation.result)
             if spec.wall_seconds > self.budget.max_wall_seconds:
-                raise ProjectError("Tensor süre bütçesi ComputeBudget sınırını aşamaz.")
+                raise ProjectError(
+                    "Süre sınırı, uygulamanın izin verdiği süreden uzun olamaz."
+                )
             self.resume = copy.deepcopy(self.active) if resume else None
             if resume and self.resume is None:
-                raise ProjectError("Önce kalıcı paused/canceled checkpoint açın.")
+                raise ProjectError("Sürdürmek için önce duraklatılmış bir kaydı aç.")
             self.revision += 1
             self.binding = self.current_binding()
             d = self.selected_source()
@@ -223,9 +232,7 @@ class NeuralController(PreparationController):
     def pause(self):
         if self.process and self.stage != "prediction":
             self.pause_event.set()
-            self._message = (
-                "Epoch sınırında pause: optimizer/scheduler/RNG birlikte korunacak."
-            )
+            self._message = "Bu tur bitince duraklayacak."
             self.changed.emit()
 
     @Slot()
@@ -304,7 +311,7 @@ class NeuralController(PreparationController):
                         self.result_binding = self.binding
                     self.stage = None
                     self.projects.dataset_active = False
-                    self._message = "Kalıcı tensor kaydı hazır; validation/test kapsamını ve framework sınırlarını inceleyin."
+                    self._message = "Eğitim kaydedildi."
             except (ValueError, TypeError, KeyError, OSError) as error:
                 self.fail(error)
                 self.release()
@@ -329,14 +336,14 @@ class NeuralController(PreparationController):
             self.release()
             if not prediction:
                 self.terminal("budget_exhausted" if self._timed_out else "canceled")
-            self._message = "Zorunlu iptal: son atomik epoch checkpoint korundu; kısmi epoch resume sayılmaz."
+            self._message = "Durduruldu. Son tamamlanan tur saklandı."
             self.changed.emit()
             return
         if self.connection.poll():
             try:
                 kind, value = self.connection.recv()
             except EOFError:
-                kind, value = "error", "Tensor worker bağlantısı kapandı."
+                kind, value = "error", "Eğitim beklenmeden durdu. Yeniden dene."
             if kind == "progress":
                 self._message = value.phase
             elif kind == "checkpoint":
@@ -353,14 +360,12 @@ class NeuralController(PreparationController):
                     self.prediction = value
                     self.release()
                     self.stage = None
-                    self._message = (
-                        "Yeni immutable veri prediction hazır; fit yapılmadı."
-                    )
+                    self._message = "Tahminler hazır."
                 else:
                     self.active = value
                     self.finish(value["status"])
             else:
-                self._error = value or "İptal edildi; önceki kalıcı checkpoint korundu."
+                self._error = value or "Vazgeçildi. Son tamamlanan tur saklandı."
                 if self.stage == "prediction":
                     self.release()
                     self.stage = None
@@ -374,7 +379,7 @@ class NeuralController(PreparationController):
             self.projects.changed.emit()
             self.changed.emit()
         elif not self.process.is_alive():
-            self._error = "Tensor worker beklenmeden durdu; başarılı sayılmadı."
+            self._error = "Eğitim beklenmeden durdu. Sonuç kaydedilmedi; yeniden dene."
             self.finish("failed")
 
     @Slot(str)
@@ -396,7 +401,7 @@ class NeuralController(PreparationController):
             )
             self.result_binding = self.current_binding()
             self._error = ""
-            self._message = "Kalıcı safe JSON checkpoint/model açıldı; ağ isteği ve object import yok."
+            self._message = "Kayıt açıldı."
             self.changed.emit()
         except (ValueError, KeyError, OSError, StopIteration) as error:
             self.fail(error)
@@ -409,10 +414,10 @@ class NeuralController(PreparationController):
             or not self.active
             or self.active["status"] != "completed"
         ):
-            return self.fail(ProjectError("Önce completed safe tensor modeli açın."))
+            return self.fail(ProjectError("Önce tamamlanmış bir modeli aç."))
         d = self.data.dataset()
         if not d:
-            return self.fail(ProjectError("Prediction için yeni veriyi içe aktarın."))
+            return self.fail(ProjectError("Tahmin için yeni veriyi aktar."))
         self.request = self.request_for(d)
         self.request["model_training_id"] = self.active["training_id"]
         self._error = ""
