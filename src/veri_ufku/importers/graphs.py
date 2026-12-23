@@ -17,15 +17,13 @@ from veri_ufku.storage.project_model import ProjectError, uid
 def read(raw, kind, control=None):
     control = control or Control()
     if not 1 <= len(raw) <= 2 * 1024**2:
-        raise ProjectError("Graph XML2MiB önkontrol sınırı.")
+        raise ProjectError("Ağ dosyası 2 MB sınırını aşıyor.")
     try:
         root = ET.fromstring(
             raw, forbid_dtd=True, forbid_entities=True, forbid_external=True
         )
     except Exception:
-        raise ProjectError(
-            "Güvenli Graph XML parse başarısız; DTD/entity/external desteklenmez."
-        ) from None
+        raise ProjectError("Ağ dosyası okunamadı; bozuk olabilir.") from None
     namespace = (
         "http://graphml.graphdrawing.org/xmlns"
         if kind == "graphml"
@@ -34,9 +32,7 @@ def read(raw, kind, control=None):
 
     def tag(e):
         if not e.tag.startswith("{" + namespace + "}"):
-            raise ProjectError(
-                "Graph namespace/sürüm desteklenmiyor; GraphML veya GEXF1.2draft gerekir."
-            )
+            raise ProjectError("Dosya GraphML ya da GEXF 1.2 biçiminde değil.")
         return e.tag.split("}", 1)[1]
 
     allowed = (
@@ -63,19 +59,19 @@ def read(raw, kind, control=None):
         control.check()
         if tag(e) not in allowed:
             raise ProjectError(
-                "Graph XML alt yeteneği desteklenmiyor: nested graph/ports/hyperedge/dynamic/viz sessiz kaybolmaz."
+                "Dosyada desteklenmeyen bir özellik var (iç içe ya da zamanla değişen ağ gibi)."
             )
         if any(k in e.attrib for k in ("start", "end", "startopen", "endopen", "pid")):
-            raise ProjectError("Dynamic/hierarchical graph burada kapalı.")
+            raise ProjectError("Zamanla değişen ya da iç içe ağlar açılamaz.")
     graphs = [e for e in root.iter() if tag(e) == "graph"]
     if len(graphs) != 1:
-        raise ProjectError("Tek flat graph gerekli.")
+        raise ProjectError("Dosyada tek bir ağ olmalı.")
     g = graphs[0]
     if tag(root) != ("graphml" if kind == "graphml" else "gexf"):
-        raise ProjectError("Graph root formatı uyuşmuyor.")
+        raise ProjectError("Dosyanın içi uzantısıyla uyuşmuyor.")
     parents = {child: parent for parent in root.iter() for child in parent}
     if parents.get(g) is not root:
-        raise ProjectError("Graph yalnız root altında flat olmalı.")
+        raise ProjectError("Dosyadaki ağ beklenen yerde değil.")
     for e in root.iter():
         t = tag(e)
         if t in ("node", "edge"):
@@ -90,17 +86,17 @@ def read(raw, kind, control=None):
                     or parents.get(parent) is not g
                 )
             ):
-                raise ProjectError("Nested node/edge graph desteklenmiyor.")
+                raise ProjectError("İç içe ağlar açılamaz.")
         if t in ("data", "default") and len(e):
-            raise ProjectError("Nested attribute XML sessiz metne dönüştürülmez.")
+            raise ProjectError("Dosyada iç içe ek bilgi var; bu desteklenmiyor.")
     if kind == "graphml":
         direction = g.get("edgedefault")
     else:
         if g.get("mode", "static") != "static" or root.get("version") != "1.2":
-            raise ProjectError("Yalnız static GEXF1.2.")
+            raise ProjectError("Yalnız zamanla değişmeyen GEXF 1.2 dosyaları açılır.")
         direction = g.get("defaultedgetype", "undirected")
     if direction not in ("directed", "undirected"):
-        raise ProjectError("Mixed/mutual direction desteklenmiyor.")
+        raise ProjectError("Hem yönlü hem yönsüz bağlantı içeren ağlar açılamaz.")
     directed = direction == "directed"
     defs = {}
     for e in root.iter():
@@ -108,10 +104,10 @@ def read(raw, kind, control=None):
             key = e.get("id")
             name = e.get("attr.name", e.get("title", key))
             if not key or key in defs or not name:
-                raise ProjectError("Graph attribute key unique olmalı.")
+                raise ProjectError("Dosyada aynı ek bilgi iki kez tanımlanmış.")
             defaults = [c.text or "" for c in e if tag(c) == "default"]
             if len({d["name"] for d in defs.values()}) != len(defs):
-                raise ProjectError("Graph attribute adları unique olmalı.")
+                raise ProjectError("Dosyadaki ek bilgi adları tekrar ediyor.")
             defs[key] = dict(
                 name=name,
                 default=defaults[0] if defaults else None,
@@ -136,13 +132,15 @@ def read(raw, kind, control=None):
             if t in ("data", "attvalue"):
                 key = child.get("key", child.get("for"))
                 if key not in defs:
-                    raise ProjectError("Tanımsız graph attribute key.")
+                    raise ProjectError("Dosyada tanımı olmayan bir ek bilgi var.")
                 if key in seen_keys or defs[key]["scope"] not in ("all", tag(e)):
-                    raise ProjectError("Tekrarlı veya yanlış scope graph attribute.")
+                    raise ProjectError(
+                        "Dosyadaki bir ek bilgi yanlış yerde kullanılmış."
+                    )
                 seen_keys.add(key)
                 name = defs[key]["name"]
                 if name in out and out[name] != defs[key]["default"]:
-                    raise ProjectError("Graph attribute tekrar ediyor.")
+                    raise ProjectError("Dosyada bir ek bilgi tekrar ediyor.")
                 out[name] = child.text or "" if t == "data" else child.get("value", "")
         if e.get("label") is not None:
             out["label"] = e.get("label")
@@ -151,12 +149,12 @@ def read(raw, kind, control=None):
     nodes = [e for e in root.iter() if tag(e) == "node"]
     edges = [e for e in root.iter() if tag(e) == "edge"]
     if not 1 <= len(nodes) <= 256 or len(edges) > 2000:
-        raise ProjectError("Graph256node/2000edge önkontrolü.")
+        raise ProjectError("Ağ çok büyük. En çok 256 düğüm ve 2.000 bağlantı olabilir.")
     ids = [e.get("id") for e in nodes]
     if any(not isinstance(v, str) or not 1 <= len(v) <= 128 for v in ids) or len(
         set(ids)
     ) != len(ids):
-        raise ProjectError("Graph node ID boş/duplicate/aşırı uzun.")
+        raise ProjectError("Düğüm adlarında boşluk, tekrar ya da çok uzun ad var.")
     rows = []
     for e in nodes:
         rows.append(
@@ -180,25 +178,27 @@ def read(raw, kind, control=None):
             and e.get("directed") not in (("true", "1") if directed else ("false", "0"))
             or e.get("type", direction) != direction
         ):
-            raise ProjectError("Mixed edge direction kayıpsız desteklenmiyor.")
+            raise ProjectError("Dosyada hem yönlü hem yönsüz bağlantı var.")
         eid = e.get("id")
         synthetic = eid is None
         eid = eid if eid is not None else "vu-generated-edge:" + str(i)
         if not 1 <= len(eid) <= 128 or eid in seen:
-            raise ProjectError("Edge ID unique/nonnull olmalı.")
+            raise ProjectError("Bağlantı numaraları tekrar ediyor ya da boş.")
         seen.add(eid)
         if e.get("source") not in ids or e.get("target") not in ids:
-            raise ProjectError("Graph edge endpoint node tablosunda yok.")
+            raise ProjectError("Bazı bağlantıların ucundaki düğüm dosyada yok.")
         a = attrs(e)
         w = e.get("weight", a.get("weight"))
         try:
             weight = float(w) if w is not None else None
         except (ValueError, TypeError):
-            raise ProjectError("Graph weight sayısal değil.") from None
+            raise ProjectError("Bağlantı ağırlığı sayı değil.") from None
         if weight is not None and not math.isfinite(weight):
-            raise ProjectError("Nonfinite graph weight.")
+            raise ProjectError("Bağlantı ağırlığı geçerli bir sayı değil.")
         if "vu_edge_id_generated" in a:
-            raise ProjectError("Reserved graph metadata attribute çakışıyor.")
+            raise ProjectError(
+                "Dosyadaki bir ek bilgi adı uygulamanın kullandığı adla çakışıyor."
+            )
         a["vu_edge_id_generated"] = synthetic
         rows.append(
             dict(
@@ -246,12 +246,12 @@ class GraphAdapter:
 
     def validate_source(self, request, control=None):
         if request.adapter_id != self.adapter_id or not request.path.is_file():
-            raise ProjectError("Graph captured source bulunamadı.")
+            raise ProjectError("Ağ dosyasının kopyası bulunamadı. Dosyayı yeniden seç.")
 
     def frame(self, snapshot, control):
         p = Path(snapshot["path"])
         if p.stat().st_size > 2 * 1024**2:
-            raise ProjectError("Graph XML2MiB sınırı.")
+            raise ProjectError("Ağ dosyası 2 MB sınırını aşıyor.")
         return read(p.read_bytes(), self.adapter_id, control)
 
     def inspect(self, snapshot, settings, control):

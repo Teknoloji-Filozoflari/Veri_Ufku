@@ -26,7 +26,9 @@ nx = LazyModule("networkx", "graphs")
 def read_graph(request, spec, control):
     checked(request, control)
     if not 1 <= request["row_count"] <= 2256:
-        raise ProjectError("Graph önkontrolü256node/2000edge/2256row.")
+        raise ProjectError(
+            "Bu tablo ağ analizi için çok büyük. En çok 256 düğüm ve 2.000 bağlantı olabilir."
+        )
     names = {c["id"]: c["name"] for c in request["columns"]}
     if any(
         c and c not in names
@@ -40,16 +42,20 @@ def read_graph(request, spec, control):
             spec.attributes,
         )
     ):
-        raise ProjectError("Graph ColumnId kaynak sürümünde yok.")
+        raise ProjectError(
+            "Seçilen sütunlardan biri bu veride yok. Sütunları yeniden seç."
+        )
     frame = pl.read_parquet(request["path"], n_rows=2257)
     if len(frame) != request["row_count"]:
-        raise ProjectError("Graph snapshot row count uyuşmuyor.")
+        raise ProjectError("Veri bu arada değişmiş. Hesabı yeniden başlat.")
     nodes, edges = {}, []
 
     def add_node(value, lineage, attributes=None, declared=False):
         key = identity(value)
         if key in nodes and declared and nodes[key]["declared"]:
-            raise ProjectError("Duplicate declared node ID.")
+            raise ProjectError(
+                "Düğüm listesinde aynı ad iki kez geçiyor. Tekrarları Temizle adımında kaldır."
+            )
         n = nodes.setdefault(
             key,
             dict(
@@ -79,9 +85,13 @@ def read_graph(request, spec, control):
             try:
                 attributes = json.loads(raw[names[spec.attributes]] or "{}")
             except (ValueError, TypeError):
-                raise ProjectError("Graph attributes JSON object olmalı.") from None
+                raise ProjectError(
+                    "Ek bilgiler sütunu okunamadı. Başka bir sütun seç ya da kutuyu kapat."
+                ) from None
             if not isinstance(attributes, dict):
-                raise ProjectError("Graph attributes object olmalı.")
+                raise ProjectError(
+                    "Ek bilgiler sütunu beklenen biçimde değil. Kutuyu kapatıp yeniden dene."
+                )
         if kind == "node":
             add_node(raw[names[spec.node]], lineage, attributes, True)
         elif kind == "edge":
@@ -94,7 +104,9 @@ def read_graph(request, spec, control):
             )
             w = raw[names[spec.weight]] if spec.weight else None
             if w is not None and (type(w) not in (int, float) or not math.isfinite(w)):
-                raise ProjectError("Graph raw weight finite numeric veya null olmalı.")
+                raise ProjectError(
+                    "Ağırlık sütununda sayı olmayan değer var. Önce Temizle adımında düzelt."
+                )
             if spec.weight_meaning != "unweighted":
                 weight_value(w)
             edges.append(
@@ -111,16 +123,20 @@ def read_graph(request, spec, control):
                 )
             )
         else:
-            raise ProjectError("Graph record_type node veya edge olmalı.")
+            raise ProjectError(
+                "Satır türü sütununda yalnız node ve edge değerleri olabilir."
+            )
     extra = request.get("node_request")
     if extra:
         checked(extra, control)
         nn = {c["id"]: c["name"] for c in extra["columns"]}
         if spec.node_column not in nn or not 1 <= extra["row_count"] <= 256:
-            raise ProjectError("Node tablosu ColumnId/256row sınırı.")
+            raise ProjectError(
+                "Düğüm listesi için bir sütun seç; listede en çok 256 satır olabilir."
+            )
         nf = pl.read_parquet(extra["path"], n_rows=257)
         if len(nf) != extra["row_count"]:
-            raise ProjectError("Node snapshot row count uyuşmuyor.")
+            raise ProjectError("Düğüm listesi bu arada değişmiş. Listeyi yeniden seç.")
         for r in nf.iter_rows(named=True):
             control.check()
             add_node(
@@ -134,18 +150,22 @@ def read_graph(request, spec, control):
             )
     if spec.record_type or extra:
         if any(not n["declared"] for n in nodes.values()):
-            raise ProjectError("Edge endpoint node tablosunda tanımlı değil.")
+            raise ProjectError(
+                "Bazı bağlantıların ucundaki düğüm, düğüm listesinde yok."
+            )
     if (
         not nodes
         or len(nodes) > 256
         or len(edges) > 2000
         or len({e["id"] for e in edges}) != len(edges)
     ):
-        raise ProjectError("Graph256node/2000edge,unique edge ID önkontrolü.")
+        raise ProjectError(
+            "Ağ çok büyük ya da bağlantı numaraları tekrar ediyor. En çok 256 düğüm ve 2.000 bağlantı olabilir."
+        )
     source_meta = request.get("graph_metadata")
     if source_meta and source_meta["directed"] != spec.directed:
         raise ProjectError(
-            "Graph dosya yönü farklı; yön dönüşümü ayrı açık işlem gerektirir."
+            "Ağ dosyasının yönü farklı. «Bağlantıların yönü var» kutusunu değiştirip yeniden dene."
         )
     graph = (nx.MultiDiGraph if spec.directed else nx.MultiGraph)()
     graph.add_nodes_from(nodes)
@@ -157,9 +177,13 @@ def read_graph(request, spec, control):
             else tuple(sorted((e["source"], e["target"])))
         )
         if pair[0] == pair[1] and spec.self_loops == "reject":
-            raise ProjectError("Self-loop var; preserve açık seçilmeli.")
+            raise ProjectError(
+                "Kendine bağlanan düğüm var. Ayrıntılı ayarlarda «Kendine bağlanan düğümleri koru» kutusunu işaretle."
+            )
         if pair in pairs and spec.multi_edges == "reject":
-            raise ProjectError("Parallel edge var; preserve açık seçilmeli.")
+            raise ProjectError(
+                "Tekrarlı bağlantı var. Ayrıntılı ayarlarda «Tekrarlı bağlantıları koru» kutusunu işaretle."
+            )
         pairs.add(pair)
         graph.add_edge(
             e["source"],
@@ -204,7 +228,7 @@ def analyze(g, nodes, edges, spec, control):
         )
         if a not in g or b not in g:
             raise ProjectError(
-                "Path endpoint graph'ta yok; unseen node için yol uydurulmaz."
+                "Yazdığın düğümlerden biri bu ağda yok. Adları kontrol et."
             )
         h = (nx.DiGraph if g.is_directed() else nx.Graph)()
         h.add_nodes_from(g)
@@ -238,7 +262,7 @@ def analyze(g, nodes, edges, spec, control):
         # Explicit bounded power iteration, so cancellation and convergence are visible.
         if spec.weight_meaning == "distance":
             raise ProjectError(
-                "PageRank distance kullanmaz; strength/unweighted seçin."
+                "Merkezilik uzaklık değerleriyle hesaplanmaz. Ağırlığı «Bağın gücü» yap ya da kapat."
             )
         ids = list(g)
         index = {n: i for i, n in enumerate(ids)}
@@ -268,7 +292,7 @@ def analyze(g, nodes, edges, spec, control):
         )
         if not converged:
             raise ProjectError(
-                "PageRank convergence bütçesi aşıldı; güvenilir badge yok."
+                "Merkezilik hesabı kararlı bir sonuca ulaşamadı, bu yüzden sonuç verilmedi."
             )
     elif spec.task == "community":
         has_parallel = len(edges) > len(
@@ -276,7 +300,7 @@ def analyze(g, nodes, edges, spec, control):
         )
         if has_parallel and spec.projection == "reject":
             raise ProjectError(
-                "Community simple projection ister; parallel multiplicity kaybını kabul ederek topology/sum_strength açık seçin."
+                "Tekrarlı bağlantı var. Ayrıntılı ayarlarda bunların nasıl sayılacağını seç."
             )
         h = nx.Graph()
         h.add_nodes_from(g)
@@ -327,14 +351,14 @@ def analyze(g, nodes, edges, spec, control):
 def view(g, nodes, edges, spec, control):
     wanted = {identity(v) for v in spec.filter_nodes} if spec.filter_nodes else set(g)
     if wanted - set(g):
-        raise ProjectError("View filter node ID graph'ta yok.")
+        raise ProjectError("Resim için yazdığın düğümlerden biri bu ağda yok.")
     eligible = sorted(wanted)
     relevant = [e for e in edges if e["source"] in wanted and e["target"] in wanted]
     if (
         len(eligible) > spec.view_nodes or len(relevant) > spec.view_edges
     ) and not spec.sample_view:
         raise ProjectError(
-            "Görsel node/edge bütçesi aşıldı; açık view sample veya filter seçin. Analiz tüm graph üzerinde kalır."
+            "Ağ resme sığmayacak kadar büyük. Ayrıntılı ayarlarda «resme rastgele bir kısmını çiz» kutusunu işaretle."
         )
     rng = np.random.default_rng(spec.seed)
     selected = (
@@ -396,17 +420,17 @@ def validate(data):
         or data["epoch"] != 0
         or data["curves"]
     ):
-        raise ProjectError("GraphRun kapalı schema/status hatası.")
+        raise ProjectError("Kayıtlı ağ sonucu okunamadı.")
     if data.get("details_uri"):
         if not data.get("lineage_hash"):
-            raise ProjectError("Graph artifact lineage hash eksik.")
+            raise ProjectError("Kayıtlı ağ sonucunun kaynağı bulunamadı.")
         return
     if len({n["id"] for n in data["nodes"]}) != len(data["nodes"]) or len(
         {e["id"] for e in data["edges"]}
     ) != len(data["edges"]):
-        raise ProjectError("Graph source identity tekrar ediyor.")
+        raise ProjectError("Kayıtlı ağ sonucunda tekrarlı kaynak satırı var.")
     if len(json.dumps(data, allow_nan=False).encode()) > 16 * 1024**2:
-        raise ProjectError("Graph safe JSON16MiB sınırı.")
+        raise ProjectError("Ağ sonucu 16 MB sınırını aşıyor.")
 
 
 def calculate(request, parameters, work, control=None, checkpoint=lambda value: None):
@@ -466,10 +490,9 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda value: 
             }
         ),
         warnings=[
-            "Centrality/PageRank is structural, not importance or causal influence proof.",
-            "Community is a method-dependent partition, not a real class label.",
-            "View filter/layout/sample never changes analytical graph; complete identities remain in safe export.",
-            "Link prediction and network embedding unavailable here; future-edge features/negative edges require separate temporal training protocol.",
+            "Merkezi görünen düğümün etkili olduğu ya da bir şeye yol açtığı bu sonuçtan çıkmaz.",
+            "Topluluklar hesabın bulduğu gruplardır; gerçekteki gruplarla aynı olmayabilir.",
+            "Resme bir kısmı çizilse de hesap ve dosyaya kayıt tüm ağı kapsar.",
         ],
     )
     versions = tuple(dict.fromkeys([data["dataset_version"], data["origin_version"]]))

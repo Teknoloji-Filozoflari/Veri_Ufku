@@ -136,7 +136,7 @@ def test_shortest_reference_weight_and_unreachable(tmp_path):
             edge_ids=[],
             definition=unreachable["definition"],
         )
-        with pytest.raises(ProjectError, match="Strength"):
+        with pytest.raises(ProjectError, match="uzaklık değildir"):
             GraphSpec.from_dict(replace(s, weight_meaning="strength").data())
         inverse = calculate(
             r,
@@ -184,10 +184,10 @@ def test_multiedge_community_projection_and_identity(tmp_path):
         f = pl.concat([f, extra])
         f.write_parquet(r["path"])
         r.update(row_count=len(f), fingerprint=hash_artifact(r["path"], Control()))
-        with pytest.raises(ProjectError, match="Parallel"):
+        with pytest.raises(ProjectError, match="Tekrarlı"):
             calculate(r, s.data(), w)
         out = calculate(r, replace(s, multi_edges="preserve").data(), w)
-        assert out["status"] == "failed" and "projection" in out["warnings"][-1]
+        assert out["status"] == "failed" and "Tekrarlı" in out["warnings"][-1]
         out = calculate(
             r, replace(s, multi_edges="preserve", projection="topology").data(), w
         )
@@ -215,7 +215,7 @@ def test_view_budget_filter_and_explicit_sample(tmp_path):
     store, r, w, s = fixture(tmp_path, "degree")
     with closing(store):
         failed = calculate(r, replace(s, view_nodes=2).data(), w)
-        assert failed["status"] == "failed" and "bütçe" in failed["warnings"][-1]
+        assert failed["status"] == "failed" and "resme" in failed["warnings"][-1]
         sampled = calculate(r, replace(s, view_nodes=2, sample_view=True).data(), w)
         assert sampled["view"]["sampled"] and len(sampled["view"]["nodes"]) == 2
         assert len(sampled["analysis"]["values"]) == 4
@@ -351,7 +351,7 @@ def test_directed_unreachable_and_strength_reject(tmp_path):
             ).data(),
             w,
         )
-        assert out["status"] == "failed" and "distance" in out["warnings"][-1]
+        assert out["status"] == "failed" and "uzaklık" in out["warnings"][-1]
         with pytest.raises(ProjectError, match="yönü"):
             calculate(r, s.data(), w)
 

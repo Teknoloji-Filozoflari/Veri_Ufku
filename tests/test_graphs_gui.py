@@ -83,11 +83,11 @@ def test_real_graph_compute_reopen_export(tmp_path, monkeypatch, task):
         if task == "shortest":
             assert controller.active["analysis"]["distance"] == 5
         if task == "layout":
-            assert "SAMPLED" in window.findChild(
+            assert "bir kısmı" in window.findChild(
                 QObject, "graphSampleCaption"
             ).property("text")
         saved = next(
-            r for r in reversed(controller.saved()) if "completed" in r["label"]
+            r for r in reversed(controller.saved()) if "tamamlandı" in r["label"]
         )
         controller.active = None
         controller.openRun(saved["id"])

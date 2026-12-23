@@ -13,10 +13,12 @@ from veri_ufku.storage.project_model import ProjectError
 def export_graph(data, destination, fmt):
     validate(data)
     if data["status"] != "completed" or fmt not in ("json", "graphml", "gexf"):
-        raise ProjectError("Completed graph ve json/graphml/gexf formatı gerekir.")
+        raise ProjectError("Önce tamamlanmış bir ağ sonucu aç ve dosya türünü seç.")
     path = Path(destination)
     if not path.is_absolute() or path.exists() or path.is_symlink():
-        raise ProjectError("Yeni mutlak export dosyası seçin; üzerine yazılmaz.")
+        raise ProjectError(
+            "Yeni bir dosya adı seç; var olan dosyanın üzerine yazılmaz."
+        )
     payload = dict(
         schema="GraphExport/v1",
         dataset_version=data["dataset_version"],
@@ -39,7 +41,7 @@ def export_graph(data, destination, fmt):
             type(e["original_id"]) is not str for e in data["edges"]
         ):
             raise ProjectError(
-                "XML ID string olmalı; integer/string tipi kaybını önlemek için JSON export seçin."
+                "Düğüm adları sayı olduğu için bu dosya türünde (XML) kayıp olur. json türünü seç."
             )
         direction = "directed" if payload["directed"] else "undirected"
         if fmt == "graphml":
@@ -133,7 +135,7 @@ def export_graph(data, destination, fmt):
             attrs(el, edge)
         raw = ET.tostring(root, encoding="utf-8", xml_declaration=True)
     if len(raw) > 2 * 1024**2:
-        raise ProjectError("Graph export2MiB sınırı.")
+        raise ProjectError("Dosya 2 MB sınırını aşıyor.")
     fd = os.open(
         path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | O_NOFOLLOW | O_BINARY, 0o600
     )
