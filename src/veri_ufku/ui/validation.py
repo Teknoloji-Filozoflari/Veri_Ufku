@@ -26,6 +26,7 @@ from veri_ufku.ui.preparation import PreparationController
 class ValidationController(PreparationController):
     validationChanged = Signal()
     selectFamily = Signal(str, str)
+    familiesChanged = Signal()  # eklenti kuruldu ya da kaldırıldı
     selectUncertainty = Signal(str)
 
     def __init__(self, data, projects, preparation, cache, budget, parent=None):

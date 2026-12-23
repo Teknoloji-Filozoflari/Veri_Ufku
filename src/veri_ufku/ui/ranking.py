@@ -14,6 +14,7 @@ import time
 from PySide6.QtCore import Property, Signal, Slot
 
 from veri_ufku.jobs.admission import start_controller
+from veri_ufku.modeling.family_contracts import ranking_hint
 from veri_ufku.modeling.ranking import methods, numeric_type
 from veri_ufku.modeling.worker import ranking_entry
 from veri_ufku.storage.project_model import ProjectError
@@ -49,6 +50,7 @@ class RankingController(PreparationController):
     methodChoices = Property(
         "QVariantList", lambda self: methods(), notify=rankingChanged
     )
+    addonHint = Property(str, lambda self: ranking_hint(), notify=rankingChanged)
     rankingColumns = Property(
         "QVariantList",
         lambda self: [
@@ -65,7 +67,7 @@ class RankingController(PreparationController):
         try:
             if not self.canRun:
                 raise ProjectError(
-                    "Önce bir veri tablosu açın; sıralama için LightGBM, XGBoost ya da CatBoost kurulu olmalı."
+                    self.addonHint or "Önce bir proje ve veri tablosu açın."
                 )
             value = json.loads(parameters)
             if not isinstance(value, dict):

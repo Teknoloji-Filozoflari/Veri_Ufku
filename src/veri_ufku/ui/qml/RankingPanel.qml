@@ -77,6 +77,14 @@ Card {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
         }
+        UiLabel {
+            objectName: "rankingAddonHint"
+            visible: text.length > 0
+            text: rankingAnalysis.addonHint || ""
+            color: Theme.warning
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+        }
         GridLayout {
             columns: 2
             columnSpacing: Theme.sm

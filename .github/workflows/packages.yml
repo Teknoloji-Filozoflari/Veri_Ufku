@@ -59,7 +59,7 @@ jobs:
       - name: Install fixed uv tool
         run: python -m pip install uv==0.12.23
       - name: Resolve fixed Python and install the CORE dependencies only
-        # Ağır paketler (torch, harita, Bayes, bağlayıcılar, statsmodels) uygulamaya girmez;
+        # Ağır paketler (torch, harita, Bayes, bağlayıcılar, statsmodels, ek modeller) uygulamaya girmez;
         # eklenti arşivleri olarak ayrıca üretilir (scripts/build_addons.py).
         run: |
           uv sync --locked --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech
@@ -88,10 +88,10 @@ jobs:
           cp README.md LICENSE packaging/pyinstaller/dist/Veri_Ufku/
           cd packaging/pyinstaller/dist
           7z a -tzip ../../../Veri_Ufku-windows-x64.zip Veri_Ufku > /dev/null
-      - name: Build add-on archives (torch, maps, Bayes, connectors, statsmodels)
+      - name: Build add-on archives (torch, maps, Bayes, connectors, statsmodels, boosting)
         run: |
           uv run --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech --frozen python scripts/build_addons.py --out dist/addons
-          uv run --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech --frozen python scripts/verify_addons.py dist/addons
+          uv run --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech --frozen python scripts/verify_addons.py dist/addons --app packaging/pyinstaller/dist/Veri_Ufku/Veri_Ufku.exe
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Veri_Ufku-addons-windows
@@ -155,7 +155,7 @@ jobs:
       - name: Build add-on archives
         run: |
           uv run --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech --frozen python scripts/build_addons.py --out dist/addons
-          uv run --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech --frozen python scripts/verify_addons.py dist/addons
+          uv run --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech --frozen python scripts/verify_addons.py dist/addons --app packaging/pyinstaller/dist/Veri_Ufku/Veri_Ufku
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Veri_Ufku-addons-linux

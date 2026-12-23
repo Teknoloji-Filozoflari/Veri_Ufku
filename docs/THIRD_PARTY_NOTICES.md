@@ -115,3 +115,12 @@ değiştirilmemiş dört ağırlık `src/veri_ufku/assets/fonts/` içinde, lisan
 alınan SVG dosyalarıdır; `src/veri_ufku/assets/icons/` içinde, lisans metni `LICENSE_LUCIDE`
 dosyasıyla birlikte durur. İkisi de yerel dosyadır; çalışma sırasında ağdan yazı tipi ya da
 simge indirilmez. Yeni bağımlılık eklenmedi.
+
+## "Ek modeller" eklentisi
+
+Uygulamadan ayrı indirilen "Ek modeller" arşivi şu paketleri değiştirmeden taşır: CatBoost
+1.2.10 (Apache-2.0), LightGBM 4.7.0 (MIT), xgboost-cpu 3.4.1 (Apache-2.0), Graphviz Python
+paketi 0.21 (MIT) ve Plotly 7.2.0 (MIT). Lisans metinleri arşivde her paketin `dist-info`
+klasöründedir; kopyaları ve hash'leri [envanterde](third_party/ekmodeller/manifest.json) durur.
+CatBoost wheel'i lisans metni taşımadığından `scripts/build_addons.py` standart Apache-2.0 metnini
+arşive ekler. Paketlerin içine derlenmiş alt kitaplıkların tam envanteri çıkarılmadı.

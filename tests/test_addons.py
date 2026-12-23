@@ -188,3 +188,60 @@ def test_index_validation():
     assert install.fetch_index(lambda url: good)["addons"] == []
     with pytest.raises(install.AddonError):
         install.fetch_index(lambda url: b'{"schema": "other"}')
+
+
+def test_boosting_libraries_name_their_addon_when_missing(monkeypatch):
+    from veri_ufku.modeling import family_contracts as families
+    from veri_ufku.modeling.screening import OPTIONAL
+
+    spec = addon_for_import("lightgbm")
+    assert spec.addon_id == "ekmodeller"
+    assert set(spec.imports) == set(families.OPTIONAL_FAMILIES)
+    assert families.FAMILY_LABELS == {key: label for key, label, _ in OPTIONAL}
+    absent = set(families.OPTIONAL_FAMILIES)
+    monkeypatch.setattr(
+        families, "find_spec", lambda name: None if name in absent else object()
+    )
+    for method in families.OPTIONAL_FAMILIES:
+        ready, reason = families.available(method)
+        assert not ready
+        assert reason.startswith(families.FAMILY_LABELS[method])
+        assert "“Ek modeller”" in reason and f"{spec.approx_mb} MB" in reason
+    assert families.missing_hint().startswith("LightGBM, XGBoost ve CatBoost")
+    assert "“Ek modeller”" in families.ranking_hint()
+    # Biri bile kuruluysa sıralama çalışır; tarama yalnız eksiği söyler.
+    absent.discard("lightgbm")
+    assert families.ranking_hint() == ""
+    assert families.missing_hint().startswith("XGBoost ve CatBoost bu taramada")
+    absent.clear()
+    assert families.missing_hint() == ""
+    assert all(families.available(m) == (True, "") for m in families.FAMILY_LABELS)
+
+
+def test_frozen_package_leaves_out_every_addon_package():
+    """An add-on package inside the app would shadow the add-on and bloat the app."""
+    source = (ROOT / "packaging/pyinstaller/veri_ufku.spec").read_text("utf-8")
+    call = next(
+        node
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "Analysis"
+    )
+    excludes = next(k.value for k in call.keywords if k.arg == "excludes")
+    assert HEAVY <= set(ast.literal_eval(excludes))
+
+
+def test_boosting_addon_ships_licence_texts():
+    folder = ROOT / "docs/third_party/ekmodeller"
+    manifest = json.loads((folder / "manifest.json").read_text("utf-8"))
+    pins = dict(
+        requirement.split("==")
+        for requirement in tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))[
+            "project"
+        ]["optional-dependencies"]["boosting"]
+    )
+    versions = {row["package"]: row["version"] for row in manifest}
+    assert pins.items() <= versions.items()
+    for row in manifest:
+        for entry in row["files"]:
+            data = (ROOT / entry["path"]).read_bytes()
+            assert hashlib.sha256(data).hexdigest() == entry["sha256"]

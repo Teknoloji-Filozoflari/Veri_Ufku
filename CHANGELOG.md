@@ -6,7 +6,7 @@ Arayüz baştan tasarlandı. Defter teması: koyu tema varsayılandır, açık t
 
 ## Eklentiler (önizleme)
 
-Ağır ve sürekli kullanılmayan paketler çekirdek kurulumdan ayrıldı; Modüller ekranından sonradan indirilir: Sinir ağı (PyTorch), Harita ve mekânsal, Bayes analizi, Veri bağlayıcıları, İleri istatistik. Arşivler CI'da platform başına üretilir (scripts/build_addons.py), SHA-256 ile doğrulanır, kullanıcı veri dizinine açılır ve çevrimdışı çalışır. Eksik eklenti gereken ekranda adıyla ve boyutuyla bildirilir.
+Ağır ve sürekli kullanılmayan paketler çekirdek kurulumdan ayrıldı; Modüller ekranından sonradan indirilir: Sinir ağı (PyTorch), Harita ve mekânsal, Bayes analizi, Veri bağlayıcıları, İleri istatistik, Ek modeller (LightGBM, XGBoost, CatBoost). Arşivler CI'da platform başına üretilir (scripts/build_addons.py), SHA-256 ile doğrulanır, kullanıcı veri dizinine açılır ve çevrimdışı çalışır. Eksik eklenti gereken ekranda adıyla ve boyutuyla bildirilir. Ek modeller kurulunca Model aileleri, hızlı tarama ve Sıralama öğren kartı uygulama yeniden açılmadan bu modelleri sunar.
 
 ## 0.1.0 — yerel aday, yayınlanmadı
 

@@ -71,6 +71,15 @@ ADDONS: tuple[AddonSpec, ...] = (
         11,
         ("Analiz › Regresyon, sağkalım, güç analizi", "Model › Zaman serisi"),
     ),
+    AddonSpec(
+        "ekmodeller",
+        "Ek modeller",
+        "LightGBM, XGBoost ve CatBoost ile gradyan artırma modelleri ve sıralama öğrenme.",
+        "boosting",
+        ("lightgbm", "xgboost", "catboost"),
+        109,
+        ("Model › Model aileleri", "Model › Hızlı tarama", "Model › Sıralama öğren"),
+    ),
 )
 
 _BY_ID = {spec.addon_id: spec for spec in ADDONS}

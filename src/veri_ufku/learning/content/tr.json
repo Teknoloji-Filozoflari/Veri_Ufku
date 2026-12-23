@@ -15749,7 +15749,7 @@
       "locale": "tr",
       "title": "Xgboost",
       "category": "İstatistik",
-      "summary": "Optional CPU XGBoost lazy adapter; native categorical dense frame ve explicit group RankingSpec ayrı. Bu ortamda backend yok; train/evaluate/predict not validated, model safe save kapalı.",
+      "summary": "Optional CPU XGBoost lazy adapter; native categorical dense frame ve explicit group RankingSpec ayrı. “Ek modeller” eklentisi ister; Modüller ekranından indirilir. Model, kütüphanenin kendi metin/JSON biçiminde kaydedilir; pickle kullanılmaz.",
       "purpose": "Model ailesinin varsayımını, eğitim kapsamını ve destek sınırını anlamak.",
       "when": "Hedef/özellikler ve tahmin anı seçilmiş; aynı validation planı ve baseline mevcutsa.",
       "when_not": "Tek en iyi algoritma veya açıklanan önemi nedensellik saymak; testte ayar seçmek için.",
@@ -15757,13 +15757,13 @@
         "before": "90 kayıttaki ölçüm/kategori ile sayısal veya iki sınıflı hedef; test satırları ayrıldı.",
         "after": "Seçili model ve baseline aynı dış foldlarda, her modelin preprocessing yalnız training; saklı test seçimi yönlendirmez."
       },
-      "interpretation": "Optional CPU XGBoost lazy adapter; native categorical dense frame ve explicit group RankingSpec ayrı. Bu ortamda backend yok; train/evaluate/predict not validated, model safe save kapalı.",
+      "interpretation": "Optional CPU XGBoost lazy adapter; native categorical dense frame ve explicit group RankingSpec ayrı. “Ek modeller” eklentisi ister; Modüller ekranından indirilir. Model, kütüphanenin kendi metin/JSON biçiminde kaydedilir; pickle kullanılmaz.",
       "common_mistake": "Scaling/vocabı tüm veride öğrenmek veya stacking meta-modeline in-sample predictions vermek.",
       "guide": [
         {
           "kind": "paragraph",
           "heading": "Aile ve kapsam",
-          "text": "Optional CPU XGBoost lazy adapter; native categorical dense frame ve explicit group RankingSpec ayrı. Bu ortamda backend yok; train/evaluate/predict not validated, model safe save kapalı."
+          "text": "Optional CPU XGBoost lazy adapter; native categorical dense frame ve explicit group RankingSpec ayrı. “Ek modeller” eklentisi ister; Modüller ekranından indirilir. Model, kütüphanenin kendi metin/JSON biçiminde kaydedilir; pickle kullanılmaz."
         }
       ],
       "critical": "CPU-only/single-target destek tablosunu incele; weight türleri birbirinin yerine geçmez. Optional ortam yoksa compute test edilmiş sayılmaz; safe save ve yeni veri desteği açık belirtilir.",
@@ -15800,7 +15800,7 @@
       "locale": "tr",
       "title": "Lightgbm",
       "category": "İstatistik",
-      "summary": "Optional CPU LightGBM lazy adapter; native kategori frame ve lambdarank query-group ayrı. Ortam yok/not validated; model safe save/yeni dosya uygulama kapalı.",
+      "summary": "Optional CPU LightGBM lazy adapter; native kategori frame ve lambdarank query-group ayrı. “Ek modeller” eklentisi ister; Modüller ekranından indirilir. Model, kütüphanenin kendi metin/JSON biçiminde kaydedilir; pickle kullanılmaz.",
       "purpose": "Model ailesinin varsayımını, eğitim kapsamını ve destek sınırını anlamak.",
       "when": "Hedef/özellikler ve tahmin anı seçilmiş; aynı validation planı ve baseline mevcutsa.",
       "when_not": "Tek en iyi algoritma veya açıklanan önemi nedensellik saymak; testte ayar seçmek için.",
@@ -15808,13 +15808,13 @@
         "before": "90 kayıttaki ölçüm/kategori ile sayısal veya iki sınıflı hedef; test satırları ayrıldı.",
         "after": "Seçili model ve baseline aynı dış foldlarda, her modelin preprocessing yalnız training; saklı test seçimi yönlendirmez."
       },
-      "interpretation": "Optional CPU LightGBM lazy adapter; native kategori frame ve lambdarank query-group ayrı. Ortam yok/not validated; model safe save/yeni dosya uygulama kapalı.",
+      "interpretation": "Optional CPU LightGBM lazy adapter; native kategori frame ve lambdarank query-group ayrı. “Ek modeller” eklentisi ister; Modüller ekranından indirilir. Model, kütüphanenin kendi metin/JSON biçiminde kaydedilir; pickle kullanılmaz.",
       "common_mistake": "Scaling/vocabı tüm veride öğrenmek veya stacking meta-modeline in-sample predictions vermek.",
       "guide": [
         {
           "kind": "paragraph",
           "heading": "Aile ve kapsam",
-          "text": "Optional CPU LightGBM lazy adapter; native kategori frame ve lambdarank query-group ayrı. Ortam yok/not validated; model safe save/yeni dosya uygulama kapalı."
+          "text": "Optional CPU LightGBM lazy adapter; native kategori frame ve lambdarank query-group ayrı. “Ek modeller” eklentisi ister; Modüller ekranından indirilir. Model, kütüphanenin kendi metin/JSON biçiminde kaydedilir; pickle kullanılmaz."
         }
       ],
       "critical": "CPU-only/single-target destek tablosunu incele; weight türleri birbirinin yerine geçmez. Optional ortam yoksa compute test edilmiş sayılmaz; safe save ve yeni veri desteği açık belirtilir.",
@@ -15851,7 +15851,7 @@
       "locale": "tr",
       "title": "Catboost",
       "category": "İstatistik",
-      "summary": "Optional CPU CatBoost lazy adapter; native cat features, typed vocabulary, missing sentinel ve allow_writing_files false. Ranking query-group ayrı. Ortam yok/not validated; model safe save kapalı.",
+      "summary": "Optional CPU CatBoost lazy adapter; native cat features, typed vocabulary, missing sentinel ve allow_writing_files false. Ranking query-group ayrı. “Ek modeller” eklentisi ister; Modüller ekranından indirilir. Model, kütüphanenin kendi metin/JSON biçiminde kaydedilir; pickle kullanılmaz.",
       "purpose": "Model ailesinin varsayımını, eğitim kapsamını ve destek sınırını anlamak.",
       "when": "Hedef/özellikler ve tahmin anı seçilmiş; aynı validation planı ve baseline mevcutsa.",
       "when_not": "Tek en iyi algoritma veya açıklanan önemi nedensellik saymak; testte ayar seçmek için.",
@@ -15859,13 +15859,13 @@
         "before": "90 kayıttaki ölçüm/kategori ile sayısal veya iki sınıflı hedef; test satırları ayrıldı.",
         "after": "Seçili model ve baseline aynı dış foldlarda, her modelin preprocessing yalnız training; saklı test seçimi yönlendirmez."
       },
-      "interpretation": "Optional CPU CatBoost lazy adapter; native cat features, typed vocabulary, missing sentinel ve allow_writing_files false. Ranking query-group ayrı. Ortam yok/not validated; model safe save kapalı.",
+      "interpretation": "Optional CPU CatBoost lazy adapter; native cat features, typed vocabulary, missing sentinel ve allow_writing_files false. Ranking query-group ayrı. “Ek modeller” eklentisi ister; Modüller ekranından indirilir. Model, kütüphanenin kendi metin/JSON biçiminde kaydedilir; pickle kullanılmaz.",
       "common_mistake": "Scaling/vocabı tüm veride öğrenmek veya stacking meta-modeline in-sample predictions vermek.",
       "guide": [
         {
           "kind": "paragraph",
           "heading": "Aile ve kapsam",
-          "text": "Optional CPU CatBoost lazy adapter; native cat features, typed vocabulary, missing sentinel ve allow_writing_files false. Ranking query-group ayrı. Ortam yok/not validated; model safe save kapalı."
+          "text": "Optional CPU CatBoost lazy adapter; native cat features, typed vocabulary, missing sentinel ve allow_writing_files false. Ranking query-group ayrı. “Ek modeller” eklentisi ister; Modüller ekranından indirilir. Model, kütüphanenin kendi metin/JSON biçiminde kaydedilir; pickle kullanılmaz."
         }
       ],
       "critical": "CPU-only/single-target destek tablosunu incele; weight türleri birbirinin yerine geçmez. Optional ortam yoksa compute test edilmiş sayılmaz; safe save ve yeni veri desteği açık belirtilir.",

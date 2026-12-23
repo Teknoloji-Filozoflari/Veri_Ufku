@@ -3,10 +3,14 @@
 Each archive is unpacked into a temporary data directory and activated exactly
 like the app does it, then the add-on's packages are imported in a fresh
 interpreter that has only the core environment plus that one archive.
+
+With ``--app PATH`` the "Ek modeller" archive is also installed by the packaged
+app itself and used for real training there (see frozen_addon_probe.py).
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import subprocess
@@ -31,7 +35,23 @@ for name in sys.argv[3:]:
 """
 
 
-def main(folder: str) -> int:
+def verify_in_app(app: Path, archive: Path) -> bool:
+    """Install and use one archive inside the packaged app."""
+    source = Path(__file__).with_name("frozen_addon_probe.py").read_text("utf-8")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
+        data, report = Path(scratch) / "data", Path(scratch) / "report.txt"
+        data.mkdir()
+        result = subprocess.run(
+            [str(app), "-c", source, str(archive.resolve()), str(data), str(report)],
+            cwd=scratch,
+            timeout=600,
+        )
+        text = report.read_text("utf-8") if report.is_file() else "no report\n"
+    print(f"== packaged app: {archive.name} (exit {result.returncode})\n{text}")
+    return result.returncode == 0
+
+
+def main(folder: str, app: Path | None = None) -> int:
     failures = 0
     for archive in sorted(Path(folder).glob("addon-*.zip")):
         import zipfile
@@ -52,8 +72,14 @@ def main(folder: str) -> int:
             )
             print(f"== {spec.addon_id}\n{result.stdout}{result.stderr}")
             failures += result.returncode != 0
+        if app is not None and spec.addon_id == "ekmodeller":
+            failures += not verify_in_app(app.resolve(), archive)
     return 1 if failures else 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder")
+    parser.add_argument("--app", type=Path, help="packaged Veri_Ufku executable")
+    options = parser.parse_args()
+    raise SystemExit(main(options.folder, options.app))

@@ -475,6 +475,10 @@ def create_application():
     addons = AddonController(paths)
     engine._addon_resources = addons
     engine.rootContext().setContextProperty("addons", addons)
+    # Model seçenekleri yeniden başlatmadan güncellenir.
+    addons.installedChanged.connect(ranking.rankingChanged)
+    addons.installedChanged.connect(model_screening.screeningChanged)
+    addons.installedChanged.connect(validation.familiesChanged)
     from veri_ufku.ui.module_manager import ModuleManagerController
 
     modules = ModuleManagerController(paths)
