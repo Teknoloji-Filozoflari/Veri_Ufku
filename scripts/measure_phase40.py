@@ -67,7 +67,7 @@ def main():
                 )
             )
         screenshots = []
-        for name in ("modelsMethod", "modelsSummary", "modelsDiagnostic"):
+        for name in ("modelsMethod", "modelsResult", "modelsDiagnostic"):
             item = window.findChild(QObject, name) or visual_find(
                 window.contentItem(), name
             )

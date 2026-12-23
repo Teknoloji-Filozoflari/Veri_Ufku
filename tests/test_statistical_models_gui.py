@@ -26,6 +26,15 @@ def fixture(method):
     return linear()
 
 
+def pick(app, combo, name):
+    """Choose a row of a real combo by the text the user reads."""
+    model = combo.property("model")
+    rows = model.toVariant() if hasattr(model, "toVariant") else model
+    index = next(i for i, row in enumerate(rows) if row["name"] == name)
+    assert combo.setProperty("currentIndex", index)
+    app.processEvents()
+
+
 @pytest.mark.parametrize("method", MODEL_METHODS)
 def test_substage_real_gui_fit_diagnostic_prediction_save_reopen_help(
     tmp_path, monkeypatch, method, capture=None
@@ -64,17 +73,17 @@ def test_substage_real_gui_fit_diagnostic_prediction_save_reopen_help(
         field("Expanded", "checked", True)
         field("Method", "currentIndex", MODEL_METHODS.index(method))
         app.processEvents()
-        cols = {c["name"]: i for i, c in enumerate(controller.columns)}
-        field("Response", "currentIndex", cols["y"])
+        pick(app, obj("Response"), "y")
         if method in ("ols", "wls", "quantile"):
-            field("Feature_x", "checked", True, True)
+            pick(app, obj("Feature"), "x")
+            obj("AddFeature").clicked.emit()
         if method == "wls":
-            field("Weight", "currentIndex", cols["weight"] + 1)
-        if method == "mixed":
-            field("Group", "currentIndex", cols["person"] + 1)
+            pick(app, obj("Weight"), "weight")
+        if method in ("mixed", "repeated"):
+            pick(app, obj("Group"), "person")
         if method == "repeated":
-            field("Group", "currentIndex", cols["person"] + 1)
-            field("Within_phase", "checked", True, True)
+            pick(app, obj("Within"), "phase")
+            obj("AddWithin").clicked.emit()
         field("Question", "text", "Gerçek GUI araştırma sorusu: " + method)
         field("Hypothesis", "text", "Katsayı veya omnibus sıfır")
         field("Unit", "text", "puan / adet")
@@ -96,7 +105,7 @@ def test_substage_real_gui_fit_diagnostic_prediction_save_reopen_help(
             and controller.result["method"] == method
             and controller.result["worker_pid"] != os.getpid()
         )
-        assert "nedensellik" in obj("Summary").property("text")
+        assert "nedensellik" in obj("Result").property("text")
         diagnostic = Path(controller.result["paths"]["diagnostic"])
         assert diagnostic.stat().st_size > 1000
         spin(app, lambda: obj("Diagnostic").property("ready"))
@@ -183,20 +192,19 @@ def test_gui_baseline_interaction_cluster_prediction_and_stale_filter(
             app.processEvents()
 
         get("Expanded").setProperty("checked", True)
-        cols = {c["name"]: i for i, c in enumerate(controller.columns)}
-        get("Response").setProperty("currentIndex", cols["y"])
-        toggle("Feature_x")
-        toggle("Feature_g")
-        toggle("Category_g")
-        baseline = get("Baseline_g")
-        baseline.setProperty("text", "A")
-        baseline.textEdited.emit()
+        pick(app, get("Response"), "y")
+        for name in ("x", "g"):
+            pick(app, get("Feature"), name)
+            get("AddFeature").clicked.emit()
+            app.processEvents()
+        # A text column is a category from the start and compares with its first value.
+        assert get("Baseline_g").property("currentValue") == "A"
         # Both real interaction selectors in the panel are named for inspection.
-        get("InteractionA").setProperty("currentIndex", cols["x"])
-        get("InteractionB").setProperty("currentIndex", cols["g"])
+        pick(app, get("InteractionA"), "x")
+        pick(app, get("InteractionB"), "g")
         get("AddInteraction").clicked.emit()
         get("Covariance").setProperty("currentIndex", 2)
-        get("Cluster").setProperty("currentIndex", cols["cluster"] + 1)
+        pick(app, get("Cluster"), "cluster")
         for name, text in [
             ("Question", "Kategori ve interaction etkisi?"),
             ("Hypothesis", "Beta0"),
@@ -209,7 +217,7 @@ def test_gui_baseline_interaction_cluster_prediction_and_stale_filter(
         get("Preflight").clicked.emit()
         spin(app, lambda: not controller.busy)
         assert not controller.errorText, controller.errorText
-        assert "referans: A" in get("PreflightText").property("text")
+        assert "g için karşılaştırma: A" in get("Preview").property("text")
         toggle("Assumptions")
         get("Run").clicked.emit()
         spin(app, lambda: not controller.busy)
@@ -220,7 +228,7 @@ def test_gui_baseline_interaction_cluster_prediction_and_stale_filter(
         )
         fields = {c["name"]: c["id"] for c in controller.columns}
         get("Predict_" + fields["x"]).setProperty("text", "2")
-        get("Predict_" + fields["g"]).setProperty("text", "B")
+        pick(app, get("Predict_" + fields["g"]), "B")
         get("Predict").clicked.emit()
         assert "value" in controller.modelPrediction
         get("Save").clicked.emit()
@@ -234,7 +242,7 @@ def test_gui_baseline_interaction_cluster_prediction_and_stale_filter(
         )
         data.changed.emit()
         assert not controller.current
-        assert "ESKİ" in get("Status").property("text")
+        assert "Eski sonuç" in get("Result").property("text")
         controller.predictModel(json.dumps({fields["x"]: 2, fields["g"]: "B"}), 0, 1)
         assert controller.errorText and not controller.modelPrediction
         engine._workspace_resources.activate("statistics.welch-t")

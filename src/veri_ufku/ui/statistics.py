@@ -58,6 +58,7 @@ class StatisticsController(QObject):
         self.timer = QTimer(self)
         self.timer.setInterval(25)
         self.timer.timeout.connect(self.poll)
+        self._categories = {}
         self.timer.start()
         data.changed.connect(self.changed)
         projects.changed.connect(self.changed)
@@ -243,6 +244,32 @@ class StatisticsController(QObject):
         if result.get("spec") and result.get("used_rows") is not None:
             return statistics_advice(result)
         return statistics_advice(self.preflight_result)
+
+    @Slot(str, result="QStringList")
+    def categories(self, column):
+        """Up to 20 distinct values of a column, written as the models engine reads them."""
+        dataset = self.data.dataset()
+        if not dataset or not self.projects.store:
+            return []
+        metadata = dataset["import_metadata"]
+        name = next((c["name"] for c in metadata["columns"] if c["id"] == column), None)
+        key = (dataset["version_id"], name)
+        if name is None or metadata["row_count"] > 200_000:
+            return []
+        if key not in self._categories:
+            import polars as pl
+
+            from veri_ufku.analytics.dataset import measured
+
+            query = pl.scan_parquet(
+                self.projects.store.path(dataset["snapshot_uri"])
+            ).select(name)
+            query, _ = measured(query, query.collect_schema())
+            values = query.drop_nulls().unique().head(21).collect()[name].to_list()
+            self._categories[key] = (
+                sorted({str(v) for v in values}) if len(values) <= 20 else []
+            )
+        return self._categories[key]
 
     @Slot(str, result=str)
     def plain(self, text):
