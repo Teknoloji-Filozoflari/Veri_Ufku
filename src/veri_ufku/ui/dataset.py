@@ -26,7 +26,7 @@ from veri_ufku.analytics.cache import PageCache, page_key
 from veri_ufku.analytics.contracts import ViewSpec, metadata_version
 from veri_ufku.analytics.worker import process_entry
 from veri_ufku.domain.contracts import ComputeBudget
-from veri_ufku.jobs.admission import close_process, start_controller
+from veri_ufku.jobs.admission import close_process, drained, start_controller
 from veri_ufku.storage.project_model import ProjectError, decode, encode, uid
 from veri_ufku.ui.projects import project_error_text
 
@@ -1260,6 +1260,7 @@ class DatasetController(QObject):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
+                self.connection = drained(self.connection)
                 break
             if kind == "progress":
                 self._message = f"{value.phase}: {value.done} / {value.total if value.total is not None else '?'}"

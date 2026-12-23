@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QUrl, Signal, Slot
 
-from veri_ufku.jobs.admission import start_controller
+from veri_ufku.jobs.admission import drained, start_controller
 from veri_ufku.modeling.lifecycle_worker import process_entry
 from veri_ufku.storage import experiment_store as registry
 from veri_ufku.storage.project_model import ProjectError
@@ -572,6 +572,7 @@ class LifecycleController(PreparationController):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
+                self.connection = drained(self.connection)
                 break
             if kind == "progress":
                 if self._message != value.phase:

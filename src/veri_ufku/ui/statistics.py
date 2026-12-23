@@ -13,7 +13,7 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from veri_ufku.compat import read_saved_json
 from veri_ufku.domain.capabilities import CAPABILITIES, availability, get_capability
-from veri_ufku.jobs.admission import close_process, start_controller
+from veri_ufku.jobs.admission import close_process, drained, start_controller
 from veri_ufku.statistics.bayes_contracts import BAYES_LABELS, BAYES_METHODS
 from veri_ufku.statistics.causal_contracts import CAUSAL_LABELS, CAUSAL_METHODS
 from veri_ufku.statistics.contracts import (
@@ -418,6 +418,7 @@ class StatisticsController(QObject):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
+                self.connection = drained(self.connection)
                 break
             if kind == "progress":
                 self._message = value.phase

@@ -11,7 +11,7 @@ from PySide6.QtCore import Property, Signal, Slot
 
 from veri_ufku.analytics.text_contracts import TextSpec
 from veri_ufku.importers.delimited import Canceled as ExceptionCanceled
-from veri_ufku.jobs.admission import start_controller
+from veri_ufku.jobs.admission import drained, start_controller
 from veri_ufku.modeling.worker import text_entry
 from veri_ufku.storage.project_model import ProjectError
 from veri_ufku.storage.text_store import load, publish
@@ -236,6 +236,7 @@ class TextController(PreparationController):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
+                self.connection = drained(self.connection)
                 break
             if kind == "progress":
                 self._message = value.phase

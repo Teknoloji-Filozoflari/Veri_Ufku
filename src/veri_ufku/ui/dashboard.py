@@ -19,7 +19,7 @@ from veri_ufku.charts.dashboard import (
     save_dashboard,
 )
 from veri_ufku.charts.dashboard_worker import process_entry
-from veri_ufku.jobs.admission import close_process, start_controller
+from veri_ufku.jobs.admission import close_process, drained, start_controller
 from veri_ufku.operations.contracts import active_datasets
 from veri_ufku.storage.project_model import ProjectError
 from veri_ufku.ui.projects import project_error_text
@@ -593,6 +593,7 @@ class DashboardController(QObject):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
+                self.connection = drained(self.connection)
                 break
             if kind == "progress":
                 self._message = value

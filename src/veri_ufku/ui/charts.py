@@ -17,7 +17,7 @@ from veri_ufku.charts.contracts import COMPOSITION_KINDS, MULTIVARIATE_KINDS, Ch
 from veri_ufku.charts.engine import suggest
 from veri_ufku.charts.worker import process_entry
 from veri_ufku.compat import read_saved_json
-from veri_ufku.jobs.admission import close_process, start_controller
+from veri_ufku.jobs.admission import close_process, drained, start_controller
 from veri_ufku.storage.chart_store import publish
 from veri_ufku.storage.project_model import ProjectError, uid
 from veri_ufku.ui.projects import project_error_text
@@ -518,6 +518,7 @@ class ChartController(QObject):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
+                self.connection = drained(self.connection)
                 break
             if kind == "progress":
                 self._message = value.phase

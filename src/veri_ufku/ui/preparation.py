@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from veri_ufku.jobs.admission import close_process, start_controller
+from veri_ufku.jobs.admission import close_process, drained, start_controller
 from veri_ufku.modeling.contracts import PreparationSpec, identifier
 from veri_ufku.modeling.history import ancestors, clean_sources
 from veri_ufku.modeling.worker import process_entry
@@ -321,6 +321,7 @@ class PreparationController(QObject):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
+                self.connection = drained(self.connection)
                 break
             if kind == "progress":
                 self._message = value.phase

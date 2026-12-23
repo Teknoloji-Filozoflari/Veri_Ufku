@@ -9,7 +9,7 @@ import time
 
 from PySide6.QtCore import Property, Signal, Slot
 
-from veri_ufku.jobs.admission import start_controller
+from veri_ufku.jobs.admission import drained, start_controller
 from veri_ufku.modeling.time_series_contracts import TimeSeriesSpec
 from veri_ufku.modeling.worker import time_series_entry
 from veri_ufku.storage.project_model import ProjectError
@@ -262,6 +262,7 @@ class TimeSeriesController(PreparationController):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
+                self.connection = drained(self.connection)
                 break
             if kind == "progress":
                 self._message = value.phase

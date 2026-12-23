@@ -28,7 +28,7 @@ from veri_ufku.importers.connector_contracts import CONNECTORS, ConnectorSpec
 from veri_ufku.importers.delimited import TYPES, ImportSettings
 from veri_ufku.importers.registry import FORMATS, default_settings, settings_from_dict
 from veri_ufku.importers.worker import process_entry
-from veri_ufku.jobs.admission import close_process, start_controller
+from veri_ufku.jobs.admission import close_process, drained, start_controller
 from veri_ufku.jobs.workers import Canceled
 from veri_ufku.storage.project_model import ProjectError
 from veri_ufku.ui.projects import project_error_text
@@ -741,6 +741,7 @@ class ImportController(QObject):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
+                self.connection = drained(self.connection)
                 break
             if kind == "captured":
                 self.snapshot = value[0]

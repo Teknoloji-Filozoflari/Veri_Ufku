@@ -92,6 +92,29 @@ def close_process(process):
         pass
 
 
+class _Drained:
+    """Stands in for a pipe whose worker has gone; nothing more will arrive."""
+
+    def poll(self, timeout=0):
+        return False
+
+    def recv(self):
+        raise EOFError
+
+    def close(self):
+        pass
+
+
+def drained(connection):
+    """Call on EOFError: a closed pipe keeps answering poll() with True.
+
+    Without this a controller that checks "process ended and nothing to read"
+    never sees the end, and the screen stays on "Hesap sürüyor" for good.
+    """
+    connection.close()
+    return _Drained()
+
+
 def start_controller(controller, sender):
     """Reject before spawn; keep saved results and user datasets untouched."""
     try:

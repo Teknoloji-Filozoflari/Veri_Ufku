@@ -14,7 +14,7 @@ from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
 from veri_ufku.exports.data import ExportSpec, plan
 from veri_ufku.exports.reports import ReportSpec
 from veri_ufku.exports.worker import process_entry
-from veri_ufku.jobs.admission import close_process, start_controller
+from veri_ufku.jobs.admission import close_process, drained, start_controller
 from veri_ufku.storage.project_model import ProjectError, decode, encode, uid
 from veri_ufku.ui.projects import project_error_text
 
@@ -461,6 +461,7 @@ class ExportController(QObject):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
+                self.connection = drained(self.connection)
                 break
             if kind == "progress":
                 self._message = value.phase

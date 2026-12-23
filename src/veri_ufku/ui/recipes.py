@@ -11,7 +11,7 @@ from PySide6.QtCore import Property, Signal, Slot
 
 from veri_ufku.domain.json import raw_json
 from veri_ufku.importers.delimited import Control
-from veri_ufku.jobs.admission import close_process, start_controller
+from veri_ufku.jobs.admission import close_process, drained, start_controller
 from veri_ufku.modeling.lifecycle_worker import publish_file
 from veri_ufku.operations.recipe_worker import process_entry
 from veri_ufku.operations.recipes import export, publish, read
@@ -355,6 +355,7 @@ class RecipeController(PreparationController):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
+                self.connection = drained(self.connection)
                 break
             if kind == "progress":
                 self._message = value.phase
