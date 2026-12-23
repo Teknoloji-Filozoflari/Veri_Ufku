@@ -21,7 +21,7 @@ SUFFIXES = {".wav", ".flac"}
 
 def decode(raw):
     if not 1 <= len(raw) <= 16 * 1024**2:
-        raise ProjectError("Ses dosyası16MiB sınırı.")
+        raise ProjectError("Ses dosyası 16 MB sınırını aşıyor.")
     try:
         with sf.SoundFile(io.BytesIO(raw)) as f:
             if (
@@ -33,11 +33,11 @@ def decode(raw):
                 or f.frames / f.samplerate > 60
             ):
                 raise ProjectError(
-                    "WAV/FLAC PCM16/24/32 veya WAV float;1–2kanal,8–96kHz,60s/2Mframe/16MiB sınırı."
+                    "Kayıt WAV ya da FLAC olmalı; en çok 60 saniye, iki kanal ve 8–96 kHz."
                 )
             y = f.read(dtype="float64", always_2d=True)
             if len(y) != f.frames or not np.isfinite(y).all():
-                raise ProjectError("Ses truncated/nonfinite; kaynak düzeltilmez.")
+                raise ProjectError("Ses dosyası yarım ya da bozuk.")
             rate, channels, subtype, fmt = f.samplerate, f.channels, f.subtype, f.format
         return y, dict(
             sample_rate=rate,
@@ -52,9 +52,7 @@ def decode(raw):
     except ProjectError:
         raise
     except (sf.SoundFileError, ValueError, OSError):
-        raise ProjectError(
-            "Ses decode başarısız; dosya/konuşma loglanmadı, kaynak korunur."
-        ) from None
+        raise ProjectError("Ses dosyası okunamadı; bozuk olabilir.") from None
 
 
 def groups(rows):
@@ -95,7 +93,9 @@ def scan(snapshot, control=None):
             or set(manifest) != {"schema", "classes", "recordings"}
             or manifest["schema"] != "AudioManifest/v1"
         ):
-            raise ProjectError("audio.json AudioManifest/v1 classes/recordings ister.")
+            raise ProjectError(
+                "audio.json dosyasında sınıflar ve kayıtlar bölümü olmalı."
+            )
         entries, classes = manifest["recordings"], manifest["classes"]
     else:
         entries = [
@@ -116,7 +116,7 @@ def scan(snapshot, control=None):
         or any(not isinstance(c, str) or not 1 <= len(c) <= 100 for c in classes)
         or len(set(classes)) != len(classes)
     ):
-        raise ProjectError("Audio schema64recording/16classes sınırı.")
+        raise ProjectError("En çok 64 kayıt ve 16 sınıf aktarılır.")
     rows, ids, files = [], set(), set()
     for entry in entries:
         control.check()
@@ -132,7 +132,7 @@ def scan(snapshot, control=None):
             "reference",
             "reference_status",
         }:
-            raise ProjectError("Recording schema alanı geçersiz.")
+            raise ProjectError("audio.json içinde tanınmayan bir alan var.")
         for key in (
             "id",
             "file",
@@ -147,7 +147,7 @@ def scan(snapshot, control=None):
             if not isinstance(entry.get(key, ""), str) or len(entry.get(key, "")) > (
                 8000 if key == "reference" else 200
             ):
-                raise ProjectError("Audio kimlik/etiket/referans metin sınırı.")
+                raise ProjectError("audio.json içindeki adlar ya da yazılar çok uzun.")
         rid, name = entry.get("id", ""), entry.get("file", "")
         safe_member(name)
         if (
@@ -157,7 +157,7 @@ def scan(snapshot, control=None):
             or name not in members
             or Path(name).suffix.lower() not in SUFFIXES
         ):
-            raise ProjectError("Recording/file eşlemesi unique ve WAV/FLAC olmalı.")
+            raise ProjectError("Her kayıt ayrı bir WAV ya da FLAC dosyası olmalı.")
         label = entry.get("label", "")
         status = entry.get("label_status", "proposed")
         if (
@@ -167,7 +167,9 @@ def scan(snapshot, control=None):
             or entry.get("reference_status", "proposed")
             not in ("human", "proposed", "model")
         ):
-            raise ProjectError("İnsan/model etiketi ve referans şeması geçersiz.")
+            raise ProjectError(
+                "audio.json içindeki etiket durumu ya da yazım bilgisi okunamadı."
+            )
         ids.add(rid)
         files.add(name)
         raw = Path(members[name]).read_bytes()
@@ -176,7 +178,7 @@ def scan(snapshot, control=None):
             "segments", [dict(id="whole", start_frame=0, end_frame=len(y))]
         )
         if not isinstance(segments, list) or not 1 <= len(segments) <= 32:
-            raise ProjectError("Recording1..32 açık segment ister.")
+            raise ProjectError("Her kayıtta 1 ile 32 arasında parça olmalı.")
         seen = set()
         for segment in segments:
             if (
@@ -190,7 +192,7 @@ def scan(snapshot, control=None):
                 or not 0 <= segment["start_frame"] < segment["end_frame"] <= len(y)
             ):
                 raise ProjectError(
-                    "Segment unique id ve bounded half-open kaynak frame aralığı ister."
+                    "Ses parçalarının adı farklı, sınırları kaydın içinde olmalı."
                 )
             seen.add(segment["id"])
             rows.append(
@@ -213,7 +215,7 @@ def scan(snapshot, control=None):
                 )
             )
             if len(rows) > 256:
-                raise ProjectError("256segment sınırı.")
+                raise ProjectError("En çok 256 ses parçası aktarılır.")
     groups(rows)
     return dict(
         schema="AudioCatalog/v1",
@@ -260,7 +262,7 @@ class AudioAdapter(ImageAdapter):
                 types=[str(t) for t in f.dtypes],
                 warnings=[
                     c["near_policy"],
-                    "Folder class labels proposed; human label required before fit",
+                    "Klasör adları etiket önerisi sayıldı; eğitim için onay gerekir.",
                 ],
             ),
             rows=[

@@ -15,7 +15,13 @@ from veri_ufku.modeling.worker import audio_entry
 from veri_ufku.storage.experiment_store import capture
 from veri_ufku.storage.project_model import ProjectError, uid
 from veri_ufku.storage.validation_store import choice, prior_uses
-from veri_ufku.ui.neural import NeuralController
+from veri_ufku.ui.neural import STATUS_NAMES, NeuralController
+
+TASK_NAMES = {
+    "features": "İnceleme",
+    "classification": "Sınıf tahmini",
+    "transcribe": "Yazıya çevirme",
+}
 
 
 class AudioController(NeuralController):
@@ -53,11 +59,9 @@ class AudioController(NeuralController):
         return [
             dict(
                 id=r["id"],
-                label=r["neural"]["audio_spec"]["task"]
+                label=TASK_NAMES[r["neural"]["audio_spec"]["task"]]
                 + " · "
-                + r["neural"]["status"]
-                + " · "
-                + r["neural"].get("mode", ""),
+                + STATUS_NAMES.get(r["neural"]["status"], r["neural"]["status"]),
             )
             for r in self.projects.draft["results"]
             if r.get("neural", {}).get("schema") == "AudioRun/v1"
@@ -69,7 +73,9 @@ class AudioController(NeuralController):
             s for s in self.projects.draft["sources"] if s["id"] == d["source_id"]
         )
         if not source["copy_uri"]:
-            raise ProjectError("Ses immutable kopyası gerekli; yeniden import edin.")
+            raise ProjectError(
+                "Ses kayıtlarının kopyası bulunamadı. Kayıtları yeniden aktar."
+            )
         fp = self.projects.store.manifest["artifacts"][source["copy_uri"]]
         request.update(
             audio_bundle=str(self.projects.store.path(source["copy_uri"])).replace(
@@ -88,9 +94,7 @@ class AudioController(NeuralController):
     @Slot(str)
     def startAudio(self, parameters):
         if not self.canAudioRun:
-            return self.fail(
-                ProjectError("Önce yerel WAV/FLAC veya audio.json import edin.")
-            )
+            return self.fail(ProjectError("Önce ses kayıtlarını aktar."))
         try:
             spec = AudioSpec.from_dict(json.loads(parameters))
 
@@ -177,7 +181,7 @@ class AudioController(NeuralController):
             .get("adapter_id")
             != "audio_dataset"
         ):
-            return self.fail(ProjectError("Yeni audio snapshot seçin; fit yapılmaz."))
+            return self.fail(ProjectError("Önce yeni kayıtları aktarıp o veriyi seç."))
         try:
             super().predictData()
         except (ValueError, KeyError, TypeError, OSError) as e:

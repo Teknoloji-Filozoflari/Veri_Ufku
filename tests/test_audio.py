@@ -218,9 +218,9 @@ def test_controlled_bad_audio_segments_channel_and_model_unavailable(tmp_path):
         decode(b"")
     with pytest.raises(ProjectError):
         features(np.zeros(16), 16000, AudioSpec())
-    with pytest.raises(ProjectError, match="unavailable"):
+    with pytest.raises(ProjectError, match="kullanılamıyor"):
         local_model(str(tmp_path / "missing-model"), "tr")
-    with pytest.raises(ProjectError, match="unavailable"):
+    with pytest.raises(ProjectError, match="lisans"):
         AudioSpec.from_dict(dict(task="transcribe"))
     store, r, work, _ = fixture(tmp_path)
     with closing(store):

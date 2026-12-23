@@ -311,7 +311,7 @@ class NeuralController(PreparationController):
                         self.result_binding = self.binding
                     self.stage = None
                     self.projects.dataset_active = False
-                    self._message = "Eğitim kaydedildi."
+                    self._message = "Sonuç hazır ve projene kaydedildi."
             except (ValueError, TypeError, KeyError, OSError) as error:
                 self.fail(error)
                 self.release()

@@ -29,7 +29,7 @@ class AudioSpec:
         try:
             s = cls(**value)
         except (TypeError, ValueError):
-            raise ProjectError("Audio tarifi geçersiz.") from None
+            raise ProjectError("Ses ayarları okunamadı.") from None
         if (
             s.task not in ("features", "classification", "transcribe")
             or any(
@@ -53,7 +53,9 @@ class AudioSpec:
             or not 1 <= s.n_mfcc <= s.n_mels
             or not 0 <= s.seed < 2**32
         ):
-            raise ProjectError("Audio task/rate/channel/FFT/hop/mel/MFCC/seed sınırı.")
+            raise ProjectError(
+                "Ses ayarlarından biri sınırların dışında. Kutuların yanındaki aralıklara bak."
+            )
         for k, lo, hi in (
             ("f_min", 0, 48000),
             ("f_max", 0, 48000),
@@ -62,7 +64,7 @@ class AudioSpec:
             ("gain_db", -12, 12),
         ):
             if type(getattr(s, k)) not in (int, float) or not lo <= getattr(s, k) <= hi:
-                raise ProjectError("Audio frekans/seviye parametresi geçersiz.")
+                raise ProjectError("Frekans ya da ses düzeyi ayarı sınırların dışında.")
         if (
             not isinstance(s.stt_folder, str)
             or len(s.stt_folder) > 4096
@@ -70,13 +72,17 @@ class AudioSpec:
             or not 1 <= len(s.language) <= 40
             or type(s.stt_consent) is not bool
         ):
-            raise ProjectError("STT yerel klasör/dil/onay şeması geçersiz.")
+            raise ProjectError(
+                "Dil modelinin klasörünü ve konuşmanın dilini kontrol et."
+            )
         if s.task == "transcribe" and (not s.stt_folder or not s.stt_consent):
             raise ProjectError(
-                "Yerel küçük speech modeli yok/onay verilmedi: unavailable; model indirilmeyecek."
+                "Yazıya çevirmek için dil modelinin klasörünü seç ve lisans kutusunu işaretle."
             )
         if s.task != "classification" and s.gain_db:
-            raise ProjectError("Gain augmentation yalnız classification train'de.")
+            raise ProjectError(
+                "Ses düzeyini değiştirme yalnız sınıf tahmininde kullanılır."
+            )
         return s
 
     def data(self):

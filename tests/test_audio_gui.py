@@ -157,7 +157,7 @@ def test_real_audio_gui_missing_speech_model_and_cancel(tmp_path, monkeypatch):
         window.findChild(QObject, "audioSTTConsent").setProperty("checked", True)
         window.findChild(QObject, "audioRun").clicked.emit()
         spin(app, lambda: not audio.busy, timeout=90000)
-        assert "unavailable" in audio.errorText, audio.errorText
+        assert "kullanılamıyor" in audio.errorText, audio.errorText
         assert not audio.active or audio.active["status"] != "completed"
         if CAPTURE:
             CAPTURE(app, window, projects, audio, "unavailable")
