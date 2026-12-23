@@ -65,7 +65,7 @@ def main():
                 )
             )
         screenshots = []
-        for name in ("resamplingMethod", "resamplingPreflightText", "resamplingResult"):
+        for name in ("resamplingMethod", "resamplingPreview", "resamplingResult"):
             item = window.findChild(QObject, name) or visual_find(
                 window.contentItem(), name
             )
