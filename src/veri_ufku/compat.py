@@ -5,6 +5,8 @@ POSIX rlimits, so the same contracts are kept with path checks, mandatory byte
 locks and Win32 queries. Everything here is import-safe on both platforms.
 """
 
+import json
+import locale
 import os
 import sys
 import time
@@ -17,6 +19,19 @@ O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 O_DIRECTORY = getattr(os, "O_DIRECTORY", 0)
 O_NONBLOCK = getattr(os, "O_NONBLOCK", 0)
 O_BINARY = getattr(os, "O_BINARY", 0)
+
+
+def read_saved_json(path):
+    """JSON of a saved result, also one that an early Windows preview package wrote.
+
+    Those packages ran without UTF-8 mode, so the text is in the system code page. The
+    caller has already checked the file's hash. New files are always UTF-8.
+    """
+    raw = Path(path).read_bytes()
+    try:
+        return json.loads(raw)
+    except UnicodeDecodeError:
+        return json.loads(raw.decode(locale.getencoding()))
 
 
 def sync_dir(path):

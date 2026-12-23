@@ -4,8 +4,10 @@ Each archive is unpacked into a temporary data directory and activated exactly
 like the app does it, then the add-on's packages are imported in a fresh
 interpreter that has only the core environment plus that one archive.
 
-With ``--app PATH`` the "Ek modeller" archive is also installed by the packaged
-app itself and used for real training there (see frozen_addon_probe.py).
+That interpreter has the whole standard library and every core package; the packaged
+app has only what the build put into it. So with ``--app PATH`` the packaged app must
+also install each archive itself and pass the project's own tests that use it (see
+frozen_addon_tests.py and frozen_addon_probe.py), and once more without any add-on.
 """
 
 from __future__ import annotations
@@ -13,15 +15,56 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from package_contents import (  # noqa: E402
+    closure,
+    core_distributions,
+    core_modules,
+    stdlib_modules,
+)
+
 from veri_ufku.addons import addon_spec, install  # noqa: E402
+
+# Real work with each add-on, and with none (""), done by the packaged app.
+IN_APP_TESTS = {
+    "": (
+        "tests/test_audio.py",
+        "tests/test_charts.py",
+        "tests/test_classification.py",
+        "tests/test_exports.py",
+        "tests/test_lifecycle.py",
+        "tests/test_repro.py::test_profile_reference_bundle_exact_and_reopen_hash",
+        "tests/test_workflow.py::test_compute_cache_and_branch_failure",
+        "tests/test_workflow.py::test_headless_shared_worker",
+    ),
+    "neural": ("tests/test_neural.py",),
+    "harita": ("tests/test_geo.py",),
+    "bayes": ("tests/test_bayes.py",),
+    "baglayicilar": (
+        "tests/test_connectors.py::test_duckdb_native_readonly_external_disabled_and_source_hash",
+        "tests/test_connectors.py::test_s3_object_signed_read_publish_without_an_account",
+    ),
+    "istatistik": (
+        "tests/test_experiments.py",
+        "tests/test_repro.py",
+        "tests/test_statistical_models.py",
+        "tests/test_survival.py",
+        "tests/test_time_series.py",
+        "tests/test_workflow.py",
+    ),
+    "ekmodeller": ("tests/test_optional_boosting.py",),
+}
 
 PROBE = """
 import importlib, sys
@@ -35,27 +78,91 @@ for name in sys.argv[3:]:
 """
 
 
-def verify_in_app(app: Path, archive: Path) -> bool:
-    """Install and use one archive inside the packaged app."""
-    source = Path(__file__).with_name("frozen_addon_probe.py").read_text("utf-8")
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
-        data, report = Path(scratch) / "data", Path(scratch) / "report.txt"
-        data.mkdir()
-        result = subprocess.run(
-            [str(app), "-c", source, str(archive.resolve()), str(data), str(report)],
-            cwd=scratch,
-            timeout=600,
+def pytest_folder(target: Path) -> Path:
+    """pytest and what it needs, without anything the app should bring itself."""
+    core = core_distributions()
+    for name, dist in closure("pytest").items():
+        if name in core:
+            continue
+        for file in dist.files or ():
+            if ".." in file.parts or file.suffix == ".pyc":
+                continue
+            copy = target.joinpath(*file.parts)
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(dist.locate_file(file), copy)
+    return target
+
+
+def run_in_app(app: Path, script: str, *args: object) -> tuple[bool, str]:
+    """Run one of the frozen_*.py scripts in the packaged app; the last arg is its report."""
+    source = Path(__file__).with_name(script).read_text("utf-8")
+    env = {**os.environ, "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1", "PYTEST_ADDOPTS": ""}
+    env.pop("VU_TEST_HARD_EXIT", None)  # would end the app before the last checks
+    command = [str(app), "-c", source, *map(str, args)]
+    try:
+        code = subprocess.run(command, cwd=app.parent, env=env, timeout=1200).returncode
+    except subprocess.TimeoutExpired:
+        code = "timeout"
+    report = Path(args[-1])
+    text = report.read_text("utf-8", "replace") if report.is_file() else "no report\n"
+    return code == 0, f"exit {code}\n{text}"
+
+
+def verify_in_app(app: Path, archive: Path | None, pytest: Path) -> bool:
+    """Use the packaged app with one archive, or as it is downloaded (None)."""
+    addon, digest, packages = "", "", []
+    if archive is not None:
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        with zipfile.ZipFile(archive) as z:
+            addon = json.loads(z.read("addon.json"))["id"]
+            names = [PurePosixPath(name) for name in z.namelist()]
+        packages = sorted(
+            {n.parts[0] for n in names if len(n.parts) == 2 and n.name == "__init__.py"}
+            | {n.stem for n in names if len(n.parts) == 1 and n.suffix == ".py"}
         )
-        text = report.read_text("utf-8") if report.is_file() else "no report\n"
-    print(f"== packaged app: {archive.name} (exit {result.returncode})\n{text}")
-    return result.returncode == 0
+    package = ROOT / "src"
+    # Windows cannot delete a DLL while the process that loaded it is ending.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
+        folder = Path(scratch)
+        (folder / "data").mkdir()
+        plan = {
+            "root": str(ROOT),
+            "pytest": str(pytest),
+            "tests": IN_APP_TESTS[addon],
+            "scratch": str(folder / "tests"),
+            "data": str(folder / "data"),
+            "addon": addon,
+            "archive": str(archive),
+            "sha256": digest,
+            "packages": packages,
+            "modules": [] if addon else [*stdlib_modules(), *core_modules()],
+            "imports": [] if addon else ["soundfile", "vosk"],
+            "sources": []
+            if addon
+            else [f.relative_to(package).as_posix() for f in package.rglob("*.py")],
+        }
+        (folder / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
+        passed, text = run_in_app(
+            app, "frozen_addon_tests.py", folder / "plan.json", folder / "report.txt"
+        )
+        if addon == "ekmodeller":
+            (folder / "probe").mkdir()
+            also, more = run_in_app(
+                app,
+                "frozen_addon_probe.py",
+                archive,
+                folder / "probe",
+                folder / "probe.txt",
+            )
+            passed, text = passed and also, text + more
+    print(f"== packaged app with {addon or 'no add-on'}: {text}", flush=True)
+    return passed
 
 
 def main(folder: str, app: Path | None = None) -> int:
     failures = 0
-    for archive in sorted(Path(folder).glob("addon-*.zip")):
-        import zipfile
-
+    archives = [path.resolve() for path in sorted(Path(folder).glob("addon-*.zip"))]
+    for archive in archives:
         with zipfile.ZipFile(archive) as z:
             meta = json.loads(z.read("addon.json"))
         spec = addon_spec(meta["id"])
@@ -68,12 +175,18 @@ def main(folder: str, app: Path | None = None) -> int:
                 [sys.executable, "-c", PROBE, data, spec.addon_id, *names],
                 capture_output=True,
                 text=True,
-                env={**__import__("os").environ, "PYTHONPATH": str(ROOT / "src")},
+                env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
             )
-            print(f"== {spec.addon_id}\n{result.stdout}{result.stderr}")
+            print(f"== {spec.addon_id}\n{result.stdout}{result.stderr}", flush=True)
             failures += result.returncode != 0
-        if app is not None and spec.addon_id == "ekmodeller":
-            failures += not verify_in_app(app.resolve(), archive)
+    if app is not None:
+        with tempfile.TemporaryDirectory() as extra, ThreadPoolExecutor(2) as pool:
+            pytest = pytest_folder(Path(extra))
+            jobs = [
+                pool.submit(verify_in_app, app.resolve(), archive, pytest)
+                for archive in (None, *archives)
+            ]
+            failures += sum(not job.result() for job in jobs)
     return 1 if failures else 0
 
 

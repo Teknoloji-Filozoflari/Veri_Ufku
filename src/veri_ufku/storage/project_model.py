@@ -10,6 +10,8 @@ from pathlib import PurePosixPath
 SCHEMA_VERSION = 8
 MAX_MANIFEST = 4 * 1024 * 1024
 MAX_ARTIFACT = 4 * 1024**3
+# Source "paths" that name no file: a connector's captured copy and a shared bundle's origin.
+SOURCE_MARKS = ("/veri-ufku-connector-snapshots/", "/unresolved-source/")
 
 
 class ProjectError(ValueError):
@@ -153,7 +155,12 @@ def validate_state(state):
         seen.add(source["id"])
         if (
             not isinstance(source["path"], str)
-            or not os.path.isabs(source["path"])
+            or not (
+                os.path.isabs(source["path"])
+                # Not files: marks this app writes itself, the same on every system.
+                # Windows calls a path absolute only when it names a drive.
+                or source["path"].startswith(SOURCE_MARKS)
+            )
             or len(source["path"]) > 4096
             or "\x00" in source["path"]
         ):

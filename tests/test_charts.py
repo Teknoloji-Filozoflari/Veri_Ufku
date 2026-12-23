@@ -384,7 +384,7 @@ from veri_ufku.storage.chart_store import publish
 from veri_ufku.storage.project_store import ProjectStore
 store=ProjectStore.open(sys.argv[1])
 def checkpoint(p):
-    if p==sys.argv[3]:os.kill(os.getpid(),signal.SIGKILL)
+    if p==sys.argv[3]:os.kill(os.getpid(),getattr(signal,'SIGKILL',signal.SIGTERM))
 publish(store,store.state,json.loads(Path(sys.argv[2]).read_text()),checkpoint)
 """
     child = subprocess.run(
@@ -392,7 +392,9 @@ publish(store,store.state,json.loads(Path(sys.argv[2]).read_text()),checkpoint)
         capture_output=True,
         timeout=20,
     )
-    assert child.returncode == -signal.SIGKILL, child.stderr
+    # Windows has no SIGKILL; os.kill there is TerminateProcess(exit code = signal).
+    killed = -signal.SIGKILL if hasattr(signal, "SIGKILL") else signal.SIGTERM
+    assert child.returncode == killed, child.stderr
     with closing(ProjectStore.open(root, recover_lock=True)) as reopened:
         if point == "chart_copy_chunk":
             assert reopened.state == before

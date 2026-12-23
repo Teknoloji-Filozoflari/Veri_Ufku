@@ -11,6 +11,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
+from veri_ufku.compat import read_saved_json
 from veri_ufku.domain.capabilities import CAPABILITIES, availability, get_capability
 from veri_ufku.jobs.admission import close_process, start_controller
 from veri_ufku.statistics.bayes_contracts import BAYES_LABELS, BAYES_METHODS
@@ -584,8 +585,8 @@ class StatisticsController(QObject):
                     raise ProjectError(
                         "Kayıtlı Bayes artifact hash değişmiş; karşılaştırma reddedildi."
                     )
-            saved = json.loads(
-                self.projects.store.path(other["artifact_uris"]["result"]).read_text()
+            saved = read_saved_json(
+                self.projects.store.path(other["artifact_uris"]["result"])
             )
             if saved != {k: v for k, v in other.items() if k != "artifact_uris"}:
                 raise ProjectError("Kayıtlı Bayes sonucu JSON/manifest uyuşmuyor.")
@@ -745,10 +746,8 @@ class StatisticsController(QObject):
                     k: fp[k] for k in ("size", "sha256")
                 }:
                     raise ProjectError("Kayıtlı istatistik artifact değişmiş.")
-            value = json.loads(
-                self.projects.store.path(
-                    analysis["artifact_uris"]["result"]
-                ).read_text()
+            value = read_saved_json(
+                self.projects.store.path(analysis["artifact_uris"]["result"])
             )
             if value != {k: v for k, v in analysis.items() if k != "artifact_uris"}:
                 raise ProjectError("Kayıtlı istatistik JSON/manifest uyuşmuyor.")

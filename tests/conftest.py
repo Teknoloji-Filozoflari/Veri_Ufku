@@ -169,7 +169,10 @@ EXTRA_TESTS = {
 }
 # Dosyanın geri kalanı ek paket olmadan da çalışır; yalnız bu testler ister.
 EXTRA_TEST_ITEMS = {
-    "vosk": ("test_real_audio_gui_missing_speech_model_and_cancel",),
+    "vosk": (
+        "test_real_audio_gui_missing_speech_model_and_cancel",
+        "test_frozen_package_carries_what_addons_and_dynamic_imports_need",
+    ),
 }
 PINNED = {"torch": "2.13.0+cpu"}
 _SKIPPED: dict[str, str] = {}
