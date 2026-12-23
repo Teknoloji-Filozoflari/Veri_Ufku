@@ -129,3 +129,28 @@ function dateTime(text) {
     var d = new Date(text)
     return isNaN(d.getTime()) ? "" : Qt.formatDateTime(d, "dd.MM.yyyy HH:mm")
 }
+
+// "1; 2,5; 3", "0,1,2", "0.5,0.5" ya da "[0.5, 0.5]" yazımını sayı listesine çevirir.
+// Virgül hem ondalık hem ayraç olabildiği için önce noktalı virgül ve satır sonuna bakar.
+function toNumber(text) {
+    const clean = String(text === undefined || text === null ? "" : text).trim().replace(",", ".")
+    return clean.length ? Number(clean) : NaN
+}
+function toNumbers(text) {
+    const clean = String(text || "").replace(/[\[\]]/g, " ").trim()
+    if (!clean.length)
+        return []
+    let parts
+    if (/[;\n]/.test(clean)) {
+        parts = clean.split(/[;\n]+/)
+    } else {
+        parts = clean.split(/,\s+|\s+/)
+        if (parts.length === 1 && ((clean.match(/,/g) || []).length > 1 || (clean.includes(",") && clean.includes("."))))
+            parts = clean.split(",")
+    }
+    return parts.map(function(p) { return p.trim() }).filter(function(p) { return p.length > 0 }).map(toNumber)
+}
+// Yazı kutusuna geri konan sayı: ondalık virgül, binlik ayraç yok.
+function plain(value) {
+    return value === undefined || value === null ? "" : String(value).replace(".", ",")
+}
