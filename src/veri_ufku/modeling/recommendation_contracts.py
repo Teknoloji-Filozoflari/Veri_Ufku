@@ -14,7 +14,7 @@ def identity(value):
         and not 1 <= len(value) <= 128
     ):
         raise ProjectError(
-            "Kimlik boş olmayan string veya integer olmalı; sessiz dönüştürülmez."
+            "Kişi ve ürün sütunlarında yalnız metin ya da tam sayı olmalı; boş hücre olmamalı."
         )
     return json.dumps(
         [type(value).__name__, value], ensure_ascii=False, separators=(",", ":")
@@ -51,7 +51,7 @@ class RecommendationSpec:
         try:
             s = cls(**{**raw, "features": tuple(raw.get("features", ()))})
         except (TypeError, ValueError):
-            raise ProjectError("Öneri tarifi kapalı şemaya uymuyor.") from None
+            raise ProjectError("Öneri ayarları okunamadı.") from None
         if (
             s.task not in ("popularity", "content", "factorization", "ranker")
             or s.feedback not in ("implicit", "explicit")
@@ -61,14 +61,15 @@ class RecommendationSpec:
             or type(s.seen_filter) is not bool
             or any(
                 not isinstance(getattr(s, p), str) or not getattr(s, p)
-                for p in ("user", "item", "value", "time")
+                for p in ("user", "item", "time")
             )
+            or not isinstance(s.value, str)
             or any(not isinstance(x, str) or not x for x in s.features)
             or len(set(s.features)) != len(s.features)
             or len(s.features) > 16
         ):
             raise ProjectError(
-                "User/item/value/time ColumnId, feedback, split veya aday şeması geçersiz."
+                "Kişi, ürün ve zaman sütunlarını seç; en çok 16 özellik sütunu olabilir."
             )
         for p, low, high in (
             ("k", 1, 50),
@@ -80,7 +81,7 @@ class RecommendationSpec:
             v = getattr(s, p)
             if type(v) is not int or not low <= v <= high:
                 raise ProjectError(
-                    "Öneri K/negative/factor/epoch/seed bütçesi geçersiz."
+                    "Ayarlardan biri sınırın dışında: öneri sayısı 1–50, tur 1–50, gizli özellik 1–16 olmalı."
                 )
         for p, low, high in (
             ("cutoff", -1e12, 1e12),
@@ -97,13 +98,17 @@ class RecommendationSpec:
                 or not low <= v <= high
             ):
                 raise ProjectError(
-                    "Öneri zaman/rating/regularization parametresi geçersiz."
+                    "Ayrıntılı ayarlardan biri sayı değil ya da sınırın dışında."
                 )
         if (
             not s.rating_min < s.rating_max
             or not s.rating_min <= s.relevant_rating <= s.rating_max
         ):
-            raise ProjectError("Explicit rating aralığı ve relevance eşiği geçersiz.")
+            raise ProjectError(
+                "En düşük puan en yüksekten küçük, beğeni sınırı ikisinin arasında olmalı."
+            )
+        if not s.value and (s.feedback == "explicit" or s.task == "ranker"):
+            raise ProjectError("Puanın yazdığı sütunu seç.")
         if len({s.user, s.item, s.value, s.time}) != 4 or set(s.features) & {
             s.user,
             s.item,
@@ -112,12 +117,10 @@ class RecommendationSpec:
             s.query,
         }:
             raise ProjectError(
-                "Kimlik, hedef, zaman ve content feature rolleri ayrı olmalı."
+                "Kişi, ürün, puan, zaman ve özellikler için farklı sütunlar seç."
             )
         if s.task in ("content", "ranker") and not s.features:
-            raise ProjectError(
-                "Content/ranker için as-of mevcut sayısal feature seçin."
-            )
+            raise ProjectError("Bu yöntem için en az bir özellik sütunu ekle.")
         if s.task == "ranker" and (
             s.seen_filter
             or not s.query
@@ -126,7 +129,7 @@ class RecommendationSpec:
             or s.candidates != "full"
         ):
             raise ProjectError(
-                "LTR ayrı query/group, temporal cutoff ve tam beyan edilmiş query candidate kümesi ister."
+                "Sıralama öğrenmek için ayrı bir liste numarası sütunu seç; denemeyi tarihle ayır."
             )
         return s
 

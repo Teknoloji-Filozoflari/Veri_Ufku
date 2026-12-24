@@ -14,7 +14,87 @@ from veri_ufku.modeling.worker import stream_entry
 from veri_ufku.storage.experiment_store import capture
 from veri_ufku.storage.project_model import ProjectError, uid
 from veri_ufku.storage.validation_store import choice, prior_uses
+from veri_ufku.ui.explanations import brief, ratio
 from veri_ufku.ui.neural import NeuralController
+
+STATUS = {
+    "completed": "bitti",
+    "running": "yarım kaldı",
+    "canceled": "yarım kaldı",
+    "budget_exhausted": "sınıra ulaştı",
+    "failed": "tamamlanmadı",
+}
+TASKS = {
+    "multilabel": "Aynı anda iki evet/hayır",
+    "multioutput": "Aynı anda iki sayı",
+    "ordinal": "Sıralı kategori",
+    "semisupervised": "Az etiketli veri",
+}
+
+
+def replay_report(result):
+    state, metrics = result.get("state") or {}, result.get("metrics") or {}
+    score = metrics.get("accuracy")
+    rows = [
+        ["Oynatılan olay", str(state.get("cursor", 0))],
+        ["Modelin öğrendiği olay", str(state.get("trained", 0))],
+        ["Doğru tahmin payı", "henüz yok" if score is None else ratio(score)],
+        ["Sonucu beklenen olay", str(len(state.get("pending") or []))],
+        ["Sonucu hiç gelmeyen olay", str(state.get("missing", 0))],
+        ["Geç gelen olay", str(state.get("late", 0))],
+        ["Hata artışı uyarısı", str(state.get("alarms", 0))],
+    ]
+    done = result.get("status") == "completed"
+    return dict(
+        headline="Model olayların tamamını sırayla gördü."
+        if done
+        else "Oynatma yarım kaldı; istersen kaldığı yerden sürdür.",
+        rows=rows,
+        notes=[
+            "Her olay önce tahmin edildi, sonra öğrenildi; pay yalnız bu ön tahminlerden hesaplandı."
+        ],
+    )
+
+
+def target_report(result):
+    metrics = result.get("metrics") or {}
+    recipe = result.get("target_recipe") or {}
+    task = recipe.get("task", "")
+    rows, notes = [], []
+    if "subset_accuracy" in metrics:
+        rows += [
+            ["İki sütunu da doğru bilinen satır", ratio(metrics["subset_accuracy"])],
+            ["Yanlış işaretlenen hücre", ratio(metrics["hamming_loss"])],
+        ]
+    for index, value in enumerate(metrics.get("rmse_per_target") or []):
+        rows.append([f"{index + 1}. sütunda tipik hata (RMSE)", brief(value)])
+    if "mean_absolute_rank_error" in metrics:
+        rows.append(
+            [
+                "Ortalama kaç basamak şaştı",
+                brief(metrics["mean_absolute_rank_error"]),
+            ]
+        )
+    if "accuracy" in metrics:
+        rows.append(["Doğru tahmin payı", ratio(metrics["accuracy"])])
+    if task == "ordinal":
+        notes.append("Komşu kategoriler arasındaki uzaklık eşit sayıldı.")
+    if task == "semisupervised":
+        notes.append(
+            "Deneme satırlarının girdileri öğrenmeye katıldı; bu pay bağımsız bir sınav sayılmaz."
+            if recipe.get("transductive")
+            else "Etiketsiz satırlar, birbirine benzeyen satırlar aynı gruptandır varsayımıyla kullanıldı."
+        )
+    notes.append(
+        "Bu bir geliştirme denemesidir; son sınav (test) satırları kullanılmadı."
+    )
+    return dict(
+        headline=f"{TASKS.get(task, 'Özel hedef')} denemesi bitti."
+        if rows
+        else "Deneme tamamlanmadı.",
+        rows=rows,
+        notes=notes,
+    )
 
 
 class StreamController(NeuralController):
@@ -24,9 +104,7 @@ class StreamController(NeuralController):
     def __init__(self, data, projects, preparation, cache, budget, parent=None):
         super().__init__(data, projects, preparation, cache, budget, parent)
         self.changed.connect(self.streamChanged)
-        self._message = (
-            "Yerel append simülatörü; binary prequential, bounded feedback ve pencere."
-        )
+        self._message = "Tabloyu zaman sırasıyla oynatmak için sütunları seç."
 
     def summary(self, data):
         # QML does not need thousands of lineage objects for a status caption.
@@ -39,9 +117,9 @@ class StreamController(NeuralController):
         if not self.busy and self.active:
             status = self.active["status"]
             messages = {
-                "completed": "Replay tamamlandı; pending/missing/late ve yalnız etiketli prequential metriği inceleyin.",
-                "canceled": "Keşif iptal edildi; kalıcı kaynak ve önceki sonuçlar korundu.",
-                "failed": "Keşif tamamlanmadı; bütçe veya şema nedenini inceleyin.",
+                "completed": "Oynatma bitti.",
+                "canceled": "Hesaptan vazgeçildi. Önceki sonuçların duruyor.",
+                "failed": "Hesap tamamlanmadı.",
             }
             message = messages.get(status, self._message)
             reason = self.active["warnings"][-1] if status == "failed" else self._error
@@ -67,14 +145,36 @@ class StreamController(NeuralController):
         notify=streamChanged,
     )
 
+    def current_report(self):
+        result = self.active or {}
+        if result.get("schema") == "SpecialTargetRun/v1":
+            return target_report(result)
+        return replay_report(result) if result.get("schema") == "StreamRun/v1" else {}
+
+    report = Property(
+        "QVariantMap", lambda self: self.current_report(), notify=streamChanged
+    )
+
     def saved(self):
-        return [
-            dict(
-                id=r["id"], label=r["neural"]["schema"] + " · " + r["neural"]["status"]
-            )
+        rows = [
+            r
             for r in self.projects.draft["results"]
             if r.get("neural", {}).get("schema")
             in ("StreamRun/v1", "SpecialTargetRun/v1")
+        ]
+        return [
+            dict(
+                id=r["id"],
+                label=f"{index}. "
+                + (
+                    "Oynatma"
+                    if r["neural"]["schema"] == "StreamRun/v1"
+                    else "Özel hedef"
+                )
+                + " · "
+                + STATUS.get(r["neural"]["status"], "tamamlanmadı"),
+            )
+            for index, r in enumerate(rows, 1)
         ]
 
     @Slot(str)
@@ -104,9 +204,7 @@ class StreamController(NeuralController):
             or self.active.get("schema") != "StreamRun/v1"
             or self.active["status"] not in ("running", "canceled", "budget_exhausted")
         ):
-            return self.fail(
-                ProjectError("Önce running/canceled/budget_exhausted checkpoint açın.")
-            )
+            return self.fail(ProjectError("Önce yarım kalmış bir denemeyi aç."))
         self._resume_requested = True
         try:
             self.startStream(parameters)
@@ -116,11 +214,7 @@ class StreamController(NeuralController):
     @Slot(str)
     def startStream(self, parameters):
         if not self.canStreamRun:
-            return self.fail(
-                ProjectError(
-                    "Önce etkileşim tablosunu import edin; yazılabilir proje gerekli."
-                )
-            )
+            return self.fail(ProjectError("Önce bir proje aç ve tablonu aktar."))
         try:
             if getattr(self, "_special_requested", False):
                 from veri_ufku.modeling.special_runs import TargetRecipe

@@ -1,6 +1,5 @@
 """Actual offscreen QML → isolated CPU worker → ProjectStore → list/export/reopen routes."""
 
-import json
 import os
 
 import polars as pl
@@ -8,6 +7,8 @@ import pytest
 from PySide6.QtCore import QObject
 from test_import_gui import setup, spin, teardown
 from test_recommendation import interactions
+
+from veri_ufku.ui.recommendation_report import METHODS
 
 CAPTURE = None
 
@@ -71,15 +72,19 @@ def imported(tmp_path, monkeypatch, task, large=False):
         ("Query", "query"),
     ):
         window.findChild(QObject, "recommendation" + role).setProperty(
-            "currentIndex", next(i for i, c in enumerate(columns) if c["name"] == name)
+            "currentIndex",
+            next(i for i, c in enumerate(columns) if c["name"] == name)
+            + (role == "Value"),
         )
     if task in ("content", "ranker"):
-        window.findChild(QObject, "recommendationFeatures").setProperty(
-            "text", ",".join(c["id"] for c in columns if c["name"] in ("x", "y"))
-        )
-    window.findChild(QObject, "recommendationCutoff").setProperty("text", "8")
-    window.findChild(QObject, "recommendationK").setProperty("text", "2")
-    window.findChild(QObject, "recommendationEpochs").setProperty("text", "3")
+        for name in ("x", "y"):
+            window.findChild(QObject, "recommendationFeatures").setProperty(
+                "currentIndex",
+                next(i for i, c in enumerate(columns) if c["name"] == name),
+            )
+            window.findChild(QObject, "recommendationFeatureAdd").clicked.emit()
+    window.findChild(QObject, "recommendationK").setProperty("value", 2)
+    window.findChild(QObject, "recommendationEpochs").setProperty("value", 3)
     return app, window, projects, controller, source
 
 
@@ -106,28 +111,28 @@ def test_real_recommendation_gui(tmp_path, monkeypatch, task):
             -2
         ]  # final complete choice follows checkpoint
         saved = controller.saved()
-        completed = next(r for r in reversed(saved) if "completed" in r["label"])
+        completed = saved[-1]
+        assert completed["label"].startswith(METHODS[task])
         controller.active = None
         controller.openRun(completed["id"])
         assert controller.active["status"] == "completed", record
-        payload = dict(user="private-new-user", items=["i0", "new-item"])
-        if task == "ranker":
-            payload["features"] = [
-                dict(item="i0", values=[0, 1]),
-                dict(item="new-item", values=[1, 0]),
-            ]
-        window.findChild(QObject, "recommendationRequest").setProperty(
-            "text", json.dumps(payload)
-        )
+        for field, text in (
+            ("User", "private-new-user"),
+            ("Items", "i0, new-item"),
+            ("Features", "i0; 0; 1\nnew-item; 1; 0"),
+        ):
+            window.findChild(QObject, "recommendationRequest" + field).setProperty(
+                "text", text
+            )
         window.findChild(QObject, "recommendationPredict").clicked.emit()
         spin(app, lambda: not controller.busy, timeout=90000)
         assert not controller.errorText, controller.errorText
         result = controller.predictionReport
         assert result["schema"] == "RecommendationList/v1" and result["fit"] is False
         assert len(result["recommendations"]) == 2
-        assert "RecommendationList/v1" in window.findChild(
-            QObject, "recommendationPrediction"
-        ).property("text")
+        assert controller.report["headline"] and len(controller.report["tables"]) == 2
+        assert len(controller.listing["rows"]) == 2
+        assert "private-new-user" in controller.listing["title"]
         destination = tmp_path / "recommendations.json"
         window.findChild(QObject, "recommendationDestination").setProperty(
             "text", str(destination)
@@ -152,9 +157,8 @@ def test_real_recommendation_cancel(tmp_path, monkeypatch):
         tmp_path, monkeypatch, "factorization", large=True
     )
     try:
-        window.findChild(QObject, "recommendationCutoff").setProperty("text", "100")
-        window.findChild(QObject, "recommendationEpochs").setProperty("text", "50")
-        window.findChild(QObject, "recommendationFactors").setProperty("text", "16")
+        window.findChild(QObject, "recommendationEpochs").setProperty("value", 50)
+        window.findChild(QObject, "recommendationFactors").setProperty("value", 16)
         window.findChild(QObject, "recommendationRun").clicked.emit()
         spin(
             app,

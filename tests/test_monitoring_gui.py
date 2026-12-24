@@ -1,6 +1,7 @@
 """Real QML start/spawn/atomic publish/reopen/rollback with no network startup."""
 
 import json
+from unittest.mock import ANY
 
 from PySide6.QtCore import QObject
 from test_import_gui import setup, spin, teardown
@@ -55,6 +56,7 @@ def test_real_monitoring_gui_run_reopen_cancel(tmp_path, monkeypatch):
             app,
             lambda: window.findChild(QObject, "monitoringExpanded").property("checked"),
         )
+        window.findChild(QObject, "monitoringOwnRecipe").setProperty("checked", True)
         window.findChild(QObject, "monitoringRecipe").setProperty(
             "text", json.dumps(s.data())
         )
@@ -70,6 +72,22 @@ def test_real_monitoring_gui_run_reopen_cancel(tmp_path, monkeypatch):
             QObject, "monitoringReport"
         ).property("text")
         saved = controller.saved[-1]["id"]
+        # The form writes the same comparison without a typed recipe.
+        window.findChild(QObject, "monitoringOwnRecipe").setProperty("checked", False)
+        draft = controller.draft(s.reference, s.window, "2026-01-01", "2026-01-31", "")
+        assert not draft["missing"]
+        spec = MonitorSpec.from_dict(json.loads(draft["text"]))
+        assert [f["window"] for f in spec.features] == [requests[1]["column"]]
+        assert controller.draft(
+            s.reference, s.reference, "2026-01-01", "2026-01-31", ""
+        )["missing"]
+        assert controller.draft(s.reference, s.window, "31 Ocak", "2026-01-31", "")[
+            "missing"
+        ]
+        controller.run(draft["text"])
+        spin(app, lambda: not controller.busy, timeout=60000)
+        assert not controller.errorText, controller.errorText
+        assert controller.changes == [["x", "belirgin değişti", ANY, "%0,0 → %0,0"]]
         if CAPTURE:
             CAPTURE(app, window, projects, controller, "drift")
         before = projects.store.commit_id
@@ -160,9 +178,9 @@ def test_real_model_monitoring_and_champion_route_gui(tmp_path, monkeypatch):
         spin(app, lambda: not c.busy)
         assert not c.errorText and c.currentRoute["value"]["record_id"] == model
         assert c.currentRoute["value"]["rollback"]
-        assert "SUNULMUYOR" in window.findChild(QObject, "monitoringReport").property(
-            "text"
-        )
+        assert "gerçek sonuç yok ya da az" in window.findChild(
+            QObject, "monitoringReport"
+        ).property("text")
         if CAPTURE:
             CAPTURE(app, window, projects, c, "shadow-rollback")
     finally:

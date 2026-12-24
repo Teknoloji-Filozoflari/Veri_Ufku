@@ -179,7 +179,7 @@ def test_methods_persist_new_ids_source_lineage(tmp_path, task):
             export_list(result, dest)
         assert before == (tmp_path / "source.parquet").read_bytes()
         store.path(record["neural"]["details_uri"]).write_bytes(b"corrupt")
-        with pytest.raises(ProjectError, match="hash"):
+        with pytest.raises(ProjectError, match="bozuk"):
             load(store, record)
 
 
@@ -278,7 +278,7 @@ def test_rating_feedback_no_observed_missing_fill(tmp_path):
         out = calculate(request, spec.data(), work)
         assert "explicit" in out["model_weights"]["model"]["objective_type"]
         spec = replace(spec, rating_min=3, relevant_rating=4)
-        with pytest.raises(ProjectError, match="rating"):
+        with pytest.raises(ProjectError, match="en düşük"):
             calculate(request, spec.data(), work)
 
 
@@ -436,7 +436,7 @@ def test_ltr_new_query_needs_features_and_respects_query_order(tmp_path):
         assert all(
             q["metrics"]["ndcg"] == 1 and q["diversity"] is None for q in out["queries"]
         )
-        with pytest.raises(ProjectError, match="feature"):
+        with pytest.raises(ProjectError, match="özellik eksik"):
             predict(out, dict(recommendation_request=dict(user="new", items=["i0"])))
         model = out["model_weights"]["model"]
         assert model["query_ids"] and model["pair_count"] > 0

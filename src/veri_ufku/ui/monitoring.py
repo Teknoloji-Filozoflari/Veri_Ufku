@@ -16,7 +16,38 @@ from veri_ufku.jobs.workers import Canceled
 from veri_ufku.modeling.monitor_service import worker
 from veri_ufku.storage import monitor_store as storage
 from veri_ufku.storage.project_model import ProjectError
+from veri_ufku.ui import monitor_report
+from veri_ufku.ui.dataset import dataset_label
+from veri_ufku.ui.lifecycle import saved_model_name, short_date
 from veri_ufku.ui.projects import project_error_text
+
+TRAINING_TABLE = (
+    "Bu model seçtiğin tablolardan biriyle eğitildi; sınav satırları orada. "
+    "Modeli seçmeden karşılaştır ya da modelin görmediği iki tablo seç."
+)
+
+
+def table_choices(state):
+    """Every stored version of every table, newest last, told apart in plain words."""
+    tables, seen = [], {}
+    for d in state["datasets"]:
+        if not d.get("import_metadata"):
+            continue
+        label = dataset_label(state, d)
+        seen[label] = seen.get(label, 0) + 1
+        if seen[label] > 1:
+            label += f" · {seen[label]}. sürüm"
+        tables.append(
+            dict(
+                id=d["version_id"], name=label, columns=d["import_metadata"]["columns"]
+            )
+        )
+    return tables
+
+
+def when(result):
+    text = result.get("created_at") or ""
+    return " · " + short_date(text) if text else ""
 
 
 class MonitoringController(QObject):
@@ -53,37 +84,72 @@ class MonitoringController(QObject):
     errorText = Property(str, lambda s: s._error, notify=changed)
     report = Property("QVariantMap", lambda s: s.result, notify=changed)
     datasets = Property(
-        "QVariantList",
-        lambda s: [
-            dict(
-                id=d["version_id"],
-                label=d["version_id"],
-                columns=d.get("import_metadata", {}).get("columns", []),
-            )
-            for d in s.projects.draft["datasets"]
-        ],
-        notify=changed,
+        "QVariantList", lambda s: table_choices(s.projects.draft), notify=changed
     )
-    models = Property(
-        "QVariantList",
-        lambda s: [
-            dict(id=k, label=v["run_id"])
-            for k, v in s.storage.models(s.projects.draft).items()
-        ],
-        notify=changed,
-    )
+
+    def model_choices(self):
+        """Saved models by their readable name, never by a run id."""
+        results = {r["id"]: r for r in self.projects.draft["results"]}
+        return [
+            dict(id=k, name=saved_model_name(results[k]))
+            for k in self.storage.models(self.projects.draft)
+        ]
+
+    models = Property("QVariantList", model_choices, notify=changed)
     currentRoute = Property(
         "QVariantMap", lambda s: s.storage.route(s.projects.draft) or {}, notify=changed
     )
     saved = Property(
         "QVariantList",
         lambda s: [
-            dict(id=r["id"], label=r["monitoring"]["run_id"])
-            for r in s.projects.draft["results"]
-            if "monitoring" in r
+            dict(id=r["id"], name=f"{i + 1}. karşılaştırma" + when(r))
+            for i, r in enumerate(
+                r for r in s.projects.draft["results"] if "monitoring" in r
+            )
         ],
         notify=changed,
     )
+
+    def readable(self):
+        names = {
+            c["id"]: c["name"] for d in self.datasets for c in d.get("columns", [])
+        }
+        labels = {m["id"]: m["name"] for m in self.model_choices()}
+        return names, labels
+
+    summary = Property(
+        "QVariantMap",
+        lambda s: monitor_report.summary(s.result, *s.readable()),
+        notify=changed,
+    )
+    changes = Property(
+        "QVariantList",
+        lambda s: monitor_report.table(s.result, s.readable()[0]),
+        notify=changed,
+    )
+
+    @Slot(str, str, str, str, str, result="QVariantMap")
+    def draft(self, reference, window, start, end, model):
+        """The recipe for the two chosen tables, or the reason it cannot be written."""
+        tables = {d["version_id"]: d for d in self.projects.draft["datasets"]}
+        try:
+            if reference not in tables or window not in tables:
+                raise ProjectError("Karşılaştırmak için iki tablo aktar.")
+            found = self.storage.models(self.projects.draft).get(model)
+            if found and any(
+                r["id"] == model
+                and {reference, window} & set(r.get("dataset_version_ids") or [])
+                for r in self.projects.draft["results"]
+            ):
+                raise ProjectError(TRAINING_TABLE)
+            return dict(
+                text=monitor_report.recipe(
+                    tables[reference], tables[window], start, end, found
+                ),
+                missing="",
+            )
+        except (ProjectError, KeyError) as e:
+            return dict(text="", missing=project_error_text(e))
 
     @Slot()
     def project_changed(self):
@@ -102,7 +168,7 @@ class MonitoringController(QObject):
             or self.projects.draft != self.projects.store.state
         ):
             raise ProjectError(
-                "Kaydedilmiş, yazılabilir ve boşta proje gerekli; önce Projeyi kaydet."
+                "Projede kaydedilmemiş değişiklik var. Önce projeyi kaydet, sonra yeniden dene."
             )
 
     @Slot(str)
@@ -110,7 +176,7 @@ class MonitoringController(QObject):
         try:
             self.ready()
             if len(text.encode()) > 65536:
-                raise ProjectError("Recipe64KiB sınırı.")
+                raise ProjectError("Tarif metni çok uzun. En fazla 64 KB olabilir.")
             spec = parse(text)
             request = self.storage.request_for(
                 self.projects.store, self.projects.draft, spec
@@ -213,9 +279,7 @@ class MonitoringController(QObject):
                 if self._pending_report is not None:
                     self.result = self._pending_report
             except Canceled:
-                self._error = (
-                    "Monitoring yayın öncesi iptal edildi; önceki kayıt korundu."
-                )
+                self._error = "Vazgeçildi; önceki sonuç duruyor."
             except (ValueError, TypeError, KeyError, OSError) as e:
                 self.fail(e)
             self._pending_report = None
@@ -232,22 +296,24 @@ class MonitoringController(QObject):
             and time.monotonic() - self.cancel_time > self.budget.cancel_grace_ms / 1000
         ):
             self.release()
-            self._error = "Monitoring iptal edildi; önceki sonuç korundu."
+            self._error = "Vazgeçildi; önceki sonuç duruyor."
         elif self.connection.poll():
             try:
                 kind, value = self.connection.recv()
             except EOFError:
-                kind, value = "error", "Monitoring worker eksik sonuçla kapandı."
+                kind, value = "error", "Hesap yarıda kesildi. Yeniden dene."
             canceled = self.cancel_event.is_set()
             self.release()
             if canceled or kind == "canceled":
-                self._error = "Monitoring iptal edildi; önceki sonuç korundu."
+                self._error = "Vazgeçildi; önceki sonuç duruyor."
             elif kind == "error":
                 self._error = value
             elif (
                 not self.projects.store or self.projects.store.commit_id != self._commit
             ):
-                self._error = "Proje değişti; eski sonuç yayınlanmadı."
+                self._error = (
+                    "Hesap sürerken proje değişti; sonuç kaydedilmedi. Yeniden dene."
+                )
             else:
                 self._pending_report = self.public_report(value)
                 self.future = self.projects.executor.submit(
@@ -260,7 +326,7 @@ class MonitoringController(QObject):
                 return
         elif not self.process.is_alive():
             self.release()
-            self._error = "Monitoring worker durdu; eksik sonuç başarılı sayılmaz."
+            self._error = "Hesap yarıda kesildi; sonuç kaydedilmedi. Yeniden dene."
         else:
             return
         self.projects.dataset_active = False

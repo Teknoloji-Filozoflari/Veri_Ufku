@@ -34,19 +34,21 @@ def closed(v, required, optional=()):
         or set(v) - set(required) - set(optional)
     ):
         raise ProjectError(
-            "Senaryo alanları eksik/bilinmeyen; declarative şemayı kullanın."
+            "Tarif metninde eksik ya da tanınmayan bir alan var. “Örneği yükle” ile doğru biçimi gör."
         )
 
 
 def number(v):
     if type(v) not in (int, float) or not math.isfinite(v) or abs(v) > 1e12:
-        raise ProjectError("Sonlu, mutlak değeri ≤1e12 sayı gerekli.")
+        raise ProjectError(
+            "Tarifte sayı beklenen yerde başka bir şey var ya da sayı çok büyük."
+        )
     return float(v)
 
 
 def integer(v, low, high):
     if type(v) is not int or not low <= v <= high:
-        raise ProjectError(f"Tam sayı {low}..{high} aralığında olmalı.")
+        raise ProjectError(f"Tam sayı {low} ile {high} arasında olmalı.")
 
 
 def unit_text(v):
@@ -56,7 +58,7 @@ def unit_text(v):
         or not re.fullmatch(r"[A-Za-z0-9_ */().^+-]+", v)
     ):
         raise ProjectError(
-            "Birim açık Pint ifadesi olmalı; boyutsuz için dimensionless."
+            "Birimi İngilizce adıyla yaz (meter, kilogram). Birimi yoksa dimensionless yaz."
         )
 
 
@@ -96,10 +98,12 @@ class ScenarioSpec:
             or not isinstance(v["assumptions"], str)
             or not 1 <= len(v["assumptions"]) <= 1000
         ):
-            raise ProjectError("Yöntem ve açık input varsayımları gerekli.")
+            raise ProjectError(
+                "Yöntemi seç ve “assumptions” alanına varsayımını bir cümleyle yaz."
+            )
         variables = v["variables"]
         if not isinstance(variables, list) or not 1 <= len(variables) <= 16:
-            raise ProjectError("1..16 input/decision variable seçin.")
+            raise ProjectError("1 ile 16 arasında girdi yaz (“variables”).")
         names = []
         for x in variables:
             closed(
@@ -114,7 +118,7 @@ class ScenarioSpec:
                 or name in names
             ):
                 raise ProjectError(
-                    "Variable kimliği benzersiz ve sınırlı ASCII olmalı."
+                    "Girdi adları farklı olmalı ve yalnız İngilizce harf, rakam ve alt çizgi içermeli."
                 )
             names.append(name)
             unit_text(x["unit"])
@@ -126,28 +130,36 @@ class ScenarioSpec:
                 and x.get("upper") is not None
                 and x["lower"] > x["upper"]
             ):
-                raise ProjectError("Variable alt sınırı üst sınırı aşamaz.")
+                raise ProjectError("Bir girdinin alt sınırı üst sınırından büyük.")
             if type(x.get("integer", False)) is not bool:
-                raise ProjectError("integer açık boolean olmalı.")
+                raise ProjectError("“integer” alanına true ya da false yaz.")
             if x.get("integer", False) and v["method"] != "mixed-integer":
-                raise ProjectError("Integer karar yalnız mixed-integer yolunda.")
+                raise ProjectError(
+                    "Tam sayılı girdi yalnız tam sayılı yöntemde kullanılabilir."
+                )
             if v["method"] == "monte-carlo":
                 if x.get("uncertainty") not in ("parameter", "measurement"):
                     raise ProjectError(
-                        "Her dağılımın parameter/measurement belirsizliğini seçin."
+                        "Her girdi için “uncertainty” alanına parameter ya da measurement yaz."
                     )
                 d = x.get("distribution")
                 if not isinstance(d, dict):
-                    raise ProjectError("Dağılım şablonu gerekli.")
+                    raise ProjectError(
+                        "Her girdi için bir dağılım yaz (“distribution”)."
+                    )
                 if d.get("kind") == "normal":
                     closed(d, ("kind", "mean", "sd"))
                     number(d["mean"])
                     if number(d["sd"]) <= 0:
-                        raise ProjectError("Normal sd pozitif olmalı.")
+                        raise ProjectError(
+                            "Normal dağılımda “sd” sıfırdan büyük olmalı."
+                        )
                 elif d.get("kind") == "uniform":
                     closed(d, ("kind", "low", "high"))
                     if number(d["low"]) >= number(d["high"]):
-                        raise ProjectError("Uniform low < high gerekli.")
+                        raise ProjectError(
+                            "Uniform dağılımda “low”, “high” değerinden küçük olmalı."
+                        )
                 elif d.get("kind") == "triangular":
                     closed(d, ("kind", "low", "mode", "high"))
                     if (
@@ -155,16 +167,18 @@ class ScenarioSpec:
                         or d["low"] == d["high"]
                     ):
                         raise ProjectError(
-                            "Triangular low≤mode≤high ve low<high gerekli."
+                            "Triangular dağılımda sıra low, mode, high olmalı."
                         )
                 else:
-                    raise ProjectError("Normal/uniform/triangular şablonu seçin.")
+                    raise ProjectError(
+                        "Dağılım normal, uniform ya da triangular olabilir."
+                    )
                 if any(k in x for k in ("lower", "upper", "initial", "integer")):
                     raise ProjectError(
-                        "Simulation truncate/decision bounds desteklenmiyor; dağılım parametrelerini kullanın."
+                        "Simülasyonda alt ve üst sınır yazılamaz; sınırı dağılımın sayılarıyla ver."
                     )
             elif "distribution" in x or "uncertainty" in x:
-                raise ProjectError("Dağılım yalnız Monte Carlo yolunda.")
+                raise ProjectError("Dağılım yalnız Monte Carlo yönteminde yazılır.")
         n = len(variables)
         obj = v["objective"]
         closed(obj, ("unit",), ("offset", "linear", "quadratic"))
@@ -172,7 +186,7 @@ class ScenarioSpec:
         if "model" not in v:
             if "linear" not in obj or len(obj["linear"]) != n:
                 raise ProjectError(
-                    "Objective linear katsayı sayısı input sayısıyla aynı olmalı."
+                    "“linear” listesinde her girdi için bir katsayı olmalı."
                 )
             for q in obj["linear"]:
                 quantity(q)
@@ -184,7 +198,7 @@ class ScenarioSpec:
                     or any(len(row) != n for row in obj["quadratic"])
                 ):
                     raise ProjectError(
-                        "Quadratic yalnız simulation/nonlinear ve n×n olmalı."
+                        "“quadratic” yalnız Monte Carlo ve eğrisel yöntemde kullanılır; satır ve sütun sayısı girdi sayısına eşit olmalı."
                     )
                 for row in obj["quadratic"]:
                     for q in row:
@@ -192,26 +206,30 @@ class ScenarioSpec:
         else:
             if v["method"] not in ("what-if", "model-optimize") or set(obj) != {"unit"}:
                 raise ProjectError(
-                    "Frozen model objective yalnız what-if/model-optimize ve unit alır."
+                    "Kayıtlı modelle hesapta “objective” yalnız “unit” içerir. “Modelden doldur” ile tarifi yenile."
                 )
             closed(v["model"], ("record_id",))
             if not isinstance(v["model"]["record_id"], str) or not re.fullmatch(
                 r"result:[a-f0-9-]+", v["model"]["record_id"]
             ):
-                raise ProjectError("Projede kayıtlı model record_id seçin.")
+                raise ProjectError(
+                    "Listeden kayıtlı bir model seç ve “Modelden doldur” düğmesine bas."
+                )
         if v["method"] in ("what-if", "model-optimize") and "model" not in v:
-            raise ProjectError("Model senaryosu frozen model referansı ister.")
+            raise ProjectError(
+                "Listeden kayıtlı bir model seç ve “Modelden doldur” düğmesine bas."
+            )
         if v["method"] == "monte-carlo":
             integer(v.get("seed"), 0, 2**32 - 1)
             integer(v.get("draws"), 256, 100000)
             if v.get("dependence") not in ("independent", "normal-correlation"):
                 raise ProjectError(
-                    "Bağımsızlık veya normal-correlation açık seçilmeli."
+                    "“dependence” alanına independent ya da normal-correlation yaz."
                 )
             if v["dependence"] == "normal-correlation":
                 if any(x["distribution"]["kind"] != "normal" for x in variables):
                     raise ProjectError(
-                        "Correlated şablon yalnız joint-normal; başka copula desteklenmiyor."
+                        "Birbirine bağlı girdilerin hepsi normal dağılımlı olmalı."
                     )
                 c = v.get("correlation")
                 if (
@@ -219,12 +237,14 @@ class ScenarioSpec:
                     or len(c) != n
                     or any(not isinstance(r, list) or len(r) != n for r in c)
                 ):
-                    raise ProjectError("Correlation n×n matrisi gerekli.")
+                    raise ProjectError(
+                        "“correlation” tablosunda her girdi için bir satır ve bir sütun olmalı."
+                    )
                 for row in c:
                     for val in row:
                         number(val)
             elif "correlation" in v:
-                raise ProjectError("Independent yolunda gizli correlation yok.")
+                raise ProjectError("Girdiler bağımsızsa “correlation” alanını sil.")
             if any(
                 k in v
                 for k in (
@@ -239,32 +259,36 @@ class ScenarioSpec:
                 )
             ):
                 raise ProjectError(
-                    "Simulation yalnız dağılım/seed/draw/objective alanları alır."
+                    "Monte Carlo tarifinde koşul, süre ve model alanları olamaz. “Örneği yükle” ile doğru biçimi gör."
                 )
         else:
             if any(k in v for k in ("seed", "draws", "dependence", "correlation")):
                 raise ProjectError(
-                    "Solver deterministik; simulation alanlarını kaldırın."
+                    "Bu yöntemde seed, draws, dependence ve correlation alanlarını sil."
                 )
             constraints = v.setdefault("constraints", [])
             if not isinstance(constraints, list) or len(constraints) > 64:
-                raise ProjectError("En fazla64 linear constraint.")
+                raise ProjectError("En fazla 64 koşul yazılabilir.")
             for con in constraints:
                 closed(con, ("linear", "unit", "sense", "rhs"))
                 unit_text(con["unit"])
                 if con["sense"] not in ("le", "ge", "eq") or len(con["linear"]) != n:
-                    raise ProjectError("Constraint le/ge/eq ve n katsayı ister.")
+                    raise ProjectError(
+                        "Her koşulda “sense” le, ge ya da eq olmalı ve her girdi için bir katsayı bulunmalı."
+                    )
                 for q in con["linear"]:
                     quantity(q)
                 number(con["rhs"])
             if v.setdefault("direction", "min") not in ("min", "max"):
-                raise ProjectError("Objective min/max olmalı.")
+                raise ProjectError("“direction” alanına min ya da max yaz.")
             if (
                 not 1e-6 <= number(v.setdefault("seconds", 30)) <= 600
                 or not 1e-9 <= number(v.setdefault("tolerance", 1e-6)) <= 1e-2
                 or not 0 <= number(v.setdefault("gap", 1e-4)) <= 0.1
             ):
-                raise ProjectError("Solver süre/tolerance/gap aralığı geçersiz.")
+                raise ProjectError(
+                    "“seconds” en çok 600, “tolerance” en çok 0.01, “gap” en çok 0.1 olabilir."
+                )
             integer(v.setdefault("maxiter", 1000), 1, 10000)
             if v["method"] in ("nonlinear", "model-optimize"):
                 if any(
@@ -275,19 +299,25 @@ class ScenarioSpec:
                     for x in variables
                 ):
                     raise ProjectError(
-                        "Bounded nonlinear sonlu lower/upper ve içinde initial ister."
+                        "Her girdi için alt sınır, üst sınır ve bu ikisinin arasında bir başlangıç değeri yaz."
                     )
             if v["method"] == "mixed-integer" and not any(
                 x.get("integer") for x in variables
             ):
-                raise ProjectError("Mixed integer en az bir integer variable ister.")
+                raise ProjectError(
+                    "Tam sayılı yöntemde en az bir girdiye “integer”: true yaz."
+                )
             if v["method"] == "what-if":
                 if not isinstance(v.get("point"), list) or len(v["point"]) != n:
-                    raise ProjectError("What-if açık n değerli point ister.")
+                    raise ProjectError(
+                        "“point” listesinde her girdi için bir değer olmalı."
+                    )
                 for x in v["point"]:
                     number(x)
             elif "point" in v:
-                raise ProjectError("Point yalnız what-if yolunda.")
+                raise ProjectError(
+                    "“point” yalnız “ya şöyle olsaydı” yönteminde kullanılır."
+                )
         return cls(v)
 
     def data(self):
@@ -309,7 +339,7 @@ def example(method):
         method=method,
         variables=variables,
         objective=dict(unit="meter", linear=[dict(value=1, unit="dimensionless")]),
-        assumptions="Kullanıcı beyanı: x ölçümü metre; örnek input varsayımları gerçek kaynaktan öğrenilmedi.",
+        assumptions="Örnek değerler: x metre cinsinden. Kendi sayılarını yaz.",
     )
     if sim:
         v.update(seed=42, draws=10000, dependence="independent")

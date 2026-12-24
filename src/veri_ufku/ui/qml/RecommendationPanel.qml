@@ -1,80 +1,374 @@
 import QtQuick
 import QtQuick.Layouts
+import "Format.js" as Format
 
+// Geçmiş seçimlerden kişiye ürün önerir ve öneriyi verinin son bölümünde dener.
+// Yalnız seçilen yöntemin ayarları görünür.
 Card {
-    id:panel
+    id: panel
     title: qsTr("Öneri ve sıralama")
-    icon: "star"
+    icon: "list-checks"
     collapsible: true
     expanded: false
     toggleName: "recommendationExpanded"
-    objectName:"recommendationPanel"
-    property string helpContext:"model.recommendation"
-    signal helpRequested(var origin,string context)
-    readonly property var result:recommendationAnalysis.historyReport
-    readonly property var tasks:["popularity","content","factorization","ranker"]
-    function cid(combo){return combo.currentValue||""}
-    function config(){return {task:tasks[task.currentIndex],feedback:feedback.currentIndex===0?"implicit":"explicit",user:cid(user),item:cid(item),value:cid(value),time:cid(time),query:cid(query),features:features.text.split(",").map(function(x){return x.trim()}).filter(function(x){return !!x}),split:split.currentIndex===0?"temporal":"leave_last_out",cutoff:Number(cutoff.text),k:Number(k.text),candidates:candidates.currentIndex===0?"full":"sampled",negatives:Number(negatives.text),seen_filter:task.currentIndex===3?false:seen.checked,rating_min:Number(ratingMin.text),rating_max:Number(ratingMax.text),relevant_rating:Number(relevance.text),factors:Number(factors.text),epochs:Number(epochs.text),regularization:Number(reg.text),alpha:Number(alpha.text),seed:Number(seed.text)}}
-    function label(value){try{var v=JSON.parse(value);return String(v[1])+" ("+v[0]+")"}catch(e){return String(value)}}
-    function fmt(value){return typeof value==="number"?value.toFixed(4):"hesaplanamaz"}
-    function metricLine(m){return "Precision@K="+fmt(m.precision)+" · Recall@K="+fmt(m.recall)+" · NDCG@K="+fmt(m.ndcg)+" · MAP/AP@K="+fmt(m.ap)}
-    function summary(){var r=panel.result,m=r.metrics||{};return r.status?r.status+" · "+((r.recommendation_spec||{}).task||"")+" · K="+(m.k||"—")+" · "+(m.candidate_protocol||"—")+"\n"+metricLine(m)+"\nQuery n="+(m.n_queries||0)+" · relevant query n="+(m.n_relevant_queries||0)+" · coverage="+fmt(m.catalog_coverage)+" · diversity="+fmt(m.diversity)+"\nCold user query="+(m.cold_user_queries||0)+" · cold item relevant="+(m.cold_item_relevant||0)+" · seen relevant="+(m.seen_relevant||0)+"\nÖnceki final test kullanımları: "+(r.prior_test_use_ids||[]).length:"Henüz öneri run yok"}
-    function predictionText(){var p=recommendationAnalysis.predictionReport;if(!p.schema)return "";return p.schema+" · as-of="+p.as_of+" · fit yok\nKullanıcı: "+label(p.user)+" · "+p.candidate_protocol+" · seen filter="+p.seen_filter+"\n"+p.recommendations.map(function(r,i){return (i+1)+". "+label(r.item)+" · puan="+fmt(r.score)+" · "+r.reason+" · kaynak kayıt n="+r.source_records.length}).join("\n")}
-    Connections {target:recommendationAnalysis;function onSelectRecommendation(value){panel.expanded=true;task.currentIndex=panel.tasks.indexOf(value)}}
-    ColumnLayout {visible:panel.expanded;Layout.fillWidth:true;spacing:Theme.sm
-        UiLabel {text:"Öneri listesi · geçmiş katalog · zaman sınırı";font.bold:true;Layout.fillWidth:true;wrapMode:Text.Wrap}
-        UiLabel {text:"Önce user/item/value/time kolonlu tabloyu veri ekranından içe aktarın. Time sayısal Unix seconds olmalı; birim dönüşümü otomatik yapılmaz. En çok2000kayıt/32user/128item/16feature/64query. Kimlik tipi korunur: string001 ile integer1 farklıdır. Kaynakta değişiklik yapılmaz.";Layout.fillWidth:true;wrapMode:Text.Wrap}
-        ColumnLayout {enabled:!recommendationAnalysis.busy;Layout.fillWidth:true
-            UiCombo {id:task;objectName:"recommendationTask";accessibleLabel:"Öneri yöntemi";model:["Popularity baseline","Content cosine similarity","Matrix factorization — ALS","Learning-to-rank — ayrı query/group pairwise"];Layout.fillWidth:true}
-            UiCombo {id:feedback;objectName:"recommendationFeedback";accessibleLabel:"Implicit event veya explicit rating";model:["Implicit pozitif event strength","Explicit gözlenmiş rating"];Layout.fillWidth:true}
-            UiLabel {text:"Roller: kullanıcı, ürün, değer ve zaman. LTR'de değer graded relevance0..100; query tek kullanıcı/tek timestamp ve unique candidate item grubu. LTR sıradan classification değildir; yalnız temporal + tam beyan edilmiş query candidate kümesi.";Layout.fillWidth:true;wrapMode:Text.Wrap}
-            UiCombo {id:user;objectName:"recommendationUser";accessibleLabel:"User kimlik kolonu";model:recommendationAnalysis.columns;textRole:"name";valueRole:"id";Layout.fillWidth:true}
-            UiCombo {id:item;objectName:"recommendationItem";accessibleLabel:"Item kimlik kolonu";model:recommendationAnalysis.columns;textRole:"name";valueRole:"id";Layout.fillWidth:true}
-            UiCombo {id:value;objectName:"recommendationValue";accessibleLabel:"Event strength rating veya relevance kolonu";model:recommendationAnalysis.columns;textRole:"name";valueRole:"id";Layout.fillWidth:true}
-            UiCombo {id:time;objectName:"recommendationTime";accessibleLabel:"Unix seconds zaman kolonu";model:recommendationAnalysis.columns;textRole:"name";valueRole:"id";Layout.fillWidth:true}
-            UiCombo {id:query;objectName:"recommendationQuery";accessibleLabel:"LTR query group kolonu";model:recommendationAnalysis.columns;textRole:"name";valueRole:"id";Layout.fillWidth:true}
-            UiLabel {text:"İçerik ve sıralama sütunları: aşağıdaki sütun kimliği listesinden virgülle seçin; sayısal sütunlar sorgu anında mevcut ve uyumlu birimlerde olmalı. İçerik ürün vektörü veri kopyası boyunca sabit kalmalı. Sıralama adaylarının sütunları ilgili sorgu anında mevcut olmalı; hedef ya da gelecek bilgisi koymayın. Kodlama ve ölçekleme kendiliğinden yapılmaz.";Layout.fillWidth:true;wrapMode:Text.Wrap}
-            UiLabel {text:recommendationAnalysis.columns.map(function(c){return c.name+" = "+c.id}).join("\n");Layout.fillWidth:true;wrapMode:Text.Wrap}
-            UiTextField {id:features;objectName:"recommendationFeatures";Accessible.name:"İçerik ya da sıralama öğrenme sütunlarının kimlik listesi";placeholderText:"column:… , column:…";Layout.fillWidth:true}
-            UiCombo {id:split;objectName:"recommendationSplit";accessibleLabel:"Öneri zaman değerlendirme planı";model:["Global temporal cutoff","Leave-last-out — son timestamp bağları birlikte"];Layout.fillWidth:true}
-            UiTextField {id:cutoff;objectName:"recommendationCutoff";Accessible.name:"Temporal cutoff Unix seconds";text:"0";Layout.fillWidth:true}
-            UiLabel {text:"Eğitim her sorgu için kesin olarak kesme zamanından öncesini kullanır; ayrılan tüm satırlar tüm öğrenmelerden çıkarılır. \"Sonuncuyu dışarıda bırak\" yönteminde kişinin son zaman damgası bağları birlikte tutulur. Yalnız gelecekte görünen ürünler katalogda yoktur; kaçırılan ilgili ürün olarak paydada kalır. Zaman ufku veri kopyasının sonuna kadardır; bu geliştirme ayrımıdır, son sınav raporu değildir.";Layout.fillWidth:true;wrapMode:Text.Wrap}
-            UiCombo {id:candidates;objectName:"recommendationCandidates";accessibleLabel:"Evaluation aday evreni";model:["Tam tarihsel gözlenen katalog","Örneklenmiş aday — relevant + uniform unobserved negatives"];Layout.fillWidth:true}
-            UiTextField {id:negatives;objectName:"recommendationNegatives";Accessible.name:"Sampled candidate negative sayısı";text:"20";Layout.fillWidth:true}
-            UiTextField {id:k;objectName:"recommendationK";Accessible.name:"Top K liste uzunluğu";text:"5";Layout.fillWidth:true}
-            UiCheckBox {id:seen;objectName:"recommendationSeen";text:task.currentIndex===3?"LTR query adaylarında seen-item filtresi uygulanmaz":"Tüm tarihsel görülen ürünleri filtrele; tekrar relevant paydada kalır";enabled:task.currentIndex!==3;checked:true;Layout.fillWidth:true}
-            UiTextField {id:ratingMin;objectName:"recommendationRatingMin";Accessible.name:"Explicit rating minimum";text:"1";Layout.fillWidth:true}
-            UiTextField {id:ratingMax;objectName:"recommendationRatingMax";Accessible.name:"Explicit rating maximum";text:"5";Layout.fillWidth:true}
-            UiTextField {id:relevance;objectName:"recommendationRelevance";Accessible.name:"Explicit relevant rating eşiği";text:"4";Layout.fillWidth:true}
-            UiTextField {id:factors;objectName:"recommendationFactors";Accessible.name:"ALS latent faktör sayısı";text:"4";Layout.fillWidth:true}
-            UiTextField {id:epochs;objectName:"recommendationEpochs";Accessible.name:"ALS veya LTR epoch sayısı";text:"10";Layout.fillWidth:true}
-            UiTextField {id:reg;objectName:"recommendationRegularization";Accessible.name:"ALS veya LTR regularization";text:"0.1";Layout.fillWidth:true}
-            UiTextField {id:alpha;objectName:"recommendationAlpha";Accessible.name:"Implicit confidence alpha";text:"10";Layout.fillWidth:true}
-            UiTextField {id:seed;objectName:"recommendationSeed";Accessible.name:"Öneri modeli ve örnekleme rastgelelik numarası";text:"59";Layout.fillWidth:true}
-            UiLabel {text:"Açık ALS: yalnız gözlenen çiftler; tekrarlanan puanda son tarihsel değer. Örtük ALS: olumlu tercih ve 1+alfa·şiddet güveni; gözlenmeyen p=0 / c=1 bir varsayımdır, gerçek beğenmeme değildir. Popülerlik: olumlu ya da ilgili benzersiz kullanıcı sayısı; içerik: olumlu geçmiş ürün vektörlerinin normalleştirilmiş ortalaması. Eşit puanlar kimlik sırasıyla çözülür.";Layout.fillWidth:true;wrapMode:Text.Wrap}
-            UiButton {objectName:"recommendationRun";text:"CPU öneri değerlendirmesini başlat";primary:true;enabled:recommendationAnalysis.canRecommendationRun;onClicked:recommendationAnalysis.startRecommendation(JSON.stringify(panel.config()));Layout.fillWidth:true}
+    objectName: "recommendationPanel"
+    readonly property bool wide: panel.width > 600 * Theme.scale
+    readonly property string helpContext: "model.recommendation"
+    readonly property string method: task.currentValue || "popularity"
+    readonly property bool ranker: method === "ranker"
+    readonly property bool usesFeatures: ranker || method === "content"
+    readonly property bool learns: ranker || method === "factorization"
+    readonly property bool rated: ranker || feedback.currentValue === "explicit"
+    readonly property bool byDate: ranker || split.currentValue === "temporal"
+    readonly property var result: recommendationAnalysis.historyReport
+    readonly property var report: recommendationAnalysis.report
+    readonly property var listing: recommendationAnalysis.listing
+    property var chosen: []
+    readonly property string missing: !recommendationAnalysis.columns.length ? qsTr("Önce bir tablo aktar.")
+        : rated && !(value.currentValue || "") ? qsTr("Puanın yazdığı sütunu seç.")
+        : usesFeatures && !chosen.length ? qsTr("En az bir özellik sütunu ekle.")
+        : ""
+    signal helpRequested(var origin, string context)
+
+    function config() {
+        return {
+            task: method, feedback: ranker ? "implicit" : feedback.currentValue,
+            user: user.currentValue || "", item: item.currentValue || "", value: value.currentValue || "",
+            time: time.currentValue || "", query: ranker ? query.currentValue || "" : "",
+            features: usesFeatures ? chosen : [], split: ranker ? "temporal" : split.currentValue,
+            cutoff: cutoff.text.trim(), k: count.value,
+            candidates: ranker ? "full" : candidates.currentValue, negatives: negatives.value,
+            seen_filter: ranker ? false : seen.checked,
+            rating_min: Format.toNumber(ratingMin.text), rating_max: Format.toNumber(ratingMax.text),
+            relevant_rating: Format.toNumber(relevance.text), factors: factors.value, epochs: epochs.value,
+            regularization: Format.toNumber(reg.text), alpha: Format.toNumber(alpha.text), seed: seed.value
         }
-        UiButton {objectName:"recommendationCancel";text:"Öneri işini iptal et";visible:recommendationAnalysis.busy;onClicked:recommendationAnalysis.cancel();Layout.fillWidth:true}
-        StateNotice {heading:"Öneri hesap durumu";detail:recommendationAnalysis.errorText||recommendationAnalysis.message;kind:recommendationAnalysis.errorText?"error":recommendationAnalysis.busy?"loading":"info";Layout.fillWidth:true}
-        UiLabel {objectName:"recommendationSummary";text:panel.summary();Layout.fillWidth:true;wrapMode:Text.Wrap}
-        UiCheckBox {id:technical;objectName:"recommendationTechnical";text:"Teknik kimlikleri, protokol özetini ve kaynak kaydın kökenini göster";Layout.fillWidth:true}
-        UiLabel {visible:technical.checked;text:JSON.stringify(panel.result.metrics||{});Layout.fillWidth:true;wrapMode:Text.Wrap}
-        UiLabel {text:"Precision paydası K (eksik slot dahil); Recall tüm relevant; AP paydası min(K,relevant); binary NDCG ideal tüm relevant. Boş relevance query recall/AP/NDCG ortalamasına girmez, n raporludur. Coverage önerilen unique / query katalog birleşimi; diversity1−cosine yalnız mevcut nonzero content ile, aksi halde unavailable. Cold user/item sayıları ayrıca raporlanır. Full/sample karşılaştırması geçersizdir.";Layout.fillWidth:true;wrapMode:Text.Wrap}
-        Repeater {model:panel.result.queries||[];ColumnLayout {required property var modelData;Layout.fillWidth:true
-            UiLabel {text:"Query "+panel.label(modelData.query)+" · as-of="+modelData.time+" · train="+modelData.fit_row_ids.length+" · katalog="+modelData.universe_ids.length+" · aday="+modelData.candidate_ids.length+" · "+modelData.candidate_protocol+"\n"+panel.metricLine(modelData.metrics)+"\nAynı aday popülerlik başlangıç modeli: "+panel.metricLine(modelData.baseline)+"\nCold item="+modelData.unseen_relevant_ids.length+" · seen relevant="+modelData.seen_relevant_ids.length;Layout.fillWidth:true;wrapMode:Text.Wrap}
-            Repeater {model:modelData.recommendations;UiLabel {required property var modelData;required property int index;text:(index+1)+". "+panel.label(modelData.item)+" · puan="+panel.fmt(modelData.score)+" · "+modelData.reason+" · kaynak kayıt n="+modelData.source_records.length;Layout.fillWidth:true;wrapMode:Text.Wrap}}
-            UiLabel {visible:technical.checked;text:JSON.stringify(modelData.recommendations)+"\nAday özeti="+modelData.candidate_hash+"\n"+modelData.negative_sampling;Layout.fillWidth:true;wrapMode:Text.Wrap}
-        }}
-        UiCombo {id:saved;objectName:"recommendationSaved";accessibleLabel:"Kalıcı recommendation kayıtları";model:recommendationAnalysis.savedRuns;textRole:"label";valueRole:"id";Layout.fillWidth:true}
-        UiButton {objectName:"recommendationOpen";text:"Kayıtlı öneri modelini ve verisini aç";enabled:!recommendationAnalysis.busy&&saved.currentIndex>=0;onClicked:recommendationAnalysis.openRun(saved.currentValue);Layout.fillWidth:true}
-        UiLabel {text:"Yeni yerel liste: JSON {\"user\":\"u1\",\"items\":[\"i1\",\"yeni\"]}. Ürünler boş bırakılırsa kayıtlı tarihsel katalog kullanılır. Bilinmeyen kullanıcıya popülerlik, bilinmeyen ürüne sıfır popülerlik verilir; nedeni listede yazar. Sıralama modelinde features:[{item:…,values:[…]}] zorunludur; sorgu adaylarının sütunları açıkça istenir. Model, en son değerlendirme sorgusu anında öğrenilen tarihsel modeldir; yeniden öğrenme yoktur.";Layout.fillWidth:true;wrapMode:Text.Wrap}
-        UiTextField {id:request;objectName:"recommendationRequest";Accessible.name:"Yeni yerel öneri listesi JSON isteği";text:'{"user":"new-user"}';Layout.fillWidth:true}
-        UiButton {objectName:"recommendationPredict";text:"Yerel öneri listesi üret — gönderme yok";enabled:!recommendationAnalysis.busy&&panel.result.status==="completed";onClicked:recommendationAnalysis.requestList(request.text);Layout.fillWidth:true}
-        UiLabel {objectName:"recommendationPrediction";text:panel.predictionText();Layout.fillWidth:true;wrapMode:Text.Wrap}
-        UiTextField {id:destination;objectName:"recommendationDestination";Accessible.name:"Yeni öneri JSON export yolu";placeholderText:"Yeni mutlak dosya.json";Layout.fillWidth:true}
-        UiCheckBox {id:ids;objectName:"recommendationExportIDs";text:"Kaynak user/item/record kimliklerini açıkça export et; hassas kimlik içerebilir";Layout.fillWidth:true}
-        UiButton {objectName:"recommendationExport";text:"Öneri listesini yeni yerel JSON'a yaz";enabled:!recommendationAnalysis.busy&&!!recommendationAnalysis.predictionReport.schema;onClicked:recommendationAnalysis.exportList(destination.text,ids.checked);Layout.fillWidth:true}
-        UiLabel {text:"Varsayılan export kimlikleri her dosyada farklı salted pseudonym ile maskeler; anonimlik garantisi değildir. Skor click probability değildir. Offline ranking gerçek kullanıcı faydasını kanıtlamaz. Gerçek kullanıcıya otomatik gönderim veya ağ bağlantısı yok.";color:Theme.warning;Layout.fillWidth:true;wrapMode:Text.Wrap}
-        UiButton { visible: false;objectName:"recommendationHelp";text:"Implicit feedback, top-K, negative sample ve cold start öğren";helpContext:"model.recommendation";onClicked:panel.helpRequested(this,helpContext);Layout.fillWidth:true}
+    }
+    // Yeni tabloda sütunlar adına ve türüne göre yerleşir; seçim sonra değiştirilebilir.
+    function pickColumns() {
+        const found = recommendationAnalysis.suggestedColumns()
+        feedback.select(found.feedback)
+        user.select(found.user)
+        item.select(found.item)
+        time.select(found.time)
+        value.select(found.value)
+        chosen = []
+    }
+
+    Component.onCompleted: pickColumns()
+    Connections {
+        target: recommendationAnalysis
+        function onSelectRecommendation(value) {
+            panel.expanded = true
+            task.select(value)
+        }
+    }
+
+    ColumnLayout {
+        visible: panel.expanded
+        Layout.fillWidth: true
+        spacing: Theme.md
+
+        HintText {
+            text: panel.ranker
+                ? qsTr("Eskiden gösterilmiş listelerden, hangi ürünün üstte durması gerektiğini öğrenir.")
+                : qsTr("Her satır bir kişinin bir ürünü seçtiği andır. En çok 32 kişi, 128 ürün ve 2.000 satırla çalışır.")
+        }
+        UiButton {
+            visible: false
+            objectName: "recommendationHelp"
+            text: qsTr("Bu ne işe yarar?")
+            helpContext: panel.helpContext
+            onClicked: panel.helpRequested(this, helpContext)
+        }
+        SettingGrid {
+            wide: panel.wide
+            LabeledField {
+                label: qsTr("Nasıl önersin?")
+                ChoiceCombo {
+                    labelInside: false
+                    id: task
+                    objectName: "recommendationTask"
+                    label: qsTr("Nasıl önersin?")
+                    model: [
+                        {id: "popularity", name: qsTr("En çok seçilenler (popülerlik)")},
+                        {id: "content", name: qsTr("Benzer özellikli ürünler (içerik)")},
+                        {id: "factorization", name: qsTr("Benzer zevkler (ALS)")},
+                        {id: "ranker", name: qsTr("Listeyi sıralamayı öğren (LTR)")}
+                    ]
+                }
+            }
+            LabeledField {
+                visible: !panel.ranker
+                label: qsTr("Verin neyi gösteriyor?")
+                ChoiceCombo {
+                    labelInside: false
+                    id: feedback
+                    objectName: "recommendationFeedback"
+                    label: qsTr("Verin neyi gösteriyor?")
+                    model: [
+                        {id: "implicit", name: qsTr("Satın alma ya da tıklama")},
+                        {id: "explicit", name: qsTr("Verilen puanlar")}
+                    ]
+                }
+            }
+        }
+
+        SectionLabel { text: qsTr("1. Sütunları seç") }
+        SettingGrid {
+            wide: panel.wide
+            LabeledField {
+                label: qsTr("Kişi")
+                ChoiceCombo { labelInside: false; id: user; objectName: "recommendationUser"; label: qsTr("Kişi sütunu"); model: recommendationAnalysis.columns; onModelChanged: Qt.callLater(panel.pickColumns) }
+            }
+            LabeledField {
+                label: qsTr("Ürün")
+                ChoiceCombo { labelInside: false; id: item; objectName: "recommendationItem"; label: qsTr("Ürün sütunu"); model: recommendationAnalysis.columns }
+            }
+            LabeledField {
+                label: qsTr("Zaman")
+                ChoiceCombo { labelInside: false; id: time; objectName: "recommendationTime"; label: qsTr("Zaman sütunu"); model: recommendationAnalysis.columns }
+            }
+            LabeledField {
+                label: panel.rated ? qsTr("Puan") : qsTr("Miktar (isteğe bağlı)")
+                ChoiceCombo {
+                    labelInside: false
+                    id: value
+                    objectName: "recommendationValue"
+                    label: qsTr("Puan ya da miktar sütunu")
+                    model: [{id: "", name: panel.rated ? qsTr("Sütun seç") : qsTr("Yok, her satır bir kez")}].concat(recommendationAnalysis.columns)
+                }
+            }
+            LabeledField {
+                visible: panel.ranker
+                label: qsTr("Liste numarası")
+                hint: qsTr("Aynı anda birlikte gösterilen ürünler aynı numarayı taşır.")
+                ChoiceCombo { labelInside: false; id: query; objectName: "recommendationQuery"; label: qsTr("Liste numarası sütunu"); model: recommendationAnalysis.columns }
+            }
+        }
+        LabeledField {
+            visible: panel.usesFeatures
+            Layout.maximumWidth: 480 * Theme.scale
+            label: qsTr("Ürünün özellikleri")
+            ColumnPicker {
+                label: qsTr("Özellik sütunu (sayı)")
+                fieldName: "recommendationFeatures"
+                buttonName: "recommendationFeatureAdd"
+                columns: recommendationAnalysis.columns
+                selected: panel.chosen
+                maximum: 16
+                onEdited: function(values) { panel.chosen = values }
+            }
+        }
+
+        SectionLabel { text: qsTr("2. Öneriyi ve denemeyi ayarla") }
+        SettingGrid {
+            wide: panel.wide
+            NumberBox { id: count; name: "recommendationK"; label: qsTr("Kişi başına kaç öneri?"); from: 1; to: 50; value: 5 }
+            LabeledField {
+                visible: !panel.ranker
+                label: qsTr("Başarı neyle ölçülsün?")
+                ChoiceCombo {
+                    labelInside: false
+                    id: split
+                    objectName: "recommendationSplit"
+                    label: qsTr("Başarı neyle ölçülsün?")
+                    model: [
+                        {id: "temporal", name: qsTr("Bir günden sonraki seçimlerle")},
+                        {id: "leave_last_out", name: qsTr("Herkesin son seçimiyle")}
+                    ]
+                }
+            }
+            LabeledField {
+                visible: panel.byDate
+                label: qsTr("Deneme hangi gün başlasın?")
+                hint: qsTr("Boş bırakırsan verinin son beşte biri denenir.")
+                UiTextField { id: cutoff; objectName: "recommendationCutoff"; Accessible.name: qsTr("Deneme başlangıcı"); placeholderText: qsTr("gün.ay.yıl"); Layout.fillWidth: true }
+            }
+        }
+        UiCheckBox {
+            id: seen
+            visible: !panel.ranker
+            objectName: "recommendationSeen"
+            text: qsTr("Kişinin daha önce seçtiği ürünleri önerme")
+            checked: true
+        }
+
+        UiCheckBox {
+            id: details
+            objectName: "recommendationDetails"
+            text: qsTr("Ayrıntılı ayarları göster")
+        }
+        SettingGrid {
+            visible: details.checked
+            wide: panel.wide
+            LabeledField {
+                visible: !panel.ranker && panel.rated
+                label: qsTr("En düşük puan")
+                UiTextField { id: ratingMin; objectName: "recommendationRatingMin"; Accessible.name: qsTr("En düşük puan"); text: "1"; Layout.fillWidth: true }
+            }
+            LabeledField {
+                visible: !panel.ranker && panel.rated
+                label: qsTr("En yüksek puan")
+                UiTextField { id: ratingMax; objectName: "recommendationRatingMax"; Accessible.name: qsTr("En yüksek puan"); text: "5"; Layout.fillWidth: true }
+            }
+            LabeledField {
+                visible: !panel.ranker && panel.rated
+                label: qsTr("Beğenmiş sayılan en düşük puan")
+                UiTextField { id: relevance; objectName: "recommendationRelevance"; Accessible.name: qsTr("Beğeni sınırı"); text: "4"; Layout.fillWidth: true }
+            }
+            LabeledField {
+                visible: !panel.ranker
+                label: qsTr("Hangi ürünler denensin?")
+                ChoiceCombo {
+                    labelInside: false
+                    id: candidates
+                    objectName: "recommendationCandidates"
+                    label: qsTr("Denenecek ürünler")
+                    model: [
+                        {id: "full", name: qsTr("Bütün ürünler")},
+                        {id: "sampled", name: qsTr("Rastgele bir bölümü")}
+                    ]
+                }
+            }
+            NumberBox { id: negatives; visible: !panel.ranker && candidates.currentValue === "sampled"; name: "recommendationNegatives"; label: qsTr("Rastgele kaç ürün?"); from: 1; to: 128; value: 20 }
+            NumberBox { id: factors; visible: panel.method === "factorization"; name: "recommendationFactors"; label: qsTr("Gizli özellik sayısı"); from: 1; to: 16; value: 4 }
+            NumberBox { id: epochs; visible: panel.learns; name: "recommendationEpochs"; label: qsTr("Tur sayısı"); from: 1; to: 50; value: 10 }
+            LabeledField {
+                visible: panel.learns
+                label: qsTr("Düzenleme gücü")
+                hint: qsTr("Büyük değer, az veride aşırı öğrenmeyi azaltır.")
+                UiTextField { id: reg; objectName: "recommendationRegularization"; Accessible.name: qsTr("Düzenleme gücü"); text: "0,1"; Layout.fillWidth: true }
+            }
+            LabeledField {
+                visible: panel.method === "factorization" && !panel.rated
+                label: qsTr("Seçimin ağırlığı")
+                hint: qsTr("Büyük değer, çok seçilen ürüne daha çok güvenir.")
+                UiTextField { id: alpha; objectName: "recommendationAlpha"; Accessible.name: qsTr("Seçimin ağırlığı"); text: "10"; Layout.fillWidth: true }
+            }
+            NumberBox { id: seed; name: "recommendationSeed"; label: qsTr("Rastgelelik numarası"); from: 0; to: 999999; value: 59 }
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            UiButton {
+                objectName: "recommendationRun"
+                primary: true
+                text: qsTr("Öneriyi dene")
+                enabled: recommendationAnalysis.canRecommendationRun && !panel.missing.length
+                onClicked: recommendationAnalysis.startRecommendation(JSON.stringify(panel.config()))
+            }
+            UiButton {
+                objectName: "recommendationCancel"
+                text: qsTr("Vazgeç")
+                visible: recommendationAnalysis.busy
+                onClicked: recommendationAnalysis.cancel()
+            }
+        }
+        HintText { visible: text.length > 0; text: panel.missing }
+        StateNotice {
+            Layout.fillWidth: true
+            visible: recommendationAnalysis.busy || recommendationAnalysis.errorText.length > 0
+            heading: recommendationAnalysis.errorText ? qsTr("İşlem tamamlanmadı") : qsTr("Hesap sürüyor")
+            detail: recommendationAnalysis.errorText || recommendationAnalysis.message
+            kind: recommendationAnalysis.errorText ? "error" : "loading"
+        }
+        ResultSummary {
+            objectName: "recommendationSummary"
+            visible: text.length > 0
+            report: panel.report
+            record: panel.report.headline ? panel.result : null
+        }
+        Repeater {
+            model: panel.report.tables || []
+            ColumnLayout {
+                id: block
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: Theme.sm
+                SectionLabel { text: block.modelData.title }
+                SmallTable { headers: block.modelData.headers; rows: block.modelData.rows; weights: block.modelData.weights; leftColumns: block.modelData.left }
+            }
+        }
+
+        SectionLabel { visible: panel.result.status === "completed"; text: qsTr("Birine öneri hazırla") }
+        SettingGrid {
+            visible: panel.result.status === "completed"
+            wide: panel.wide
+            LabeledField {
+                label: qsTr("Kişi")
+                hint: recommendationAnalysis.knownUsers.length ? qsTr("Örnek: %1. Yeni bir kişi de yazabilirsin.").arg(recommendationAnalysis.knownUsers.slice(0, 3).join(", ")) : ""
+                UiTextField { id: person; objectName: "recommendationRequestUser"; Accessible.name: qsTr("Öneri istediğin kişi"); Layout.fillWidth: true }
+            }
+            LabeledField {
+                visible: (panel.result.recommendation_spec || {}).task !== "ranker"
+                label: qsTr("Yalnız şu ürünler arasından")
+                hint: qsTr("Virgülle ayır. Boş bırakırsan bütün ürünlere bakılır.")
+                UiTextField { id: wanted; objectName: "recommendationRequestItems"; Accessible.name: qsTr("Bakılacak ürünler"); Layout.fillWidth: true }
+            }
+        }
+        LabeledField {
+            visible: panel.result.status === "completed" && (panel.result.recommendation_spec || {}).task === "ranker"
+            Layout.maximumWidth: Number.POSITIVE_INFINITY
+            label: qsTr("Sıralanacak ürünler ve özellikleri")
+            hint: qsTr("Her satıra bir ürün yaz: ürün; özellik; özellik")
+            UiTextArea {
+                id: table
+                objectName: "recommendationRequestFeatures"
+                Accessible.name: qsTr("Sıralanacak ürünler ve özellikleri")
+                textFormat: TextEdit.PlainText
+                Layout.fillWidth: true
+                Layout.preferredHeight: 96 * Theme.scale
+            }
+        }
+        UiButton {
+            visible: panel.result.status === "completed"
+            objectName: "recommendationPredict"
+            text: qsTr("Öneri hazırla")
+            enabled: !recommendationAnalysis.busy && person.text.trim().length > 0
+            onClicked: recommendationAnalysis.newList(person.text, wanted.text, table.text)
+        }
+        ColumnLayout {
+            visible: !!panel.listing.title
+            objectName: "recommendationPrediction"
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            SectionLabel { text: panel.listing.title || "" }
+            HintText { visible: text.length > 0; text: panel.listing.empty || "" }
+            SmallTable { visible: (panel.listing.rows || []).length > 0; headers: panel.listing.headers || []; rows: panel.listing.rows || []; weights: panel.listing.weights || []; leftColumns: 3 }
+            UiCheckBox {
+                id: ids
+                objectName: "recommendationExportIDs"
+                text: qsTr("Kişi ve ürün adlarını dosyaya açık yaz")
+            }
+            HintText { visible: !ids.checked; text: qsTr("Adların yerine rastgele kodlar yazılır.") }
+            SaveFileRow {
+                label: qsTr("Listeyi dosyaya kaydet")
+                buttonText: qsTr("Listeyi kaydet")
+                fieldName: "recommendationDestination"
+                buttonName: "recommendationExport"
+                suggestedName: "oneri-listesi.json"
+                filter: qsTr("JSON (*.json)")
+                ready: !recommendationAnalysis.busy
+                onSave: function(path) { recommendationAnalysis.exportList(path, ids.checked) }
+            }
+            HintText { visible: text.length > 0 && !recommendationAnalysis.busy && !recommendationAnalysis.errorText; text: recommendationAnalysis.message }
+        }
+
+        SectionLabel { visible: recommendationAnalysis.savedRuns.length > 0; text: qsTr("Kayıtlı denemeler") }
+        LabeledField {
+            visible: recommendationAnalysis.savedRuns.length > 0
+            Layout.maximumWidth: 480 * Theme.scale
+            label: qsTr("Deneme")
+            UiCombo { id: saved; objectName: "recommendationSaved"; accessibleLabel: qsTr("Kayıtlı deneme"); labelInside: false; model: recommendationAnalysis.savedRuns; textRole: "label"; valueRole: "id"; Layout.fillWidth: true }
+        }
+        UiButton {
+            visible: recommendationAnalysis.savedRuns.length > 0
+            objectName: "recommendationOpen"
+            text: qsTr("Denemeyi aç")
+            enabled: !recommendationAnalysis.busy && saved.currentIndex >= 0
+            onClicked: recommendationAnalysis.openRun(saved.currentValue)
+        }
     }
 }

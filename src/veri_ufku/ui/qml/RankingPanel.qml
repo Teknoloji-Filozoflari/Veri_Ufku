@@ -162,7 +162,7 @@ Card {
             UiButton {
                 objectName: "rankingCancel"
                 visible: rankingAnalysis.busy
-                text: qsTr("İptal")
+                text: qsTr("Vazgeç")
                 onClicked: rankingAnalysis.cancel()
             }
             UiButton {

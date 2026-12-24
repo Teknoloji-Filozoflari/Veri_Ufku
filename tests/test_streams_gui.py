@@ -72,6 +72,7 @@ def imported(tmp_path, monkeypatch, task=None):
             window.findChild(QObject, obj).setProperty(
                 "currentIndex", next(i for i, c in enumerate(cols) if c["name"] == name)
             )
+    window.findChild(QObject, "specialOrder").setProperty("text", "low, high")
     if task == "transductive":
         window.findChild(QObject, "specialTransductive").setProperty("checked", True)
     spin(app, lambda: controller.canStreamRun)
@@ -101,7 +102,7 @@ def test_real_replay_and_special_targets(tmp_path, monkeypatch, task):
         if task:
             assert c.active["metrics"]
             assert len(c.active["analysis"]["predictions"]) == 8
-            assert "DEVELOPMENT" in window.findChild(
+            assert "denemesi bitti" in window.findChild(
                 QObject, "specialSummary"
             ).property("text")
         else:
@@ -112,7 +113,7 @@ def test_real_replay_and_special_targets(tmp_path, monkeypatch, task):
             assert "transductive" in c.active["analysis"]["fit_scope"]
         if CAPTURE:
             CAPTURE(app, window, projects, c, task or "replay")
-        saved = next(r for r in reversed(c.saved()) if "completed" in r["label"])
+        saved = next(r for r in reversed(c.saved()) if r["label"].endswith("· bitti"))
         c.active = None
         c.openRun(saved["id"])
         assert c.active["status"] == "completed" and source.read_bytes() == before

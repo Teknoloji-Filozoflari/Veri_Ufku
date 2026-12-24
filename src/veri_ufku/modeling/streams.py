@@ -92,7 +92,7 @@ def validate(data):
         raise ProjectError("StreamRun schema/status geçersiz.")
     if data.get("details_uri"):
         if not data.get("state_hash") or type(data.get("cursor")) is not int:
-            raise ProjectError("Stream immutable summary eksik.")
+            raise ProjectError("Kayıtlı akış dosyası değişmiş ya da bozuk; açılmadı.")
         return
     s = data["state"]
     if (
@@ -106,7 +106,7 @@ def validate(data):
     ):
         raise ProjectError("Stream checkpoint sınırı geçersiz.")
     if len(json.dumps(data, allow_nan=False).encode()) > 2 * 1024**2:
-        raise ProjectError("Stream JSON2MiB sınırı.")
+        raise ProjectError("Akış sonucu 2 MB’ı aşıyor.")
 
 
 def calculate(request, parameters, work, control=None, checkpoint=lambda value: None):
@@ -115,7 +115,7 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda value: 
     checked(request, control)
     spec = StreamSpec.from_dict(parameters)
     if not 1 <= request["row_count"] <= 100000:
-        raise ProjectError("Stream replay1–100000row önkontrolü.")
+        raise ProjectError("Oynatılacak tabloda 1 ile 100.000 arasında satır olmalı.")
     names = {c["id"]: c["name"] for c in request["columns"]}
     if any(
         c not in names
@@ -128,7 +128,9 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda value: 
             *spec.features,
         )
     ):
-        raise ProjectError("Stream ColumnId kaynakta yok.")
+        raise ProjectError(
+            "Seçilen sütunlardan biri bu tabloda yok. Sütunları yeniden seç."
+        )
     selected = list(
         dict.fromkeys(
             [
@@ -162,7 +164,7 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda value: 
         )
     ):
         raise ProjectError(
-            "Stream physical integer/float seconds/features gerektirir; label/feedback Null olabilir. Unselected columns okunmaz."
+            "Zaman ve girdi sütunları sayı olmalı. Tarih sütunlarını önce saniyeye çevir."
         )
     compat = digest(
         dict(
@@ -180,7 +182,9 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda value: 
         if previous["compat_id"] != compat or previous[
             "prior_test_use_ids"
         ] != request.get("prior_test_use_ids", []):
-            raise ProjectError("Resume source/spec/environment/test-use uyuşmuyor.")
+            raise ProjectError(
+                "Yarım kalan oynatma başka ayarlarla yapılmış; sürdürülemez. Aynı ayarları seç ya da baştan başlat."
+            )
     state = copy.deepcopy(previous["state"] if previous else initial())
     scaler, model = restore(state, spec.seed)
     now = datetime.now(UTC).isoformat()
@@ -333,7 +337,9 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda value: 
                 engine="streaming"
             )
             if not len(frame):
-                raise ProjectError("Stream snapshot cursor eksik.")
+                raise ProjectError(
+                    "Bu akış sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+                )
             for row in frame.iter_rows(named=True):
                 control.check()
                 eid = row[names[spec.event_id]]
@@ -349,7 +355,7 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda value: 
                     and eid <= state["last_id"]
                 ):
                     raise ProjectError(
-                        "Stream event ID strictly increasing integer olmalı; duplicate/reorder reddedildi."
+                        "Olay numarası her satırda artan tam sayı olmalı. Tabloyu bu sütuna göre sırala."
                     )
                 if (
                     any(
@@ -362,7 +368,7 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda value: 
                     and pt < state["last_processing"]
                 ):
                     raise ProjectError(
-                        "Stream finite features/time ve monotonic processing time gerektirir."
+                        "Girdi ve zaman sütunlarında boş değer olmamalı; sisteme ulaşma anı geriye gitmemeli."
                     )
                 if y is not None and (
                     type(y) not in (int, float)
@@ -372,11 +378,11 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda value: 
                     or ft < pt
                 ):
                     raise ProjectError(
-                        "Feedback binary0/1 ve due>=processing time olmalı."
+                        "Tahmin sütunu 0 ya da 1 olmalı; sonuç, olay sisteme ulaşmadan öğrenilmiş olamaz."
                     )
                 if y is None and ft is not None:
                     raise ProjectError(
-                        "Missing feedback için target ve feedback time null olmalı."
+                        "Sonucu gelmeyen satırda hem tahmin sütunu hem sonuç anı boş olmalı."
                     )
                 # Earlier feedback is available before this event; tied feedback arrives AFTER its prediction.
                 feedback(np.nextafter(float(pt), -np.inf))
@@ -387,7 +393,9 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda value: 
                 )
                 late = spec.clock == "event" and et < watermark
                 if late and spec.late_policy == "reject":
-                    raise ProjectError("Late event explicit reject policy.")
+                    raise ProjectError(
+                        "Geç gelen bir olay var ve hesap durduruldu. “Say ama öğrenmeye katma”yı seçebilirsin."
+                    )
                 if late:
                     state["late"] += 1
                     state["late_preview"] = (
@@ -413,7 +421,7 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda value: 
                     else:
                         if len(state["pending"]) >= spec.buffer:
                             raise ProjectError(
-                                "Pending feedback bounded buffer dolu; veri düşürülmedi."
+                                "Sonucunu bekleyen olay sayısı sınıra ulaştı. Ayrıntılı ayarlarda sınırı büyüt."
                             )
                         state["pending"].append(
                             dict(

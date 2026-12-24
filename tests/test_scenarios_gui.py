@@ -43,11 +43,11 @@ def test_real_scenario_gui(tmp_path, monkeypatch, method):
             else output["feasibility"]["feasible"]
         )
         report = window.findChild(QObject, "scenarioReport").property("text")
-        assert spec["assumptions"] in report and "Yorum sınırları" in report
+        assert spec["assumptions"] in report
         assert (
-            "draw=10000" in report
+            "Deneme sayısı: 10.000" in report
             if method == "monte-carlo"
-            else "Feasible=true" in report
+            else "Koşulların hepsi sağlandı mı?: evet" in report
         )
         ident = c.saved[-1]["id"]
         if CAPTURE:
@@ -147,7 +147,7 @@ def test_real_solver_status_gui(tmp_path, monkeypatch):
             assert not c.errorText, c.errorText
             assert c.result["output"]["status"] == status
             assert not c.result["output"]["optimal"]
-            assert "optimum=false" in window.findChild(
+            assert "Daha iyisi olmadığı kanıtlandı mı?: hayır" in window.findChild(
                 QObject, "scenarioReport"
             ).property("text")
             if CAPTURE:

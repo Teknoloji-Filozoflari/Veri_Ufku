@@ -7,6 +7,7 @@ from PySide6.QtCore import Property, Slot
 from veri_ufku.modeling.scenario_contracts import METHODS, example
 from veri_ufku.modeling.scenario_service import worker
 from veri_ufku.storage import scenario_store
+from veri_ufku.ui import scenario_report
 from veri_ufku.ui.monitoring import MonitoringController
 
 
@@ -26,10 +27,11 @@ class ScenarioController(MonitoringController):
         lambda s: [
             dict(
                 id=r["id"],
-                label=r["scenario"]["spec"]["method"] + " · " + r["scenario"]["run_id"],
+                name=f"{i + 1}. {scenario_report.METHODS[r['scenario']['spec']['method']]}",
             )
-            for r in s.projects.draft["results"]
-            if "scenario" in r
+            for i, r in enumerate(
+                r for r in s.projects.draft["results"] if "scenario" in r
+            )
         ],
         notify=MonitoringController.changed,
     )
@@ -37,10 +39,14 @@ class ScenarioController(MonitoringController):
         "QVariantMap", lambda s: {}, notify=MonitoringController.changed
     )
     methods = Property("QVariantList", lambda s: list(METHODS), constant=True)
-
-    errorText = Property(
-        str,
-        lambda s: s._error.replace("Monitoring", "Senaryo"),
+    methodChoices = Property(
+        "QVariantList",
+        lambda s: [dict(id=m, name=scenario_report.METHODS[m]) for m in METHODS],
+        constant=True,
+    )
+    summary = Property(
+        "QVariantMap",
+        lambda s: scenario_report.summary(s.result, s.readable()[0]),
         notify=MonitoringController.changed,
     )
 
@@ -66,7 +72,7 @@ class ScenarioController(MonitoringController):
             ],
             objective=dict(unit=card["target"].get("unit") or "dimensionless"),
             model=dict(record_id=record_id),
-            assumptions="Gerekli: model geçerlilik/kısıt varsayımlarını ve varsayılan -1..1 sınırlarını gözden geçirin; causal değildir.",
+            assumptions="Alt ve üst sınırları (-1 ile 1) kendi verine göre değiştir.",
         )
         if method == "what-if":
             spec["point"] = [0.0] * len(card["features"])
@@ -81,7 +87,7 @@ class ScenarioController(MonitoringController):
                     variables=[],
                     objective=dict(unit="dimensionless"),
                     model=dict(record_id=""),
-                    assumptions="Modelin eğitim ColumnId/birimlerini ve geçerlilik alanını açık seçin.",
+                    assumptions="Önce kayıtlı bir model seç.",
                 ),
                 ensure_ascii=False,
                 indent=2,
@@ -90,5 +96,7 @@ class ScenarioController(MonitoringController):
 
     @Slot(str, bool)
     def selectChampion(self, record_id, rollback):
-        self._error = "Senaryo model referansını değiştirmez; açık model yönetimi yolunu kullanın."
+        self._error = (
+            "Kullandığın modeli buradan değiştiremezsin; “Model izleme” kartını kullan."
+        )
         self.changed.emit()

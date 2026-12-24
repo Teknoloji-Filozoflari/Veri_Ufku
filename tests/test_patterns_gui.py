@@ -8,6 +8,8 @@ from PySide6.QtCore import QObject
 from test_import_gui import setup, spin, teardown
 from test_patterns import frame, ts
 
+from veri_ufku.ui.pattern_report import METHODS
+
 CAPTURE = None
 TASKS = ["apriori", "fp_growth", "cohort", "funnel", "process", "conformance"]
 
@@ -52,18 +54,20 @@ def imported(tmp_path, monkeypatch, task, large=False):
             )
     if task == "cohort":
         window.findChild(QObject, "patternObservationStart").setProperty(
-            "text", str(ts("2026-01-01"))
+            "text", "01.01.2026"
         )
         window.findChild(QObject, "patternObservationEnd").setProperty(
-            "text", str(ts("2026-03-15"))
+            "text", "14.03.2026"
         )
         window.findChild(QObject, "patternCohortStart").setProperty("currentIndex", 1)
     if task in ("process", "conformance"):
         window.findChild(QObject, "patternUseComplete").setProperty("checked", True)
-    window.findChild(QObject, "patternStages").setProperty("text", "view,cart,buy")
+    window.findChild(QObject, "patternZone").setProperty("text", "UTC")
+    window.findChild(QObject, "patternStages").setProperty("text", "view, cart, buy")
+    window.findChild(QObject, "patternHorizon").setProperty("text", "10")
+    window.findChild(QObject, "patternHorizonUnit").setProperty("currentIndex", 0)
     window.findChild(QObject, "patternConformanceModel").setProperty(
-        "text",
-        '{"schema":"ActivityTransitionModel/v1","starts":["view"],"ends":["buy"],"edges":[["view","cart"],["cart","buy"]]}',
+        "text", "view > cart > buy"
     )
     return app, window, projects, controller, source
 
@@ -72,7 +76,7 @@ def imported(tmp_path, monkeypatch, task, large=False):
 def test_real_patterns(tmp_path, monkeypatch, task):
     app, window, projects, controller, source = imported(tmp_path, monkeypatch, task)
     before = source.read_bytes()
-    assert "Yerel sepet" in controller.message
+    assert controller.report == {}
     try:
         window.findChild(QObject, "patternHelp").clicked.emit()
         spin(app, lambda: window.property("infoOpen"))
@@ -89,35 +93,25 @@ def test_real_patterns(tmp_path, monkeypatch, task):
             and controller.active["worker_pid"] != os.getpid()
         )
         assert controller.active["analysis"]
-        completed = next(
-            v for v in reversed(controller.saved()) if "completed" in v["label"]
-        )
+        completed = controller.saved()[-1]
+        assert completed["label"].startswith(METHODS[task])
         controller.active = None
         controller.openRun(completed["id"])
         assert controller.active["status"] == "completed"
         assert not controller.errorText, controller.errorText
         assert source.read_bytes() == before
-        assert task in window.findChild(QObject, "patternSummary").property("text")
+        assert METHODS[task] in window.findChild(QObject, "patternSummary").property(
+            "text"
+        )
+        assert controller.report["headline"] and controller.report["tables"]
         assert "rows" not in controller.historyReport
         if task in ("process", "conformance"):
             assert controller.active["analysis"]["edges"][0]["count"] > 0
-
-            def rendered_labels():
-                items = [window.contentItem()]
-                labels = []
-                while items:
-                    item = items.pop()
-                    value = item.property("text")
-                    if isinstance(value, str):
-                        labels.append(value)
-                    items.extend(item.childItems())
-                return labels
-
-            spin(
-                app,
-                lambda: any("fitting=unknown" in text for text in rendered_labels()),
-            )
-            assert not any("fitting=undefined" in text for text in rendered_labels())
+            assert controller.report["tables"][-1]["rows"]
+        if task == "cohort":
+            spec = controller.active["pattern_spec"]
+            assert spec["observation_start"] == ts("2026-01-01")
+            assert spec["observation_end"] == ts("2026-03-15")
         if CAPTURE:
             CAPTURE(app, window, projects, controller, task)
     finally:
@@ -144,8 +138,8 @@ def test_real_pattern_cancel(tmp_path, monkeypatch):
         tmp_path, monkeypatch, "apriori", large=True
     )
     try:
-        window.findChild(QObject, "patternSupport").setProperty("text", "0.0001")
-        window.findChild(QObject, "patternBudget").setProperty("text", "20000")
+        window.findChild(QObject, "patternSupport").setProperty("text", "0,01")
+        window.findChild(QObject, "patternBudget").setProperty("value", 20000)
         window.findChild(QObject, "patternRun").clicked.emit()
         spin(
             app,
@@ -177,11 +171,11 @@ def test_real_pattern_cancel(tmp_path, monkeypatch):
 def test_real_pattern_budget_failure(tmp_path, monkeypatch):
     app, window, projects, controller, _ = imported(tmp_path, monkeypatch, "apriori")
     try:
-        window.findChild(QObject, "patternBudget").setProperty("text", "1")
+        window.findChild(QObject, "patternBudget").setProperty("value", 1)
         window.findChild(QObject, "patternRun").clicked.emit()
         spin(app, lambda: not controller.busy, timeout=90000)
         assert controller.active["status"] == "failed"
-        assert "bütçe" in controller.errorText
+        assert "Hesap sınırı" in controller.errorText
         assert [
             r["model_choice"]["status"]
             for r in projects.draft["results"]

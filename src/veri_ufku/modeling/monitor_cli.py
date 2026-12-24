@@ -32,7 +32,7 @@ def main():
     try:
         if not args.allow_batch_scoring:
             raise ProjectError(
-                "Batch scoring ayrı --allow-batch-scoring opt-in gerektirir."
+                "Batch scoring ayrı --allow-parti-scoring opt-in gerektirir."
             )
         if not 0 < args.seconds <= 600:
             raise ProjectError("Erken600s limitini aşamaz.")
@@ -89,7 +89,7 @@ def main():
                         )
                     path = Path(args.spec)
                     if path.stat().st_size > 65536:
-                        raise ProjectError("Recipe64KiB sınırı.")
+                        raise ProjectError("Tarif metni çok uzun.")
                     print(
                         json.dumps(
                             score(json.loads(path.read_text())), ensure_ascii=False

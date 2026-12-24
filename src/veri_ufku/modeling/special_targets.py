@@ -25,17 +25,19 @@ class TargetSpec:
             not in ("multilabel", "multioutput", "ordinal", "pu", "semisupervised")
             or type(self.transductive) is not bool
         ):
-            raise ProjectError("Özel hedef kapalı şema geçersiz.")
+            raise ProjectError("Hedef türünü listeden seç.")
         if self.task == "ordinal" and (
             len(self.order) < 2
             or len(set(self.order)) != len(self.order)
             or not all(isinstance(v, str) for v in self.order)
         ):
             raise ProjectError(
-                "Ordinal açık, unique kategori sırası gerektirir; numeric regression seçilmez."
+                "Sıralı kategori için en az iki farklı kategoriyi küçükten büyüğe yaz (ordinal)."
             )
         if self.transductive and self.task != "semisupervised":
-            raise ProjectError("Transductive setting yalnız label propagation için.")
+            raise ProjectError(
+                "Deneme satırları yalnız yarı denetimli öğrenmede katılabilir."
+            )
         return self
 
 
@@ -47,7 +49,7 @@ def evaluate(spec, x_train, y_train, x_eval, y_eval, *, unlabeled=None):
     spec.validate()
     if spec.task == "pu":
         raise ProjectError(
-            "PU unavailable: unlabeled negatif değildir; class-prior/selection assumptions doğrulanmış backend yok."
+            "Yalnız olumlu örneklerle öğrenme (PU) henüz yok. Etiketsiz satır olumsuz sayılamaz."
         )
     a, b = np.asarray(x_train, dtype=float), np.asarray(x_eval, dtype=float)
     y, z = np.asarray(y_train), np.asarray(y_eval)
@@ -63,7 +65,9 @@ def evaluate(spec, x_train, y_train, x_eval, y_eval, *, unlabeled=None):
         or len(y) != len(a)
         or len(z) != len(b)
     ):
-        raise ProjectError("Özel hedef bounded finite train/eval şeması geçersiz.")
+        raise ProjectError(
+            "Eğitim ve deneme kısımlarında en çok 256’şar satır olmalı; boş ya da sonsuz değer olmamalı."
+        )
     scaler = StandardScaler().fit(a)
     train, ev = scaler.transform(a), scaler.transform(b)
     report = dict(
@@ -87,7 +91,7 @@ def evaluate(spec, x_train, y_train, x_eval, y_eval, *, unlabeled=None):
             or any(len(np.unique(y[:, i])) != 2 for i in range(y.shape[1]))
         ):
             raise ProjectError(
-                "Multilabel binary indicator2–8 columns; each training label needs both classes."
+                "Evet/hayır sütunları yalnız 0 ve 1 içermeli ve eğitim satırlarında ikisi de bulunmalı (multilabel)."
             )
         pred = (
             MultiOutputClassifier(LogisticRegression(max_iter=200))
@@ -110,7 +114,7 @@ def evaluate(spec, x_train, y_train, x_eval, y_eval, *, unlabeled=None):
             or not np.isfinite(z).all()
         ):
             raise ProjectError(
-                "Multioutput finite numeric2–8 target columns gerektirir."
+                "Tahmin edilecek iki sütun da boşluksuz sayı olmalı (multioutput)."
             )
         pred = Ridge(alpha=1).fit(train, y).predict(ev)
         report["metrics"] = dict(
@@ -127,7 +131,9 @@ def evaluate(spec, x_train, y_train, x_eval, y_eval, *, unlabeled=None):
             or not set(z) <= set(spec.order)
             or len(np.unique(y)) < 2
         ):
-            raise ProjectError("Ordinal labels açık sıra içinde olmalı.")
+            raise ProjectError(
+                "Yazdığın sırada bulunmayan kategori var. Bütün kategorileri küçükten büyüğe yaz (ordinal)."
+            )
         # Nominal probabilities plus ordinal median Bayes decision for absolute rank loss.
         model = LogisticRegression(max_iter=200).fit(train, y)
         proba = model.predict_proba(ev)
@@ -160,7 +166,7 @@ def evaluate(spec, x_train, y_train, x_eval, y_eval, *, unlabeled=None):
             or set(y[y != -1]) != {0, 1}
         ):
             raise ProjectError(
-                "Semi-supervised labels {-1 unlabeled,0,1}; eval true labels0/1."
+                "Etiketler 0 ya da 1, etiketsiz satırlar −1 olmalı; deneme satırlarında −1 bulunamaz."
             )
         pool = (
             np.asarray(unlabeled, dtype=float)
@@ -173,7 +179,9 @@ def evaluate(spec, x_train, y_train, x_eval, y_eval, *, unlabeled=None):
             or len(pool) > 128
             or not np.isfinite(pool).all()
         ):
-            raise ProjectError("Unlabeled training pool bounded finite olmalı.")
+            raise ProjectError(
+                "Etiketsiz kısımda en çok 128 satır olmalı; boş ya da sonsuz değer olmamalı."
+            )
         fit = np.concatenate(
             [
                 train,
@@ -201,6 +209,6 @@ def evaluate(spec, x_train, y_train, x_eval, y_eval, *, unlabeled=None):
     if any(
         not math.isfinite(v) for v in report["metrics"].values() if isinstance(v, float)
     ):
-        raise ProjectError("Özel hedef nonfinite metric.")
+        raise ProjectError("Sonuç hesaplanamadı. Sütunların değerlerini denetle.")
     report["predictions"] = pred.tolist()
     return report

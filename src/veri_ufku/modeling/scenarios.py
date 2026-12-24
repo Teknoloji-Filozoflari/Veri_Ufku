@@ -42,7 +42,7 @@ class Units:
                 raise ValueError()
         except Exception as e:
             raise ProjectError(
-                "Birim bilinmiyor/offset; cebir için açık multiplicative birime dönüştürün (ör. kelvin)."
+                "Bir birim tanınmadı ya da çarpılamıyor. Örneğin sıcaklık için celsius yerine kelvin yaz."
             ) from e
 
     def coefficients(self, entries, output, quadratic=False):
@@ -79,7 +79,7 @@ class Units:
             )
         except Exception as e:
             raise ProjectError(
-                "Objective/constraint katsayısı × input birimi output birimiyle uyumsuz."
+                "Birimler uyumsuz: katsayı ile girdinin birimi çarpılınca sonucun birimi çıkmalı."
             ) from e
 
 
@@ -102,7 +102,9 @@ def algebra(s):
         else np.zeros((len(s["variables"]),) * 2)
     )
     if not np.allclose(matrix, matrix.T, rtol=0, atol=1e-12):
-        raise ProjectError("Quadratic matrix simetrik olmalı; otomatik symmetrize yok.")
+        raise ProjectError(
+            "“quadratic” tablosu simetrik olmalı: 1. satır 2. sütun ile 2. satır 1. sütun aynı değeri taşımalı."
+        )
     constraints = [
         (u.coefficients(con["linear"], con["unit"]), con)
         for con in s.get("constraints", [])
@@ -114,7 +116,9 @@ def polynomial(x, c, matrix, offset):
     v = np.asarray(x)
     y = offset + v @ c + 0.5 * np.einsum("...i,ij,...j->...", v, matrix, v)
     if not np.isfinite(y).all():
-        raise ProjectError("Objective sonlu değil; ölçek/parametreleri kontrol edin.")
+        raise ProjectError(
+            "Sonuç çok büyüdü ve hesaplanamadı. Sayıları küçült ya da birimi değiştir."
+        )
     return y
 
 
@@ -126,7 +130,7 @@ def simulate(s, control):
         or control.budget.device != "cpu"
     ):
         raise ProjectError(
-            "Simulation RAM/device önkontrolü başarısız; CPU ve daha küçük draw bütçesi seçin."
+            "Bu kadar deneme belleğe (RAM) sığmıyor. “draws” sayısını azalt."
         )
     rng = np.random.Generator(np.random.PCG64(s["seed"]))
     corr = None
@@ -139,7 +143,7 @@ def simulate(s, control):
             or np.linalg.eigvalsh(corr).min() < -1e-12
         ):
             raise ProjectError(
-                "Correlation simetrik, diagonal1, PSD olmalı; otomatik onarım yok."
+                "“correlation” tablosu tutarsız: köşegeni 1, iki yanı simetrik olmalı ve ilişkiler birbiriyle çelişmemeli (PSD)."
             )
     inputs = np.empty((n, dimensions))
     distributions = [x["distribution"] for x in s["variables"]]
@@ -291,7 +295,7 @@ def model_function(request, s, workspace, control):
 
     package = request["model"]
     if package["fingerprint"]["size"] > MAX_BYTES:
-        raise ProjectError("Frozen model boyut bütçesini aşıyor.")
+        raise ProjectError("Kayıtlı model bu hesap için çok büyük.")
     with Path(package["path"]).open("rb") as stream:
         raw = stream.read(MAX_BYTES + 1)
     from veri_ufku.domain.json import sha
@@ -300,18 +304,22 @@ def model_function(request, s, workspace, control):
         len(raw) > MAX_BYTES
         or dict(size=len(raw), sha256=sha(raw)) != package["fingerprint"]
     ):
-        raise ProjectError("Frozen model hash/boyut değişmiş.")
+        raise ProjectError(
+            "Kayıtlı model dosyası beklenenle aynı değil. Modeli yeniden eğit ya da projenin yedeğini aç."
+        )
     private = Path(workspace) / "scenario.vumodel"
     private.write_bytes(raw)
     model, card = load_package(private)
     if card != package["card"] or card["purpose"] != "regression":
-        raise ProjectError("Model senaryosu yalnız frozen safe regression destekler.")
+        raise ProjectError(
+            "Bu yöntem yalnız kayıtlı sayı tahmini modelleriyle çalışır."
+        )
     features = card["features"]
     if [x["name"] for x in s["variables"]] != [f["id"] for f in features] or any(
         f["type"] not in ("float64", "Float64") for f in features
     ):
         raise ProjectError(
-            "Model senaryosu bütün Float64 özellikleri eğitim ColumnId sırasında ister; kategorik/integer optimize edilmez."
+            "Bu model kullanılamıyor: bütün girdileri ondalık sayı sütunu olmalı. “Modelden doldur” ile tarifi yenile."
         )
     if (
         any(
@@ -321,7 +329,7 @@ def model_function(request, s, workspace, control):
         or (card["target"].get("unit") or "dimensionless") != s["objective"]["unit"]
     ):
         raise ProjectError(
-            "Model input/target birimleri kartla aynı olmalı; sessiz dönüşüm yok."
+            "Birimler modelin eğitildiği birimlerle aynı olmalı. “Modelden doldur” ile tarifi yenile."
         )
     source = request["sources"][card["dataset_version"]]
     checked(source, control)
@@ -329,7 +337,7 @@ def model_function(request, s, workspace, control):
         "row_count"
     ] > min(10000, control.budget.sample_limit_rows):
         raise ProjectError(
-            "Model training snapshot hash/bounded row kontrolü başarısız."
+            "Modelin eğitim verisi değişmiş ya da 10.000 satırdan büyük."
         )
     frame = pl.read_parquet(
         source["path"],
@@ -343,13 +351,15 @@ def model_function(request, s, workspace, control):
         or len(fit) != len(set(fit_ids))
         or len(fit_ids) != len(set(fit_ids))
     ):
-        raise ProjectError("Model fit RowId kökeni eksik.")
+        raise ProjectError(
+            "Modelin öğrendiği satırlar bulunamadı. Modeli yeniden eğit."
+        )
     domains = []
     for f in features:
         a = fit[f["name"]].to_numpy()
         if not np.isfinite(a).all():
             raise ProjectError(
-                "Model geçerlilik aralığı için fit özellikleri finite/complete olmalı."
+                "Modelin eğitim satırlarında boş ya da sonsuz değer var; güvenli aralık bulunamadı."
             )
         domains.append(
             dict(
@@ -364,7 +374,7 @@ def model_function(request, s, workspace, control):
         for v, d in zip(s["variables"], domains, strict=True)
     ):
         raise ProjectError(
-            "Optimizasyon sınırları model fit geçerlilik aralığı dışına çıkıyor; daraltın."
+            "Alt ya da üst sınırlar modelin gördüğü değerlerin geçerlilik aralığını aşıyor. Sınırları daralt."
         )
     calls = 0
 
@@ -373,7 +383,7 @@ def model_function(request, s, workspace, control):
         control.check()
         calls += 1
         if calls > 20000:
-            raise ProjectError("Model prediction call bütçesi20000 aşıldı.")
+            raise ProjectError("20.000 denemede sonuca varılamadı. Sınırları daralt.")
         data = pl.DataFrame(
             {
                 f["name"]: pl.Series([float(v)], dtype=pl.Float64)
@@ -382,7 +392,9 @@ def model_function(request, s, workspace, control):
         )
         y = float(np.asarray(model.predict(data))[0])
         if not math.isfinite(y):
-            raise ProjectError("Model prediction finite değil.")
+            raise ProjectError(
+                "Model bu değerlerle tahmin üretemedi. Sınırları daralt."
+            )
         return y
 
     return predict, dict(
@@ -448,7 +460,9 @@ def solve(s, control, function=None, domain=None):
             )
         if method in ("linear", "mixed-integer"):
             if control.budget.device != "cpu":
-                raise ProjectError("Solver yalnız CPU; sessiz GPU fallback yok.")
+                raise ProjectError(
+                    "Bu hesap yalnız işlemcide (CPU) çalışır. Ayarlardan işlemciyi seç."
+                )
             options = dict(
                 time_limit=s["seconds"],
                 presolve=method == "linear",
@@ -616,7 +630,9 @@ def calculate(request, parameters, workspace, control=None):
     control = control or Control()
     s = ScenarioSpec.from_dict(parameters).data()
     if control.budget.device != "cpu":
-        raise ProjectError("Senaryo backend CPU gerektirir.")
+        raise ProjectError(
+            "Bu hesap yalnız işlemcide (CPU) çalışır. Ayarlardan işlemciyi seç."
+        )
     now = datetime.now(UTC).isoformat()
     started = time.monotonic()
     if s["method"] == "monte-carlo":
@@ -630,12 +646,16 @@ def calculate(request, parameters, workspace, control=None):
         output = solve(s, control, function, domain)
     for source in request["sources"].values():
         if file_hash(Path(source["path"])) != source["fingerprint"]:
-            raise ProjectError("Senaryo kaynak hash değişmiş.")
+            raise ProjectError(
+                "Hesap sürerken veri değişti. Projeyi yeniden açıp tekrar dene."
+            )
     if (
         request["model"]
         and file_hash(Path(request["model"]["path"])) != request["model"]["fingerprint"]
     ):
-        raise ProjectError("Senaryo model hash değişmiş.")
+        raise ProjectError(
+            "Kayıtlı model dosyası beklenenle aynı değil. Modeli yeniden eğit ya da projenin yedeğini aç."
+        )
     value = dict(
         schema="ScenarioRun/v1",
         run_id="run:" + uid(),

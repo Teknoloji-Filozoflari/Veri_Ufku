@@ -86,7 +86,7 @@ def distribution(reference, current, kind, spec, continuous=False):
         support = sorted(set(a) | set(b))
         if len(support) > 512:
             raise ProjectError(
-                "Categorical drift512 kategori sınırı; açık daraltma gerekli."
+                "Bir sütunda 512’den çok farklı değer var. Bu sütunu karşılaştırmadan çıkar."
             )
         from collections import Counter
 
@@ -118,7 +118,7 @@ def name(source, column):
     try:
         return next(c["name"] for c in source["columns"] if c["id"] == column)
     except StopIteration:
-        raise ProjectError("Seçilen ColumnId kaynak şemasında yok.") from None
+        raise ProjectError("Seçilen sütun tabloda yok.") from None
 
 
 def load_source(source, control):
@@ -127,7 +127,7 @@ def load_source(source, control):
         or len(source["columns"]) > 64
     ):
         raise ProjectError(
-            "Monitoring kaynak başına1..10000row/64column sınırı; sessiz sample yok."
+            "Tabloların her biri en çok 10.000 satır ve 64 sütun olabilir."
         )
     checked(source, control)
     f = pl.read_parquet(source["path"])
@@ -136,7 +136,9 @@ def load_source(source, control):
         or f["__vu_row_id"].null_count()
         or f["__vu_row_id"].n_unique() != len(f)
     ):
-        raise ProjectError("Kaynak RowId/count geçersiz.")
+        raise ProjectError(
+            "Hesap sürerken veri değişti. Projeyi yeniden açıp tekrar dene."
+        )
     return f
 
 
@@ -146,7 +148,7 @@ def utc_value(v):
 
 def source_keys(frame, column):
     if column is None:
-        raise ProjectError("Açık kaynak anahtarı gerekli.")
+        raise ProjectError("Satırları eşleştirecek anahtar sütununu seç.")
     series = frame[column]
     if (
         series.dtype != pl.String
@@ -155,7 +157,7 @@ def source_keys(frame, column):
         or any(not v or len(v) > 256 for v in series)
     ):
         raise ProjectError(
-            "ID eşleme yalnız non-null/unique String anahtar destekler; otomatik coercion yok."
+            "Anahtar sütunu metin olmalı; boş ya da tekrar eden değer içeremez (unique)."
         )
     return series.to_list()
 
@@ -181,7 +183,7 @@ def evaluate(records, labels, spec, label_source, key_field, card, as_of, event_
         if key in event_times:
             if arrival < event_times[key]:
                 raise ProjectError(
-                    "Label arrival event zamanından önce; eşleme/zamanı kontrol edin."
+                    "Bir sonucun geliş zamanı olayın kendisinden önce. Zaman sütunlarını kontrol et."
                 )
             delays.append(arrival - event_times[key])
         actual.append(y)
@@ -216,9 +218,7 @@ def evaluate(records, labels, spec, label_source, key_field, card, as_of, event_
     calibration = None
     if card["purpose"] == "regression":
         if any(type(v) not in (float, int) or not math.isfinite(v) for v in actual):
-            raise ProjectError(
-                "Regresyon label numeric/finite olmalı; sessiz type düzeltme yok."
-            )
+            raise ProjectError("Gerçek sonuç sütunu boşluksuz sayı olmalı.")
         metrics = dict(
             mae=float(mean_absolute_error(actual, predicted)),
             rmse=math.sqrt(mean_squared_error(actual, predicted)),
@@ -227,7 +227,7 @@ def evaluate(records, labels, spec, label_source, key_field, card, as_of, event_
         order = card["label_order"]
         if any(type(v) is not str or v not in order for v in actual):
             raise ProjectError(
-                "Unseen/type farklı label reddedildi; model label order korunur."
+                "Gerçek sonuçlarda modelin eğitimde görmediği bir kategori var."
             )
         metrics = dict(accuracy=float(accuracy_score(actual, predicted)))
         if probability:
@@ -238,7 +238,9 @@ def evaluate(records, labels, spec, label_source, key_field, card, as_of, event_
                 or np.any((p < 0) | (p > 1))
                 or not np.allclose(p.sum(axis=1), 1)
             ):
-                raise ProjectError("Probability shape/order/value geçersiz.")
+                raise ProjectError(
+                    "Modelin ürettiği olasılıklar geçersiz. Modeli yeniden eğit."
+                )
             y = np.array([order.index(v) for v in actual])
             metrics["log_loss"] = float(log_loss(y, p, labels=list(range(len(order)))))
             # Multiclass sum-of-squared probabilities; binary also sum across both,
@@ -306,27 +308,29 @@ def score(package, source, frame, mapping, control, workspace):
         len(raw) > MAX_BYTES
         or dict(size=len(raw), sha256=sha(raw)) != package["fingerprint"]
     ):
-        raise ProjectError("Kayıtlı model hash/boyut uyuşmuyor.")
+        raise ProjectError(
+            "Kayıtlı model dosyası beklenenle aynı değil. Modeli yeniden eğit ya da projenin yedeğini aç."
+        )
     snapshot = Path(workspace) / (package["fingerprint"]["sha256"] + ".vumodel")
     if not snapshot.exists():
         with open(snapshot, "xb") as output:
             output.write(raw)
     elif snapshot.read_bytes() != raw:
-        raise ProjectError("Private model snapshot değişmiş.")
+        raise ProjectError(
+            "Kayıtlı model dosyası beklenenle aynı değil. Modeli yeniden eğit ya da projenin yedeğini aç."
+        )
     control.disk(Path(workspace), force=True)
     model, card = load_package(snapshot)
     if card != package["card"] or card["purpose"] not in (
         "regression",
         "classification",
     ):
-        raise ProjectError(
-            "Monitoring yalnız doğrulanmış regression/classification paketlerini destekler."
-        )
+        raise ProjectError("Yalnız sayı ve kategori tahmini modelleri izlenebilir.")
     if set(frame["__vu_row_id"]) & set(
         card.get("split", {}).get("membership", {}).get("test", [])
     ):
         raise ProjectError(
-            "Kalıcı final-test üyeleri monitoring scoring için kapalı; test kullanım defterini atlamayın."
+            "Bu tablo modelin son sınav (test) satırlarını içeriyor. Modelin görmediği bir tablo seç."
         )
     result, details = predict(
         model,
@@ -342,7 +346,7 @@ def score(package, source, frame, mapping, control, workspace):
     extras = [c for c in result.columns if c not in frame.columns]
     predictions = [c for c in extras if c.endswith("vu_prediction")]
     if len(predictions) != 1:
-        raise ProjectError("Monitoring prediction şeması desteklenmiyor.")
+        raise ProjectError("Bu modelin tahminleri karşılaştırılamıyor.")
     rows = []
     for i, rid in enumerate(result["__vu_row_id"]):
         r = dict(row_id=rid, prediction=result[predictions[0]][i])
@@ -354,7 +358,7 @@ def score(package, source, frame, mapping, control, workspace):
             r["probabilities"] = [result[c][i] for c in names]
         rows.append(r)
     if file_hash(Path(package["path"])) != package["fingerprint"]:
-        raise ProjectError("Model hesap sırasında değişti; sonuç reddedildi.")
+        raise ProjectError("Hesap sürerken model değişti. Yeniden dene.")
     return rows, card
 
 
@@ -379,7 +383,7 @@ def calculate(request, parameters, workspace, control=None):
     else:
         times = []
     if not len(window):
-        raise ProjectError("Seçili pencere boş.")
+        raise ProjectError("Seçilen tarih aralığında hiç satır yok.")
     now = datetime.now(UTC).isoformat()
     run_id = "monitor:" + uid()
     data = dict(
@@ -558,7 +562,7 @@ def calculate(request, parameters, workspace, control=None):
             winkeys = source_keys(window, name(win, spec.window_key))
             if set(refkeys) & set(winkeys):
                 raise ProjectError(
-                    "Referans/pencere label anahtarları çakışıyor; ayrı namespace veya event key gerekli."
+                    "Eski ve yeni tabloda aynı anahtar değerleri var. Her satırı ayıran bir anahtar seç."
                 )
         records, card = score(
             package, win, window, spec.window_mapping, control, workspace
@@ -567,7 +571,9 @@ def calculate(request, parameters, workspace, control=None):
             package, ref, reference, spec.reference_mapping, control, workspace
         )
         if card != rcard:
-            raise ProjectError("Shadow/reference model kartı değişti.")
+            raise ProjectError(
+                "Kayıtlı model dosyası beklenenle aynı değil. Modeli yeniden eğit ya da projenin yedeğini aç."
+            )
         source_records[role] = records
         cards[role] = card
         if role == "challenger" and (
@@ -575,9 +581,7 @@ def calculate(request, parameters, workspace, control=None):
             or card["label_order"] != cards["champion"]["label_order"]
             or card["target"] != cards["champion"]["target"]
         ):
-            raise ProjectError(
-                "Shadow model hedef/purpose/label-order farklı; karşılaştırma kapalı."
-            )
+            raise ProjectError("İki model aynı şeyi tahmin etmiyor; karşılaştırılamaz.")
         if spec.window_key:
             keys = source_keys(window, name(win, spec.window_key))
             for r, key in zip(records, keys, strict=True):
@@ -688,7 +692,9 @@ def calculate(request, parameters, workspace, control=None):
     if spec.challenger:
         a, b = source_records["champion"], source_records["challenger"]
         if [r["row_id"] for r in a] != [r["row_id"] for r in b]:
-            raise ProjectError("Shadow RowId eşleşmesi bozuk.")
+            raise ProjectError(
+                "Hesap sürerken veri değişti. Projeyi yeniden açıp tekrar dene."
+            )
         values = [
             abs(x["prediction"] - y["prediction"])
             if cards["champion"]["purpose"] == "regression"

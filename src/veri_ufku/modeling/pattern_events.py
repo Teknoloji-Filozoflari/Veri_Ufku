@@ -19,7 +19,7 @@ def period_start(t, zone, period):
         tzinfo=None
     ) != result.replace(tzinfo=None):
         raise ProjectError(
-            "Timezone dönem sınırı nonexistent; başka açık sınır/takvim gerekir."
+            "Yaz saati geçişi yüzünden bu dönem başlamıyor. Başka bir dönem ya da saat dilimi seç."
         )
     return result
 
@@ -38,7 +38,7 @@ def ordered(rows, spec):
     ]
     if len(set(keys)) != len(keys):
         raise ProjectError(
-            "Eşit timestamp belirsiz: unique kaynak sıra kolonu seçin veya tie'ı kaynakta çözün."
+            "Aynı kişinin aynı anda iki olayı var. Ayrıntılı ayarlarda bir sıra sütunu seç."
         )
     return sorted(rows, key=lambda r: (r["entity"], r["time"], r["order"] or 0))
 
@@ -114,7 +114,9 @@ def cohort(rows, spec, control):
                 )
             )
         if advance(start, spec.period, 24).timestamp() < spec.observation_end:
-            raise ProjectError("Cohort24period bütçesi; daha dar gözlem aralığı seçin.")
+            raise ProjectError(
+                "En çok 24 dönem gösterilir. Daha uzun bir dönem ya da daha dar bir tarih aralığı seç."
+            )
     return dict(
         cells=cells,
         excluded_entities_without_start=excluded,
@@ -199,7 +201,9 @@ def process(rows, spec, control):
         events = [r for r in rows if r["entity"] == case]
         flags = {r["complete"] for r in events}
         if len(flags) > 1:
-            raise ProjectError("Case complete bayrağı trace boyunca sabit olmalı.")
+            raise ProjectError(
+                "Tamamlandı sütunu aynı iş içinde hep aynı değeri taşımalı."
+            )
         complete = flags == {True}
         activities = [r["activity_raw"] for r in events]
         nodes.update(activities)
@@ -248,7 +252,9 @@ def process(rows, spec, control):
             )
         )
     if len(nodes) > 32:
-        raise ProjectError("Process32activity önkontrol sınırı.")
+        raise ProjectError(
+            "En çok 32 farklı olay olabilir. Az görülen olayları birleştir."
+        )
     return dict(
         nodes=[dict(activity=k, count=v) for k, v in sorted(nodes.items())],
         edges=[

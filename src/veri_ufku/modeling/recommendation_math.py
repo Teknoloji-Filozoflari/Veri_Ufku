@@ -9,7 +9,7 @@ from veri_ufku.storage.project_model import ProjectError
 
 def metrics(ranked, relevant, k):
     if len(set(ranked)) != len(ranked) or len(ranked) > k:
-        raise ProjectError("Ranking tekrarlı veya K sınırını aşıyor.")
+        raise ProjectError("Öneri listesi tekrar içeriyor ya da istenenden uzun.")
     relevant = set(relevant)
     hits = [int(i in relevant) for i in ranked]
     count = sum(hits)
@@ -46,7 +46,9 @@ def fit(rows, spec, control):
     users = sorted({r["user"] for r in rows})
     items = sorted({r["item"] for r in rows})
     if not users or not items:
-        raise ProjectError("Zaman sınırı öncesinde training verisi yok.")
+        raise ProjectError(
+            "Deneme başlangıcından önce öğrenilecek veri yok. Daha geç bir gün seç."
+        )
     ui, ii = {u: j for j, u in enumerate(users)}, {v: j for j, v in enumerate(items)}
     implicit = spec.feedback == "implicit"
     matrix = (
@@ -113,7 +115,7 @@ def fit(rows, spec, control):
             )
             if not math.isfinite(loss):
                 raise ProjectError(
-                    "Factorization nonfinite; güvenilir sonuç üretilmedi."
+                    "Hesap sayıya ulaşamadı. Düzenleme gücünü artırıp yeniden dene."
                 )
             losses.append(loss)
         model.update(
@@ -138,9 +140,13 @@ def fit(rows, spec, control):
                             sign * (np.array(left["features"]) - right["features"])
                         )
                         if len(pairs) > 10000:
-                            raise ProjectError("LTR10000pair maliyet sınırı.")
+                            raise ProjectError(
+                                "Karşılaştırılacak ürün çifti çok fazla. Listeleri kısalt."
+                            )
         if not pairs:
-            raise ProjectError("LTR historical query içinde farklı relevance pair yok.")
+            raise ProjectError(
+                "Eski listelerde puanı farklı iki ürün yok; sıralama öğrenilemiyor."
+            )
         delta = np.asarray(pairs)
         scale = np.maximum(np.sqrt(np.mean(delta**2, axis=0)), 1e-12)
         delta /= scale
@@ -159,7 +165,7 @@ def fit(rows, spec, control):
 
 def recommend(model, user, candidates, k, seen_filter=True, features=None):
     if len(candidates) != len(set(candidates)) or len(candidates) > 128:
-        raise ProjectError("Aday kimlikler unique ve en fazla128 olmalı.")
+        raise ProjectError("Ürünler tekrar etmemeli ve en çok 128 tane olmalı.")
     features = features or {}
     items = {item: i for i, item in enumerate(model["items"])}
     users = {u: i for i, u in enumerate(model["users"])}
@@ -173,9 +179,7 @@ def recommend(model, user, candidates, k, seen_filter=True, features=None):
         reason = "popularity" if index is not None else "unknown_item_zero_popularity"
         if model["kind"] == "ranker":
             if item not in features:
-                raise ProjectError(
-                    "LTR query candidate feature eksik; sessiz fallback yok."
-                )
+                raise ProjectError("Yeni listede modelin kullandığı bir özellik eksik.")
             score = float(np.dot(model["coef"], features[item]))
             reason = "pairwise_query_score"
         elif user not in users:
