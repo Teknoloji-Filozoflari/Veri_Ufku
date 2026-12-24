@@ -68,7 +68,7 @@ def test_package_lists_identity_and_omits_raw_cells(tmp_path):
         listed = archive.read("veri.json").decode()
     assert secret not in blob
     assert "replace" in history
-    assert "tohum 17" in seed
+    assert "rastgelelik numarası 17" in seed
     assert identity["raw_included"] is False
     assert identity["dataset_version"] == request["version_id"]
     assert all(str(item).startswith("col:") for item in identity["column_ids"])

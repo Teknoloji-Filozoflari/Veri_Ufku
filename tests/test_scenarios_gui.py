@@ -59,7 +59,7 @@ def test_real_scenario_gui(tmp_path, monkeypatch, method):
             window.findChild(QObject, "scenarioCancel").clicked.emit()
             spin(app, lambda: not c.busy, timeout=60000)
             assert projects.store.commit_id == previous and c.result == result
-            assert "iptal" in c.errorText
+            assert "Vazgeç" in c.errorText
         root = str(projects.store.root)
         assert projects.closeProject(True) and projects.open(root)
         c.openReport(ident)

@@ -97,7 +97,7 @@ def test_real_monitoring_gui_run_reopen_cancel(tmp_path, monkeypatch):
         assert projects.store.commit_id == before
         assert (
             controller.result["status"] == "completed"
-            and "iptal" in controller.errorText.lower()
+            and "vazgeç" in controller.errorText.lower()
         )
         root = str(projects.store.root)
         assert projects.closeProject(True) and projects.open(root)

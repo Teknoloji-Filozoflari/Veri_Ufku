@@ -81,7 +81,7 @@ def test_real_offline_lessons_isolated_project_and_resume_work(tmp_path, monkeyp
         spin(app, lambda: not lab.busy, timeout=60000)
         assert (
             lab.projects.store.commit_id == before_lab_commit
-            and "iptal" in lab.errorText
+            and "Vazgeç" in lab.errorText
         )
         example.findChild(QObject, "lessonClose").clicked.emit()
         assert not example.isVisible()

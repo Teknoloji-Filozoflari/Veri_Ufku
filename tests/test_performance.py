@@ -34,7 +34,7 @@ def test_nested_disk_limit_and_real_resource_messages(tmp_path, monkeypatch):
     control = Control(
         budget=replace(ComputeBudget(), temp_disk_bytes=50, reserve_disk_bytes=1)
     )
-    with pytest.raises(ProjectError, match="disk"):
+    with pytest.raises(ProjectError, match="Diskte yeterli boş yer yok"):
         control.disk(tmp_path, force=True)
     for error, expected in (
         (MemoryError(), "Bellek"),

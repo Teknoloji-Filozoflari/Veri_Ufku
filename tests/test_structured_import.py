@@ -383,7 +383,7 @@ def test_xlsx_unsafe_container_support_limits(tmp_path, attack):
 
 def test_json_duplicate_keys_empty_object_and_array_intermediate_boundary(tmp_path):
     snap, work = captured(tmp_path, text='[{"x":1,"x":2}]')
-    with pytest.raises(ProjectError, match="tekrar"):
+    with pytest.raises(ProjectError, match="aynı alan adı iki kez"):
         run(snap, StructuredSettings(), work)
     snap, work = captured(tmp_path, text='[{"x":{}}]')
     with pytest.raises(ProjectError, match="farklı türde"):

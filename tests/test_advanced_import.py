@@ -245,7 +245,7 @@ def test_archive_duplicates_links_expansion_and_decoded_budget(tmp_path):
     path = tmp_path / "bomb.xml.gz"
     with gzip.open(path, "wb") as stream:
         stream.write(b"x" * 100000)
-    with pytest.raises(ProjectError, match="boyutu"):
+    with pytest.raises(ProjectError, match="Dosya açılınca"):
         captured(
             path,
             tmp_path,

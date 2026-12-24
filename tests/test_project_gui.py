@@ -207,7 +207,7 @@ def test_project_error_messages_distinguish_path_permissions_and_disk():
 
     cases = [
         (FileNotFoundError(errno.ENOENT, "private sample"), "bulunamadı"),
-        (PermissionError(errno.EACCES, "private sample"), "yazma izni yok"),
+        (PermissionError(errno.EACCES, "private sample"), "yazma iznin yok"),
         (OSError(errno.ENOSPC, "private sample"), "boş alan yok"),
         (OSError(errno.EROFS, "private sample"), "salt okunur"),
         (sqlite3.OperationalError("private sample"), "OperationalError"),

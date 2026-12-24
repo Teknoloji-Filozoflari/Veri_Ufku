@@ -119,7 +119,7 @@ def test_hdf_external_and_zarr_pickle_and_source_changes(tmp_path):
     source, _ = fixture(tmp_path, "hdf5_array")
     with h5py.File(source, "a") as file:
         file["remote"] = h5py.ExternalLink("other.h5", "/x")
-    with pytest.raises(ProjectError, match="link"):
+    with pytest.raises(ProjectError, match="başka bir dosyaya bağlanıyor"):
         inspect(source, spec("hdf5_array"), Control())
     zroot = tmp_path / "hostile.zarr"
     zroot.mkdir()

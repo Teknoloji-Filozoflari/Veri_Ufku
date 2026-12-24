@@ -160,7 +160,7 @@ def test_cancel_timeout_and_hdf_missing_dimensions(tmp_path):
         get_adapter("hdf5_array").preview(snapshot, spec("hdf5_array"), control)
     with h5py.File(source, "a") as file:
         file.create_dataset("ambiguous", data=np.ones((2, 3)))
-    with pytest.raises(ProjectError, match="dimension scale"):
+    with pytest.raises(ProjectError, match="her eksenin tek bir etiketi"):
         from veri_ufku.importers.arrays import info
 
         info(
