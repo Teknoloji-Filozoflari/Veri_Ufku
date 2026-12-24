@@ -22,7 +22,7 @@ ColumnLayout {
         { id: "compare", icon: "git-compare", title: qsTr("Grupları karşılaştır"), detail: qsTr("Kategoriye göre ölçüm farkları"), need: qsTr("1 kategori ve 1 sayısal sütun"), kind: "box", purposeIndex: 1 },
         { id: "relationship", icon: "chart-scatter", title: qsTr("İlişki ara"), detail: qsTr("İki ölçüm arasındaki ilişki"), need: qsTr("2 sayısal sütun"), kind: "scatter", purposeIndex: 2 },
         { id: "time", icon: "chart-line", title: qsTr("Zaman içinde değişim"), detail: qsTr("Zaman ya da sıra boyunca eğilim"), need: qsTr("1 zaman ve 1 sayısal sütun"), kind: "line", purposeIndex: 3 },
-        { id: "proportion", icon: "chart-pie", title: qsTr("Oranları göster"), detail: qsTr("Pay, yüzde ve bileşenler"), need: qsTr("1 kategori sütunu"), kind: "percent-bar", purposeIndex: 1 },
+        { id: "proportion", icon: "chart-pie", title: qsTr("Oranları göster"), detail: qsTr("Pay, yüzde ve bileşenler"), need: qsTr("2 kategori sütunu"), kind: "percent-bar", purposeIndex: 1 },
         { id: "quality", icon: "circle-dashed", title: qsTr("Eksikleri incele"), detail: qsTr("Eksik değer desenleri ve sütun doluluğu"), need: qsTr("bir ya da birkaç sütun"), kind: "missing", purposeIndex: 4 }
     ]
 
@@ -286,9 +286,9 @@ ColumnLayout {
             }
             UiLabel {
                 objectName: "chartSlotWarningPage"
-                visible: !!root.chartControls && root.chartControls.slotWarning.length > 0
+                visible: text.length > 0
                 Layout.fillWidth: true
-                text: root.chartControls ? root.chartControls.slotWarning : ""
+                text: root.chartControls ? (root.chartControls.slotWarning || root.chartControls.purposeNote) : ""
                 color: Theme.warning
                 wrapMode: Text.Wrap
             }
@@ -395,6 +395,18 @@ ColumnLayout {
                 }
                 Accessible.name: qsTr("Grafik; sürükleyerek nokta seçebilir ya da yakınlaştırabilirsin. Açıklaması aşağıdaki kartta.")
             }
+            LabeledField {
+                visible: root.hasChart
+                label: qsTr("Grafiğin üzerinde sürükleyince")
+                UiCombo {
+                    id: mode
+                    objectName: "chartMode"
+                    accessibleLabel: qsTr("Grafiğin üzerinde sürükleyince")
+                    labelInside: false
+                    model: [qsTr("Nokta seç"), qsTr("Yakınlaştır")]
+                    Layout.fillWidth: true
+                }
+            }
             UiLabel {
                 objectName: "chartPinStatus"
                 visible: text.length > 0
@@ -437,15 +449,6 @@ ColumnLayout {
                     quiet: true
                     enabled: charts.current && !projects.busy
                     onClicked: charts.reset()
-                },
-                Item { Layout.fillWidth: true },
-                UiCombo {
-                    id: mode
-                    objectName: "chartMode"
-                    visible: root.hasChart
-                    accessibleLabel: qsTr("Sürükleyince")
-                    model: [qsTr("Nokta seç"), qsTr("Yakınlaştır")]
-                    Layout.preferredWidth: 200
                 }
             ]
         }

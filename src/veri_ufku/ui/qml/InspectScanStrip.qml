@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Genel durum şeridi (İlk bakış): satır × sütun, eksik değer, tekrar, uç değer adayı, özel tür, sayı sütunu.
+// Genel durum şeridi (İlk bakış): satır × sütun, eksik değer, tekrar, uç değer adayı, özel tür desteği, sayı sütunu.
 // Altı küçük sayı kutusu; uyarı gerektirenler sarı yazılır (renk tek başına anlam taşımaz,
 // her kutuda sayı ve ad vardır). Kutuya basınca ilgili ayrıntı kartı açılır.
 GridLayout {
@@ -65,14 +65,14 @@ GridLayout {
         let specialLabel = special > 0 ? (special + qsTr(" tür")) : qsTr("yok")
         // Ondalık, tam sayı ve kesirli sütunlar; toplam sütun sayısıyla birlikte yazılır.
         let numeric = (dataView.datasetColumns || []).filter(function(c) {
-            return /int|float|double|decimal/i.test(String(c.physical_type || ""))
+            return /int|float|double|decimal/i.test(String(c.physical_type || c.type || ""))
         }).length
         return [
             { block: 1, label: qsTr("Satır × sütun"), value: rows + " × " + cols, warn: false },
             { block: 3, label: qsTr("Eksik değer"), value: missingDen ? ("%" + missingPct) : qsTr("taranmadı"), warn: missing > 0 },
             { block: 4, label: qsTr("Tekrar eden satır"), value: scanned ? String(dups) : (dataView.busy ? qsTr("taranıyor…") : "—"), warn: dups > 0 },
             { block: 4, label: qsTr("Uç değer adayı"), value: (outliers || scanned) ? String(outliers) : (dataView.busy ? qsTr("taranıyor…") : "—"), warn: outliers > 0 },
-            { block: 5, label: qsTr("Tanınan özel veri"), value: specialLabel, warn: false },
+            { block: 5, label: qsTr("Özel veri türü desteği"), value: specialLabel, warn: false },
             { block: 2, label: qsTr("Sayı sütunu"), value: numeric + " / " + cols, warn: false }
         ]
     }

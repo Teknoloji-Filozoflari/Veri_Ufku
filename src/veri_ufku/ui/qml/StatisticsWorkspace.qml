@@ -730,7 +730,9 @@ ColumnLayout {
                 UiLabel {
                     objectName: "statisticsMethodLine"
                     Layout.fillWidth: true
-                    text: qsTr("Yöntem: ") + (root.result.method_label || "") + (root.interval((root.result.primary || ({})).effect).length > 0 ? " · " + root.interval((root.result.primary || ({})).effect) : "")
+                    // Aralık yukarıdaki kutuda durur; burada yalnız yokluğu söylenir.
+                    readonly property var effect: (root.result.primary || ({})).effect
+                    text: qsTr("Yöntem: ") + (root.result.method_label || "") + (effect && !effect.confidence_interval ? " · " + root.interval(effect) : "")
                     color: Theme.secondary
                     wrapMode: Text.Wrap
                 }

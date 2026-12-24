@@ -52,6 +52,7 @@ ColumnLayout {
         if (key === panel.axesColumnsKey)
             return
         panel.axesColumnsKey = key
+        panel.slotsTouched = false
         let xi = x.currentIndex
         if (xi < 0 || (cols[xi] && cols[xi].identifier)) {
             let k = panel.usableIndex(-1)
@@ -74,6 +75,9 @@ ColumnLayout {
     readonly property int xIndex: x.currentIndex
     readonly property int yIndex: y.currentIndex
     readonly property int groupIndex: group.currentIndex
+    // Kullanıcı sütun seçtiyse amaç kartları onun seçimini değiştirmez.
+    property bool slotsTouched: false
+    property string purposeNote: ""
     function setSlot(slot, index) {
         let picker = slot === "y" ? y : slot === "group" ? group : slot === "facet" ? facet : x
         picker.currentIndex = index
@@ -87,6 +91,7 @@ ColumnLayout {
     readonly property bool pathBoxAllowed: ["treemap","sunburst","circle-packing"].indexOf(panel.kindName) >= 0
     function setKind(index) {
         panel.armLive()
+        panel.purposeNote = ""
         kind.currentIndex = index
         charts.invalidate()
         panel.scheduleCreate()
@@ -178,6 +183,50 @@ ColumnLayout {
             return
         liveTimer.restart()
     }
+    // Amaç kartı, sorunun istediği türde sütunlarla açılır: karşılaştırmada bir ölçüm ve
+    // bir kategori, ilişkide iki ölçüm, zamanda tarih ve ölçüm, oranda kategori.
+    function chooseColumnsFor(kindName) {
+        panel.purposeNote = ""
+        // Aynı tarihte çok kayıt olabilir; çizgi ortalamayı, paylar satır sayısını izler.
+        if (kindName === "line")
+            aggregate.currentIndex = 2
+        else if (kindName === "percent-bar")
+            aggregate.currentIndex = 0
+        else if (kindName === "missing" && panel.selected.length === 0)
+            panel.selected = (charts.columns || []).slice(0, 20).map(c => c.id)
+        if (panel.slotsTouched)
+            return
+        let rows = panel.recommendationRows
+        let ids = (charts.columns || []).map(c => c.id)
+        let pick = roles => rows.filter(r => roles.indexOf(r.role) >= 0).map(r => ids.indexOf(r.column_id))
+        let measures = pick(["measurement"])
+        let categories = pick(["category", "ordinal"])
+        let times = pick(["time"])
+        let first = measures, second = measures.slice(1), split = []
+        if (kindName === "box")
+            split = categories
+        else if (kindName === "line") {
+            if (times.length > 0) {
+                first = times
+                second = measures
+            } else
+                panel.purposeNote = qsTr("Bu veride tarih sütunu görünmüyor. Çizgi, yatay eksende bir sayı sütunuyla çizildi.")
+        } else if (kindName === "percent-bar") {
+            first = categories
+            second = measures
+            split = categories.slice(1)
+            if (categories.length < 2)
+                panel.purposeNote = qsTr("Pay göstermek için iki kategori sütunu gerekir. Uygun sütunları aşağıdan seç.")
+        }
+        if (first.length > 0)
+            x.currentIndex = first[0]
+        if (second.length > 0)
+            y.currentIndex = second[0]
+        xunit.text = (charts.columns[x.currentIndex] || {}).unit || ""
+        yunit.text = (charts.columns[y.currentIndex] || {}).unit || ""
+        // İlk seçenek "Grup yok" olduğu için sıra bir kayar.
+        group.currentIndex = split.length > 0 ? split[0] + 1 : 0
+    }
     function applyPurposeCard(pIndex, defaultKind) {
         panel.armLive()
         purpose.currentIndex = Math.max(0, Math.min(4, pIndex))
@@ -185,6 +234,7 @@ ColumnLayout {
         if (ki >= 0)
             kind.currentIndex = ki
         panel.recommendationRows = charts.recommendations(["distribution","compare","relationship","time","quality"][purpose.currentIndex])
+        panel.chooseColumnsFor(defaultKind)
         panel.scheduleCreate()
     }
     function restore() {
@@ -322,6 +372,7 @@ ColumnLayout {
                 enabled: panel.needsX
                 displayText: !panel.needsX ? qsTr("bu grafik istemiyor") : (currentIndex < 0 ? qsTr("seçilmedi") : currentText)
                 onActivated: {
+                    panel.slotsTouched = true; panel.purposeNote = ""
                     panel.armLive()
                     if (kind.currentIndex === 1) yunit.text = model[currentIndex].unit
                     else xunit.text = model[currentIndex].unit
@@ -338,7 +389,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 enabled: panel.needsY
                 displayText: !panel.needsY ? qsTr("bu grafik istemiyor") : (currentIndex < 0 ? qsTr("seçilmedi") : currentText)
-                onActivated: { panel.armLive(); yunit.text = model[currentIndex].unit; charts.invalidate(); panel.scheduleCreate() }
+                onActivated: { panel.slotsTouched = true; panel.purposeNote = ""; panel.armLive(); yunit.text = model[currentIndex].unit; charts.invalidate(); panel.scheduleCreate() }
             }
             UiCombo {
                 accessibleLabel: qsTr("Gruplara ayır")
@@ -350,7 +401,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 enabled: panel.wantsGroup
                 displayText: !panel.wantsGroup ? qsTr("bu grafik istemiyor") : (currentIndex <= 0 ? qsTr("seçilmedi") : currentText)
-                onActivated: { panel.armLive(); charts.invalidate(); panel.scheduleCreate() }
+                onActivated: { panel.slotsTouched = true; panel.purposeNote = ""; panel.armLive(); charts.invalidate(); panel.scheduleCreate() }
             }
             UiCombo {
                 accessibleLabel: qsTr("Küçük grafiklere böl")
