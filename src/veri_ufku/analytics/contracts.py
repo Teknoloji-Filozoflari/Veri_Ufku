@@ -70,10 +70,10 @@ def validate_semantics(dataset):
             or len(set(order)) != len(order)
         ):
             raise ProjectError(
-                "Ordinal sıra en fazla1000 benzersiz metin değeri içermeli."
+                "Ordinal sıra en fazla 1000 benzersiz metin değeri içermeli."
             )
         if value["role"] == "ordinal" and not order:
-            raise ProjectError("Ordinal kategori için açık sıralama girin.")
+            raise ProjectError("Ordinal kategori için açık sıralama gir.")
         if value["role"] != "ordinal" and order:
             raise ProjectError("Kategori sırası yalnız ordinal rolde kullanılabilir.")
 

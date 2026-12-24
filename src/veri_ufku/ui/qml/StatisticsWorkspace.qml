@@ -136,11 +136,6 @@ ColumnLayout {
             parts.push(qsTr("%1 çiftte ölçüm eksik").arg(e.incomplete_pairs))
         return parts.length > 0 ? qsTr("Dışarıda bırakılan: ") + parts.join(" · ") + "." : qsTr("Dışarıda bırakılan satır yok.")
     }
-    function violationsText(list) {
-        if (!list || !list.length)
-            return ""
-        return list.map(v => (v.severity === "error" ? qsTr("Sorun: ") : v.severity === "warning" ? qsTr("Dikkat: ") : qsTr("Not: ")) + Format.plainSentence(v.message)).join("\n")
-    }
     function normalityText(info) {
         if (!info || !info.normality)
             return ""
@@ -239,6 +234,7 @@ ColumnLayout {
         welch_t: { method: "mann_whitney", label: qsTr("Mann-Whitney U"), back: qsTr("Welch t") },
         welch_anova: { method: "kruskal", label: qsTr("Kruskal-Wallis"), back: qsTr("Welch ANOVA") }
     })
+    readonly property var plainAdvice: (statistics.advice || ({})).plain || ({})
     readonly property var robustAlternative: {
         if (!root.builderActive || !root.currentQuestion || root.methodOverride.length > 0)
             return null
@@ -442,6 +438,7 @@ ColumnLayout {
             icon: "columns-3"
             GridLayout {
                 Layout.fillWidth: true
+                Layout.maximumWidth: Number.POSITIVE_INFINITY
                 columns: width >= 700 ? 3 : (width >= 460 ? 2 : 1)
                 columnSpacing: Theme.lg
                 rowSpacing: Theme.md
@@ -568,11 +565,18 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.sm
                 UiLabel { objectName: "statisticsAdviceQuestion"; text: Format.withoutUsedRows(statistics.advice.question); Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.DemiBold }
-                UiLabel { objectName: "statisticsAdviceStructure"; text: Format.plainSentence(Format.withoutUsedRows(statistics.advice.structure)); visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                UiLabel { objectName: "statisticsAdviceSuggestion"; text: Format.plainSentence(statistics.advice.suggestion); visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                UiLabel { objectName: "statisticsAdviceRationale"; text: Format.plainSentence(statistics.advice.rationale); visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
-                UiLabel { objectName: "statisticsAdviceAssumption"; text: Format.plainSentence(Format.withoutUsedRows(statistics.advice.assumption)); visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.warning }
-                UiLabel { objectName: "statisticsAdviceViolations"; text: root.violationsText(statistics.advice.violations); visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.warning }
+                UiLabel { objectName: "statisticsAdviceStructure"; text: root.plainAdvice.structure || ""; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
+                UiLabel { objectName: "statisticsAdviceSuggestion"; text: root.plainAdvice.suggestion ? (root.methodOverride.length > 0 ? qsTr("Seçtiğin test: ") : qsTr("Önerilen test: ")) + root.plainAdvice.suggestion : ""; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                Repeater {
+                    model: root.plainAdvice.watch || []
+                    RowLayout {
+                        required property string modelData
+                        Layout.fillWidth: true
+                        spacing: Theme.sm
+                        UiSymbol { symbol: "triangle-alert"; ink: Theme.warning; stroke: 2; Layout.preferredWidth: 16; Layout.preferredHeight: 16; Layout.alignment: Qt.AlignTop; Layout.topMargin: 2 }
+                        UiLabel { objectName: "statisticsAdviceWatch"; text: parent.modelData; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    }
+                }
                 UiButton {
                     objectName: "statisticsUseRobust"
                     visible: !!root.robustAlternative
@@ -599,19 +603,31 @@ ColumnLayout {
                 color: Theme.secondary
                 wrapMode: Text.Wrap
             }
-            UiLabel {
-                objectName: "statisticsNormality"
-                visible: root.hasPreflight && text.length > 0
+            UiCheckBox {
+                id: adviceDetails
+                objectName: "statisticsAdviceDetails"
+                visible: root.hasPreflight
+                text: qsTr("Hesap ayrıntılarını göster")
+            }
+            ColumnLayout {
+                visible: root.hasPreflight && adviceDetails.checked
                 Layout.fillWidth: true
-                text: root.normalityText(root.hasResult ? root.result : root.preflight)
-                color: Theme.secondary
-                wrapMode: Text.Wrap
+                spacing: Theme.sm
+                UiLabel { objectName: "statisticsAdviceRationale"; text: Format.plainSentence(statistics.advice.rationale); visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
+                UiLabel {
+                    objectName: "statisticsNormality"
+                    visible: text.length > 0
+                    Layout.fillWidth: true
+                    text: root.normalityText(root.hasResult ? root.result : root.preflight)
+                    color: Theme.secondary
+                    wrapMode: Text.Wrap
+                }
             }
             UiCheckBox {
                 id: assumptionsBox
                 objectName: "statisticsAssumptions"
                 visible: !root.idle
-                text: qsTr("Önerilen yöntemi, uç değerleri ve bağımsızlık koşulunu inceledim; analizi çalıştır")
+                text: qsTr("Uyarıları okudum, testi çalıştır")
                 Layout.fillWidth: true
                 onCheckedChanged: root.syncAssumptions(checked)
                 onClicked: {
@@ -629,7 +645,7 @@ ColumnLayout {
             UiLabel {
                 visible: root.hasPreflight && !assumptionsBox.checked
                 Layout.fillWidth: true
-                text: qsTr("Sonuç (p değeri, etki) onay vermeden üretilmez.")
+                text: qsTr("Sonucu görmek için bu kutuyu işaretle.")
                 color: Theme.warning
                 font.pixelSize: Theme.small
                 wrapMode: Text.Wrap

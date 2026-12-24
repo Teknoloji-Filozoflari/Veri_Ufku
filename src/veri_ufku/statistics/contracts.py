@@ -13,17 +13,17 @@ METHODS = {
     "numeric": ("pearson", "spearman"),
 }
 LABELS = {
-    "welch_t": "Welch t — bağımsız grup ortalamaları",
-    "mann_whitney": "Mann–Whitney — dağılımların sıra üstünlüğü",
-    "paired_t": "Eşleştirilmiş t — kişi içi ortalama değişim",
-    "wilcoxon": "Wilcoxon — simetrik kişi içi farkların merkezi",
-    "anova": "ANOVA — eşit varyanslı grup ortalamaları",
-    "welch_anova": "Welch ANOVA — farklı varyanslı grup ortalamaları",
-    "kruskal": "Kruskal–Wallis — grup dağılımlarının sıraları",
-    "chi2": "Ki-kare — kategorilerin bağımsızlığı",
-    "fisher": "Fisher exact — 2×2 kategorik ilişki",
-    "pearson": "Pearson — doğrusal sayısal ilişki",
-    "spearman": "Spearman — monoton sıra ilişkisi",
+    "welch_t": "Welch t testi (iki grubun ortalaması)",
+    "mann_whitney": "Mann-Whitney testi (iki grubun sıralaması)",
+    "paired_t": "Eşleştirilmiş t testi (önce ve sonra ortalaması)",
+    "wilcoxon": "Wilcoxon testi (önce ve sonra farkının ortancası)",
+    "anova": "ANOVA (üç ve daha çok grubun ortalaması)",
+    "welch_anova": "Welch ANOVA (yayılımı farklı grupların ortalaması)",
+    "kruskal": "Kruskal-Wallis testi (grupların sıralaması)",
+    "chi2": "Ki-kare testi (iki kategorinin ilişkisi)",
+    "fisher": "Fisher kesin testi (küçük 2×2 tablo)",
+    "pearson": "Pearson korelasyonu (doğrusal ilişki)",
+    "spearman": "Spearman korelasyonu (sıralama ilişkisi)",
 }
 
 ADVANCED_METHODS = (
@@ -46,15 +46,15 @@ LABELS.update(
             (
                 "Eksiklik desenleri",
                 "Eksiklik göstergeleri",
-                "Çoklu imputasyon — ortalama",
-                "Çoklu imputasyon — OLS katsayıları",
+                "Eksikleri çok kez doldurup ortalama (çoklu atama)",
+                "Eksikleri çok kez doldurup doğrusal model (çoklu atama)",
                 "Basit rastgele örnekleme",
-                "Stratified — her stratada sabit adet",
-                "Cluster — seçili kümelerin tüm satırları",
-                "Frekans/analitik ağırlıklı ortalama",
-                "Analitik ağırlıklı WLS",
-                "sample_weight — doğrusal fit, çıkarım yok",
-                "Survey ortalaması — strata/PSU Taylor SE/CI",
+                "Tabakalı örnekleme (her tabakadan aynı sayıda)",
+                "Küme örnekleme (seçilen kümelerin bütün satırları)",
+                "Ağırlıklı ortalama",
+                "Ağırlıklı doğrusal model (WLS)",
+                "Ağırlıklı doğrusal tahmin (güven aralığı yok)",
+                "Anket ortalaması (tabaka ve küme düzeltmeli)",
             ),
         )
     )

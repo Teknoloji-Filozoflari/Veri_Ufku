@@ -35,7 +35,7 @@ def checked(request, control):
         or hash_artifact(request["path"], control) != request["fingerprint"]
     ):
         raise ProjectError(
-            "Verinin kayıtlı kopyası (snapshot) değişmiş. Projeyi sağlam bir yedekten aç."
+            "Verinin kayıtlı kopyası değişmiş. Projeyi sağlam bir yedekten aç."
         )
 
 
@@ -90,7 +90,7 @@ def literal(text, dtype):
                 raise ValueError()
             return pl.lit(value)
         raise ProjectError(
-            "Bu fiziksel türde değer karşılaştırması desteklenmiyor; null filtresini kullanın."
+            "Bu fiziksel türde değer karşılaştırması desteklenmiyor; null filtresini kullan."
         )
     except (
         ValueError,
@@ -100,7 +100,7 @@ def literal(text, dtype):
         pl.exceptions.PolarsError,
     ) as error:
         raise ProjectError(
-            "Filtre değeri fiziksel türe kayıpsız uymuyor. Türü/değeri kontrol edin."
+            "Filtre değeri fiziksel türe kayıpsız uymuyor. Türü/değeri kontrol et."
         ) from error
 
 
@@ -334,7 +334,7 @@ def page(request, view, offset=0, control=None):
         cell_chars=CELL_CHARS,
         payload_bytes=payload_bytes,
         page_bytes_limit=PAGE_BYTES,
-        display_truncation="Hücre metni en fazla256 karakter; toplam sayfa4MiB. Kırpılmış görünüm fiziksel veriyi değiştirmez.",
+        display_truncation="Uzun hücreler ekranda 256 karakterde kesilir; verin değişmez.",
     )
 
 

@@ -206,7 +206,9 @@ def contrast(a, b, metric, alpha):
     na = len(a)
     nb = len(b)
     if min(na, nb) < 2:
-        return dict(status="unavailable: her kolda en az2 gözlenen birim", p_value=None)
+        return dict(
+            status="unavailable: her kolda en az 2 gözlenen birim", p_value=None
+        )
     ma = float(a.mean())
     mb = float(b.mean())
     delta = mb - ma

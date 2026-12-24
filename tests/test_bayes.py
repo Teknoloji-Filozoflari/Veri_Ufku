@@ -351,7 +351,7 @@ def test_invalid_groups_rank_units_and_source_mutation(tmp_path):
         from pathlib import Path
 
         Path(r["path"]).write_bytes(b"tampered")
-        with pytest.raises(ProjectError, match="snapshot"):
+        with pytest.raises(ProjectError, match="kayıtlı kopyası"):
             calculate(r, recipe(r), w, preflight=True)
 
 

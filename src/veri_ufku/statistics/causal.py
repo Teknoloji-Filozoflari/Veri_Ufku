@@ -271,9 +271,7 @@ def nuisance(frame, spec, request, control):
         a = sm.add_constant(scaler.transform(x[train]), has_constant="add")
         b = sm.add_constant(scaler.transform(x[evaluation]), has_constant="add")
         if np.linalg.matrix_rank(a) < a.shape[1]:
-            raise ProjectError(
-                "Nuisance tasarımı rank deficient; covariate değiştirin."
-            )
+            raise ProjectError("Nuisance tasarımı rank deficient; covariate değiştir.")
         with warnings.catch_warnings(record=True) as messages:
             warnings.simplefilter("always")
             fitted = sm.Logit(t[train], a).fit(disp=False, maxiter=100)
@@ -435,7 +433,7 @@ def analyze(frame, spec, request, control):
                                 )
                             )
                     if len(deltas) < 3:
-                        blockers.append("Caliper içinde en az3 matched pair yok.")
+                        blockers.append("Caliper içinde en az 3 matched pair yok.")
                     else:
                         result["effect"] = dict(
                             estimate=float(np.mean(deltas)),

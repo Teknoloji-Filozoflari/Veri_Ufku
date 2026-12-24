@@ -20,7 +20,7 @@ def candidate_methods(path: str, column_name: str, row_id_name: str = "__vu_row_
         working[column_name].drop_nulls().cast(pl.Float64, strict=False).drop_nans()
     )
     if values.len() < 4:
-        raise ProjectError("Aykırı aday listesi için en az4 sonlu değer gerekir.")
+        raise ProjectError("Aykırı aday listesi için en az 4 sonlu değer gerekir.")
     q1 = float(values.quantile(0.25, interpolation="linear"))
     q3 = float(values.quantile(0.75, interpolation="linear"))
     iqr = q3 - q1

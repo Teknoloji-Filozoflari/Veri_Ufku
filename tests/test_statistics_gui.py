@@ -160,7 +160,7 @@ def test_stale_and_cancel_keep_previous_result(tmp_path, monkeypatch):
         controller.create(json.dumps(dict(spec, assumptions_confirmed=True)), False)
         controller.cancel()
         spin(app, lambda: not controller.busy)
-        assert controller.result is None and "İptal" in controller.message
+        assert controller.result is None and "Vazgeçildi" in controller.message
         assert not projects.busy
     finally:
         teardown(app, window)

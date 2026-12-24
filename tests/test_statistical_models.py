@@ -639,7 +639,7 @@ def test_model_snapshot_hash_and_cancellation(tmp_path):
         with pytest.raises(Canceled):
             calculate(r, recipe(r), work, Control(event))
         r = dict(r, fingerprint=dict(r["fingerprint"], sha256="0" * 64))
-        with pytest.raises(ProjectError, match="snapshot"):
+        with pytest.raises(ProjectError, match="kopyası"):
             calculate(r, recipe(r), work)
 
 

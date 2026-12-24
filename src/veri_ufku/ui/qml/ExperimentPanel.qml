@@ -71,7 +71,7 @@ Card {
             ["SRM flag", qsTr("Grup büyüklükleri planla uyuşmuyor. Dağıtımı ve kaydı kontrol et.")],
             ["fixed horizon incomplete", qsTr("Deney planlanan kişi sayısına ulaşmamış ya da bitiş onayı eksik.")],
             ["missing outcomes", qsTr("Bazı kişilerin sonucu boş. Eksik sonuçla etki hesaplanmaz.")],
-            ["her kolda en az2", qsTr("Her grupta en az 2 ölçüm gerekir.")],
+            ["her kolda en az 2", qsTr("Her grupta en az 2 ölçüm gerekir.")],
             ["constant/overflow", qsTr("Ölçümler hiç değişmiyor; fark sınanamaz.")]
         ]
         return known.filter(function(row) { return status.includes(row[0]) }).map(function(row) { return row[1] })

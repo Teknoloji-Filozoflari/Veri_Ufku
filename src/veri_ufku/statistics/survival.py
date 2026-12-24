@@ -352,7 +352,7 @@ def fit_cox(t, event, entry, groups, x, spec, control):
     for group in np.unique(groups):
         if np.sum(event[groups == group]) < max(5, 2 * x.shape[1]):
             raise ProjectError(
-                "Cox strata event azlığı; her stratada en az5/2×predictor event gerekli."
+                "Cox strata event azlığı; her stratada en az 5/2×predictor event gerekli."
             )
     model = _hazard.PHReg(
         t,
@@ -850,7 +850,7 @@ def analyze(frame, spec, control):
         try:
             if result["events"] < required:
                 raise ProjectError(
-                    "Event azlığı: model için en az20/10×parametre observed event gerekli."
+                    "Event azlığı: model için en az 20/10×parametre observed event gerekli."
                 )
             model, score = (
                 fit_cox(t, event, entry, groups, x, spec, control)

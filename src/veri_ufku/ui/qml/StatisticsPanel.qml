@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Format.js" as Format
 
 ColumnLayout {
     id: panel
@@ -121,21 +122,21 @@ ColumnLayout {
     }
     function exclusions(e) {
         e = e || ({})
-        return "Eksik alanlı kayıt: " + (e.null_rows || 0) + " · sonlu olmayan değer: " + (e.nonfinite_rows || 0) + " · eksik/geçersiz kişi anahtarı: " + (e.missing_key_rows || 0) + " · eşleşmeyen kişi: " + (e.unmatched_people || 0) + " · eksik ölçümlü çift: " + (e.incomplete_pairs || 0) + " · seçilmeyen ölçüm etiketi: " + (e.unselected_phase_rows || 0)
+        return "Eksik alanlı kayıt: " + (e.null_rows || 0) + " · geçersiz sayı: " + (e.nonfinite_rows || 0) + " · kişi numarası eksik: " + (e.missing_key_rows || 0) + " · eşleşmeyen kişi: " + (e.unmatched_people || 0) + " · eksik ölçümlü çift: " + (e.incomplete_pairs || 0) + " · seçilmeyen ölçüm etiketi: " + (e.unselected_phase_rows || 0)
     }
     function correctionText(c) {
         c = c || ({})
-        let names = { holm: "Holm", bonferroni: "Bonferroni", bh: "Benjamini–Hochberg (FDR)", none: "Düzeltme yok" }
+        let names = { holm: "Holm", bonferroni: "Bonferroni", bh: "Benjamini-Hochberg", none: "Düzeltme yok" }
         return "Düzeltme seçimi: " + (names[c.method] || "") + " · " + (c.family === "all selected group pairs" ? "Bütün seçili grup çiftleri" : "Tek analiz; düzeltilecek çift ailesi yok") + " · aile büyüklüğü: " + (c.family_size || 1) + ". Bu çalıştırma ile sınırlı; güven aralıkları aile için düzeltilmedi."
     }
     function statistic(method) {
-        return { welch_t: "t", paired_t: "t", mann_whitney: "U", wilcoxon: "W", anova: "F", welch_anova: "F", kruskal: "H", chi2: "Ki-kare", fisher: "Örneklem odds oranı", pearson: "r", spearman: "rho" }[method] || "İstatistik"
+        return { welch_t: "t", paired_t: "t", mann_whitney: "U", wilcoxon: "W", anova: "F", welch_anova: "F", kruskal: "H", chi2: "Ki-kare", fisher: "Odds oranı", pearson: "r", spearman: "rho" }[method] || "İstatistik"
     }
     function number(value) {
         return typeof value === "number" ? Number(value).toPrecision(6) : value === null ? "sunulmuyor" : String(value)
     }
     function pvalue(value) {
-        return value === 0 ? "0 (Float64 alt sınırı; kesinlik değildir)" : number(value)
+        return value === 0 ? "0'a çok yakın" : number(value)
     }
     function interval(effect) {
         if (!effect)
@@ -149,13 +150,13 @@ ColumnLayout {
         let rows = (info.normality.groups || []).map(g => {
             let s = g.shapiro || {}
             let w = s.status === "computed"
-                ? "Shapiro–Wilk W=" + number(s.statistic) + " · p=" + pvalue(s.p_value) + " (yalnız destekleyici kanıt)"
+                ? "Shapiro–Wilk W=" + number(s.statistic) + " · p=" + pvalue(s.p_value) + " (tek başına karar verdirmez)"
                 : "Shapiro–Wilk hesaplanmadı: " + (s.reason || "")
             return g.label + " · n=" + g.n + " · çarpıklık=" + number(g.skewness) + " · basıklık=" + number(g.kurtosis) + "\n" + w
         })
         let center = info.normality.center || {}
         if (center.reason)
-            rows.push("Ortalama mı medyan mı: " + (center.recommendation === "median" ? "medyan/robust özet" : center.recommendation === "mean" ? "ortalama özeti" : "belirsiz") + " — " + center.reason)
+            rows.push("Ortalama mı medyan mı: " + (center.recommendation === "median" ? "ortanca" : center.recommendation === "mean" ? "ortalama" : "belirsiz") + " — " + center.reason)
         return rows.join("\n")
     }
     function bootstrapText(effect) {
@@ -170,11 +171,6 @@ ColumnLayout {
         if (!primary || !primary.effect_sizes || !primary.effect_sizes.length)
             return ""
         return primary.effect_sizes.map(s => s.name + "=" + number(s.value) + " · " + s.definition + (s.limitation ? " · " + s.limitation : "")).join("\n")
-    }
-    function violationsText(list) {
-        if (!list || !list.length)
-            return ""
-        return list.map(v => (v.severity === "error" ? "İhlal: " : v.severity === "warning" ? "Risk: " : "Not: ") + v.message).join("\n")
     }
 
     function bumpLive() {
@@ -311,7 +307,7 @@ ColumnLayout {
             // Katalog (boş proje dahil) ve klasik panel aynı dürüstlük sözleşmesini taşır.
             objectName: "statisticsAssumption"
             visible: !panel.catalogMode || panel.selectedCatalogBlock === 3 || panel.selectedCatalogBlock === 5
-            text: "Veri değişmez. Varsayım sonuçla birlikte durur. İki grup ortalaması için varsayılan Welch t-testidir. Mann-Whitney aynı soruyu yanıtlamaz; sıralara göre dağılım karşılaştırmasıdır. İlişki nedensellik değildir. p değeri yoksa sonuç uydurulmaz."
+            text: "Verin değişmez. İki grubun ortalaması için Welch t-testi önerilir. Mann-Whitney ortalamayı değil, değerlerin sırasını karşılaştırır. İlişki, neden demek değildir."
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             color: Theme.secondary
@@ -319,8 +315,8 @@ ColumnLayout {
         RowLayout {
             visible: preferences && preferences.view === "advanced" && !panel.catalogMode
             Layout.fillWidth: true
-            UiTextField { id: presetName; objectName: "presetName"; Accessible.name: "Preset adı"; placeholderText: "Parametre presetinin adı"; maximumLength: 80; Layout.fillWidth: true }
-            UiButton { objectName: "savePreset"; text: "Parametre presetini kaydet"; onClicked: expertWorkspace.savePreset(presetName.text, JSON.stringify(panel.spec())) }
+            UiTextField { id: presetName; objectName: "presetName"; Accessible.name: "Ayar adı"; placeholderText: "Kaydedilecek ayarın adı"; maximumLength: 80; Layout.fillWidth: true }
+            UiButton { objectName: "savePreset"; text: "Ayarları kaydet"; onClicked: expertWorkspace.savePreset(presetName.text, JSON.stringify(panel.spec())) }
         }
         UiLabel {
             visible: !panel.catalogMode
@@ -378,7 +374,7 @@ ColumnLayout {
                 accessibleLabel: "Araştırma sorusu türü"
                 id: pathChoice
                 objectName: "statisticsPath"
-                model: ["İki bağımsız grubu karşılaştır", "Aynı kişilerin önce/sonra ölçümü", "Üç veya daha fazla bağımsız grup", "İki kategori arasında ilişki", "İki sayısal ölçüm arasında ilişki"]
+                model: ["İki grubu karşılaştır", "Aynı kişilerin önce ve sonra ölçümü", "Üç ya da daha çok grup", "İki kategori arasında ilişki", "İki sayısal ölçüm arasında ilişki"]
                 Layout.fillWidth: true
                 visible: [2, 3, 5].indexOf(panel.selectedCatalogBlock) >= 0 || !panel.catalogMode
                 onActivated: {
@@ -392,7 +388,7 @@ ColumnLayout {
                 columns: panel.width > 650 ? 2 : 1
                 Layout.fillWidth: true
                 visible: [1, 2, 3, 4, 5].indexOf(panel.selectedCatalogBlock) >= 0 || !panel.catalogMode
-                UiLabel { text: panel.path === "categorical" ? "İlk kategori" : "Ölçüm / ilk sayısal alan"; Layout.fillWidth: true }
+                UiLabel { text: panel.path === "categorical" ? "İlk kategori" : "Ölçüm ya da ilk sayı sütunu"; Layout.fillWidth: true }
                 UiCombo {
                     accessibleLabel: "İlk ölçüm sütunu"
                     id: x
@@ -420,7 +416,7 @@ ColumnLayout {
                     visible: panel.path === "numeric" || panel.path === "categorical"
                     onActivated: panel.bumpLive()
                 }
-                UiLabel { text: panel.path === "paired" ? "Önce/sonra etiketi sütunu" : "Grup sütunu"; visible: panel.path === "independent" || panel.path === "groups" || panel.path === "paired"; Layout.fillWidth: true }
+                UiLabel { text: panel.path === "paired" ? "Önce ve sonra yazan sütun" : "Grup sütunu"; visible: panel.path === "independent" || panel.path === "groups" || panel.path === "paired"; Layout.fillWidth: true }
                 UiCombo {
                     accessibleLabel: "Grup sütunu"
                     id: group
@@ -433,9 +429,9 @@ ColumnLayout {
                     visible: panel.path === "independent" || panel.path === "groups" || panel.path === "paired"
                     onActivated: panel.bumpLive()
                 }
-                UiLabel { text: "Kişi/deney birimi anahtarı (satır sırası kullanılmaz)"; visible: panel.path === "paired"; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                UiLabel { text: "Kişiyi gösteren sütun (kişi numarası gibi)"; visible: panel.path === "paired"; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 UiCombo {
-                    accessibleLabel: "Kişi anahtarı"
+                    accessibleLabel: "Kişi numarası sütunu"
                     id: person
                     objectName: "statisticsKey"
                     model: statistics.columns
@@ -450,18 +446,18 @@ ColumnLayout {
             ColumnLayout {
                 visible: panel.path === "paired"
                 Layout.fillWidth: true
-                UiLabel { text: "Uzun tablo: her kişi/etiket için tek kayıt. Önce ve sonra etiketleri birebir eşleşir."; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                UiLabel { text: "Her kişinin önce ve sonra için birer satırı olmalı."; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 UiTextField { id: before; objectName: "statisticsBefore"; text: "önce"; placeholderText: "Önce etiketi"; maximumLength: 256; Layout.fillWidth: true; onTextEdited: panel.bumpLive(); Accessible.name: "Önce ölçüm etiketi" }
                 UiTextField { id: after; objectName: "statisticsAfter"; text: "sonra"; placeholderText: "Sonra etiketi"; maximumLength: 256; Layout.fillWidth: true; onTextEdited: panel.bumpLive(); Accessible.name: "Sonra ölçüm etiketi" }
-                UiCombo { accessibleLabel: "Eksik eş politikası"; id: pairPolicy; objectName: "statisticsPairPolicy"; model: ["Eşleşmeyen kişi varsa dur", "Yalnız tam eşler; eksik/eşleşmeyen kişileri raporla"]; Layout.fillWidth: true; onActivated: panel.bumpLive() }
+                UiCombo { accessibleLabel: "Eşi olmayan kişiler"; id: pairPolicy; objectName: "statisticsPairPolicy"; model: ["Eşi olmayan kişi varsa dur", "Yalnız iki ölçümü de olan kişileri kullan"]; Layout.fillWidth: true; onActivated: panel.bumpLive() }
             }
-            UiLabel { text: "Ölçüm birimi ve bağımsız gözlem birimi"; Layout.fillWidth: true; visible: !panel.catalogMode || panel.selectedCatalogBlock === 5 }
-            UiTextField { id: unit; objectName: "statisticsUnit"; placeholderText: "TL / kg / ilk alan kg, ikinci cm / kategorik: birimsiz"; maximumLength: 1000; Layout.fillWidth: true; onTextEdited: panel.bumpLive(); Accessible.name: "Ölçüm birimi" }
-            UiTextField { id: observation; objectName: "statisticsObservation"; placeholderText: "Kişi / bağımsız deney / satış kaydı"; maximumLength: 1000; Layout.fillWidth: true; onTextEdited: panel.bumpLive(); Accessible.name: "Bağımsız gözlem birimi" }
-            UiCheckBox { id: measurement; objectName: "statisticsMeasurement"; text: "Alanların ölçüm/kategori rolünü kontrol ettim; sayısal kimlikleri ölçüm saymıyorum"; Layout.fillWidth: true; onClicked: panel.bumpLive() }
-            UiCheckBox { id: independent; objectName: "statisticsIndependent"; text: panel.path === "paired" ? "Farklı kişiler bağımsızdır; kişi içi eşleri anahtarla koruyorum" : "Gözlem birimleri bağımsızdır; tekrar/zaman/küme bağımlılığını inceledim"; Layout.fillWidth: true; onClicked: panel.bumpLive() }
+            UiLabel { text: "Ölçümün birimi ve bir satırın neyi gösterdiği"; Layout.fillWidth: true; visible: !panel.catalogMode || panel.selectedCatalogBlock === 5 }
+            UiTextField { id: unit; objectName: "statisticsUnit"; placeholderText: "Birim: TL, kg gibi"; maximumLength: 1000; Layout.fillWidth: true; onTextEdited: panel.bumpLive(); Accessible.name: "Ölçüm birimi" }
+            UiTextField { id: observation; objectName: "statisticsObservation"; placeholderText: "Bir satır neyi gösteriyor? Kişi, satış gibi"; maximumLength: 1000; Layout.fillWidth: true; onTextEdited: panel.bumpLive(); Accessible.name: "Bir satırın gösterdiği şey" }
+            UiCheckBox { id: measurement; objectName: "statisticsMeasurement"; text: "Seçtiğim sütunlar kimlik numarası değil, gerçek ölçüm ya da kategori"; Layout.fillWidth: true; onClicked: panel.bumpLive() }
+            UiCheckBox { id: independent; objectName: "statisticsIndependent"; text: panel.path === "paired" ? "Farklı kişiler birbirinden bağımsız" : "Her satır ayrı bir kayıt; aynı kişi birden çok kez ölçülmedi"; Layout.fillWidth: true; onClicked: panel.bumpLive() }
             UiLabel {
-                text: "Bağımlılık sorusu: aynı kayıtlar tekrar ölçülmüş mü? Bağımlılık otomatik test edilemez; yanıtınız yöntem seçimini belirler."
+                text: "Aynı kişi ya da şey birden çok kez ölçüldü mü? Uygulama bunu veriden anlayamaz."
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 visible: !panel.catalogMode || panel.selectedCatalogBlock === 3 || panel.selectedCatalogBlock === 5
@@ -470,13 +466,13 @@ ColumnLayout {
                 accessibleLabel: "Aynı kayıtlar tekrar ölçülmüş mü"
                 id: repeatedMeasures
                 objectName: "statisticsRepeatedMeasures"
-                model: ["Hayır — her kayıt bağımsız gözlem", "Evet — aynı kayıtlar tekrar ölçülmüş", "Belirsiz — doğrulanmadı"]
+                model: ["Hayır, her satır ayrı bir kayıt", "Evet, aynı kayıtlar tekrar ölçüldü", "Bilmiyorum"]
                 Layout.fillWidth: true
                 visible: !panel.catalogMode || panel.selectedCatalogBlock === 3 || panel.selectedCatalogBlock === 5
                 onActivated: panel.bumpLive()
             }
             UiLabel {
-                text: "Etki büyüklüğü ve belirsizlik (İ-04): bootstrap güven aralığı etki için percentile aralık hesaplar; analitik aralık da kayıtlı kalır."
+                text: "İstersen güven aralığı veriyi yeniden örnekleyerek de hesaplanır (önyükleme)."
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 visible: !panel.catalogMode || panel.selectedCatalogBlock === 4
@@ -484,7 +480,7 @@ ColumnLayout {
             UiCheckBox {
                 id: bootstrap
                 objectName: "statisticsBootstrap"
-                text: "Önyükleme (bootstrap) güven aralığı hesapla"
+                text: "Önyüklemeyle de güven aralığı hesapla"
                 visible: !panel.catalogMode || panel.selectedCatalogBlock === 4
                 Layout.fillWidth: true
                 onClicked: panel.bumpLive()
@@ -502,7 +498,7 @@ ColumnLayout {
                 onValueModified: panel.bumpLive()
             }
             UiLabel { text: "Sınamak istediğin hipotez ve yöntem"; Layout.fillWidth: true; visible: !panel.catalogMode || panel.selectedCatalogBlock === 3 || panel.selectedCatalogBlock === 5 }
-            UiTextField { id: hypothesis; objectName: "statisticsHypothesis"; placeholderText: "H0: grup ortalamaları eşittir; araştırma bağlamı..."; maximumLength: 1000; Layout.fillWidth: true; onTextEdited: panel.bumpLive(); Accessible.name: "Hipotez bağlamı" }
+            UiTextField { id: hypothesis; objectName: "statisticsHypothesis"; placeholderText: "Örneğin: iki grubun ortalaması aynıdır"; maximumLength: 1000; Layout.fillWidth: true; onTextEdited: panel.bumpLive(); Accessible.name: "Sınadığın düşünce" }
             UiCombo {
                 accessibleLabel: "Karşılaştırma yöntemi"
                 id: method
@@ -519,28 +515,28 @@ ColumnLayout {
                     panel.bumpLive()
                 }
             }
-            UiCombo { accessibleLabel: "Hipotez yönü"; id: alternative; objectName: "statisticsAlternative"; model: ["İki yönlü (fark/ilişki)", "İlk grup/sonra < ikinci grup/önce; ilişkide negatif", "İlk grup/sonra > ikinci grup/önce; ilişkide pozitif"]; Layout.fillWidth: true; onActivated: panel.bumpLive() }
-            UiLabel { text: "ANOVA/Kruskal/ki-kare iki yönlü seçeneği kullanır. Bağımsız grupların yön sırası önkontrolde görünen etiket sırasıdır."; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
+            UiCombo { accessibleLabel: "Farkın yönü"; id: alternative; objectName: "statisticsAlternative"; model: ["İki yönlü (yalnız fark var mı)", "İlk grup ya da sonraki ölçüm daha küçük", "İlk grup ya da sonraki ölçüm daha büyük"]; Layout.fillWidth: true; onActivated: panel.bumpLive() }
+            UiLabel { text: "Üç ve daha çok grupta ve ki-kare testinde yalnız iki yönlü seçenek kullanılır."; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
             UiCombo { accessibleLabel: "Güven düzeyi"; id: confidence; objectName: "statisticsConfidence"; model: ["%95 güven düzeyi", "%90 güven düzeyi", "%99 güven düzeyi"]; Layout.fillWidth: true; visible: !panel.catalogMode || panel.selectedCatalogBlock === 4 || panel.selectedCatalogBlock === 3; onActivated: panel.bumpLive() }
-            UiCombo { accessibleLabel: "Karşılaştırma kapsamı"; id: scope; objectName: "statisticsScope"; model: ["Mevcut tablo filtresinin tamamı", "Tam dataset (filtreleri kullanma)"]; Layout.fillWidth: true; onActivated: panel.bumpLive() }
+            UiCombo { accessibleLabel: "Hangi satırlar"; id: scope; objectName: "statisticsScope"; model: ["Tabloda süzülmüş satırlar", "Bütün satırlar (süzgeci sayma)"]; Layout.fillWidth: true; onActivated: panel.bumpLive() }
             UiCheckBox { id: approximate; objectName: "statisticsApproximate"; checked: true; text: qsTr("Ondalık sayılarla yaklaşık hesapla (veri değişmez; yuvarlanan değer sayısı sonuçta yazılır)"); Layout.fillWidth: true; onClicked: panel.bumpLive() }
-            UiCheckBox { id: posthoc; objectName: "statisticsPosthoc"; text: "Bütün grup çiftlerini ayrıca karşılaştır (post-hoc ailesi)"; visible: panel.path === "groups"; Layout.fillWidth: true; onClicked: panel.bumpLive() }
-            UiCombo { accessibleLabel: "Çoklu karşılaştırma düzeltmesi"; id: correction; objectName: "statisticsCorrection"; model: ["Holm — aile hata kontrolü", "Bonferroni — aile hata kontrolü", "Benjamini–Hochberg — FDR, bağımsız/pozitif bağımlı testler", "Düzeltme yok (açık seçim)"]; Layout.fillWidth: true; onActivated: panel.bumpLive() }
-            UiLabel { text: "Düzeltme bu çalıştırmanın grup çiftlerine uygulanır; ayrı çalıştırmalar otomatik birleşmez. Shapiro–Wilk normallik testi yalnız destekleyici kanıttır; tek başına yöntemi seçmez. Dağılım/uç değer grafikleri İncele alanındadır. Bootstrap güven aralığı yukarıdaki seçimle hesaplanır."; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
+            UiCheckBox { id: posthoc; objectName: "statisticsPosthoc"; text: "Bütün grup çiftlerini ayrıca karşılaştır"; visible: panel.path === "groups"; Layout.fillWidth: true; onClicked: panel.bumpLive() }
+            UiCombo { accessibleLabel: "Çoklu karşılaştırma düzeltmesi"; id: correction; objectName: "statisticsCorrection"; model: ["Holm (önerilen)", "Bonferroni (en temkinli)", "Benjamini-Hochberg (çok sayıda test için)", "Düzeltme yok"]; Layout.fillWidth: true; onActivated: panel.bumpLive() }
+            UiLabel { text: "Düzeltme yalnız bu hesaptaki grup çiftlerine uygulanır. Normallik sınaması yöntemi tek başına seçtirmez."; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
             Flow {
                 Layout.fillWidth: true
                 spacing: Theme.sm
                 UiButton {
                     // catalogMode merkez StatisticsWorkspace ile paylaşır; boş projede dock sözleşmesi.
                     objectName: "statisticsPreflight"
-                    text: "Önkontrolü çalıştır"
+                    text: "Ön kontrol yap"
                     tone: "violet"
                     enabled: !projects.busy && dataView.datasets.length > 0
                     onClicked: panel.runPreflight()
                 }
                 UiButton { visible: false; tone: "mint"; text: qsTr("Bu ne işe yarar?"); helpContext: "statistics"; onClicked: panel.helpRequested(this, "statistics") }
                 UiButton { visible: false; tone: "mint"; text: "Seçilen yöntemi öğren"; helpContext: "statistics"; onClicked: panel.helpRequested(this, "statistics." + panel.key(method).replace(/_/g, "-")) }
-                UiButton { text: qsTr("İptal"); enabled: statistics.busy; onClicked: statistics.cancel() }
+                UiButton { text: qsTr("Vazgeç"); enabled: statistics.busy; onClicked: statistics.cancel() }
             }
         }
         StateNotice {
@@ -563,7 +559,7 @@ ColumnLayout {
         UiCheckBox {
             id: assumptions
             objectName: panel.catalogMode ? "" : "statisticsAssumptions"
-            text: "Önkontrolü, dağılım/uç değerleri, bağımsızlığı ve seçili yöntemin hipotezini inceledim"
+            text: "Uyarıları okudum, testi çalıştır"
             Layout.fillWidth: true
             visible: !panel.catalogMode && statistics.preflightCurrent && settings.checked
             onClicked: {
@@ -583,23 +579,20 @@ ColumnLayout {
         }
         ColumnLayout {
             objectName: "statisticsAdvice"
-            // Katalogda öneri kartı (blok 5) boş önkontrolde de "uydurulmaz" metnini gösterir.
+            // Katalogda öneri kartı (blok 5) boş ön kontrolde de ne yapılacağını söyler.
             visible: (statistics.advice.question || "").length > 0 && (!panel.catalogMode || panel.selectedCatalogBlock === 5)
             Layout.fillWidth: true
             spacing: Theme.sm
-            UiLabel { objectName: "statisticsAdviceQuestion"; text: statistics.advice.question || ""; Layout.fillWidth: true; wrapMode: Text.Wrap; font.bold: true }
-            UiLabel { objectName: "statisticsAdviceStructure"; text: statistics.advice.structure || ""; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap }
-            UiLabel { objectName: "statisticsAdviceSuggestion"; text: statistics.advice.suggestion || ""; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap }
-            UiLabel { objectName: "statisticsAdviceRationale"; text: statistics.advice.rationale || ""; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
-            UiLabel { objectName: "statisticsAdviceAssumption"; text: statistics.advice.assumption || ""; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.warning }
-            UiLabel { objectName: "statisticsAdviceViolations"; text: panel.violationsText(statistics.advice.violations); visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.warning }
-            UiLabel { objectName: "statisticsAdviceSelection"; text: statistics.advice.selection || ""; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            UiLabel { objectName: "statisticsAdviceQuestion"; text: Format.withoutUsedRows(statistics.advice.question); Layout.fillWidth: true; wrapMode: Text.Wrap; font.bold: true }
+            UiLabel { objectName: "statisticsAdviceStructure"; text: (statistics.advice.plain || ({})).structure || statistics.advice.structure || ""; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }
+            UiLabel { objectName: "statisticsAdviceSuggestion"; text: (statistics.advice.plain || ({})).suggestion || statistics.advice.suggestion || ""; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            UiLabel { objectName: "statisticsAdviceViolations"; text: ((statistics.advice.plain || ({})).watch || []).join("\n"); visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.warning }
         }
-        UiButton { text: qsTr("İptal"); visible: statistics.busy && !settings.checked && !panel.catalogMode; onClicked: statistics.cancel() }
+        UiButton { text: qsTr("Vazgeç"); visible: statistics.busy && !settings.checked && !panel.catalogMode; onClicked: statistics.cancel() }
         ColumnLayout {
             visible: !panel.catalogMode && !!statistics.analysisResult.primary
             Layout.fillWidth: true
-            UiLabel { objectName: panel.catalogMode ? "" : "statisticsResultScope"; text: (statistics.current ? "Güncel veri/filtre sonucu" : "Kayıtlı veya eski veri/yapılandırma sonucu — sürümü kontrol edin") + "\nSoru: " + (statistics.analysisResult.spec ? statistics.analysisResult.spec.question : "") + "\nSürüm: " + (statistics.analysisResult.dataset_version || ""); Layout.fillWidth: true; wrapMode: Text.Wrap; font.bold: true }
+            UiLabel { objectName: panel.catalogMode ? "" : "statisticsResultScope"; text: (statistics.current ? "Güncel verinin sonucu" : "Kayıtlı ya da eski verinin sonucu; veri sürümüne bak") + "\nSoru: " + (statistics.analysisResult.spec ? statistics.analysisResult.spec.question : "") + "\nSürüm: " + (statistics.analysisResult.dataset_version || ""); Layout.fillWidth: true; wrapMode: Text.Wrap; font.bold: true }
             UiLabel { objectName: panel.catalogMode ? "" : "statisticsPrimary"; text: statistics.analysisResult.primary && statistics.analysisResult.primary.effect ? statistics.analysisResult.method_label + "\nn=" + JSON.stringify(statistics.analysisResult.n) + " · dışlanan kayıt=" + statistics.analysisResult.excluded_rows + "\n" + panel.statistic(statistics.analysisResult.method) + "=" + panel.number(statistics.analysisResult.primary.statistic) + " · p=" + panel.pvalue(statistics.analysisResult.primary.p_value) + "\n" + statistics.analysisResult.primary.effect.name + "=" + panel.number(statistics.analysisResult.primary.effect.value) + "\n" + panel.interval(statistics.analysisResult.primary.effect) + "\n" + panel.bootstrapText(statistics.analysisResult.primary.effect) + "\n" + panel.effectSizesText(statistics.analysisResult.primary) : ""; Layout.fillWidth: true; wrapMode: Text.Wrap }
             UiLabel { text: statistics.analysisResult.table ? "Satır kategorileri: " + (statistics.analysisResult.row_labels || []).join(" / ") + "\nSütun kategorileri: " + (statistics.analysisResult.column_labels || []).join(" / ") + "\nGözlenen frekans: " + JSON.stringify(statistics.analysisResult.table) : "Alan/grup sırası: " + (statistics.analysisResult.group_labels || []).join(" / "); Layout.fillWidth: true; wrapMode: Text.Wrap }
             UiLabel { objectName: "statisticsResultNormality"; text: panel.normalityText(statistics.analysisResult); visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.secondary }

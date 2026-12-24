@@ -69,7 +69,7 @@ def validate(parameters, columns):
         diagnose=(1, 1),
     )[kind]
     if not need[0] <= len(chosen) <= need[1]:
-        raise ProjectError(f"Bu analiz için {need[0]}–{need[1]} sütun seçin.")
+        raise ProjectError(f"Bu analiz için {need[0]}–{need[1]} sütun seç.")
 
 
 def numeric_matrix(request, view, column_ids, control):
@@ -81,7 +81,7 @@ def numeric_matrix(request, view, column_ids, control):
     control.check()
     for name in ordered:
         if not (schema[name].is_numeric() or schema[name] == pl.Boolean):
-            raise ProjectError(f"'{name}' sayısal değil; yalnız sayısal sütun seçin.")
+            raise ProjectError(f"'{name}' sayısal değil; yalnız sayısal sütun seç.")
     data = np.column_stack(
         [frame[name].cast(pl.Float64, strict=False).to_numpy() for name in ordered]
     )
@@ -458,7 +458,7 @@ def curve(names, data, options):
         except (RuntimeError, ProjectError, ValueError, FloatingPointError):
             failed.append(name)
     if not fits:
-        raise ProjectError("Hiçbir eğri yakınsamadı; veriyi ya da modeli değiştirin.")
+        raise ProjectError("Hiçbir eğri yakınsamadı; veriyi ya da modeli değiştir.")
     fits.sort(key=lambda f: f["aic"])
     best = fits[0]
     grid = np.linspace(x.min(), x.max(), 120)
@@ -669,7 +669,7 @@ def decompose(names, data, options):
         STL = _mod.STL
     except ImportError as error:
         raise ProjectError(
-            "Mevsimsel ayrıştırma için “İleri istatistik” eklentisi gerekir (yaklaşık 11 MB). Modüller ekranından indirin."
+            "Mevsimsel ayrıştırma için “İleri istatistik” eklentisi gerekir (yaklaşık 11 MB). Modüller ekranından indir."
         ) from error
     values = data[:, 0]
     period = int(options.get("period", 12))
@@ -764,7 +764,7 @@ def bayes_groups(names, values, labels, options):
     if len(levels) != 2:
         raise ProjectError(
             f"Grup sütunu tam iki düzey içermeli (şu an {len(levels)}); "
-            "ikiden fazla grup için ANOVA kullanın."
+            "ikiden fazla grup için ANOVA kullan."
         )
     a, b = values[labels == levels[0]], values[labels == levels[1]]
     if min(len(a), len(b)) < 4:
@@ -896,7 +896,7 @@ def parse_cfa_model(text, names):
             (label.strip() or f"F{len(factors) + 1}", [lookup[i] for i in items])
         )
     if not factors:
-        raise ProjectError("En az bir faktör tanımlayın (örn. 'Kaygı: m1, m2, m3').")
+        raise ProjectError("En az bir faktör tanımla (örn. 'Kaygı: m1, m2, m3').")
     if len(factors) > 8:
         raise ProjectError("En fazla 8 faktör.")
     for label, items in factors:
@@ -929,7 +929,7 @@ def cfa(names, data, options):
     df = p * (p + 1) // 2 - n_params
     if df <= 0:
         raise ProjectError(
-            "Model tanımsız (serbestlik derecesi ≤ 0); madde ekleyin ya da faktör sayısını azaltın."
+            "Model tanımsız (serbestlik derecesi ≤ 0); madde ekle ya da faktör sayısını azalt."
         )
 
     def build(theta):
@@ -958,7 +958,7 @@ def cfa(names, data, options):
         discrepancy, start, method="L-BFGS-B", bounds=bounds, options=dict(maxiter=2000)
     )
     if not fit.success and fit.fun > 1e5:
-        raise ProjectError("CFA yakınsamadı; modeli sadeleştirin.")
+        raise ProjectError("CFA yakınsamadı; modeli sadeleştir.")
     loads, phi, sigma = build(fit.x)
     chi2 = float((n - 1) * fit.fun)
     p_value = float(stats.chi2.sf(chi2, df))

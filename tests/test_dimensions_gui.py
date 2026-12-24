@@ -132,7 +132,7 @@ def test_dimension_desktop_purpose_transform_cv(
         assert c.busy
         get("Cancel").clicked.emit()
         spin(app, lambda: not c.busy, timeout=15000)
-        assert "İptal" in c.message
+        assert "Vazgeçildi" in c.message
         c.invalidate()
         app.processEvents()
         assert not c.current

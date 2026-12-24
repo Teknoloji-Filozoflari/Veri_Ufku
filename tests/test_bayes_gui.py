@@ -133,7 +133,7 @@ def test_bayes_gui_sampler_cancel(tmp_path, monkeypatch):
         assert c.busy
         c.cancel()
         spin(app, lambda: not c.busy, timeout=15000)
-        assert "İptal" in c.message and c.result is None
+        assert "Vazgeçildi" in c.message and c.result is None
         assert not any(
             r.get("analysis", {}).get("bayes") for r in projects.draft["results"]
         )

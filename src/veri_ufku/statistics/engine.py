@@ -37,8 +37,8 @@ ASSUMPTIONS = {
     "wilcoxon": "H0: kişi içi farkların dağılımı sıfır çevresinde simetriktir. Kişi içi farkların sıfır etrafında simetrik dağılımı gerekir. Genel medyan farkı testi değildir; sıfır farklar wilcox politikasıyla sıralardan çıkarılır.",
     "anova": "H0: bütün grup popülasyon ortalamaları eşittir. Bağımsız gruplar, grup içi yaklaşık normal hatalar, eşit popülasyon varyansları. Dağılım, uç değerler ve araştırma tasarımı birlikte değerlendirilir.",
     "welch_anova": "H0: bütün grup popülasyon ortalamaları eşittir. Bağımsız gruplar ve yaklaşık normal grup içi hatalar; eşit varyans gerekmez. Her grupta pozitif varyans gerekir.",
-    "kruskal": "H0: grup popülasyon dağılımları eşittir. Bağımsız gözlemler; grup dağılımlarının sıraları karşılaştırılır. Şekiller farklıysa genel medyan farkı iddiası kurulmaz; her grupta en az5 geçerli gözlem bu uygulamanın asimptotik kabul koşuludur.",
-    "chi2": "H0: iki kategorik değişken bağımsızdır. Bağımsız gözlemler ve frekans tablosu gerekir. Her beklenen hücre en az5 olmalı (bu uygulamanın muhafazakâr önkoşulu).",
+    "kruskal": "H0: grup popülasyon dağılımları eşittir. Bağımsız gözlemler; grup dağılımlarının sıraları karşılaştırılır. Şekiller farklıysa genel medyan farkı iddiası kurulmaz; her grupta en az 5 geçerli gözlem bu uygulamanın asimptotik kabul koşuludur.",
+    "chi2": "H0: iki kategorik değişken bağımsızdır. Bağımsız gözlemler ve frekans tablosu gerekir. Her beklenen hücre en az 5 olmalı (bu uygulamanın muhafazakâr önkoşulu).",
     "fisher": "H0: popülasyon odds oranı1’dir. Bağımsız gözlemler, 2×2 frekans tablosu ve pozitif satır/sütun toplamları gerekir. Küçük hücrelerde exact çıkarım; eşleştirilmiş kategoriler için uygun değildir.",
     "pearson": "H0: popülasyon doğrusal korelasyonu sıfırdır. Bağımsız gözlem çiftleri, doğrusal ilişki; analitik p ve Fisher-z CI için iki değişkenli normal popülasyon varsayımı. Uç değerleri inceleyin.",
     "spearman": "H0: popülasyon sıra korelasyonu sıfırdır. Bağımsız gözlem çiftleri, monoton ilişki; eşit değerlerin sırası ortalamadır. Asimptotik p küçük örneklemde güvenilir olmayabilir; bu sınırlama açıkça kaydedilir.",
@@ -201,7 +201,7 @@ def prepare(request, spec, control):
             members.extend([a["__vu_row_id"], b["__vu_row_id"]])
         if excluded["unmatched_people"] and spec.pair_policy == "reject":
             raise ProjectError(
-                f"{excluded['unmatched_people']} kişinin yalnız bir ölçümü var. Etiketi düzelt ya da “Yalnız tam eşler”i seç."
+                f"{excluded['unmatched_people']} kişinin yalnız bir ölçümü var. Kişi sütununu düzelt ya da “Yalnız iki ölçümü de olan kişileri kullan”ı seç."
             )
         arrays = [np.asarray(after), np.asarray(before)]
         groups, labels = arrays, [spec.after, spec.before]

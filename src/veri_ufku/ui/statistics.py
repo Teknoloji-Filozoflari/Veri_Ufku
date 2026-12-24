@@ -369,7 +369,7 @@ class StatisticsController(QObject):
         if self.process:
             self.cancel_event.set()
             self.cancel_time = self.cancel_time or time.monotonic()
-            self._message = "İptal ediliyor…"
+            self._message = "Durduruluyor…"
             self.changed.emit()
 
     def release(self, keep=False):
@@ -408,7 +408,7 @@ class StatisticsController(QObject):
             and time.monotonic() - self.cancel_time > self.budget.cancel_grace_ms / 1000
         ):
             self.release()
-            self._message = "İptal edildi; veri ve önceki analiz korundu."
+            self._message = "Vazgeçildi; veri ve önceki analiz korundu."
             self.projects.changed.emit()
             self.changed.emit()
             return
@@ -435,7 +435,7 @@ class StatisticsController(QObject):
             )
             self.release(keep)
             if canceled or kind == "canceled":
-                self._message = "İptal edildi; veri ve önceki analiz korundu."
+                self._message = "Vazgeçildi; veri ve önceki analiz korundu."
             elif not valid:
                 self._message = "Hesap sürerken ayarlar değişti; eski sonuç gösterilmedi. Yeniden başlat."
             elif kind == "error":

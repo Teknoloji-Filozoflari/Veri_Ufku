@@ -125,7 +125,7 @@ def test_survival_desktop_path(tmp_path, monkeypatch, method, mode, capture=None
         assert c.busy
         get("Cancel").clicked.emit()
         spin(app, lambda: not c.busy, timeout=15000)
-        assert "İptal" in c.message
+        assert "Vazgeçildi" in c.message
         c.invalidate()
         app.processEvents()
         assert not c.current and not get("Save").property("enabled")
