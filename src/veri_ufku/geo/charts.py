@@ -58,7 +58,7 @@ def world_choropleth(spec, values, numbers, add, used, details, control):
         rows.setdefault(code, []).append(i)
     if not rows:
         raise ProjectError(
-            "Hiçbir ülke adı eşleşmedi; ülke sütununu veya yazımı (Kategori eşle) gözden geçir."
+            "Hiçbir ülke adı eşleşmedi; ülke sütununu veya yazımı (Temizle sayfasında “Kategorileri birleştir”) gözden geçir."
         )
     reducers = dict(
         sum=lambda a: float(sum(a)),

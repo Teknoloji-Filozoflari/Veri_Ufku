@@ -205,6 +205,9 @@ ColumnLayout {
     readonly property bool impactLoses: root.hasPreview && (impact.added_rows || 0) === 0
         && ((impact.removed_rows || 0) > 0 || (impact.changed_cells || 0) > 0 || (impact.before_columns || 0) > (impact.after_columns || 0))
 
+    // Geçmiş aracında önizlenecek ya da uygulanacak bir şey yoktur.
+    readonly property bool historyOpen: root.mode === "tool" && catalog.selectedBlock === 9
+
     function versionLabel(index) {
         return index === 0 ? qsTr("Sürüm 1 · Ham veri") : qsTr("Sürüm %1").arg(index + 1)
     }
@@ -436,6 +439,7 @@ ColumnLayout {
 
             GridLayout {
                 id: fields
+                visible: root.mode === "quick" || (catalog.scopeOptions.length > 1 && !root.historyOpen)
                 Layout.fillWidth: true
                 Layout.maximumWidth: Number.POSITIVE_INFINITY
                 // Kart genişliğine göre 1–3 sütun (kutuların kendi genişliği sütun sayısını etkilemesin).
@@ -491,11 +495,11 @@ ColumnLayout {
                 }
                 LabeledField {
                     // Tek seçenek varsa sorma; düğme yeni sürümü zaten söylüyor.
-                    visible: catalog.scopeOptions.length > 1
-                    label: qsTr("Nereye uygulansın?")
+                    visible: catalog.scopeOptions.length > 1 && !root.historyOpen
+                    label: qsTr("Ne zaman uygulansın?")
                     UiCombo {
                         objectName: "prepareScopeModeCombo"
-                        accessibleLabel: qsTr("Nereye uygulansın?")
+                        accessibleLabel: qsTr("Ne zaman uygulansın?")
                         labelInside: false
                         Layout.fillWidth: true
                         Layout.maximumWidth: 360
@@ -523,7 +527,7 @@ ColumnLayout {
                 wrapMode: Text.Wrap
                 color: Theme.warning
                 font.pixelSize: Theme.small
-                text: qsTr("Model için planlanınca düzeltme şimdi uygulanmaz ve yeni sürüm oluşmaz. Plan kaydedilir; Model adımında değer yalnız eğitim verisinden öğrenilir, sınama verisine bilgi sızmaz.")
+                text: qsTr("“Model adımında” seçiliyken düzeltme şimdi uygulanmaz ve yeni sürüm oluşmaz. Plan kaydedilir; Model adımında değer yalnız eğitim verisinden öğrenilir, sınama verisine bilgi sızmaz.")
             }
             UiLabel {
                 objectName: "prepareMod2Plans"
@@ -550,13 +554,7 @@ ColumnLayout {
                 wrapMode: Text.Wrap
                 color: Theme.secondary
                 font.pixelSize: Theme.small
-                text: operations.message + " · " + ({
-                    running: qsTr("Hesaplanıyor"),
-                    publishing: qsTr("Kaydediliyor"),
-                    succeeded: qsTr("Tamamlandı"),
-                    canceled: qsTr("Vazgeçildi"),
-                    cancel_requested: qsTr("Durduruluyor")
-                }[operations.state] || operations.state)
+                text: operations.state === "cancel_requested" ? qsTr("Durduruluyor") : operations.message
                 Accessible.role: Accessible.StaticText
             }
             UiLabel {
@@ -571,13 +569,15 @@ ColumnLayout {
             actions: [
                 UiButton {
                     objectName: "operationPreview"
+                    visible: !root.historyOpen
                     text: qsTr("Önizle")
                     enabled: root.canWork
                     onClicked: root.runPreview()
                 },
-                Item { Layout.fillWidth: true },
+                Item { visible: !root.historyOpen; Layout.fillWidth: true },
                 UiButton {
                     objectName: "operationApply"
+                    visible: !root.historyOpen
                     primary: true
                     trailIcon: catalog.prepareScopeMode === 1 ? "" : "arrow-right"
                     text: catalog.prepareScopeMode === 1
@@ -588,6 +588,7 @@ ColumnLayout {
                 },
                 UiButton {
                     objectName: "operationCancel"
+                    visible: !root.historyOpen
                     quiet: true
                     text: qsTr("Vazgeç")
                     enabled: operations.busy ? operations.state !== "publishing" : root.hasPreview
@@ -599,6 +600,7 @@ ColumnLayout {
         Card {
             id: diffCard
             objectName: "prepareDiffCard"
+            visible: !root.historyOpen
             title: qsTr("Önce ve sonra · Canlı önizleme")
             flush: true
             headerRight: [

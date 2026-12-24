@@ -2570,7 +2570,7 @@
         "before": "Russia; Russian Federation; Atlantis; null.",
         "after": "RUS; RUS; null; null. Eşleşmeyenler uyarıda listelenir."
       },
-      "interpretation": "Boş kalan satırlar eşleşmeyen adlardır. Sessizce satır atmak yerine uyarıdaki listeyi okuyup yazımı Kategori eşle ile düzeltin.",
+      "interpretation": "Boş kalan satırlar eşleşmeyen adlardır. Sessizce satır atmak yerine uyarıdaki listeyi okuyup yazımı “Kategorileri birleştir” aracıyla düzeltin.",
       "common_mistake": "Ad uyuşmazlığı yüzünden birleşmeyen ülkeleri silip analize devam etmek; bu seçim yanlılığı yaratır.",
       "guide": [
         {

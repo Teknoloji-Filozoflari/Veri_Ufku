@@ -217,6 +217,20 @@ def module_parameters(request, kind, column_ids, parameters, columns):
     return list(columns), resolved
 
 
+def recorded_parameters(kind, column_ids, parameters):
+    """Kayıtlı eklenti işleminin biçimini, eklentiye bakmadan denetler."""
+    parts = kind.split(".")
+    if len(parts) != 3 or not all(parts) or not column_ids:
+        raise ProjectError("Kayıtlı eklenti işlemi okunamadı.")
+    for name, value in parameters.items():
+        if (
+            not isinstance(name, str)
+            or not isinstance(value, (str, int, float, bool))
+            or len(str(value)) > 1000
+        ):
+            raise ProjectError("Kayıtlı eklenti işleminin ayarları okunamadı.")
+
+
 def execute_module_operation(request, spec, workspace, control) -> tuple:
     """Run one module operation through the module's own code."""
     operation_id = str(spec.kind)

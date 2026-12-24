@@ -15,6 +15,8 @@ ColumnLayout {
     property var columns: []
     property var selected: []
     property int maximum: 20
+    // Kutuda seçili duran ama henüz eklenmemiş sütun.
+    readonly property string pending: choice.currentValue || ""
     signal edited(var values)
     spacing: Theme.sm
     Layout.fillWidth: true

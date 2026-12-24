@@ -147,7 +147,7 @@ def test_mod2_plan_creates_no_dataset_version(app, tmp_path):
         validate_record(
             records[0], {d["version_id"]: d for d in projects.draft["datasets"]}
         )
-        assert "yeni veri sürümü oluşmadı" in ops.message
+        assert "yeni sürüm oluşmadı" in ops.message
         assert (tmp_path / "source.parquet").read_bytes() == source
 
 
@@ -166,14 +166,14 @@ def test_mod1_and_mod2_exclude_each_other(app, tmp_path):
         before_operations = copy.deepcopy(projects.draft["operations"])
         ops.setPrepareScopeMode("mod1")
         ops.apply()
-        assert "Mod 1 ve Mod 2 birbirini dışlar" in ops.errorText
+        assert "önce planı iptal et" in ops.errorText
         # Reddedilen uygulama hiçbir işlem kaydı yazmaz.
         assert projects.draft["operations"] == before_operations
         # Aynı dönüşümün ikinci Mod 2 planı reddedilir.
         ops.setPrepareScopeMode("mod2")
         ops.planForModel()
         spin(app, lambda: not ops.busy)
-        assert "zaten Mod 2 için planlandı" in ops.errorText
+        assert "zaten planlandı" in ops.errorText
         # Tüm veriye uygulanmış dönüşüm yeniden planlanamaz.
         # "median" öğrenilen bir yöntemdir ve y kolonunda (x'den farklı anahtar)
         # uygulanır; böylece çakışma bekleyen plandan değil uygulanmış işlemden gelir.
@@ -183,7 +183,7 @@ def test_mod1_and_mod2_exclude_each_other(app, tmp_path):
         ops.setPrepareScopeMode("mod2")
         ops.planForModel()
         spin(app, lambda: not ops.busy)
-        assert "Mod 1 ve Mod 2 birbirini dışlar" in ops.errorText
+        assert "bütün veriye zaten uyguladın" in ops.errorText
         assert len([r for r in projects.draft["results"] if "mod2_plan" in r]) == 1
 
 

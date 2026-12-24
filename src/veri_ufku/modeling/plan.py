@@ -325,8 +325,8 @@ def blueprint(spec, columns, semantics, history, mod2_plans=()):
                 column = next((c for c in columns if c["id"] == ident), None)
                 if column is None or ident not in spec.features:
                     mod2_notes.append(
-                        f"{ident}: Mod 2 planı seçili olmayan bir kolonu hedefliyor; "
-                        "plan bu koşuda uygulanmayacak."
+                        f"{column['name'] if column else 'Silinmiş bir sütun'}: bu sütunun doldurma planı var ama sütun modele "
+                        "seçilmedi; plan bu eğitimde uygulanmayacak."
                     )
                     continue
                 if any(
@@ -334,8 +334,8 @@ def blueprint(spec, columns, semantics, history, mod2_plans=()):
                     for s in steps
                 ):
                     mod2_notes.append(
-                        f"{column['name']}: kolon zaten spec'te dolduruluyor; "
-                        "Mod 2 adımı eklenmedi"
+                        f"{column['name']}: boşlukları model ayarında zaten dolduruluyor; "
+                        "Temizle adımındaki plan eklenmedi"
                     )
                     continue
                 role = semantics.get(ident, {}).get("role", "")

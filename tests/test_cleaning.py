@@ -665,7 +665,7 @@ def test_untyped_all_null_requires_explicit_type_before_fill(tmp_path):
     )
     with closing(store):
         state = copy.deepcopy(store.state)
-        with pytest.raises(ProjectError, match="önce açık tür dönüşümü"):
+        with pytest.raises(ProjectError, match="Önce türünü değiştir"):
             run(store, work, "v", "fill", {"value": "2"})
         assert store.state == state
         _, _, before, converted = run(
@@ -730,3 +730,35 @@ def test_applied_cleaning_is_written_to_the_notebook_and_stays_fresh(tmp_path):
         assert rows["Boş değer doldurma (medyan)"]["stale"] is False
         undone = rows["Boş satır çıkarma"]
         assert undone["stale"] is True and "geri alındı" in undone["stale_reason"]
+
+
+def test_missing_order_or_group_column_says_what_to_choose():
+
+    from veri_ufku.operations.cleaning_contracts import validate_parameters
+
+    column = {"id": "col:a", "name": "a", "type": "int64", "nullable": True}
+    fill = dict(
+        direction="forward",
+        missing="null",
+        order_columns=[],
+        group_columns=[],
+        descending=False,
+        tie_policy="input_order_then_rowid",
+        null_order="reject",
+    )
+    with pytest.raises(ProjectError, match="neye göre sıralanacağını"):
+        validate_parameters("ordered_fill", ["col:a"], fill, [column])
+    with pytest.raises(ProjectError, match="grup sütunu"):
+        validate_parameters(
+            "ordered_fill",
+            ["col:a"],
+            fill | {"order_columns": ["col:a"]},
+            [column],
+        )
+
+
+def test_history_labels_read_like_actions():
+    from veri_ufku.operations.labels import operation_label
+
+    spec = {"kind": "module.type_modules.text_normalize"}
+    assert operation_label(spec) == "Metin sadeleştirme"

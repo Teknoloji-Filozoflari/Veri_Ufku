@@ -425,8 +425,8 @@ def calculate(request, parameters, workspace, control=None):
                 if ident not in spec.features:
                     risk(
                         "mod2_unselected_column",
-                        "Mod 2 planı seçili olmayan bir kolonu hedefliyor; "
-                        "plan bu koşuda uygulanmayacak.",
+                        "Doldurma planı olan bir sütun modele seçilmedi; "
+                        "plan bu eğitimde uygulanmayacak.",
                         ident,
                     )
     plan = blueprint(spec, columns, semantics, history, pending)

@@ -40,7 +40,7 @@ Card {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.secondary
-        text: qsTr("Kayıtlı tarif yok. Temizle adımında «Öğrenilen dönüşümler» için «Model için planla» de; ya da yukarıdaki «Hedef ve plan» yolundan planı kur.")
+        text: qsTr("Kayıtlı tarif yok. Temizle adımında bir doldurma seçip «Model için planla» de ya da yukarıdaki «Hedef ve plan» yolundan planı kur.")
     }
     Repeater {
         model: modelPaths.recipeList || []

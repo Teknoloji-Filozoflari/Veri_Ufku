@@ -48,13 +48,14 @@ def candidate_methods(path: str, column_name: str, row_id_name: str = "__vu_row_
         (pl.col(column_name) < iqr_low) | (pl.col(column_name) > iqr_high),
         "iqr",
         1.5,
-        "Çeyrekler arası yöntem; çarpık dağılımda klasik z’den daha dayanıklıdır.",
+        "Çeyrekler arası genişlik; bir yana yığılmış dağılımda ortalamaya göre uzaklıktan daha güvenilirdir.",
     )
     if mad == 0:
         robust = dict(
             method="robust_z",
             threshold=3.5,
-            note="MAD sıfır; dayanıklı z adayı üretilemedi.",
+            note="Değerlerin yarısından çoğu aynı; bu kural uygulanamadı.",
+            usable=False,
             count=0,
             row_ids=[],
         )
@@ -63,13 +64,14 @@ def candidate_methods(path: str, column_name: str, row_id_name: str = "__vu_row_
             ((0.6745 * (pl.col(column_name) - median) / mad).abs() > 3.5),
             "robust_z",
             3.5,
-            "Medyan ve MAD ile dayanıklı z; simetrik/normal varsayımı yumuşatır.",
+            "Ortancaya göre uzaklık; tek tük uç değerden az etkilenir.",
         )
     if std == 0 or math.isclose(std, 0.0):
         classic = dict(
             method="classic_z",
             threshold=3.0,
-            note="Standart sapma sıfır; klasik z adayı yok.",
+            note="Bütün değerler aynı; bu kural uygulanamadı.",
+            usable=False,
             count=0,
             row_ids=[],
         )
@@ -78,7 +80,7 @@ def candidate_methods(path: str, column_name: str, row_id_name: str = "__vu_row_
             ((pl.col(column_name) - mean) / std).abs() > 3.0,
             "classic_z",
             3.0,
-            "Klasik z-skoru; çarpık dağılımda yanıltıcı olabilir.",
+            "Ortalamaya göre uzaklık; bir yana yığılmış dağılımda yanıltabilir.",
         )
     union = sorted(
         set(iqr_set["row_ids"]) | set(robust["row_ids"]) | set(classic["row_ids"])

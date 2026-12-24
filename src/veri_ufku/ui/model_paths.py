@@ -75,7 +75,7 @@ class ModelPathsController(QObject):
                     dict(
                         id=record["id"],
                         kind="mod2_plan",
-                        label=("Mod 2 · Model için planla")
+                        label=("Model adımında doldurma")
                         + " · "
                         + (plan.get("dataset_version") or "")[-8:],
                         status=plan.get("status", "planned"),
@@ -213,8 +213,8 @@ class ModelPathsController(QObject):
                 raise ProjectError("Tarif kaydı bulunamadı.")
             if "mod2_plan" in record:
                 raise ProjectError(
-                    "Mod 2 planı Hazırla aşamasında düzenlenir; "
-                    "tarif Model aşamasında yalnız okunur ve uygulanır."
+                    "Bu planı Temizle adımında düzenlersin; "
+                    "Model adımı onu yalnız uygular."
                 )
             if "preparation" not in record:
                 raise ProjectError("Bu kayıt açılabilir bir hazırlık planı değil.")

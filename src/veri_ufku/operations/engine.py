@@ -265,6 +265,7 @@ def transformed_dataset(parent, result, uri, secondary=None):
     spec = validate(
         result["spec"],
         {
+            "recorded": True,
             "columns": parent["import_metadata"]["columns"],
             "settings": parent["import_metadata"]["settings"],
             "version_id": parent["version_id"],

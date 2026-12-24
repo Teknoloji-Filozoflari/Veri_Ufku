@@ -123,6 +123,20 @@ def test_cleaning_qml_methods_copy_leakage_and_atomic_errors(tmp_path, monkeypat
             ops.historyAction("undo")
             spin(app, lambda: not ops.busy and not projects.busy)
             assert snapshot().equals(initial)
+        # Uzak değer aracı metin sütunuyla açılmaz; ilk sayı sütununu seçer.
+        columns = data.dataset()["import_metadata"]["columns"]
+        text = next(i for i, c in enumerate(columns) if c["type"] in ("String", "text"))
+        field("cleaningMethod", "currentIndex", 0)
+        field("cleaningColumn", "currentIndex", text)
+        field("cleaningMethod", "currentIndex", 8)
+        window.findChild(QObject, "cleaningMethod").activated.emit(8)
+        spin(
+            app,
+            lambda: (
+                window.findChild(QObject, "cleaningColumn").property("currentIndex")
+                != text
+            ),
+        )
         for method in (3, 7, 8):
             field("cleaningOrder", "currentIndex", 2)
             field("cleaningAllColumns", "checked", False)

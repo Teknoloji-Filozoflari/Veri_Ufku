@@ -14,23 +14,27 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from veri_ufku.jobs.admission import close_process, drained, start_controller
 from veri_ufku.modeling.plans import create_plan, pending_plans, plan_key, plan_steps
 from veri_ufku.operations.contracts import activate, active_datasets, build, move
+from veri_ufku.operations.labels import operation_label, version_label
 from veri_ufku.operations.worker import process_entry
 from veri_ufku.storage import finding_store, plan_store
 from veri_ufku.storage.project_model import ProjectError, decode, uid
 from veri_ufku.ui import geo_report
 from veri_ufku.ui.dataset import DatasetTableModel, dataset_label
 from veri_ufku.ui.projects import project_error_text
+from veri_ufku.ui.record_names import record_name
 
 MOD2_LEARNED_METHODS = ("mean", "median", "mode")
 MOD1_CONFLICT = (
-    "Bu dönüşüm Mod 1 ile tüm veriye uygulanmış; Mod 1 ve Mod 2 birbirini dışlar."
+    "Bu düzeltmeyi bütün veriye zaten uyguladın; Model adımına ayrıca bırakılamaz."
 )
-MOD2_CONFLICT = "Bu dönüşüm Mod 2 için planlandı; Mod 1 ve Mod 2 birbirini dışlar."
-MOD2_DUPLICATE = "Bu dönüşüm zaten Mod 2 için planlandı."
-MOD2_NOT_LEARNED = "Mod 2 yalnız öğrenilen dönüşümleri kapsar; bu işlem Mod 1 ile tüm veriye uygulanmalıdır."
+MOD2_CONFLICT = (
+    "Bu düzeltmeyi Model adımına bıraktın. Şimdi uygulamak için önce planı iptal et."
+)
+MOD2_DUPLICATE = "Bu düzeltme Model adımı için zaten planlandı."
+MOD2_NOT_LEARNED = "Model adımına yalnız ortalama, ortanca ya da en sık değerle doldurma bırakılabilir. Bu düzeltmeyi şimdi uygula."
 MOD2_SAVED = (
-    "Mod 2 planı kaydedildi; yeni veri sürümü oluşmadı. "
-    "Dönüşüm Model aşamasında yalnız eğitim katında öğrenilecek."
+    "Plan kaydedildi; yeni sürüm oluşmadı. "
+    "Değer, Model adımında yalnız eğitim verisinden öğrenilecek."
 )
 
 
@@ -290,7 +294,7 @@ class OperationsController(QObject):
         self.signature = None
         # İşçi başlatılana kadar süre ölçümü yapılamaz.
         self.started = None
-        self._message = "Kaynak korunur. Önizleme tüm veriyi hesaplar; tablolar ilk 200 kaydı gösterir."
+        self._message = "Önizleme bütün veriyi hesaplar, tabloda ilk 200 satırı gösterir. Yüklediğin dosya değişmez."
         self._error = ""
         self._state = "idle"
         self._inspect_draft = {}
@@ -602,7 +606,7 @@ class OperationsController(QObject):
         lambda self: [
             dict(
                 id=r["id"],
-                label=r.get("capability_id", "Sonuç"),
+                label=record_name(r),
                 current=r["current"],
                 versions=", ".join(r["dataset_version_ids"]),
             )
@@ -615,6 +619,7 @@ class OperationsController(QObject):
         "QVariantList",
         lambda self: [
             dict(
+                label=operation_label(o.get("spec")),
                 kind=o.get("spec", {}).get("kind", ""),
                 input_version=o.get("spec", {}).get("input_version_id", ""),
                 method=o.get("spec", {}).get("parameters", {}).get("method", ""),
@@ -953,6 +958,9 @@ class OperationsController(QObject):
     def discardPreview(self):
         if not self.busy:
             self.clear_preview()
+            # Seçim değişti: önceki denemenin hatası yeni seçime ait değildir.
+            if self._state == "failed":
+                self._error, self._state = "", "idle"
             self.changed.emit()
 
     def clear_preview(self):
@@ -975,7 +983,7 @@ class OperationsController(QObject):
         return [
             dict(
                 id=v["version_id"],
-                label=f"{i + 1}. {next((('İncele · ' if (o.get('spec') or {}).get('parameters', {}).get('inspect_origin') else '') + o.get('spec', {}).get('kind', o.get('capability_id', 'metadata')) for o in self.projects.draft['operations'] if o.get('output_version_id') == v['version_id']), 'Kaynak / metadata')} · {v['version_id'][-8:]}",
+                label=version_label(self.projects.draft, v, i),
                 current=v["version_id"] == d["version_id"],
                 onBranch=v["version_id"] in chain,
                 parent=next(iter(v.get("parent_version_ids", [])), ""),
@@ -1170,7 +1178,7 @@ class OperationsController(QObject):
             self.projects.dataset_active = True
             self._error = ""
             self._state = "running"
-            self._message = "Önizleme hesaplanıyor… Eski veri korunuyor."
+            self._message = "Önizleme hesaplanıyor. Verin henüz değişmedi."
             self.projects.changed.emit()
             self.changed.emit()
         except (ValueError, OSError, KeyError, TypeError) as error:
@@ -1225,7 +1233,7 @@ class OperationsController(QObject):
         )
         self.projects.dataset_active = True
         self._state = "publishing"
-        self._message = "İşlem ve geçmişi kaydediliyor… Projen de kaydedilir."
+        self._message = "İşlem kaydediliyor. Projen de kaydedilir."
         self.projects.changed.emit()
         self.changed.emit()
 
@@ -1277,7 +1285,7 @@ class OperationsController(QObject):
                     self.data.dataset_id = output["dataset_id"]
                 self._state = "succeeded"
                 self._message = self._pending_message or (
-                    "İşlem/geçmiş kaydedildi. Eski sonuçların sürüm bağları korunur."
+                    "Kaydedildi. Önceki sonuçların, üretildikleri sürüme bağlı kalır."
                 )
                 applied = ((self.preview or {}).get("spec") or {}).get("id")
                 if applied and any(
@@ -1332,7 +1340,7 @@ class OperationsController(QObject):
                 self.before.replace(value["before"])
                 self.after.replace(value["after"])
                 self._state = "previewed"
-                self._message = "Tam veri etki sayımı hazır. Karşılaştırma tabloları ilk 200 kaydı gösterir. Uygula proje taslağını da kaydeder."
+                self._message = "Önizleme hazır. Sayılar bütün veriden, tablo ilk 200 satırdan. Uygula dersen projen de kaydedilir."
             else:
                 self.clear_preview()
                 if kind == "error":

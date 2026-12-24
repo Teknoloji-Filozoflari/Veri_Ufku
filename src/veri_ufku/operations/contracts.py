@@ -242,11 +242,15 @@ def build(request, kind, column_ids=(), parameters=None, destination="chain"):
             raise ProjectError("Rol işlemi alanları geçersiz.")
         validate_semantics(dict(import_metadata={"columns": columns}, **parameters))
     elif kind.startswith("module."):
-        from veri_ufku.modules.runtime import module_parameters
+        from veri_ufku.modules.runtime import module_parameters, recorded_parameters
 
-        columns, parameters = module_parameters(
-            request, kind, column_ids, parameters, columns
-        )
+        # Kayıtlı işlemde eklenti artık kurulu olmayabilir; proje yine açılmalı.
+        if request.get("recorded"):
+            recorded_parameters(kind, column_ids, parameters)
+        else:
+            columns, parameters = module_parameters(
+                request, kind, column_ids, parameters, columns
+            )
     else:
         raise ProjectError(
             "Bu işlem henüz mevcut değil; yalnız köken sözleşmesi tanımlı."

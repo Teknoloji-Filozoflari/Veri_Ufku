@@ -508,6 +508,7 @@ def validate_state(state):
             spec = validate(
                 op.get("spec", {}),
                 dict(
+                    recorded=True,
                     columns=binding_parent["import_metadata"]["columns"],
                     settings=binding_parent["import_metadata"]["settings"],
                     version_id=binding_parent["version_id"],

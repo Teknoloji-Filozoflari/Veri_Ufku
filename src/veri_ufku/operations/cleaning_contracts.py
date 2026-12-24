@@ -56,6 +56,8 @@ def ids(value, available, allow_empty=False):
 
 
 def order(params, available):
+    if params["order_columns"] == []:
+        raise ProjectError("Satırların neye göre sıralanacağını seç.")
     ids(params["order_columns"], available)
     if (
         type(params["descending"]) is not bool
@@ -176,6 +178,8 @@ def validate_parameters(kind, column_ids, params, columns):
                 "Boşlukların önceki değerle mi sonraki değerle mi dolacağını seç."
             )
         order(params, available)
+        if params["group_columns"] == []:
+            raise ProjectError("En az bir grup sütunu ekle.")
         ids(params["group_columns"], available)
         if set(column_ids) & (
             set(params["order_columns"]) | set(params["group_columns"])

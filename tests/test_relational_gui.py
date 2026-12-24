@@ -136,7 +136,7 @@ def test_formula_uses_column_names_and_map_tools_open(tmp_path, monkeypatch):
 
         click("prepareCatalogChip_5")
         assert item("transformationOptions").property("visible")
-        # Tek hedef varken "Nereye uygulansın?" sorulmaz.
+        # Tek hedef varken "Ne zaman uygulansın?" sorulmaz.
         assert not item("prepareScopeModeCombo").property("visible")
         item("transformOutputName").setProperty("text", "tutar")
         item("formulaExpression").setProperty("text", "[adet] * [birim fyat]")
