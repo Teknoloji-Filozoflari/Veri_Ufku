@@ -89,7 +89,7 @@ function scopeName(scope) {
     var fold = /^cv:(\d+)$/.exec(String(scope))
     if (fold)
         return "çapraz doğrulama, " + Number(fold[1]) + ". parça"
-    return ({ validation: "doğrulama", final_test: "son test", cv: "çapraz doğrulama", development: "geliştirme", train: "eğitim", test: "test" })[scope] || String(scope === undefined || scope === null ? "" : scope)
+    return ({ validation: "doğrulama", validation_threshold: "doğrulama satırları", final_test: "son test", cv: "çapraz doğrulama", development: "geliştirme", train: "eğitim", test: "test" })[scope] || String(scope === undefined || scope === null ? "" : scope)
 }
 // Rapor güncelliği: Python tarafındaki "STALE · …" ya da uzun açıklama yerine sade cümle.
 function plainFreshness(text) {

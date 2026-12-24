@@ -109,6 +109,7 @@ ColumnLayout {
                 title: qsTr("Modeller karşılaştırması")
                 icon: "git-compare"
                 ModelComparison {
+                    pinnable: false
                     id: comparison
                     showTitle: false
                 }

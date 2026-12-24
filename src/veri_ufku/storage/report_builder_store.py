@@ -70,8 +70,6 @@ def freshness(state, spec):
                 is_stale, reason = finding_stale(state, finding)
                 if is_stale:
                     issues.append(dict(kind="finding_stale", id=ident, current=reason))
-                for version in finding["dataset_version_ids"]:
-                    check_version(version)
         if "record" not in b:
             continue
         r = records[b["record"]]
