@@ -72,7 +72,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
         order = list(spec.category_order)
     if len(facet_order) > 4 or len(order) > spec.top_n:
         raise ProjectError(
-            "Facet en fazla4, grup açık top-N sınırında olmalı; sessiz birleştirme yok."
+            "En çok 4 panel çizilir. Grup sayısını azalt ya da veriyi filtrele."
         )
     w = numbers(spec.weight) if spec.weight else [1.0] * used
     if any(v is None or v < 0 or not math.isfinite(v) for v in w):
@@ -80,7 +80,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
             "Ağırlık eksik, negatif veya sonlu değil; kayıtlar sessizce atılmaz."
         )
     if spec.weight_type == "frequency" and any(v != int(v) or v > 1e9 for v in w):
-        raise ProjectError("Frekans ağırlığı en fazla1e9 olan tam sayı olmalı.")
+        raise ProjectError("Frekans ağırlığı en fazla 1e9 olan tam sayı olmalı.")
     x = (
         numbers(spec.x)
         if spec.kind != "missing-pattern" and spec.kind != "error-bar"
@@ -107,18 +107,20 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
         raise ProjectError("Sonlu pozitif ağırlıklı dağılım örneği yok.")
     if spec.kind == "swarm" and len(included) > min(500, spec.point_limit):
         raise ProjectError(
-            "Swarm en fazla500 gözlem; açık filtre/örneklem veya strip seçin."
+            "Arı kovanı grafiği en çok 500 satır gösterir. Veriyi filtrele ya da şerit grafiğini seç."
         )
     if (
         spec.kind in ("strip", "rug", "qq", "pp", "ecdf")
         and len(included) > spec.point_limit
     ):
-        raise ProjectError("Grafik nokta sınırı aşıldı; açık filtre/örneklem seçin.")
+        raise ProjectError(
+            "Bu grafik için çok fazla satır var. Veriyi filtrele ya da örneklem al."
+        )
     if spec.kind in ("kde", "violin") and (
         len(included) > 5000 or len(included) * 128 * 96 > control.budget.ram_bytes // 2
     ):
         raise ProjectError(
-            "Yoğunluk en fazla5000 örnek ve bütçe içinde; açık örneklem seçin."
+            "Yoğunluk en fazla 5000 örnek ve bütçe içinde; açık örneklem seç."
         )
     if len(buckets) > spec.point_limit:
         raise ProjectError("Grup/desen sayısı nokta sınırını aşıyor.")
@@ -280,7 +282,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
             )
             if len(vals) < 3 or denom <= 0 or min(vals) == max(vals):
                 raise ProjectError(
-                    "KDE/violin en az3 sonlu ve değişken gözlem ister; sabit örneğe yoğunluk uydurulmaz."
+                    "KDE/violin en az 3 sonlu ve değişken gözlem ister; sabit örneğe yoğunluk uydurulmaz."
                 )
             variance = (
                 math.fsum(a * (v - mean) ** 2 for v, a in zip(vals, weights)) / denom
@@ -334,7 +336,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
         elif spec.kind in ("qq", "pp"):
             if len(vals) < 2 or min(vals) == max(vals):
                 raise ProjectError(
-                    "QQ/PP en az2 değişken gözlem ister; sabit dağılım tanımsız."
+                    "QQ/PP en az 2 değişken gözlem ister; sabit dağılım tanımsız."
                 )
             mean, sd = float(np.mean(vals)), float(np.std(vals, ddof=1))
             sample.update(
@@ -374,7 +376,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
                     ]
                     if not valid:
                         raise ProjectError(
-                            "Swarm çakışma bütçesi doldu; strip veya açık örneklem seçin."
+                            "Swarm çakışma bütçesi doldu; strip veya açık örneklem seç."
                         )
                     offset = valid[0]
                     placed.append((x[i], offset))
@@ -397,7 +399,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
             n = len(data)
             if n < 2:
                 raise ProjectError(
-                    "SD/SE/CI için her hücrede en az2 sonlu gözlem gerekli."
+                    "SD/SE/CI için her hücrede en az 2 sonlu gözlem gerekli."
                 )
             mean, sd = float(np.mean(data)), float(np.std(data, ddof=1))
             se = sd / math.sqrt(n)
@@ -455,7 +457,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
     if spec.kind == "missing-pattern":
         details["pattern_columns"] = list(spec.columns)
         warnings.append(
-            "Desen: 1=null,0=gözlenen; NaN/sonsuz null değildir. Mekanizma bu grafikten belirlenmez."
+            "Boyalı hücreler boş değerlerdir. Değerlerin neden boş olduğu bu grafikten anlaşılmaz."
         )
     if spec.weight:
         warnings.append(

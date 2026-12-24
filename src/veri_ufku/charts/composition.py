@@ -17,7 +17,7 @@ def total(values):
         result = math.fsum(values)
     except OverflowError:
         raise ProjectError(
-            "Toplam sonlu Float64 değil; precision/ölçek seçimini inceleyin."
+            "Toplam çizilemeyecek kadar büyük. Sütunu daha büyük bir birime çevir."
         ) from None
     if not math.isfinite(result):
         raise ProjectError("Toplam sonlu değil; veri sessizce düzeltilmedi.")
@@ -33,7 +33,7 @@ def ordered(spec, categories, required=False):
             )
         return list(spec.category_order)
     if required:
-        raise ProjectError("Başlangıç/aşama sırasını açıkça seçin.")
+        raise ProjectError("Başlangıç/aşama sırasını açıkça seç.")
     return unique
 
 
@@ -99,7 +99,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
         groups = labels(values[spec.group]) if spec.group else ["All"] * used
         order = ordered(spec, [groups[i] for i in eligible])
         if len(order) > 6:
-            raise ProjectError("Radar en fazla6 grup; dot/parallel seçin.")
+            raise ProjectError("Radar en fazla 6 grup; dot/parallel seç.")
         scales = {}
         for c in spec.columns:
             data = [arrays[c][i] for i in eligible]
@@ -138,12 +138,12 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
     elif spec.kind == "funnel":
         if any(v is None or not isinstance(v, str) or not v for v in values[spec.x]):
             raise ProjectError(
-                "Funnel aşaması boş olmayan string olmalı; eksik aşama sessiz dışlanmaz."
+                "Aşama sütununda boş satır var. Önce onları doldur ya da filtrele."
             )
         stages = labels(values[spec.x])
         order = ordered(spec, stages, required=True)
         if len(order) > 12:
-            raise ProjectError("Funnel en fazla12 aşama.")
+            raise ProjectError("Funnel en fazla 12 aşama.")
         entities = values[spec.entity] if spec.funnel_unit == "people" else None
         previous = None
         duplicates = 0
@@ -163,7 +163,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
                 }
                 if previous is not None and not identities <= previous:
                     raise ProjectError(
-                        "Funnel kişi cohort'u iç içe değil; önceki aşamaya katılmayan kişi var."
+                        "Bazı kişiler önceki aşamada yokken sonraki aşamada görünüyor. Aşama sırasını denetle."
                     )
                 duplicates += len(indices) - len(identities)
                 amount = len(identities)
@@ -233,7 +233,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
             "rose",
         ) and any(measure[i] is not None and measure[i] < 0 for i in eligible):
             raise ProjectError(
-                "Pay/stacked grafik negatif katkı kabul etmez; waterfall/dot seçin."
+                "Pay/stacked grafik negatif katkı kabul etmez; waterfall/dot seç."
             )
         if not eligible:
             raise ProjectError("Seçili kapsamda uygun katkı yok.")
@@ -243,7 +243,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
             buckets[categories[i], groups[i]].append(i)
         if len(buckets) > min(spec.point_limit, 500):
             raise ProjectError(
-                "Kategori×seri önkontrolü500 hücre/nokta limiti; açık filtre seçin."
+                "Kategori ve seri birleşimi 500’ü aşıyor. Veriyi filtreyle daralt."
             )
 
         def aggregate(indices):
@@ -314,7 +314,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
         elif spec.kind == "calendar":
             if any(not isinstance(raw[i], (date, datetime)) for i in eligible):
                 raise ProjectError(
-                    "Takvim X Date/Datetime fiziksel tür ister; string tarih sessiz parse edilmez."
+                    "Takvim grafiği tarih sütunu ister. Sütunun türünü önce tarihe çevir."
                 )
             days = defaultdict(list)
             for i in eligible:
@@ -323,7 +323,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
             first, last = min(days), max(days)
             if (last - first).days > 366 or len({d.year for d in days}) > 1:
                 raise ProjectError(
-                    "Takvim tek seçili yıl / en fazla366 gün; açık yıl filtresi seçin."
+                    "Takvim tek seçili yıl / en fazla 366 gün; açık yıl filtresi seç."
                 )
             origin = date(first.year, 1, 1)
             origin -= timedelta(days=origin.weekday())
@@ -346,7 +346,9 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
             order = ordered(spec, [categories[i] for i in eligible])
             series = list(dict.fromkeys(groups[i] for i in eligible))
             if len(order) > 100 or len(series) > min(spec.top_n, 12):
-                raise ProjectError("En fazla100 kategori/12 seri; açık filtre seçin.")
+                raise ProjectError(
+                    "Bu grafik en çok 100 kategori ve 12 seri gösterir. Veriyi filtreyle daralt."
+                )
             if spec.kind in ("stacked-area", "percent-area"):
                 if any(
                     raw[i] is None
@@ -380,7 +382,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
                     )
                 if grand <= 0 or spec.kind in ("pie", "donut") and len(order) > 6:
                     raise ProjectError(
-                        "Pie/donut en fazla6 kategori ve pozitif doğru toplam; Pareto pozitif toplam ister."
+                        "Pie/donut en fazla 6 kategori ve pozitif doğru toplam; Pareto pozitif toplam ister."
                     )
                 if spec.kind == "pareto":
                     order.sort(key=lambda c: -amounts[c, ""])
@@ -404,7 +406,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
             elif spec.kind in ("dot", "lollipop", "radial-column", "rose"):
                 if spec.group:
                     raise ProjectError(
-                        "Dot/lollipop tek kategori; grup karşılaştırması için facet seçin."
+                        "Dot/lollipop tek kategori; grup karşılaştırması için facet seç."
                     )
                 for k, c in enumerate(order):
                     add(k, amounts[c, ""], buckets[c, ""], label=c)
@@ -518,7 +520,7 @@ def path_tree(spec, values, numbers, add, used, details, control):
     keys = [()] + [k for k in prefixes if k] + list(leaf_rows)
     if len(keys) > 200:
         raise ProjectError(
-            f"Hiyerarşi {len(keys)} düğüm üretir (en fazla 200). Daha az kategorili sütun seçin veya veriyi filtreleyin."
+            f"Hiyerarşi {len(keys)} düğüm üretir (en fazla 200). Daha az kategorili sütun seç veya veriyi filtrele."
         )
     ids, used_ids = {}, set()
     for key in keys:
@@ -567,7 +569,7 @@ def tree(spec, values, numbers, used, control):
         or len(set(nodes)) != used
     ):
         raise ProjectError(
-            "Hiyerarşi en fazla200 benzersiz, boş olmayan string node ID ister; double counting/aynı düğüm tekrarı ret."
+            "Bu grafik en çok 200 parça gösterir ve her parçanın adı bir kez geçmeli, boş olmamalı."
         )
     indices = {n: i for i, n in enumerate(nodes)}
     children = defaultdict(list)
@@ -579,7 +581,7 @@ def tree(spec, values, numbers, used, control):
             roots.append(n)
         elif p not in indices:
             raise ProjectError(
-                "Hiyerarşi parent mevcut node ID olmalı veya root için null."
+                "Üst parça sütunundaki her ad, parça adları arasında bulunmalı; en üst parçada boş kalmalı."
             )
         else:
             children[p].append(n)
@@ -594,7 +596,7 @@ def tree(spec, values, numbers, used, control):
         if colors.get(n) == 2:
             return
         if d > 8:
-            raise ProjectError("Hiyerarşi derinliği8 sınırını aşıyor.")
+            raise ProjectError("Hiyerarşi en çok 8 kat olabilir.")
         colors[n] = 1
         depth[n] = d
         members = [indices[n]]
@@ -603,7 +605,7 @@ def tree(spec, values, numbers, used, control):
             members.extend(desc[c])
         if children[n] and measure[indices[n]] != 0:
             raise ProjectError(
-                "Double counting: iç düğüm değeri0 olmalı; yalnız yapraklar toplama katılır."
+                "Üst başlıkların değeri 0 olmalı; yoksa aynı değer iki kez toplanır."
             )
         sums[n] = (
             total(sums[c] for c in children[n]) if children[n] else measure[indices[n]]
@@ -842,7 +844,7 @@ def target_bullet(spec, values, numbers, add, used, details, warnings):
         buckets[categories[i]].append(i)
     order = ordered(spec, [categories[i] for i in range(used)])
     if len(order) > 100:
-        raise ProjectError("Hedef grafiği en fazla100 kategori.")
+        raise ProjectError("Hedef grafiği en fazla 100 kategori.")
     rows = []
     for k, c in enumerate(order):
         members = buckets[c]
@@ -904,7 +906,7 @@ def pyramid(spec, values, numbers, add, used, details, warnings):
     if len(series_order) != 2:
         raise ProjectError("Nüfus piramidi tam iki seri ister (kadın/erkek).")
     if len(order) > 60:
-        raise ProjectError("Nüfus piramidi en fazla60 yaş bandı.")
+        raise ProjectError("Nüfus piramidi en fazla 60 yaş bandı.")
     buckets = defaultdict(list)
     for i in eligible:
         buckets[categories[i], series[i]].append(i)
@@ -949,7 +951,7 @@ def flow(spec, values, numbers, add, used, details, control):
         v is None or v < 0 for v in amounts
     ):
         raise ProjectError(
-            "Akış source/target boş olmayan string; value sonlu ve nonnegative olmalı."
+            "Kaynak ve hedef adları dolu, miktarlar sıfır ya da pozitif olmalı."
         )
     edges = defaultdict(list)
     for i, (s, t, v) in enumerate(zip(sources, targets, amounts)):
@@ -959,7 +961,9 @@ def flow(spec, values, numbers, add, used, details, control):
             edges[s, t].append(i)
     nodes = list(dict.fromkeys(sources + targets))
     if len(nodes) > 50 or len(edges) > 100 or not edges:
-        raise ProjectError("Akış en fazla50 node/100edge ve pozitif akış ister.")
+        raise ProjectError(
+            "Akış grafiği en çok 50 nokta ve 100 bağlantı gösterir; toplam akış sıfırdan büyük olmalı."
+        )
     weights = {
         edge: total(amounts[i] for i in indices) for edge, indices in edges.items()
     }
@@ -990,10 +994,10 @@ def flow(spec, values, numbers, add, used, details, control):
             and outgoing[n]
             and not math.isclose(ins[n], outs[n], rel_tol=1e-9, abs_tol=1e-12)
         ):
-            raise ProjectError("Dengesiz akış: iç node giriş/çıkış uyuşmuyor: " + n)
+            raise ProjectError("Bu noktaya giren ve çıkan miktar eşit değil: " + n)
     if spec.kind == "alluvial" and any(levels[t] != levels[s] + 1 for s, t in edges):
         raise ProjectError(
-            "Alluvial yalnız bitişik aşamalar; uzun atlayan edge için Sankey seçin."
+            "Bu grafik yalnız art arda gelen aşamaları bağlar. Aşama atlayan akışlar için Sankey’i seç."
         )
     boundary = total(outs[n] for n in nodes if not incoming[n])
     sink = total(ins[n] for n in nodes if not outgoing[n])
@@ -1057,14 +1061,14 @@ def preflight(spec, used, control):
         and used > 200
     ):
         raise ProjectError(
-            "Hiyerarşi önkontrolü: en fazla200 kaynak node; açık filtre seçin."
+            "Bu grafik en çok 200 parça gösterir. Veriyi filtreyle daralt."
         )
     if spec.kind == "waterfall" and used > 100:
-        raise ProjectError("Waterfall önkontrolü: en fazla100 benzersiz adım.")
+        raise ProjectError("Waterfall ön kontrolü: en fazla 100 benzersiz adım.")
     if (
         spec.kind == "radar"
         and used * len(spec.columns) * 160 > control.budget.ram_bytes // 2
     ):
         raise ProjectError(
-            "Radar ölçüm matrisi RAM önkontrolünü aşıyor; açık örnek seçin."
+            "Radar grafiği için veri çok büyük. Daha az satırla çiz: “Süzülmüş verinin ilk N satırıyla”."
         )

@@ -97,7 +97,7 @@ class ChartController(QObject):
         self.revision = 0
         self.cancel_time = None
         self._error = ""
-        self._message = "Grafik türünü ve alanlarını seçin. Kaynak korunur."
+        self._message = "Grafik türünü ve alanlarını seç. Kaynak korunur."
         self._image_url = ""
         self.selection = {}
         self._page = ()
@@ -138,6 +138,24 @@ class ChartController(QObject):
     )
     methodSummary = Property(str, lambda self: self.method_summary(), notify=changed)
     pythonSnippet = Property(str, lambda self: self.python_snippet(), notify=changed)
+
+    def chart_title(self):
+        """Deftere giden başlık: tür adı ve kullanılan sütunlar."""
+        from veri_ufku.exports.plain_records import CHART_KINDS
+
+        result = self.result or {}
+        spec = result.get("spec") or {}
+        if spec.get("title"):
+            return spec["title"]
+        labels = result.get("column_labels") or {}
+        kind = CHART_KINDS.get(spec.get("kind"), "grafik")
+        names = [
+            labels[c] for c in (spec.get(k) for k in ("x", "y", "group")) if c in labels
+        ]
+        kind = kind[:1].upper() + kind[1:]
+        return f"{kind}: {', '.join(dict.fromkeys(names))}" if names else kind
+
+    chartTitle = Property(str, lambda self: self.chart_title(), notify=changed)
     explanation = Property(
         "QVariantMap", lambda self: self.chart_explanation(), notify=changed
     )
@@ -204,11 +222,11 @@ class ChartController(QObject):
             )
         if spec["kind"] == "violin":
             lines.append(
-                "Violin genişliği: her grup/facette en yüksek yoğunluk 0.35 yarı genişliğe ölçeklenir; kayıt sayısı değildir."
+                "Kemanın genişliği o grubun içindeki yoğunluğu gösterir; satır sayısını göstermez."
             )
         if details.get("multivariate_version"):
             lines.append(
-                f"Panel önkontrolü: {details['preflight']} · facet ölçeği: {spec['facet_scale']} · örnek: {self.result['scope']} {self.result['used_n']}/{self.result['population_n']}"
+                f"Panel ön kontrolü: {details['preflight']} · facet ölçeği: {spec['facet_scale']} · örnek: {self.result['scope']} {self.result['used_n']}/{self.result['population_n']}"
             )
             for key in ("bubble", "heatmap", "parallel", "hexbin", "density_2d"):
                 if key in details:
@@ -398,11 +416,11 @@ class ChartController(QObject):
     @Slot(str)
     def create(self, spec_json):
         if self.busy or self.projects.busy:
-            return self.fail(ProjectError("Devam eden işi bekleyin veya iptal edin."))
+            return self.fail(ProjectError("Devam eden işi bekle veya iptal et."))
         try:
             d = self.data.dataset()
             if not d:
-                raise ProjectError("Önce veri içe aktarın.")
+                raise ProjectError("Önce veri içe aktar.")
             spec = ChartSpec.from_dict(json.loads(spec_json))
             spec.validate(d["import_metadata"]["columns"])
             spec = ChartSpec.from_dict(dict(spec.data(), view=self.data.view.data()))
@@ -429,7 +447,7 @@ class ChartController(QObject):
 
     def start(self, action, request, parameters):
         if self.busy or self.projects.busy:
-            return self.fail(ProjectError("Devam eden işi bekleyin."))
+            return self.fail(ProjectError("Devam eden işi bekle."))
         try:
             self.cache.mkdir(parents=True, exist_ok=True)
             self.workspace = tempfile.mkdtemp(prefix="chart-", dir=self.cache)
@@ -469,7 +487,7 @@ class ChartController(QObject):
         if self.process:
             self.cancel_event.set()
             self.cancel_time = self.cancel_time or time.monotonic()
-            self._message = "İptal isteniyor…"
+            self._message = "Durduruluyor…"
             self.changed.emit()
 
     def release(self, keep=False):
@@ -492,7 +510,7 @@ class ChartController(QObject):
             try:
                 self.projects.draft = future.result()
                 self.projects.saved = copy.deepcopy(self.projects.draft)
-                self._message = "Grafik tarifi/verisi/üyelikleri ve PNG/SVG atomik proje kaydında saklandı."
+                self._message = "Grafik, verisi ve resimleriyle projeye kaydedildi."
             except (ValueError, OSError) as error:
                 self.fail(error)
             self.projects.dataset_active = False
@@ -508,7 +526,7 @@ class ChartController(QObject):
             and time.monotonic() - self.cancel_time > self.budget.cancel_grace_ms / 1000
         ):
             self.release()
-            self._message = "İptal edildi; son grafik ve dataset korundu."
+            self._message = "Vazgeçildi; son grafik ve veri korundu."
             self.projects.changed.emit()
             self.changed.emit()
             return
@@ -537,7 +555,7 @@ class ChartController(QObject):
             if self.action == "export" and kind == "result":
                 self._message = "Dışa aktarıldı: " + value["exported"]
             elif canceled or kind == "canceled":
-                self._message = "İptal edildi; son grafik korundu."
+                self._message = "Vazgeçildi; son grafik korundu."
             elif not valid:
                 self._message = (
                     "Eski veri/yapılandırma sonucu güncel grafiğe bağlanmadı."
@@ -582,9 +600,7 @@ class ChartController(QObject):
             or self.projects.busy
             or self.projects.readOnly
         ):
-            return self.fail(
-                ProjectError("Güncel grafik ve yazılabilir proje gerekli.")
-            )
+            return self.fail(ProjectError("Güncel grafik ve açık bir proje gerekli."))
         self.future = self.projects.executor.submit(
             publish,
             self.projects.store,
@@ -611,7 +627,9 @@ class ChartController(QObject):
                 if file_hash(self.projects.store.path(uri)) != {
                     k: info[k] for k in ("size", "sha256")
                 }:
-                    raise ProjectError("Kayıtlı grafik artifact değişmiş.")
+                    raise ProjectError(
+                        "Kayıtlı grafiğin dosyası değişmiş. Grafiği yeniden çiz."
+                    )
             result = read_saved_json(path)
             result["paths"] = {
                 k: str(self.projects.store.path(uri)).replace(
@@ -642,7 +660,7 @@ class ChartController(QObject):
     def export(self, destination, fmt):
         if not self.current:
             return self.fail(
-                ProjectError("Grafik eski veri/filtreye ait; yeniden oluşturun.")
+                ProjectError("Grafik eski veri/filtreye ait; yeniden oluştur.")
             )
         url = QUrl(destination)
         path = url.toLocalFile() if url.isLocalFile() else destination
@@ -694,7 +712,7 @@ class ChartController(QObject):
         ids = list(self.selection.get("dataset_row_ids") or [])
         if not ids:
             self._error = (
-                "Tabloda göstermek için 1–10000 satırlık bir seçim yapın "
+                "Tabloda göstermek için 1–10000 satırlık bir seçim yap "
                 "(şu an seçim yok ya da çok geniş)."
             )
             self.changed.emit()
@@ -746,7 +764,7 @@ class ChartController(QObject):
         ):
             return self.fail(
                 ProjectError(
-                    "Facet panellerinde sürükleyerek zoom desteklenmiyor; açık veri filtresi seçin."
+                    "Facet panellerinde sürükleyerek zoom desteklenmiyor; açık veri filtresi seç."
                 )
             )
         left, top, right, bottom = meta["axes_rect"]

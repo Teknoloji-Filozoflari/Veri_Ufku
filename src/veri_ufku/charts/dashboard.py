@@ -31,7 +31,7 @@ class DashboardFilter:
         if self.operator == "in" and (
             not isinstance(self.value, list) or len(self.value) > 1000
         ):
-            raise ProjectError("IN filtresi en fazla1000 açık değer içerebilir.")
+            raise ProjectError("IN filtresi en fazla 1000 açık değer içerebilir.")
 
 
 @dataclass(frozen=True)
@@ -84,16 +84,16 @@ class DashboardWidget:
         ) or self.denominator_mode not in ("none", "rows", "non-null", "column-sum"):
             raise ProjectError("KPI agregasyonu/payda türü geçersiz.")
         if self.denominator_mode == "column-sum" and not self.denominator_column:
-            raise ProjectError("Kolon toplamı paydası için açık ColumnId seçin.")
+            raise ProjectError("Oranın paydası için bir sütun seç.")
         if self.previous_period != "none" and not self.previous_filters:
-            raise ProjectError("Önceki dönem tanımı için açık filtre seçin.")
+            raise ProjectError("Önceki dönemi bir filtreyle tanımla.")
         if any(
             not isinstance(t, str) or len(t) > 2000
             for t in (self.title, self.text, self.denominator, self.previous_period)
         ):
             raise ProjectError("Widget metni sınırı aşıldı.")
         if len(self.filters) + len(self.previous_filters) > 100:
-            raise ProjectError("Widget filtre sayısı en fazla100 olmalı.")
+            raise ProjectError("Widget filtre sayısı en fazla 100 olmalı.")
         for f in (*self.filters, *self.previous_filters):
             item = f if isinstance(f, DashboardFilter) else DashboardFilter(**f)
             item.validate()
@@ -178,7 +178,7 @@ class DashboardSpec:
             or len(self.selection["row_ids"]) > 10000
             or any(not isinstance(r, str) for r in self.selection["row_ids"])
         ):
-            raise ProjectError("Seçim sürüm/RowId bağı geçersiz.")
+            raise ProjectError("Seçilen satırlar bu veride yok. Yeniden seç.")
         if self.figure:
             FigureSpec(**self.figure).validate()
         for f in self.global_filters:
@@ -193,9 +193,7 @@ class DashboardSpec:
                     c["id"]
                     for c in source.get("import_metadata", {}).get("columns", [])
                 }:
-                    raise ProjectError(
-                        "Global filtre açık kaynak dataset sürümü/ColumnId ister."
-                    )
+                    raise ProjectError("Ortak filtre için tabloyu ve sütunu seç.")
         # Only explicit mappings are accepted; no name or position matching.
         if not isinstance(self.filter_mappings, dict):
             raise ProjectError("Kaynaklar arası filtre eşlemesi açık sözlük olmalıdır.")
@@ -204,7 +202,7 @@ class DashboardSpec:
                 {"target_version", "target_column"},
                 {"source_version", "source_column", "target_version", "target_column"},
             ):
-                raise ProjectError("Filtre eşlemesi hedef sürüm ve ColumnId ister.")
+                raise ProjectError("Filtrenin uygulanacağı tabloyu ve sütunu seç.")
             if (
                 mapping["target_version"] not in versions
                 or not mapping["target_column"]
@@ -228,7 +226,7 @@ class DashboardSpec:
                             for c in d.get("import_metadata", {}).get("columns", [])
                         }:
                             raise ProjectError(
-                                "Filtre eşlemesinin ColumnId bağı geçersiz."
+                                "Filtre eşleştirmesindeki bir sütun bu veride yok."
                             )
 
     def bound_versions(self):
@@ -272,7 +270,7 @@ def filter_row_ids(rows, filters, columns):
         f = raw if isinstance(raw, DashboardFilter) else DashboardFilter(**raw)
         f.validate()
         if f.column_id not in columns:
-            raise ProjectError("Filtre ColumnId seçilen dataset sürümünde yok.")
+            raise ProjectError("Filtredeki sütun bu veride yok. Sütunu yeniden seç.")
 
         def matches(value):
             if f.operator == "is-null":

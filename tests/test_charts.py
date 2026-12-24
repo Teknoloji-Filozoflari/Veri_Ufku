@@ -174,7 +174,7 @@ def test_pairwise_correlation_n_ties_constant_and_nonfinite(tmp_path, method):
         pair = result["points"][1]
         assert pair["coefficient"] == pytest.approx(-1.0) and pair["n"] == 3
         constant = result["points"][2]
-        assert constant["coefficient"] is None and "Sabit" in constant["error"]
+        assert constant["coefficient"] is None and "aynı" in constant["error"]
         assert constant["n"] == 3
         assert result["points"][4]["n"] == 5
         assert len(select(result, [1])["row_ids"]) == 3
@@ -204,7 +204,7 @@ def test_decimal_precision_role_recommendation_and_readonly_admission(tmp_path):
     )
     with closing(store):
         c = column(r, "amount")
-        with pytest.raises(ProjectError, match="hassasiyet"):
+        with pytest.raises(ProjectError, match="kutusunu işaretle"):
             run(r, work, "histogram", x=c)
         result = run(r, work, "histogram", x=c, precision="approximate")
         assert result["details"]["precision_loss_values"] == 2
@@ -339,7 +339,7 @@ def test_exact_integer_aggregation_checks_final_coordinate(tmp_path):
     )
     with closing(store):
         args = dict(x=column(r, "cat"), y=column(r, "y"), aggregation="sum")
-        with pytest.raises(ProjectError, match="hassasiyet"):
+        with pytest.raises(ProjectError, match="kutusunu işaretle"):
             run(r, work, "bar", **args)
         result = run(r, work, "bar", precision="approximate", **args)
         assert result["details"]["precision_loss_values"] == 1
@@ -361,7 +361,7 @@ def test_grid_preserves_legend_groups_and_limits_points(tmp_path):
         result = run(r, work, "scatter", **args)
         assert len(result["points"]) == 4
         assert [p["group"] for p in result["points"]] == ["A", "A", "B", "B"]
-        with pytest.raises(ProjectError, match="nokta sınırı"):
+        with pytest.raises(ProjectError, match="çok fazla hücre"):
             run(r, work, "scatter", point_limit=3, **args)
 
 

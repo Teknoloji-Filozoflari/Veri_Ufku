@@ -42,7 +42,7 @@ def test_unknown_chart_does_not_invent_a_mean():
     )
     blob = text["see"] + text["read"]
     assert text["ready"] is False
-    assert "uydurulmaz" in text["see"]
+    assert "hazır açıklama yok" in text["see"]
     assert "ortalama" not in blob
     assert text["read"] == ""
 

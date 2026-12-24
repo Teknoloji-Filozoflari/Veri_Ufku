@@ -33,6 +33,72 @@ def _kind_title(kind):
     )
 
 
+def _titled(title, result, spec):
+    """Kullanıcı başlık yazmadıysa tür adının yanına sütun adlarını koyar."""
+    labels = result.get("column_labels") or {}
+    names = [labels[c] for c in (spec.x, spec.y, spec.group) if c and c in labels]
+    return f"{title}: {', '.join(dict.fromkeys(names))}" if names else title
+
+
+def _footer(result, spec, bounds, highlight, selection_context):
+    """Resmin altındaki künye: hangi satırlar, hangi yöntem, hangi veri sürümü."""
+    details = result["details"]
+    used, population = result["used_n"], result["population_n"]
+    parts = [
+        f"{used} satır" if used == population else f"{population} satırın {used} tanesi"
+    ]
+    if result["scope"] == "sample":
+        parts[0] += " (tablonun ilk satırları)"
+    if result["filters"]:
+        parts.append(f"{len(result['filters'])} süzme uygulandı")
+    if spec.kind == "scatter" and details.get("represented_rows"):
+        parts.append(
+            f"noktalar {details['represented_rows']} satırı temsil ediyor "
+            f"(toplam {details.get('valid_pairs')})"
+        )
+    if details.get("excluded_rows"):
+        parts.append(f"boş ya da geçersiz {details['excluded_rows']} satır dışarıda")
+    if details.get("normalization") not in (None, "none", "count"):
+        parts.append("oran ölçeği kullanıldı")
+    if "log" in (spec.xscale, spec.yscale):
+        parts.append("logaritmik eksen")
+    if bounds:
+        parts.append("yakınlaştırılmış görünüm")
+    if spec.weight_type != "none":
+        parts.append("ağırlıklı hesap")
+    if spec.kind == "histogram":
+        parts.append(f"{spec.bins} aralık")
+    if spec.kind in ("kde", "violin"):
+        widths = ", ".join(
+            f"{v['facet']}/{v['group']}: {v['bandwidth']:.4g}"
+            for v in details["samples"]
+        )
+        parts.append(f"yumuşatma genişliği {widths}")
+    if spec.kind in ("error-bar", "ci-band"):
+        shown = (
+            f"%{spec.confidence * 100:g} güven aralığı"
+            if spec.uncertainty == "ci"
+            else spec.uncertainty
+        )
+        parts.append(f"çubuklar: {shown}; satırlar bağımsız sayıldı")
+    if spec.kind in MULTIVARIATE_KINDS and highlight:
+        parts.append(f"{len(highlight)} işaretli nokta")
+    if spec.kind == "bubble":
+        parts.append(f"baloncuk boyutu: {details['bubble']['formula']}")
+    if spec.kind.startswith("map-"):
+        geo = details["geospatial"]
+        parts.append(f"koordinat sistemi {geo.get('authority')}")
+        if geo.get("attribution"):
+            parts.append(f"kaynak: {geo['attribution']}")
+    if spec.kind == "radar":
+        parts.append("her sütun kendi en düşük ve en yüksek değerine göre ölçeklendi")
+    if spec.kind in ("sankey", "alluvial"):
+        parts.append(f"akışın toplamı {details['flow']['source_total']}")
+    if selection_context:
+        parts.append(f"{selection_context['count']} satır seçili")
+    return " · ".join(parts) + f" · Veri sürümü: {result['dataset_version']}"
+
+
 def render(
     result,
     workspace,
@@ -262,18 +328,22 @@ def render(
         ax.get_title()
         if enabled(spec)
         else spec.title
-        or {
-            "histogram": "Histogram",
-            "box": "Kutu grafiği",
-            "bar": "Sütun grafiği",
-            "line": "Çizgi grafiği",
-            "step": "Çizelge (basamaklı)",
-            "scatter": "Dağılım grafiği",
-            "correlation": "Korelasyon ısı haritası",
-            "missing": "Eksik oranı",
-            "array-heatmap": "Seçili array kesiti · 2D ısı haritası",
-            "array-profile": "Seçili array kesiti · profil",
-        }.get(spec.kind, _kind_title(spec.kind)),
+        or _titled(
+            {
+                "histogram": "Histogram",
+                "box": "Kutu grafiği",
+                "bar": "Sütun grafiği",
+                "line": "Çizgi grafiği",
+                "step": "Çizelge (basamaklı)",
+                "scatter": "Dağılım grafiği",
+                "correlation": "Korelasyon ısı haritası",
+                "missing": "Eksik oranı",
+                "array-heatmap": "Seçili kesit · ısı haritası",
+                "array-profile": "Seçili kesit · çizgi",
+            }.get(spec.kind, _kind_title(spec.kind)),
+            result,
+            spec,
+        ),
         fontsize=14,
     )
     ax.set_xlabel(
@@ -343,7 +413,7 @@ def render(
             other.set_xlabel(spec.xlabel or xlabel)
             other.set_ylabel(spec.ylabel or ylabel)
         fig.suptitle(
-            spec.title or TITLES.get(spec.kind, spec.kind),
+            spec.title or _titled(TITLES.get(spec.kind, spec.kind), result, spec),
             fontsize=spec.font_size + 2,
             fontfamily=spec.font,
         )
@@ -390,49 +460,11 @@ def render(
                 zorder=10,
             )
     # Version/scope travels into PNG and SVG, including every viewport export.
-    footer = f"{result['dataset_version']} | {result['scope']} {result['used_n']}/{result['population_n']} | filters={len(result['filters'])} | null/NaN/inf excluded separately"
-    if spec.kind == "scatter":
-        footer += f" | {result['details'].get('sampling_method')} {result['details'].get('represented_rows')}/{result['details'].get('valid_pairs')}"
-    footer += f" | finite_n={result['details'].get('included_n', result['used_n'])}"
-    footer += f" | normalization={result['details'].get('normalization')} | excluded={result['details'].get('excluded_rows', 0)} | {spec.xscale}/{spec.yscale} | clipped={bool(bounds)} | DPI={spec.dpi}"
     from textwrap import wrap
 
     from matplotlib.text import Text
 
-    footer += f" | aggregation={result['details'].get('aggregation')} | weight={spec.weight_type}"
-    if spec.kind == "histogram":
-        footer += f" | bins={spec.bins}"
-    if spec.kind in ("kde", "violin"):
-        footer += " | Gaussian bandwidth: " + ", ".join(
-            f"{v['facet']}/{v['group']}={v['bandwidth']:.4g}"
-            for v in result["details"]["samples"]
-        )
-        footer += f" ({spec.bandwidth}, multiplier={spec.bandwidth_factor}); range=observed±3bw, unrenormalized"
-        if spec.kind == "violin":
-            footer += " | width=per-group peak; half-width=0.35"
-    if spec.kind in ("error-bar", "ci-band"):
-        footer += f" | interval={spec.uncertainty} | confidence={spec.confidence if spec.uncertainty == 'ci' else 'n/a'} | iid mean; pointwise only"
-    if spec.kind in MULTIVARIATE_KINDS:
-        footer += f" | panels={len(result['details']['panels'])} | facet_scale={spec.facet_scale} | explicit first-N sample={spec.scope == 'sample'} | selection=view only | highlighted glyphs={len(highlight)}"
-        if spec.kind == "bubble":
-            footer += f" | bubble={spec.bubble_encoding}; {result['details']['bubble']['formula']}"
-        if spec.kind in ("grouped-heatmap", "clustered-heatmap"):
-            footer += f" | heatmap={spec.heatmap_scale}; order={spec.heatmap_order}; cluster={result['details']['heatmap']['method']}/euclidean"
-    if spec.kind.startswith("map-"):
-        geo = result["details"]["geospatial"]
-        footer += f" | OFFLINE local map; CRS={geo.get('authority')}; xy axis; mode={geo['mode']}; semantics={geo.get('value_semantics', 'value')}; thresholds={geo.get('thresholds', [])}; nodata={geo.get('nodata_count', geo.get('nodata'))}; no tiles/network"
-        if geo.get("attribution"):
-            footer += f" | attribution={geo['attribution']}"
-    elif spec.kind in COMPOSITION_KINDS:
-        footer += f" | denominator={result['details'].get('denominator', result['details'].get('denominators', 'not share'))}; missing_category={spec.missing_category}; missing_Y={result['details'].get('count_policy', 'strict schema')}; structural={result['details']['structural_rows']}"
-        if spec.kind == "radar":
-            footer += " | ADVANCED per-column minmax; area depends on axis order; alternative=dot/parallel"
-        if spec.kind == "funnel":
-            footer += f" | unit={spec.funnel_unit}; duplicates={result['details']['funnel']['duplicate_person_stage_events']}"
-        if spec.kind in ("sankey", "alluvial"):
-            footer += f" | balanced DAG; boundary={result['details']['flow']['source_total']}; edge sum={result['details']['flow']['edge_total']} is not boundary total"
-    if selection_context:
-        footer += f" | selected RowId n={selection_context['count']}; glyph IDs={list(highlight)[:10]}{' (first10)' if len(highlight) > 10 else ''}; RowId first5={selection_context['row_ids'][:5]}"
+    footer = _footer(result, spec, bounds, highlight, selection_context)
     fig.text(0.02, 0.02, "\n".join(wrap(footer, 140)), fontsize=7, fontfamily=spec.font)
     for text in fig.findobj(match=Text):
         text.set_fontfamily(spec.font)

@@ -450,7 +450,7 @@ def test_phase_h_contract_rejects_wrong_input(tmp_path, kind, specification, mes
 def test_phase_h_stem_leaf_rejects_group_and_pyramid_needs_two_series(tmp_path):
     store, request, work, _ = _build(tmp_path, "stem-leaf")
     with closing(store):
-        with pytest.raises(ProjectError, match="grup/seri"):
+        with pytest.raises(ProjectError, match="gruplara ayrılamıyor"):
             calculate(
                 request,
                 ChartSpec.from_dict(
@@ -519,7 +519,7 @@ def test_phase_h_venn_and_circle_packing_reject_invalid_input(tmp_path):
     )
     store, request, work = prepare(directory, frame)
     with closing(store):
-        with pytest.raises(ProjectError, match="Double counting"):
+        with pytest.raises(ProjectError, match="iki kez toplanır"):
             calculate(
                 request,
                 ChartSpec.from_dict(

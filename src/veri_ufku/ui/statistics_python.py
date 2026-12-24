@@ -55,7 +55,7 @@ def statistics_python_snippet(result, columns):
         "from scipy import stats",
         "",
         "# Veri_Ufku bu sonucu aşağıdaki SciPy çağrısıyla hesapladı.",
-        "# Kendi veri dosyanın yolunu yaz:",
+        "# Tablonu CSV olarak kaydet ve dosyanın yolunu yaz:",
         'frame = pd.read_csv("veri.csv")',
         f"# soru: {str(spec.get('question') or '').strip()}"
         if spec.get("question")

@@ -462,6 +462,7 @@ ColumnLayout {
 
         GridLayout {
             Layout.fillWidth: true
+            Layout.maximumWidth: Number.POSITIVE_INFINITY
             columns: width >= 700 ? 2 : 1
             columnSpacing: Theme.lg
             rowSpacing: Theme.md
@@ -592,6 +593,7 @@ ColumnLayout {
         GridLayout {
             visible: styleDetails.checked
             Layout.fillWidth: true
+            Layout.maximumWidth: Number.POSITIVE_INFINITY
             columns: width >= 700 ? 2 : 1
             columnSpacing: Theme.lg
             rowSpacing: Theme.md
@@ -720,7 +722,7 @@ ColumnLayout {
             },
             UiButton {
                 objectName: "chartCancel"
-                text: qsTr("İptal")
+                text: qsTr("Vazgeç")
                 visible: charts.busy
                 onClicked: charts.cancel()
             },

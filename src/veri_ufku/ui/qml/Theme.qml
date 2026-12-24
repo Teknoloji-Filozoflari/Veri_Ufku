@@ -59,7 +59,8 @@ QtObject {
 
     // ---- yazı ----
     readonly property string fontFamily: "IBM Plex Sans"
-    readonly property string monoFont: "IBM Plex Mono, DejaVu Sans Mono, monospace"
+    // Tek aile adı: QML virgüllü listeyi tek bir ad sayar ve kodu orantılı yazıyla gösterir.
+    readonly property string monoFont: "IBM Plex Mono"
     readonly property int title: Math.round(34 * scale)
     readonly property int heading: Math.round(24 * scale)
     readonly property int subheading: Math.round(18 * scale)

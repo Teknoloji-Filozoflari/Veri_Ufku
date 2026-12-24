@@ -23,7 +23,7 @@ from veri_ufku.storage.project_model import ProjectError, digest, encode, uid
 def predicate(frame, columns, item):
     names = {c["id"]: c["name"] for c in columns}
     if item["column_id"] not in names:
-        raise ProjectError("Filtrenin ColumnId bağı seçili sürümde yok.")
+        raise ProjectError("Filtredeki sütun bu veride yok. Sütunu yeniden seç.")
     name = names[item["column_id"]]
     col, dtype, op = pl.col(name), frame.schema[name], item["operator"]
     if op in ("is-null", "is_null"):
@@ -34,7 +34,7 @@ def predicate(frame, columns, item):
         return col.str.contains(item["value"], literal=True).fill_null(False)
     values = item["value"] if op == "in" else [item["value"]]
     if not isinstance(values, list) or len(values) > 1000:
-        raise ProjectError("IN filtresi en fazla1000 değer içermeli.")
+        raise ProjectError("IN filtresi en fazla 1000 değer içermeli.")
     result = pl.lit(False)
     for value in values:
         if value is None:
@@ -87,7 +87,7 @@ def selection_rows(spec, frames, target):
     source_frame = frames[source]
     selected = set(spec.selection["row_ids"])
     if not selected <= set(source_frame["__vu_row_id"].to_list()):
-        raise ProjectError("Seçim RowId değerleri bağlı snapshot içinde yok.")
+        raise ProjectError("Seçilen satırlar bu veride yok. Yeniden seç.")
     if source == target:
         return selected, True
     matches = [
@@ -224,14 +224,14 @@ def evaluate(request, workspace, control=None):
         checked(r, control)
         if r["row_count"] > 10000:
             raise ProjectError(
-                "Dashboard tam snapshot sınırı10000 satır; açık daha küçük veri sürümü seçin. Sessiz örnekleme yok."
+                "Pano en çok 10.000 satırla çalışır. Veriyi filtreyle daralt."
             )
         frame = pl.read_parquet(r["path"])
         if (
             "__vu_row_id" not in frame
             or frame["__vu_row_id"].n_unique() != frame.height
         ):
-            raise ProjectError("Dashboard snapshot RowId kimlikleri geçersiz.")
+            raise ProjectError("Panonun verisi bozulmuş. Panoyu yeniden hesapla.")
         size += frame.estimated_size() * 8
         if size > control.budget.ram_bytes // 3:
             raise ProjectError(

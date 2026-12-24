@@ -82,7 +82,7 @@ ColumnLayout {
             return
         }
         let spec = charts.chartResult.spec || ({})
-        let ok = findings.add("gorsellestir", spec.title || qsTr("Grafik"), qsTr("Grafik · ") + (spec.kind || ""), Format.plainSentence(charts.explanation.see), "")
+        let ok = findings.add("gorsellestir", charts.chartTitle, qsTr("Grafik · ") + (spec.kind || ""), Format.plainSentence(charts.explanation.see), "")
         root.pinnedImage = charts.imageUrl
         root.pinStatus = ok ? qsTr("Deftere eklendi; Sonuç raporunda görünür.") : findings.errorText
     }
@@ -135,6 +135,7 @@ ColumnLayout {
                 model: root.chartControls ? root.chartControls.recommendationRows.slice(0, 5) : []
                 ListRow {
                     required property var modelData
+                    leadIcon: "chart-column"
                     title: modelData.reason
                     detail: (root.chartControls.kindLabels[root.chartControls.kindValues.indexOf(modelData.kind)] || modelData.kind).split(" — ")[0]
                     onClicked: root.chartControls.applyRecommendation(modelData)
@@ -168,6 +169,8 @@ ColumnLayout {
                 objectName: "visualizeSlots"
                 visible: root.columnsReady
                 Layout.fillWidth: true
+                // Alanlar en çok 360 geniş; sınır kaldırılmazsa ızgara tek sütunda kalır.
+                Layout.maximumWidth: Number.POSITIVE_INFINITY
                 columns: width >= 780 ? 3 : (width >= 520 ? 2 : 1)
                 columnSpacing: Theme.lg
                 rowSpacing: Theme.md

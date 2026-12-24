@@ -26,14 +26,14 @@ def preflight(spec, used, control):
     )
     if edges * 160 > control.budget.ram_bytes // 2:
         raise ProjectError(
-            f"Panel önkontrolü: {panels} panel / {edges} üyelik; RAM bütçesi aşılıyor. Daha az sütun veya açık ilk-N örnek seçin."
+            f"Panel ön kontrolü: {panels} panel / {edges} üyelik; RAM bütçesi aşılıyor. Daha az sütun veya açık ilk-N örnek seç."
         )
     if (
         spec.kind in ("pair", "parallel", "bubble", "facets", "conditional")
         and used > spec.point_limit
     ):
         raise ProjectError(
-            f"Panel önkontrolü: {panels} panel / {used} satır; nokta limiti {spec.point_limit}. Açık ilk-N örnek seçin veya hexbin/2D density kullanın."
+            f"Panel ön kontrolü: {panels} panel / {used} satır; nokta limiti {spec.point_limit}. Örneklem al ya da yoğunluk grafiğini seç."
         )
 
 
@@ -42,7 +42,9 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
     facets = labels(values[spec.facet]) if spec.facet else [""] * used
     group_order, facet_order = list(dict.fromkeys(group)), list(dict.fromkeys(facets))
     if len(group_order) > min(spec.top_n, 100) or len(facet_order) > 4:
-        raise ProjectError("Önkontrol: en fazla100 grup /4 facet; açık filtre seçin.")
+        raise ProjectError(
+            "En çok 100 grup ve 4 panel çizilir. Veriyi filtreyle daralt."
+        )
     if spec.category_order:
         if set(spec.category_order) != set(group_order):
             raise ProjectError("Kategori sırası tüm farklı grup etiketlerini içermeli.")
@@ -135,7 +137,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
                 ]
                 if not indices:
                     raise ProjectError(
-                        "Heatmap boş hücre içeriyor; imputasyon veya sıfır uydurulmadı."
+                        "Isı haritasında verisi olmayan hücreler boş bırakıldı."
                     )
                 included.update(indices)
                 members[j, k] = indices
@@ -148,7 +150,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
                     "max",
                     "count",
                 ):
-                    raise ProjectError("Heatmap için açık agregasyon seçin.")
+                    raise ProjectError("Heatmap için açık agregasyon seç.")
                 matrix[j, k] = (
                     len(a)
                     if spec.aggregation == "count"
@@ -156,14 +158,14 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
                 )
         if not np.isfinite(matrix).all():
             raise ProjectError(
-                "Heatmap agregasyon sonucu sonlu değil; ölçek/precision seçimini inceleyin."
+                "Isı haritasının değerleri çizilemeyecek kadar büyük. Sütunu daha büyük bir birime çevir."
             )
         center, scale = np.zeros(len(spec.columns)), np.ones(len(spec.columns))
         if spec.heatmap_scale == "column-zscore":
             center, scale = matrix.mean(axis=0), matrix.std(axis=0, ddof=0)
             if not np.isfinite(center).all() or not np.isfinite(scale).all():
                 raise ProjectError(
-                    "Heatmap ölçek hesabı sonlu değil; daha küçük ölçüm ölçeği seçin."
+                    "Heatmap ölçek hesabı sonlu değil; daha küçük ölçüm ölçeği seç."
                 )
             scale[scale == 0] = 1
             matrix = (matrix - center) / scale
@@ -222,7 +224,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
             except ProjectError:
                 # Never assign ordinal distances to category labels.
                 raise ProjectError(
-                    "Parallel coordinates sayısal ölçümler ister; kategoriler için grouped heatmap/facet seçin."
+                    "Parallel coordinates sayısal ölçümler ister; kategoriler için grouped heatmap/facet seç."
                 ) from None
             finite = [v for v in arrays[c] if v is not None]
             if not finite:
@@ -364,7 +366,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
                 ]
                 if len(partitions) > 5:
                     raise ProjectError(
-                        "Koşullu ilişki en fazla4 grup + pooled panel destekler."
+                        "Koşullu ilişki en fazla 4 grup + pooled panel destekler."
                     )
             elif spec.kind == "facets":
                 partitions = [
@@ -544,7 +546,7 @@ def gantt_chart(spec, values, numbers, add, used, details, warnings, control):
             raise ProjectError("Gantt bitiş koordinatı başlangıçtan önce olamaz.")
     order = list(dict.fromkeys(task_labels[i] for i in range(used)))
     if len(order) > 60:
-        raise ProjectError("Gantt en fazla60 görev.")
+        raise ProjectError("Gantt en fazla 60 görev.")
     buckets = defaultdict(list)
     for i in range(used):
         buckets[task_labels[i]].append(i)
@@ -580,9 +582,9 @@ def spiral_chart(spec, values, numbers, add, used, details, warnings, control):
     measure = numbers(spec.y)
     rows = [(coords[i], measure[i], i) for i in range(used) if measure[i] is not None]
     if len(rows) < 2:
-        raise ProjectError("Sarmal çizim en az2 sonlu gözlem ister.")
+        raise ProjectError("Sarmal çizim en az 2 sonlu gözlem ister.")
     if len(rows) > 400:
-        raise ProjectError("Sarmal çizim en fazla400 gözlem.")
+        raise ProjectError("Sarmal çizim en fazla 400 gözlem.")
     rows.sort(key=lambda row: row[0])
     magnitudes = [row[1] for row in rows]
     low, high = min(magnitudes), max(magnitudes)
@@ -626,9 +628,9 @@ def stream_graph(spec, values, numbers, add, used, details, warnings, control):
     order = sorted({coord for coord, _ in cells})
     series_order = list(dict.fromkeys(series for _, series in cells))
     if len(order) < 2 or len(series_order) < 2:
-        raise ProjectError("Akım grafiği en az2 zaman noktası ve2 seri ister.")
+        raise ProjectError("Akım grafiği en az 2 zaman noktası ve2 seri ister.")
     if len(order) > 400:
-        raise ProjectError("Akım grafiği en fazla400 zaman noktası.")
+        raise ProjectError("Akım grafiği en fazla 400 zaman noktası.")
     amounts = {}
     for (coord, series), members in cells.items():
         amounts[coord, series] = math.fsum(measure[i] for i in members)
@@ -707,7 +709,7 @@ def parallel_sets(spec, values, numbers, add, used, details, warnings, control):
     """Paralel setler: kategorik eksenler arası akış bantları."""
     axes = list(spec.columns)
     if len(axes) < 2:
-        raise ProjectError("Paralel setler en az2 kategorik sütun ister.")
+        raise ProjectError("Paralel setler en az 2 kategorik sütun ister.")
     axis_labels = []
     per_axis = []
     for column in axes:
@@ -717,7 +719,7 @@ def parallel_sets(spec, values, numbers, add, used, details, warnings, control):
         column_labels = labels(raw)
         categories = list(dict.fromkeys(column_labels))
         if len(categories) > 20:
-            raise ProjectError("Paralel set ekseni en fazla20 kategori.")
+            raise ProjectError("Paralel set ekseni en fazla 20 kategori.")
         per_axis.append(column_labels)
         axis_labels.append(
             dict(column=column, categories=categories, count=len(categories))
@@ -821,9 +823,9 @@ def graph_edges(spec, values, numbers, used):
         edges[sources[i], targets[i]].append(i)
     nodes = list(dict.fromkeys(sources + targets))
     if len(nodes) > 40:
-        raise ProjectError("Ark/akor en fazla40 düğüm ister.")
+        raise ProjectError("Ark/akor en fazla 40 düğüm ister.")
     if len(edges) > 200:
-        raise ProjectError("Ark/akor en fazla200 kenar ister.")
+        raise ProjectError("Ark/akor en fazla 200 kenar ister.")
     if not edges:
         raise ProjectError("Ark/akor için kenar bulunamadı.")
     return nodes, edges, weights

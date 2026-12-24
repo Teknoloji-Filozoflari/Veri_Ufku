@@ -331,7 +331,7 @@ def test_catalogue_rejects_broken_input(tmp_path, kind, frame, change, message):
         ("range", {"aggregation": "sum"}, "agregasyon"),
         ("word-cloud", {"group": "@x"}, "grup"),
         ("area", {"facet": "@x"}, "facet"),
-        ("network", {"target": ""}, "target"),
+        ("network", {"target": ""}, "Hedef"),
         ("tree-diagram", {"parent": ""}, "parent"),
     ],
 )

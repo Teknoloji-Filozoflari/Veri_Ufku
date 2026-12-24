@@ -176,7 +176,7 @@ def validate_scales(result, spec, bounds):
         bad = sum(v is None or not math.isfinite(v) or v <= 0 for v in vals)
         if bad:
             raise ProjectError(
-                f"Log {axis}: {bad} sıfır/negatif veya tanımsız çizim değeri. Linear/symlog seçin; sessiz kırpma yok."
+                f"Log {axis}: {bad} sıfır/negatif veya tanımsız çizim değeri. Linear/symlog seç; sessiz kırpma yok."
             )
         if bounds and bounds[0 if axis == "x" else 2] <= 0:
             raise ProjectError("Log eksen sınırı pozitif olmalı.")

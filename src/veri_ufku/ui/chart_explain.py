@@ -63,7 +63,7 @@ def chart_explanation(result):
         or not points
     ):
         return _empty(
-            "Bu tür için açıklama şablonu yok. Sayı uydurulmaz."
+            "Bu grafik türü için hazır açıklama yok."
             if kind
             else "Grafik yok. Açıklama üretilmez."
         )
@@ -85,7 +85,7 @@ def chart_explanation(result):
     else:
         text = _correlation(points, used)
     if text is None:
-        return _empty("Bu sonuçtaki sayılar şablona uymadı. Sayı uydurulmaz.")
+        return _empty("Bu grafiğin sayıları için hazır açıklama yok.")
     if kind in RELATION_KINDS and "Nedensellik kanıtlamaz" not in text["caution"]:
         text["caution"] += " Nedensellik kanıtlamaz."
     text["ready"] = True
@@ -153,10 +153,10 @@ def _histogram(result, points, used, details):
         "read": read,
         "caution": (
             f"Neye dikkat etmeliyim? Dışlanan kayıt {excluded_text}. "
-            "Aralık yüksekliği silme kararı değildir."
+            "Az görülen aralıklar hata olmayabilir."
         ),
         "next": (
-            f"Sonraki adım: aynı {used} kayıtta kutu grafiğine bakın. Veri değişmez."
+            f"Sonraki adım: aynı {used} kayıtta kutu grafiğine bak. Veri değişmez."
         ),
     }
 
@@ -188,10 +188,10 @@ def _box_groups(points, used):
             f"{widest[0]} ({_fmt(widest[2])})."
         ),
         "caution": (
-            f"Neye dikkat etmeliyim? Bıyıklar tüm gruplarda {_fmt(min(lows)) or 'yok'}–"
-            f"{_fmt(max(highs)) or 'yok'}. Aday, silme kararı değildir."
+            f"Neye dikkat etmeliyim? Kutulardan çıkan çizgiler {_fmt(min(lows)) or 'yok'} ile "
+            f"{_fmt(max(highs)) or 'yok'} arasında. Dışarıda kalan noktalar yalnız adaydır; silmeden önce tek tek bak."
             if lows and highs
-            else "Neye dikkat etmeliyim? Aday, silme kararı değildir."
+            else "Neye dikkat etmeliyim? Dışarıda kalan noktalar yalnız adaydır; silmeden önce tek tek bak."
         ),
         "next": f"Sonraki adım: uç değerlere Temizle adımında önizleme ile bakabilirsin. n={n}.",
     }
@@ -218,8 +218,8 @@ def _box(points, used):
             else f"Nasıl yorumlamalıyım? Medyan {mid}."
         ),
         "caution": (
-            f"Neye dikkat etmeliyim? Bıyıklar {_fmt(point.get('whislo')) or 'yok'}–"
-            f"{_fmt(point.get('whishi')) or 'yok'}. Aday, silme kararı değildir."
+            f"Neye dikkat etmeliyim? Kutudan çıkan çizgiler {_fmt(point.get('whislo')) or 'yok'} ile "
+            f"{_fmt(point.get('whishi')) or 'yok'} arasında. Dışarıda kalan noktalar yalnız adaydır; silmeden önce tek tek bak."
         ),
         "next": f"Sonraki adım: uç değerlere Temizle adımında önizleme ile bakabilirsin. n={n}.",
     }
@@ -298,8 +298,8 @@ def _missing(points, used):
         ),
         "read": f"Nasıl yorumlamalıyım? Oran {used} kayıt içindedir.",
         "caution": (
-            f"Neye dikkat etmeliyim? {used} kayıtta boş metin null sayılmaz. "
-            "Oran silme kararı değildir."
+            f"Neye dikkat etmeliyim? {used} satırda boş metin eksik sayılmaz. "
+            "Oran tek başına sütunu silmek için yeterli değildir."
         ),
         "next": f"Sonraki adım: eksikleri Temizle adımında doldur ya da çıkar. Eksik sayısı {nulls}.",
     }
@@ -390,7 +390,7 @@ def _stem_leaf(result, points, used, details):
             f"Neye dikkat etmeliyim? {rounded} gözlemde yaprak rakamı tek ondalığa yuvarlandı; "
             f"gözlem sayısı {observations} korunur."
         ),
-        "next": f"Sonraki adım: {stems} gövde için kutu grafiğine bakın.",
+        "next": f"Sonraki adım: {stems} gövde için kutu grafiğine bak.",
     }
 
 

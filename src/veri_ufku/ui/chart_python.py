@@ -1,4 +1,4 @@
-"""Read-only Python text for a chart spec. This module does not execute it."""
+"""Python text for a chart spec: loads a CSV, draws and shows. Never run here."""
 
 import json
 
@@ -8,15 +8,15 @@ BAR_METHODS = frozenset({"sum", "mean", "median", "min", "max", "size"})
 
 
 def chart_python_snippet(spec, columns):
-    """Return a pandas/matplotlib sketch that uses the same column names as the chart."""
+    """Return a pandas/matplotlib script that uses the same column names as the chart."""
     spec = spec or {}
     kind = str(spec.get("kind") or "")
     if not kind:
         return "# Grafik henüz yok. Kod, oluşturulan belirtimle birlikte yazılır.\n"
     if kind not in CORE_KINDS and kind != "correlation":
         return (
-            f"# {kind} çekirdek Python görünümünün dışında.\n"
-            "# Bu şema için sahte grafik ve sahte kod üretilmez.\n"
+            f"# Bu grafik türünün ({kind}) kısa bir Python karşılığı henüz yok.\n"
+            "# Sahte kod üretilmez; grafiği resim olarak kaydedebilirsin.\n"
         )
     names = {
         item.get("id"): item.get("name")
@@ -31,7 +31,10 @@ def chart_python_snippet(spec, columns):
         "import matplotlib.pyplot as plt",
         "import pandas as pd",
         "",
-        "# Veri_Ufku belirtimi. Bu metin burada çalıştırılmaz.",
+        "# Veri_Ufku'da çizdiğin grafiğin Python karşılığı.",
+        "# Tablonu CSV olarak kaydet ve dosyanın yolunu yaz:",
+        'frame = pd.read_csv("veri.csv")',
+        "",
         f"# kind={kind}",
     ]
     if x:
@@ -45,7 +48,10 @@ def chart_python_snippet(spec, columns):
     if kind in RELATION_KINDS or spec.get("purpose") == "relationship":
         lines.append("# Bu bir ilişki özetidir. Nedensel etki değildir.")
     lines.extend(["", "fig, ax = plt.subplots()"])
-    lines.extend(_plot(kind, spec, x, y, group, chosen))
+    drawn = _plot(kind, spec, x, y, group, chosen)
+    lines.extend(drawn)
+    if not drawn[-1].startswith("#"):
+        lines.append("plt.show()")
     lines.append("")
     return "\n".join(lines)
 
@@ -68,7 +74,7 @@ def _plot(kind, spec, x, y, group, chosen):
     if kind == "missing" and chosen:
         return [
             f"frame[{_list(chosen)}].isna().mean().plot.bar(ax=ax)",
-            'ax.set_ylabel("missing_rate")',
+            'ax.set_ylabel("Boş oranı")',
         ]
     if kind == "correlation" and chosen:
         method = spec.get("correlation") or "pearson"
@@ -77,7 +83,10 @@ def _plot(kind, spec, x, y, group, chosen):
         listed = _list(chosen)
         return [
             f"matrix = frame[{listed}].corr(method={_lit(method)})",
-            "ax.imshow(matrix.to_numpy())",
+            'image = ax.imshow(matrix.to_numpy(), vmin=-1, vmax=1, cmap="BrBG")',
+            "ax.set_xticks(range(len(matrix)), matrix.columns, rotation=35)",
+            "ax.set_yticks(range(len(matrix)), matrix.columns)",
+            "fig.colorbar(image, ax=ax)",
         ]
     return ["# Atanan sütun bu tür için eksik; grafik üretilmez."]
 

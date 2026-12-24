@@ -101,7 +101,7 @@ def build(spec, chart_results, control=None):
                     new_color = str(getattr(handle, "get_color", lambda: "")())
                     if previous_color != new_color:
                         raise ProjectError(
-                            "Ortak legend aynı etiket için farklı kodlama içeriyor; ortak legend seçimini kapatın."
+                            "Ortak legend aynı etiket için farklı kodlama içeriyor; ortak legend seçimini kapat."
                         )
                 legends.setdefault(label, handle)
             if spec.shared_legend and handles and ax.get_legend() is not None:
@@ -180,12 +180,12 @@ def compose(
         or Path(destination).suffix.lower() != "." + fmt
     ):
         raise ProjectError(
-            "Statik figure için SVG/PNG/PDF seçin; HTML yerel SVG adapter ile ayrıca üretilir."
+            "Statik figure için SVG/PNG/PDF seç; HTML yerel SVG adapter ile ayrıca üretilir."
         )
     fig, metadata = build(spec, chart_results, control)
     path = Path(destination)
     if path.exists() or path.is_symlink():
-        raise ProjectError("Mevcut çıktı korunur; yeni dosya seçin.")
+        raise ProjectError("Mevcut çıktı korunur; yeni dosya seç.")
     if project_root is not None:
         temporary = Path(workspace) / ("figure." + fmt)
         fig.savefig(
@@ -213,7 +213,7 @@ def compose(
 def interactive_export(result, destination, project_root, workspace, control=None):
     control = control or Control()
     if Path(destination).suffix.lower() != ".html":
-        raise ProjectError("Etkileşimli çıktı için yeni .html dosyası seçin.")
+        raise ProjectError("Etkileşimli çıktı için yeni .html dosyası seç.")
     payload = {
         "widgets": [],
         "mappings": result["spec"]["filter_mappings"],
