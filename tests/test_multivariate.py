@@ -212,7 +212,7 @@ def test_simpson_pooled_and_within_are_separate(tmp_path):
         assert [p["n"] for p in panels] == [8, 4, 4]
         assert panels[0]["pearson"] < panels[1]["pearson"]
         assert panels[1]["pearson"] == pytest.approx(1)
-        assert "Simpson" in result["warnings"][0]
+        assert "grupların içindeki ilişki" in result["warnings"][0]
 
 
 def test_selection_filter_preview_preserves_source_ids_and_rejects_unknown(tmp_path):
