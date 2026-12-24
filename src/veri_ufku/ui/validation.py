@@ -595,7 +595,7 @@ class ValidationController(PreparationController):
     def cancel(self):
         if self.future and self.stage in ("choice", "reserve"):
             self.abort_pending = True
-            self._message = "İptal ediliyor…"
+            self._message = "Durduruluyor…"
             self.changed.emit()
         else:
             super().cancel()
@@ -661,7 +661,7 @@ class ValidationController(PreparationController):
                         )
                     elif self.finished_status == "canceled":
                         self._message = (
-                            "İptal edildi. Son testi başlattıysan kullanım kaydı kalır."
+                            "Vazgeçildi. Son testi başlattıysan kullanım kaydı kalır."
                         )
                     elif self.finished_status == "stale":
                         self._message = "Veri ya da ayarlar bu sırada değişti; sonuç gösterilmedi. Yeniden çalıştır."

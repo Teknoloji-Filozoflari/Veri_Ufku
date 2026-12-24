@@ -142,7 +142,7 @@ Card {
         id: fileDialog
         title: qsTr("Ağ dosyasını seç")
         nameFilters: [qsTr("Ağ dosyaları (*.graphml *.gexf)")]
-        onAccepted: { input.text = decodeURIComponent(String(selectedFile)).replace(/^file:\/\//, "").replace(/^\/([A-Za-z]:)/, "$1"); imports.choose(input.text) }
+        onAccepted: { input.text = Format.localPath(selectedFile); imports.choose(input.text) }
     }
     Connections {
         target: graphs

@@ -129,5 +129,5 @@ class NeuralSpec:
             raise ProjectError("Çok katmanlı ağ (ANN) görüntü boyutu almaz.")
         if require_backend and importlib.util.find_spec("torch") is None:
             raise ProjectError(
-                "Sinir ağı eklentisi kurulu değil (yaklaşık 122 MB). Modüller ekranından “Sinir ağı” eklentisini indirin; kendiliğinden ağ isteği yapılmaz."
+                "Sinir ağı eklentisi kurulu değil (yaklaşık 122 MB). Modüller ekranından “Sinir ağı” eklentisini indir; kendiliğinden ağ isteği yapılmaz."
             )

@@ -338,5 +338,5 @@ def test_single_wav_offline_snapshot_reopen_and_tamper(tmp_path, monkeypatch):
         artifact = store.path(record["neural"]["details_uri"])
         artifact.chmod(0o600)
         artifact.write_bytes(b"{}")
-        with pytest.raises(ProjectError, match="hash"):
+        with pytest.raises(ProjectError, match="bozuk"):
             load(store, record)

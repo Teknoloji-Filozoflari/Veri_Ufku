@@ -112,7 +112,7 @@ def test_real_algorithms_safe_reopen_export(tmp_path, kind, task):
     with closing(ProjectStore.open(tmp_path / "project")) as reopened:
         assert load(reopened, record)["status"] == "completed"
         reopened.path(record["neural"]["details_uri"]).write_bytes(b"corrupt")
-        with pytest.raises(ProjectError, match="hash"):
+        with pytest.raises(ProjectError, match="bozuk"):
             load(reopened, record)
 
 

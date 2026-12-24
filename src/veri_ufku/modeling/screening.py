@@ -295,12 +295,12 @@ def screen(request, parameters, workspace, control=None):
     p = dict(fresh, plan=p["plan"], columns=request["columns"])
     if p["spec"].get("text"):
         raise ProjectError(
-            "Hızlı tarama metin hazırlığını desteklemiyor; resmî karşılaştırmayı kullanın."
+            "Hızlı tarama metin hazırlığını desteklemiyor; resmî karşılaştırmayı kullan."
         )
     frame, y, groups, times, _excluded, names, classification = load_frame(request, p)
     if len(frame) > ROW_LIMIT:
         raise ProjectError(
-            f"Hızlı tarama en fazla {ROW_LIMIT:,} uygun kayıtla çalışır; daha küçük bir veri sürümü seçin.".replace(
+            f"Hızlı tarama en fazla {ROW_LIMIT:,} uygun kayıtla çalışır; daha küçük bir veri sürümü seç.".replace(
                 ",", "."
             )
         )

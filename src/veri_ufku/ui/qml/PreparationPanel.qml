@@ -87,13 +87,13 @@ Card {
         UiCheckBox { id:dates;objectName:"preparationDates";text:"Tarih sütunlarından yıl, ay ve haftanın günü üret; gelecekten bilgi ekleme";checked:true;Layout.fillWidth:true;onClicked:preparation.invalidate() }
         UiCheckBox { id:selection;objectName:"preparationSelection";text:"İsteğe bağlı: hiç değişmeyen sütunları eğitim verisine bakarak ele";Layout.fillWidth:true;onClicked:preparation.invalidate() }
         UiCheckBox { id:nonfinite;objectName:"preparationNonfinite";text:"Geçersiz sayıları (sonsuz ya da sayı olmayan) eksik say; hedef doldurulmaz";Layout.fillWidth:true;onClicked:preparation.invalidate() }
-        UiCheckBox { id:approximate;objectName:"preparationApproximate";text:"Tam sayı ve ondalık sütunların ondalık sayıya yaklaşık çevrilmesine izin ver";Layout.fillWidth:true;onClicked:preparation.invalidate() }
+        UiCheckBox { id:approximate;objectName:"preparationApproximate";text:"Ondalıklı sayıları model için yaklaşık değere çevir";Layout.fillWidth:true;onClicked:preparation.invalidate() }
         UiButton { objectName:"preparationScan";text:"Uygunluğu denetle ve planı kur";tone:"violet";primary:true;Layout.fillWidth:true;multiline:true;enabled:!projects.busy&&preparation.columns.length>0;onClicked:preparation.create(JSON.stringify(panel.spec())) }
     }
     Flow { Layout.fillWidth:true;spacing:Theme.sm
         UiButton { visible: false; text:qsTr("Bu ne işe yarar?");tone:"mint";helpContext:"model.prepare";onClicked:panel.helpRequested(this,helpContext) }
         UiButton { visible: false; text:"Geçmiş ve eğitim katını öğren";tone:"mint";helpContext:"model.history";onClicked:panel.helpRequested(this,helpContext) }
-        UiButton { text:qsTr("İptal");visible:preparation.busy;onClicked:preparation.cancel() }
+        UiButton { text:qsTr("Vazgeç");visible:preparation.busy;onClicked:preparation.cancel() }
     }
     StateNotice { Layout.fillWidth:true;kind:preparation.errorText?"error":preparation.busy?"loading":"info";heading:"Hazırlama durumu";detail:preparation.errorText||preparation.message }
     ColumnLayout {

@@ -37,7 +37,7 @@ class PreparationController(QObject):
         self.binding = self.result_binding = None
         self.revision = 0
         self.source_version = ""
-        self._message = "Önce amaç/hedef ve özellikleri seçin. Hazırlık raporu veri değiştirmez veya model fit etmez."
+        self._message = "Önce amaç/hedef ve özellikleri seç. Hazırlık raporu veri değiştirmez veya model fit etmez."
         self._error = ""
         self.cancel_time = None
         self.timer = QTimer(self)
@@ -188,7 +188,7 @@ class PreparationController(QObject):
         self.source_version = ""
         self.result_binding = None
         self.invalidate()
-        self._message = "Yeni veri için hazırlık ve split seçin; eğitim ayrıca başlatılmalıdır. Önceki model korunur."
+        self._message = "Yeni veri için hazırlık ve split seç; eğitim ayrıca başlatılmalıdır. Önceki model korunur."
         self.changed.emit()
 
     @Slot(str)
@@ -209,12 +209,12 @@ class PreparationController(QObject):
     @Slot(str)
     def create(self, value):
         if self.busy or self.projects.busy:
-            return self.fail(ProjectError("Devam eden işi bekleyin veya iptal edin."))
+            return self.fail(ProjectError("Devam eden işi bekle veya iptal et."))
         try:
             d = self.selected_source()
             origin = self.data.dataset()
             if not d or not origin:
-                raise ProjectError("Önce veri içe aktarın.")
+                raise ProjectError("Önce veri içe aktar.")
             spec = PreparationSpec.from_dict(
                 dict(json.loads(value), source_version=d["version_id"])
             )
@@ -272,7 +272,7 @@ class PreparationController(QObject):
         if self.process:
             self.cancel_event.set()
             self.cancel_time = self.cancel_time or time.monotonic()
-            self._message = "İptal isteniyor…"
+            self._message = "Durduruluyor…"
             self.changed.emit()
 
     def release(self):
@@ -311,7 +311,7 @@ class PreparationController(QObject):
             and time.monotonic() - self.cancel_time > self.budget.cancel_grace_ms / 1000
         ):
             self.release()
-            self._message = "İptal edildi; veri ve önceki plan korundu."
+            self._message = "Vazgeçildi; veri ve önceki plan korundu."
             self.projects.changed.emit()
             self.changed.emit()
             return
@@ -331,7 +331,7 @@ class PreparationController(QObject):
             canceled = self.cancel_event.is_set()
             self.release()
             if canceled or kind == "canceled":
-                self._message = "İptal edildi; veri ve önceki plan korundu."
+                self._message = "Vazgeçildi; veri ve önceki plan korundu."
             elif not valid:
                 self._message = "Eski veri/ayar sonucu güncel plana bağlanmadı."
             elif kind == "error":
@@ -357,7 +357,7 @@ class PreparationController(QObject):
             or self.projects.busy
             or self.projects.readOnly
         ):
-            return self.fail(ProjectError("Güncel rapor ve yazılabilir proje gerekir."))
+            return self.fail(ProjectError("Güncel rapor ve açık bir proje gerekir."))
         self.future = self.projects.executor.submit(
             publish,
             self.projects.store,

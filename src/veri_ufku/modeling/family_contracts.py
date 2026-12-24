@@ -245,13 +245,13 @@ def validate_family(method, purpose, options, preparation, protocol):
         raise ProjectError(reason)
     table = support(method, purpose)
     if options.matrix == "sparse" and not table["sparse"]:
-        raise ProjectError("Seçili model sparse desteklemiyor; açık dense seçin.")
+        raise ProjectError("Seçili model sparse desteklemiyor; açık dense seç.")
     if method in ("hist_gradient", *OPTIONAL_FAMILIES) and options.scaling in (
         "standard",
         "minmax",
     ):
         raise ProjectError(
-            "Native categorical adapter standard/min-max scaling desteklemiyor; auto/none seçin."
+            "Native categorical adapter standard/min-max scaling desteklemiyor; auto/none seç."
         )
     if method == "multinomial_nb" and options.scaling in ("standard", "minmax"):
         raise ProjectError(
@@ -265,7 +265,9 @@ def validate_family(method, purpose, options, preparation, protocol):
     ):
         raise ProjectError("Model seçili weight/imbalance ayarını desteklemiyor.")
     if preparation.get("text"):
-        raise ProjectError("Faz48 structured adapter; TF-IDF eski yolunda kalır.")
+        raise ProjectError(
+            "Bu yöntem metin sütunuyla çalışmaz. Metin sütununu çıkar ya da başka yöntem seç."
+        )
     if method == "stacking" and protocol.structure not in ("independent", "group"):
         raise ProjectError(
             "Stacking iç OOF şu anda independent/group destekler; time/group_time için random fallback yok."

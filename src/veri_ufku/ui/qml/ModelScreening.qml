@@ -34,7 +34,7 @@ ColumnLayout {
         let best = (result.models || [])[0] || {}
         let text = Format.fill(qsTr("En iyi: %1 (%2 %3)."), [best.label, result.primary_label, metricText(best, result.primary_metric)])
         if (!result.beats_baseline)
-            text += " " + qsTr("Hiçbir model tabanı geçemedi; sütunlar hedefi açıklamıyor olabilir.")
+            text += " " + qsTr("Hiçbir model başlangıç modelini geçemedi; sütunlar hedefi açıklamıyor olabilir.")
         return text
     }
     function notebookText() {
@@ -47,7 +47,7 @@ ColumnLayout {
 
     UiLabel { text: qsTr("Tüm modelleri hızlıca dene"); font.bold: true; Layout.fillWidth: true }
     UiLabel {
-        text: qsTr("Bilinen model türlerini tek tıkla aynı katlarda eğitir ve tabloda sıralar; en iyisinin hangi sütunlara dayandığını gösterir. Yalnız geliştirme bölümü kullanılır, final test okunmaz ve hiçbir şey kaydedilmez.")
+        text: qsTr("Bilinen modelleri aynı satırlarla dener ve tabloda sıralar. En iyisinin hangi sütunlara dayandığını da gösterir. Son sınav satırlarına dokunulmaz, hiçbir şey kaydedilmez.")
         color: Theme.secondary
         Layout.fillWidth: true
         wrapMode: Text.Wrap
@@ -72,7 +72,7 @@ ColumnLayout {
         UiButton {
             objectName: "modelScreeningCancel"
             visible: modelScreening.busy
-            text: qsTr("İptal")
+            text: qsTr("Vazgeç")
             onClicked: modelScreening.cancel()
         }
         UiButton {

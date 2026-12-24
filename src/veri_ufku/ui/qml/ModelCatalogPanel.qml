@@ -98,7 +98,7 @@ Card {
             summary: qsTr("Sinir ağı (ANN ve küçük CNN), birliktelik (sepet) analizi, öneri ve sıralama, senaryo hesabı, model izleme ve sürümleri.")
         }
     ]
-    // Öğrenme türüne göre başlıklar: hedef var mı, yok mu; yarı denetimli ve derin öğrenme ayrı başlık olarak planlıdır.
+    // Öğrenme türüne göre başlıklar: hedef var mı, yok mu; yarı denetimli ve derin öğrenmenin yeri alttaki notta yazar.
     readonly property var groups: [
         { id: "prep", title: qsTr("Hazırlık"), note: "" },
         { id: "supervised", title: qsTr("Denetimli öğrenme"), note: qsTr("Hedef sütun var; model onu tahmin etmeyi öğrenir.") },
@@ -106,10 +106,10 @@ Card {
         { id: "evaluate", title: qsTr("Değerlendirme ve yorum"), note: "" },
         { id: "advanced", title: qsTr("Özel ve ileri yollar"), note: qsTr("Veri türüne özel yollar ve daha az kullanılan yöntemler.") }
     ]
-    // Henüz ayrı yolu olmayan, planlanan başlıklar.
+    // Kendi yolu olmayan, başka kartın içinde duran konular.
     readonly property var plannedHeadings: [
-        { id: "semi", title: qsTr("Yarı denetimli öğrenme"), summary: qsTr("hedefi yalnız bazı satırlarda bilinen veri. Şimdilik Özel veri türleri altındaki Akan veri ve özel hedefler kartında.") },
-        { id: "deep", title: qsTr("Derin öğrenme"), summary: qsTr("sinir ağları. Çok katmanlı ağ (ANN) ve küçük CNN şimdilik İleri yöntemler altında; sıralı veri için RNN henüz yok.") }
+        { id: "semi", title: qsTr("Yarı denetimli öğrenme"), summary: qsTr("hedefi yalnız bazı satırlarda bilinen veri içindir. “Özel veri türleri” içindeki “Akan veri ve özel hedefler” kartında.") },
+        { id: "deep", title: qsTr("Derin öğrenme"), summary: qsTr("sinir ağlarıdır. Çok katmanlı ağ (ANN) ve küçük görüntü ağı (CNN) “İleri yöntemler” içindeki “Sinir ağı” kartında; sıralı veri ağı (RNN) henüz yok.") }
     ]
     function entriesIn(group) {
         return root.schemaEntries.filter(e => e.group === group)
@@ -184,13 +184,13 @@ Card {
                         }
                     }
                 }
-                // Planlanan başlıklar: henüz ayrı yolu yok, tıklanmaz.
+                // Bu konuların ayrı yolu yok; not, bulundukları kartı söyler.
                 Repeater {
                     model: groupColumn.modelData.id === "advanced" ? root.plannedHeadings : []
                     delegate: UiLabel {
                         required property var modelData
                         objectName: "modelPlannedHeading_" + modelData.id
-                        text: modelData.title + qsTr(" · ayrı başlığı planlandı: ") + modelData.summary
+                        text: modelData.title + ": " + modelData.summary
                         color: Theme.muted
                         font.pixelSize: Theme.small
                         Layout.fillWidth: true

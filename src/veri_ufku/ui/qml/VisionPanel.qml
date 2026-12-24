@@ -47,7 +47,7 @@ Card {
         }
     }
     function localPath(url) {
-        return decodeURIComponent(String(url).replace(/^file:\/\//, ""))
+        return Format.localPath(url)
     }
     function taskName(id) {
         let i = tasks.indexOf(id)

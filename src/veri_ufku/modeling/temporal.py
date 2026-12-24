@@ -1069,7 +1069,9 @@ def validate(value, dataset):
         or value["advanced"]["spec"] != extra.data()
         or value["mode"] not in ("development", "final")
     ):
-        raise ProjectError("Temporal archived schema/source/spec mismatch.")
+        raise ProjectError(
+            "Bu zaman serisi sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+        )
     from veri_ufku.domain.capabilities import CAPABILITIES
 
     provenance = value["advanced"]["provenance"]

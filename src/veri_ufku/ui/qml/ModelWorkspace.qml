@@ -79,6 +79,25 @@ ColumnLayout {
             onSectionRequested: function(section) { root.sectionRequested(section) }
         }
 
+        // Plan yokken düğmeler kapalı kalır; nedeni ve yapılacak iş burada yazar.
+        Card {
+            objectName: "modelPlanNeeded"
+            visible: (root.selectedBlock === 3 || root.selectedBlock === 4 || root.selectedBlock === 7)
+                     && !(preparation.report || {}).spec && !preparation.busy
+            title: qsTr("Önce neyi tahmin edeceğini seç")
+            icon: "list-checks"
+            HintText { text: qsTr("Model denemek için tahmin edilecek sütun ve bir plan gerekir. İkisini de “Hedef ve plan” adımında seçersin.") }
+            actions: [
+                UiButton {
+                    objectName: "modelPlanNeededOpen"
+                    text: qsTr("Hedefi seç")
+                    leadIcon: "arrow-right"
+                    primary: true
+                    onClicked: root.selectBlock(1)
+                }
+            ]
+        }
+
         RegressionPanel {
             visible: root.selectedBlock === 3
             protocol: protocolSurface.spec()

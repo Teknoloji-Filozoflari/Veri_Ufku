@@ -46,5 +46,5 @@ def _unread():
     return {
         "warning": False,
         "count": 0,
-        "text": "Sürüm geçmişi okunamadı. Sızıntı uyarısı uydurulmaz.",
+        "text": "Sürüm geçmişi okunamadığı için bilgi sızıntısına bakılamadı.",
     }

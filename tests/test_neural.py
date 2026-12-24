@@ -305,7 +305,7 @@ def test_atomic_checkpoint_roundtrip_tamper_and_journal(tmp_path):
             validate_state(changed)
         path = store.path(record["neural"]["details_uri"])
         path.write_bytes(b'{"schema":"pickle"}')
-        with pytest.raises(ProjectError, match="hash"):
+        with pytest.raises(ProjectError, match="bozuk"):
             load(store, record)
 
 

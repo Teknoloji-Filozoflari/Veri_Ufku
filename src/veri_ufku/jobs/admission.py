@@ -51,7 +51,7 @@ def spawn(factory, budget):
     with _LOCK:
         if not capacity(budget):
             raise ValueError(
-                "Toplam süreç/native thread bütçesi dolu; çalışan işi bitirin veya iptal edin."
+                "Toplam süreç/native thread bütçesi dolu; çalışan işi bitirin veya iptal et."
             )
         if budget.device != "cpu":
             raise ValueError(

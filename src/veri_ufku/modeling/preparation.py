@@ -65,7 +65,7 @@ def calculate(request, parameters, workspace, control=None):
         and history["unresolved_source_operations"]
     ):
         raise ProjectError(
-            "Bu kaynak sürümünde geçmiş riski hâlâ var; riskli işlemlerden önceki temiz sürümü seçin."
+            "Bu kaynak sürümünde geçmiş riski hâlâ var; riskli işlemlerden önceki temiz sürümü seç."
         )
     if (
         spec.history_action in ("raw", "relocate")
@@ -73,7 +73,7 @@ def calculate(request, parameters, workspace, control=None):
         and any(f["risk"] != "column_removed" for f in history["findings"])
     ):
         raise ProjectError(
-            "Geçmiş riski için gerçekten önceki temiz kaynak seçilmeli; yalnız yeni pipeline kurmak yeterli değil."
+            "Bu veri, bölünmeden önce bütün satırlardan öğrenen bir adım görmüş. O adımdan önceki veriyi seç."
         )
     columns = request["columns"]
     semantics = request.get("semantic_metadata", {})
@@ -177,7 +177,7 @@ def calculate(request, parameters, workspace, control=None):
         if p["selected"] and bad and spec.invalid_numeric == "reject":
             risk(
                 "nonfinite_feature",
-                "Seçili ölçüm NaN/inf içeriyor; reddetme politikası seçili. Açık eksik sayma politikası veya kaynak düzeltmesi gerekir.",
+                "Seçilen bir sütunda sonsuz ya da sayı olmayan değer var. Temizle adımında düzelt ya da bunları boş say.",
                 c["id"],
                 True,
             )
@@ -192,7 +192,7 @@ def calculate(request, parameters, workspace, control=None):
         ):
             risk(
                 "missing_feature",
-                "Eksik sayısal özellik var ve imputasyon kapalı; seçili hazırlama yolu bu eksikliği ele almıyor.",
+                "Sayı sütunlarında boş değer var ama doldurma kapalı. Hazırlık adımlarında doldurmayı aç.",
                 c["id"],
                 True,
             )
@@ -205,7 +205,7 @@ def calculate(request, parameters, workspace, control=None):
         ):
             risk(
                 "missing_feature",
-                "Eksik kategori var ve imputasyon kapalı; hazırlama planını düzenleyin.",
+                "Kategori sütunlarında boş değer var ama doldurma kapalı. Hazırlık adımlarında doldurmayı aç.",
                 c["id"],
                 True,
             )
@@ -284,7 +284,7 @@ def calculate(request, parameters, workspace, control=None):
             if minimum is not None and minimum < 2:
                 risk(
                     "rare_class",
-                    "En az bir sınıfta2 kayıt yok; eğitim/değerlendirme bölmesi için yeterli temsil olmayabilir.",
+                    "En az bir kategoride 2 satır bile yok; o kategori sınavda görünmeyebilir.",
                     spec.target,
                     True,
                 )
@@ -388,7 +388,7 @@ def calculate(request, parameters, workspace, control=None):
     if history["relocation_unavailable"]:
         risk(
             "relocation_unavailable",
-            "Seçim/filtre/dedup/sıralı doldurma gibi bazı geçmiş adımlar otomatik fold adımına taşınmıyor. Temiz kaynaktan yeni plan kurun veya kararları ayrıca inceleyin.",
+            "Satır silme ya da sıralı doldurma gibi bazı temizlik adımları modele taşınamıyor. Temizlikten önceki veriyi seçip planı yeniden kur.",
             blocking=True,
         )
     if spec.family == "tree" and spec.scaling in ("standard", "minmax"):
@@ -453,7 +453,7 @@ def calculate(request, parameters, workspace, control=None):
         ram_budget_bytes=control.budget.ram_bytes,
         streaming_fit=False,
         estimate=True,
-        caveat="Yaklaşık öngörü; uzun metin, fold kopyaları, sparse/dense dönüşümü ve yöntem ek bellek gerektirebilir. Kategori üst sınırı tam kaynakta gözlenir; eğitim sözlüğü yalnız eğitimde öğrenilir.",
+        caveat="Yaklaşık hesap; uzun metinler ve bazı yöntemler daha fazla bellek isteyebilir.",
         action="Özellik seçimini daraltın. Gerekirse açık filtreyle daha küçük veri sürümü oluşturun; ilk-N örneklem temsili garanti etmez. Sessiz örnekleme yapılmaz.",
     )
     result = dict(

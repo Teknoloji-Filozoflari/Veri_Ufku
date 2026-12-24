@@ -43,7 +43,7 @@ Card {
             candidates: candidates, C: [0.1, 1, 10][regularization.currentIndex], penalty: ["l2", "l1", "none"][penaltyChoice.currentIndex],
             trees: [25, 50, 100][trees.currentIndex], depth: [4, 8, 12][depth.currentIndex],
             averaging: ["macro", "weighted", "micro", "binary"][averaging.currentIndex],
-            positive_class: panel.binary && positive.currentIndex >= 0 ? positive.currentValue : "",
+            positive_class: panel.binary && positive.currentIndex >= 0 ? (positive.currentValue || "") : "",
             threshold_mode: ["default", "validation_manual", "validation_f1"][thresholdMode.currentIndex],
             threshold: thresholdMode.currentIndex === 1 ? Number(threshold.text.trim().replace(",", ".")) : 0.5,
             cost_note: cost.text
@@ -96,7 +96,7 @@ Card {
         Repeater { model: panel.distribution; UiLabel { required property var modelData; text: Format.fill(qsTr("%1: %2 satır"), [modelData.label, Format.integer(modelData.count)]); Layout.fillWidth: true; wrapMode: Text.Wrap } }
         UiLabel { text: qsTr("Bir sınıf çok azsa yalnız doğruluğa bakma. 100 satırın 95'i normalse hepsine «normal» demek de %95 doğru çıkar."); color: Theme.secondary; Layout.fillWidth: true; wrapMode: Text.Wrap }
     }
-    ModelScreening { Layout.fillWidth: true; protocol: panel.protocol; protocolBlocked: panel.protocolBlocked; focusClass: panel.binary && positive.currentIndex >= 0 ? positive.currentValue : "" }
+    ModelScreening { Layout.fillWidth: true; protocol: panel.protocol; protocolBlocked: panel.protocolBlocked; focusClass: panel.binary && positive.currentIndex >= 0 ? (positive.currentValue || "") : "" }
 
     UiLabel { text: qsTr("Karşılaştır ve kaydet"); font.weight: Font.DemiBold; Layout.topMargin: Theme.md; Layout.fillWidth: true }
     UiCombo { id: positive; visible: panel.binary; objectName: "classificationPositive"; property string helpContext: "classification.positive"; accessibleLabel: qsTr("Yakalamak istediğin sınıf"); model: panel.distribution; textRole: "label"; valueRole: "label"; currentIndex: -1; Layout.fillWidth: true; onActivated: validation.invalidate() }

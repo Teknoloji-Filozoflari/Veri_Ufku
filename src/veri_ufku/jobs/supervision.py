@@ -193,7 +193,7 @@ class ResourceSupervisor(QObject):
         if total > self.budget.ram_bytes:
             for controller in active:
                 controller.cancel()
-                controller._error = "Uygulama ve işlerin toplam bellek bütçesi aşıldı. Özellikleri azaltın veya açıkça daha küçük veri sürümü seçin; önceki proje korundu."
+                controller._error = "Uygulama ve işlerin toplam bellek bütçesi aşıldı. Özellikleri azalt veya açıkça daha küçük veri sürümü seç; önceki proje korundu."
                 controller.changed.emit()
         now = time.monotonic()
         if active and now - self._disk_checked >= 0.25:
@@ -208,5 +208,5 @@ class ResourceSupervisor(QObject):
             ):
                 for controller in active:
                     controller.cancel()
-                    controller._error = "Paylaşılan geçici disk bütçesi aşıldı veya boş alan yetersiz. Alan açıp yeniden deneyin; önceki proje korundu."
+                    controller._error = "Paylaşılan geçici disk bütçesi aşıldı veya boş alan yetersiz. Alan açıp yeniden dene; önceki proje korundu."
                     controller.changed.emit()

@@ -537,5 +537,5 @@ def test_manifest_path_offline_reopen_and_artifact_corruption(tmp_path, monkeypa
         artifact = reopened.path(record["neural"]["details_uri"])
         artifact.chmod(0o600)
         artifact.write_bytes(b"{}")
-        with pytest.raises(ProjectError, match="hash"):
+        with pytest.raises(ProjectError, match="bozuk"):
             load(reopened, record)

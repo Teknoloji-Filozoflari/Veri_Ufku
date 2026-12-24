@@ -157,9 +157,13 @@ def validate(data):
         or data["metrics"]
         or data.get("model_weights") is not None
     ):
-        raise ProjectError("CodeRun closed metadata/status schema geçersiz.")
+        raise ProjectError(
+            "Kayıtlı kod çalıştırma dosyası değişmiş ya da bozuk; açılmadı."
+        )
     if data.get("schema") != SCHEMA or data.get("status") not in STATUSES:
-        raise ProjectError("CodeRun schema/status geçersiz.")
+        raise ProjectError(
+            "Kayıtlı kod çalıştırma dosyası değişmiş ya da bozuk; açılmadı."
+        )
     r = data["code_recipe"]
     if (
         set(r)
@@ -181,14 +185,18 @@ def validate(data):
         or not 0 < r["timeout_seconds"] <= 600
         or digest(data["environment"]) != r["environment_hash"]
     ):
-        raise ProjectError("CodeRun cell/config/environment hash geçersiz.")
+        raise ProjectError(
+            "Kayıtlı kod çalıştırma dosyası değişmiş ya da bozuk; açılmadı."
+        )
     if (
         type(data["output_bytes"]) is not int
         or not 0 <= data["output_bytes"] <= 65536
         or data.get("exit_code") is not None
         and type(data["exit_code"]) is not int
     ):
-        raise ProjectError("CodeRun output byte/exit schema geçersiz.")
+        raise ProjectError(
+            "Kayıtlı kod çalıştırma dosyası değişmiş ya da bozuk; açılmadı."
+        )
     if data.get("kernel_pid") is not None and (
         type(data["kernel_pid"]) is not int or data["kernel_pid"] <= 0
     ):
@@ -199,6 +207,8 @@ def validate(data):
         or data["provenance"]["parameters_hash"] != digest(r)
         or data["provenance"]["config_revision"] != r["revision"]
     ):
-        raise ProjectError("CodeRun lineage/config hash uyuşmuyor.")
+        raise ProjectError(
+            "Kayıtlı kod çalıştırma dosyası değişmiş ya da bozuk; açılmadı."
+        )
     if len(json.dumps(data, allow_nan=False).encode()) > 32768:
-        raise ProjectError("CodeRun32KiB metadata sınırı.")
+        raise ProjectError("Kod çalıştırma kaydı çok büyük.")

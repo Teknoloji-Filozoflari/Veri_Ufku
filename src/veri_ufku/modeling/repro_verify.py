@@ -68,7 +68,9 @@ def workflow_projection(data, resolve):
             path = resolve(request["path"])
             frame = pl.read_parquet(path)
             if frame.height > 10000:
-                raise ProjectError("Workflow projection10000row sınırı.")
+                raise ProjectError(
+                    "İş akışı en çok 10.000 satırla yeniden çalıştırılabilir."
+                )
             out.update(
                 row_ids=frame["__vu_row_id"].to_list(),
                 source_record_ids=frame["__vu_source_record_id"].to_list(),
@@ -83,7 +85,7 @@ def workflow_projection(data, resolve):
 
 def policy(replay, mode):
     if mode not in ("exact", "numeric"):
-        raise ProjectError("Exact veya numeric policy seçin.")
+        raise ProjectError("Exact veya numeric policy seç.")
     return dict(
         schema="ReproTolerance/v1",
         mode=mode,
@@ -224,7 +226,7 @@ def resolve_reference(ref, store, archive, work, control):
     current_fingerprint = hash_artifact(path, control)
     if current_fingerprint != ref["fingerprint"]:
         raise ProjectError(
-            "Dataset fingerprint değişti; beklenen SHA256="
+            "Veri fingerprint değişti; beklenen SHA256="
             + ref["fingerprint"]["sha256"]
             + "; yeni SHA256="
             + current_fingerprint["sha256"]

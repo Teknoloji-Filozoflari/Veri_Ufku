@@ -146,7 +146,7 @@ Card {
         objectName: "nlpFolderPicker"
         title: qsTr("Sözcük modelinin klasörünü seç")
         onChosen: function(chosen) {
-            folder.text = decodeURIComponent(String(chosen).replace(/^file:\/\//, "").replace(/^\/([A-Za-z]:)/, "$1"))
+            folder.text = Format.localPath(chosen)
             panel.touched()
             textAnalysis.inspectModel(folder.text)
         }

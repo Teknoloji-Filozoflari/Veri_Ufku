@@ -320,7 +320,7 @@ def validate(data):
         or data["epoch"] != len(data["curves"])
         or not 0 <= data["epoch"] <= spec.epochs
     ):
-        raise ProjectError("Vision run schema/status/epoch geçersiz.")
+        raise ProjectError("Kayıtlı görüntü dosyası değişmiş ya da bozuk; açılmadı.")
     p = data["plan"]["membership"]
     train = set(p["train"])
     val = set(p["validation"])
@@ -338,7 +338,7 @@ def validate(data):
     ):
         raise ProjectError("Near/group/subject/video-source split sızıntısı.")
     if len(json.dumps(data, allow_nan=False).encode()) > LIMIT:
-        raise ProjectError("Vision JSON16MiB sınırı.")
+        raise ProjectError("Görüntü sonucu 16 MB’ı aşıyor.")
 
 
 def calculate(request, parameters, work, control=None, checkpoint=lambda v: None):

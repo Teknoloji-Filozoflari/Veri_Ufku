@@ -139,7 +139,7 @@ class PreparationSpec:
             ):
                 raise ProjectError("İmputasyon komşu/iterasyon/seed sınırı geçersiz.")
         if max(len(self.prediction_context), len(self.history_note)) > 1000:
-            raise ProjectError("Plan açıklaması en fazla1000 karakter olmalı.")
+            raise ProjectError("Plan açıklaması en fazla 1000 karakter olmalı.")
         if self.text is not None:
             from veri_ufku.analytics.text_contracts import TextSpec
 
@@ -159,11 +159,11 @@ class PreparationSpec:
             or len(set(self.features)) != len(self.features)
             or not set(self.features) <= ids
         ):
-            raise ProjectError("En az bir, en fazla100 farklı mevcut özellik seçin.")
+            raise ProjectError("En az bir, en fazla 100 farklı mevcut özellik seç.")
         supervised = self.purpose in ("regression", "classification")
         if supervised and self.target not in ids or not supervised and self.target:
             raise ProjectError(
-                "Tahmin için mevcut hedef seçin; hedef gerektirmeyen amaçta hedef boş olmalı."
+                "Tahmin için mevcut hedef seç; hedef gerektirmeyen amaçta hedef boş olmalı."
             )
         if self.target in self.features or self.group in self.features:
             raise ProjectError("Hedef ve grup anahtarı özelliklere dahil edilemez.")
@@ -175,7 +175,7 @@ class PreparationSpec:
             and self.group == self.time
         ):
             raise ProjectError(
-                "Hedef/grup/zaman alanlarını farklı ve mevcut sütunlardan seçin."
+                "Hedef/grup/zaman alanlarını farklı ve mevcut sütunlardan seç."
             )
         if self.source_version:
             entity_id(self.source_version, "dv")
