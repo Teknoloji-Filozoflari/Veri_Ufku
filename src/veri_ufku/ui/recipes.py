@@ -7,6 +7,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import polars as pl
 from PySide6.QtCore import Property, Signal, Slot
 
 from veri_ufku.domain.json import raw_json
@@ -16,7 +17,9 @@ from veri_ufku.modeling.lifecycle_worker import publish_file
 from veri_ufku.operations.recipe_worker import process_entry
 from veri_ufku.operations.recipes import export, publish, read
 from veri_ufku.storage.project_model import ProjectError
+from veri_ufku.ui import recipe_report as report_view
 from veri_ufku.ui.lifecycle import local
+from veri_ufku.ui.monitoring import table_choices
 from veri_ufku.ui.preparation import PreparationController
 
 
@@ -30,7 +33,7 @@ class RecipeController(PreparationController):
         self.sources = {}
         self.mappings = {}
         self.action = None
-        self._message = "1. Kayıtlı zinciri seç veya tarif aç. 2. Yeni kaynak/kolonları eşle. 3. Dry-run etkisini incele ve uygula."
+        self._message = "İşlem yaptığın bir tabloyu seç ya da kayıtlı bir tarifi aç."
 
     recipeSeed = Property(
         int, lambda self: (self.recipe or {}).get("seed", 42), notify=recipeChanged
@@ -44,26 +47,27 @@ class RecipeController(PreparationController):
 
     versions = Property(
         "QVariantList",
-        lambda self: [
-            dict(
-                id=d["version_id"],
-                name=f"{d['version_id'][-8:]} · {d['import_metadata']['row_count']} kayıt",
-                columns=d["import_metadata"]["columns"],
-            )
-            for d in self.projects.draft["datasets"]
-        ],
+        lambda self: self.tables(),
         notify=recipeChanged,
+    )
+    changedTables = Property(
+        "QVariantList", lambda self: self.changed_tables(), notify=recipeChanged
     )
     recipeSources = Property(
         "QVariantList",
         lambda self: [
             dict(
                 id=k,
-                columns=v["columns"],
+                name=self.source_name(k, i),
+                columns=[
+                    dict(c, kind=report_view.type_name(c["type"])) for c in v["columns"]
+                ],
                 selected=self.sources.get(k, ""),
                 mapping=self.mappings.get(k, {}),
             )
-            for k, v in (self.recipe or {}).get("sources", {}).items()
+            for i, (k, v) in enumerate(
+                (self.recipe or {}).get("sources", {}).items(), 1
+            )
         ],
         notify=recipeChanged,
     )
@@ -83,6 +87,44 @@ class RecipeController(PreparationController):
         ),
         notify=recipeChanged,
     )
+    stepRows = Property(
+        "QVariantList",
+        lambda self: (
+            report_view.steps((self.result or {}).get("steps", []))
+            if self.current
+            else []
+        ),
+        notify=recipeChanged,
+    )
+    problems = Property(
+        "QVariantList",
+        lambda self: (self.result or {}).get("errors", []) if self.current else [],
+        notify=recipeChanged,
+    )
+    summary = Property(
+        "QVariantMap",
+        lambda self: (
+            report_view.change(
+                self.result or {}, {t["id"]: t["name"] for t in self.tables()}
+            )
+            if self.current
+            else {}
+        ),
+        notify=recipeChanged,
+    )
+    recipeSteps = Property(
+        "QVariantList",
+        lambda self: [
+            report_view.step_name(i, s["spec"])
+            for i, s in enumerate((self.recipe or {}).get("steps", []), 1)
+        ],
+        notify=recipeChanged,
+    )
+    predictionColumns = Property(
+        "QVariantList",
+        lambda self: self.prediction_columns(),
+        notify=recipeChanged,
+    )
     canApply = Property(
         bool,
         lambda self: (
@@ -94,6 +136,36 @@ class RecipeController(PreparationController):
         ),
         notify=recipeChanged,
     )
+
+    def tables(self):
+        return table_choices(self.projects.draft)
+
+    def changed_tables(self):
+        """Tables that came out of an operation, newest first; the others have no steps."""
+        made = {
+            o.get("output_version_id")
+            for o in self.projects.draft["operations"]
+            if "spec" in o
+        }
+        return [t for t in reversed(self.tables()) if t["id"] in made]
+
+    def source_name(self, version, position):
+        """The table's own name while it is in this project; a recipe file has none."""
+        known = {t["id"]: t["name"] for t in table_choices(self.projects.draft)}
+        return known.get(version, f"Tarifteki {position}. tablo")
+
+    def prediction_columns(self):
+        """Columns of the file the saved model last wrote, for picking by name."""
+        lifecycle = getattr(self.parent(), "_lifecycle_resources", None)
+        output = ((lifecycle.result if lifecycle else None) or {}).get("output")
+        try:
+            names = pl.read_parquet_schema(output).names() if output else []
+        except (OSError, pl.exceptions.PolarsError):
+            names = []
+        return [
+            dict(id=n, name="Satır numarası" if n == "__vu_row_id" else n)
+            for n in names
+        ]
 
     def current_binding(self):
         return (
@@ -140,9 +212,7 @@ class RecipeController(PreparationController):
                 path = Path(work) / "recipe.json"
                 path.write_bytes(raw_json(self.recipe))
                 publish_file(path, local(url), Control())
-            self._message = (
-                "AnalysisRecipe/v1 JSON kaydedildi; kod ve öğrenilmiş model içermez."
-            )
+            self._message = "Tarif kaydedildi. Dosyada verin yok, yalnız işlemler var."
             self.changed.emit()
         except (OSError, ValueError) as error:
             self.fail(error)
@@ -233,7 +303,9 @@ class RecipeController(PreparationController):
             if not result.get("output_fingerprint") or not result.get(
                 "dataset_version"
             ):
-                raise ProjectError("Önce Modeli uygula ile tahmin dosyası oluştur.")
+                raise ProjectError(
+                    "Önce Model sayfasında kayıtlı bir modeli yeni veriye uygula; tahmin dosyası orada oluşur."
+                )
             self.start(
                 "evaluate",
                 dict(
@@ -262,9 +334,7 @@ class RecipeController(PreparationController):
                 path = Path(work) / "report.json"
                 path.write_bytes(raw_json(value))
                 publish_file(path, local(url), Control())
-            self._message = (
-                "Veri/model referanslı rapor yeni JSON dosyasına kaydedildi."
-            )
+            self._message = "Karşılaştırma dosyaya kaydedildi."
             self.changed.emit()
         except (OSError, ValueError) as error:
             self.fail(error)
@@ -309,7 +379,11 @@ class RecipeController(PreparationController):
     @Slot()
     def applyRecipe(self):
         if not self.canApply:
-            return self.fail(ProjectError("Güncel başarılı dry-run gerekli."))
+            return self.fail(
+                ProjectError(
+                    "Önce “Önce dene”ye bas; deneme sorunsuz bitince uygulayabilirsin."
+                )
+            )
         self.future = self.projects.executor.submit(
             publish,
             self.projects.store,
@@ -328,7 +402,7 @@ class RecipeController(PreparationController):
             try:
                 self.projects.draft = future.result()
                 self.projects.saved = copy.deepcopy(self.projects.draft)
-                self._message = "Tüm adımlar tek atomik proje yayınıyla uygulandı."
+                self._message = "Bütün adımlar uygulandı; yeni tablo projeye eklendi."
                 self.result_binding = None
             except (ValueError, OSError, KeyError) as error:
                 self.fail(error)
@@ -371,9 +445,13 @@ class RecipeController(PreparationController):
                 self.projects.dataset_active = False
                 self.result, self.result_binding = value, self.binding
                 self._message = (
-                    "Dry-run hazır; her adımın etkisini incele."
+                    (
+                        "Deneme bitti. Her adımın etkisine bak, uygunsa uygula."
+                        if value.get("valid")
+                        else "Denemede bir adım durdu; nedeni aşağıda."
+                    )
                     if self.action == "dry"
-                    else "Yeni veri raporu hazır; yöntem ve kapsam aşağıda."
+                    else "Karşılaştırma hazır."
                 )
             else:
                 self.release()
@@ -386,6 +464,6 @@ class RecipeController(PreparationController):
             return
         if self.process and not self.process.is_alive() and not self.connection.poll():
             self.release()
-            self._error = "Süreç durdu; eksik çıktı yayımlanmadı."
+            self._error = "Hesap yarıda kapandı; projen değişmedi. Yeniden dene."
             self.changed.emit()
             self.projects.changed.emit()

@@ -50,7 +50,7 @@ def key(value):
         return ["date", value.isoformat()]
     if isinstance(value, (list, dict, bytes, pl.Series)):
         raise ProjectError(
-            "Nested/binary temizlik anahtarı desteklenmiyor; önce desteklenen skaler sütun seç."
+            "Liste ya da ikili veri sütunu burada kullanılamaz. Başka bir sütun seç."
         )
     return [type(value).__name__, str(value)]
 
@@ -170,7 +170,7 @@ def exact_value(value, dtype, *, date_format="", dst_policy="reject"):
         pl.exceptions.PolarsError,
     ) as error:
         raise ProjectError(
-            "Değer hedef türe kayıpsız uymuyor veya tarih/DST geçersiz; sessiz düzeltme yapılmadı."
+            "Yazdığın değer bu sütunun türüne uymuyor. Veri değişmedi."
         ) from error
 
 
@@ -196,7 +196,7 @@ def statistic(request, name, dtype, method, params, workspace, control):
                     if method in ("mean", "median", "iqr"):
                         if not dtype.is_numeric():
                             raise ProjectError(
-                                "Ortalama/medyan/IQR sayısal fiziksel tür gerektirir."
+                                "Ortalama, ortanca ve aykırı değer yalnız sayı sütunlarında hesaplanır."
                             )
                         number = (
                             Decimal.from_float(value)
@@ -217,7 +217,7 @@ def statistic(request, name, dtype, method, params, workspace, control):
                 control.disk(workspace)
             if not total:
                 raise ProjectError(
-                    "Tüm değerler eksik/geçersiz; öğrenilecek değer yok. Sabit doldurma veya başka sütun seç."
+                    "Sütunda dolu değer yok, bu yüzden ortalaması ya da en sık değeri bulunamıyor. Sabit bir değerle doldur ya da başka sütun seç."
                 )
             if method == "mean":
                 return summation / total, {"valid_n": total}
@@ -265,14 +265,14 @@ def statistic(request, name, dtype, method, params, workspace, control):
                         )
                     ]
                     raise ProjectError(
-                        f"Mod eşitliği: {tie_n} değer aynı sıklıkta. İlk en fazla 5 aday (görüntü örneği): {examples}. Açık bir değer seç veya başka yöntem kullan."
+                        f"En sık değer tek değil: {tie_n} değer aynı sıklıkta. İlk adaylar: {examples}. Birini yaz ya da başka yöntem seç."
                     )
                 selected = exact_value(params["value"], dtype)
                 chosen = encode(key(selected)).decode()
                 match = db.execute("SELECT n FROM v WHERE k=?", (chosen,)).fetchone()
                 if not match or match[0] != frequency:
                     raise ProjectError(
-                        "Seçilen mod değeri eşit frekanslı adaylardan biri değil."
+                        "Yazdığın değer en sık görülen değerlerden biri değil."
                     )
             else:
                 chosen = db.execute(
@@ -321,15 +321,17 @@ def execute(request, spec, workspace, control):
     k = spec.kind
     if k == "fill" and any(schema[n] == pl.Null for n in names):
         raise ProjectError(
-            "Fiziksel türü Null olan sütunda hedef tür bilinmiyor; önce açık tür dönüşümü, ardından doldurma seç."
+            "Bu sütun tamamen boş ve türü belli değil. Önce türünü değiştir, sonra doldur."
         )
     if k in ("trim", "map_categories") and any(schema[n] != pl.String for n in names):
-        raise ProjectError("Kırpma/kategori eşleme yalnız metin sütunlarında çalışır.")
+        raise ProjectError(
+            "Boşluk temizleme ve kategori birleştirme yalnız metin sütunlarında çalışır."
+        )
     if k in ("fill", "dedup", "ordered_fill") and any(
         isinstance(schema[n], (pl.List, pl.Struct)) or schema[n] == pl.Binary
         for n in names
     ):
-        raise ProjectError("Bu temizlik nested/binary türde desteklenmiyor.")
+        raise ProjectError("Bu temizlik liste ya da ikili veri sütununda çalışmaz.")
     if k in ("fill", "ordered_fill") and any(
         schema[n] == pl.Time
         or isinstance(schema[n], (pl.Datetime, pl.Duration))
@@ -363,9 +365,7 @@ def execute(request, spec, workspace, control):
             )
         ]
         if len(drops) == len(request["columns"]):
-            raise ProjectError(
-                "Tüm sütunları kaldırmak engellendi; en az bir sütun koruyun."
-            )
+            raise ProjectError("Bütün sütunlar çıkarılamaz. En az bir sütun kalsın.")
         from veri_ufku.operations.contracts import build
 
         parameters = dict(p, resolved_drop_ids=drops)
@@ -393,7 +393,7 @@ def execute(request, spec, workspace, control):
             diagnostics["learned_values"][n] = dict(value=str(value), **detail)
         if p["method"] != "constant":
             diagnostics["warnings"].append(
-                "Tam veriden öğrenildi; ML eğitim/test ayrımından önce kullanmak sızıntı oluşturabilir. Model pipeline doldurması ayrı eğitim katında öğrenilmelidir."
+                "Doldurulan değer verinin tamamından hesaplandı. Bu veriyle model kuracaksan boşlukları burada değil Model sayfasında doldur; yoksa test sonucu olduğundan iyi görünebilir."
             )
     elif k == "outlier":
         (q1, q3), detail = statistic(
@@ -409,7 +409,7 @@ def execute(request, spec, workspace, control):
             q1=str(q1), q3=str(q3), lower=str(low), upper=str(high), **detail
         )
         diagnostics["warnings"].append(
-            "IQR istatistiksel aday üretir, hata/yanlış kayıt kanıtı değildir. Sıfır IQR durumunda eşik Q1/Q3 değeridir; sabit kolonda aday yoktur."
+            "İşaretlenen satırlar yalnız sıra dışıdır, hatalı oldukları anlamına gelmez. Çıkarmadan önce gözden geçir."
         )
     if k in ("ordered_fill", "dedup"):
         sort = [by_id[c] for c in p.get("group_columns", [])] + [
@@ -420,7 +420,7 @@ def execute(request, spec, workspace, control):
             for c in p["order_columns"]
         ):
             raise ProjectError(
-                "Zamansal doldurma sırası fiziksel sayı/tarih olmalı; metin tarihini önce açık biçimle dönüştür."
+                "Sıralama sütunu sayı ya da tarih olmalı. Metin olarak duran tarihi önce tarihe çevir."
             )
         if (
             query.select(
@@ -454,7 +454,7 @@ def execute(request, spec, workspace, control):
         )
         if k == "ordered_fill":
             diagnostics["warnings"].append(
-                "Geri doldurma sonraki gözlemi; azalan sırada ileri doldurma daha sonraki zamanı kullanabilir. Tahmin anında bilinmeyen değerler veri sızıntısı oluşturabilir."
+                "Bu doldurma daha sonraki kayıtlara bakabilir. Veriyi geleceği tahmin etmek için kullanacaksan sonuç olduğundan iyi görünebilir."
             )
         else:
             db = sqlite3.connect(Path(workspace) / "dedup.sqlite")
@@ -567,7 +567,7 @@ def execute(request, spec, workspace, control):
                         elif k == "map_categories" and value is not None:
                             if value not in mapping and p["unmapped"] == "reject":
                                 raise ProjectError(
-                                    "Eşleme dışında kategori bulundu; işlem uygulanmadı."
+                                    "Listende olmayan bir kategori var. Veri değişmedi. Onu da ekle ya da “olduğu gibi kalsın”ı seç."
                                 )
                             new = mapping.get(value, value)
                         elif k == "convert" and value is not None:

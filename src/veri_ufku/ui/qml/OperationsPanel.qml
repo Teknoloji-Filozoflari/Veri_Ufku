@@ -38,7 +38,8 @@ ColumnLayout {
         operations.discardPreview()
         // Şema sırası: H-01 Eksik veri · H-02 Aykırı değerler · H-03 Sütun temizliği ·
         // H-04 Kalite düzeltmeleri · H-05 Yeni sütun üret · H-06 Tablo birleştirme ve şekil ·
-        // H-07 Özel veri türleri · H-08 Öğrenilen dönüşümler · H-09 Uygula ve kayıt.
+        // H-07 Özel veri türleri · H-08 Öğrenilen dönüşümler · H-09 Uygula ve kayıt ·
+        // H-10 Harita işlemleri (11; 10 numara “uygulandı” işaretidir).
         if (block === 1) {
             kind.currentIndex = 3
             cleaning.setMethodKind("fill")
@@ -65,6 +66,8 @@ ColumnLayout {
         } else if (block === 9) {
             kind.currentIndex = 3
             showHistory.checked = true
+        } else if (block === 11) {
+            kind.currentIndex = 5
         }
     }
 
@@ -166,10 +169,10 @@ ColumnLayout {
         id: kind
         objectName: "operationKind"
         Layout.fillWidth: true
-        model: ["Sütunu yeniden adlandır", "Sütunu çıkar", "Görünüm filtrelerini veriye uygula", "Temizlik araçları", "Yeni kolon / tablo dönüşümleri","Mekânsal işlemler"]
+        model: ["Sütunu yeniden adlandır", "Sütunu çıkar", "Süzülen satırları kalıcı yap", "Temizlik araçları", "Yeni sütun ve tablo dönüşümleri", "Harita işlemleri"]
         enabled: !operations.busy
         onActivated: operations.discardPreview()
-        visible: !root.prepareShell || root.selectedPrepareBlock === 3 || root.selectedPrepareBlock === 1
+        visible: !root.prepareShell || root.selectedPrepareBlock === 3
         Component.onCompleted: {
             if (!root.prepareShell)
                 Qt.callLater(root.applyInspectDraft)
@@ -180,11 +183,16 @@ ColumnLayout {
         enabled: !root.prepareShell
         function onChanged() { root.applyInspectDraft() }
     }
-    UiCombo { accessibleLabel: "İşlem sütunu"; id: column; objectName: "operationColumn"; Layout.fillWidth: true; model: dataView.datasetColumns; textRole: "name"; valueRole: "id"; visible: kind.currentIndex < 2 && (!root.prepareShell || root.selectedPrepareBlock === 3 || root.selectedPrepareBlock === 1); enabled: !operations.busy; onActivated: operations.discardPreview() }
+    UiCombo { accessibleLabel: "İşlem sütunu"; id: column; objectName: "operationColumn"; Layout.fillWidth: true; model: dataView.datasetColumns; textRole: "name"; valueRole: "id"; visible: kind.currentIndex < 2 && (!root.prepareShell || root.selectedPrepareBlock === 3); enabled: !operations.busy; onActivated: operations.discardPreview() }
     UiLabel { text: "Yeni sütun adı"; visible: kind.currentIndex === 0 && (!root.prepareShell || root.selectedPrepareBlock === 3) }
     UiTextField { id: name; objectName: "operationName"; Layout.fillWidth: true; visible: kind.currentIndex === 0 && (!root.prepareShell || root.selectedPrepareBlock === 3); enabled: !operations.busy; Accessible.name: "Yeni sütun adı"; maximumLength: 200; onTextEdited: operations.discardPreview() }
-    UiLabel { text: "Filtre koşullarını Veri → Veri tablosu ekranında hazırlayın. " + dataView.viewSummary; visible: kind.currentIndex === 2 && (!root.prepareShell || root.selectedPrepareBlock === 1); Layout.fillWidth: true; wrapMode: Text.WordWrap }
-    GeoOperationOptions {id:geo;visible:kind.currentIndex===5 && (!root.prepareShell || root.selectedPrepareBlock === 6);Layout.fillWidth:true;onHelpRequested:function(origin,context){root.helpRequested(origin,context)}}
+    HintText { text: qsTr("Süzgeci İlk bakış sayfasındaki tabloda kur; burada yalnız süzülen satırlar kalır.") + " " + dataView.viewSummary; visible: kind.currentIndex === 2 && (!root.prepareShell || root.selectedPrepareBlock === 3) }
+    GeoOperationOptions {
+        id: geo
+        visible: kind.currentIndex === 5 && (!root.prepareShell || [3, 11].indexOf(root.selectedPrepareBlock) >= 0)
+        enabled: !operations.busy
+        onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
+    }
     CleaningOptions {
         id: cleaning
         Layout.fillWidth: true
@@ -195,7 +203,7 @@ ColumnLayout {
     TransformationOptions {
         id: transforms
         Layout.fillWidth: true
-        visible: kind.currentIndex === 4 && (!root.prepareShell || root.selectedPrepareBlock === 5 || root.selectedPrepareBlock === 6)
+        visible: kind.currentIndex === 4 && (!root.prepareShell || [3, 5, 6].indexOf(root.selectedPrepareBlock) >= 0)
         enabled: !operations.busy
         onHelpRequested: function(origin, context) { root.helpRequested(origin, context) }
     }

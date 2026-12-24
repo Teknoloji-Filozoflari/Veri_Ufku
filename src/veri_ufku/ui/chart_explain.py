@@ -771,20 +771,20 @@ def _chord(result, points, used, details):
 
 def _map_connection(result, points, used, details):
     geo = details.get("geospatial") or {}
-    extent = geo.get("extent") or []
     return {
         "see": (
-            f"Ne görüyorum? {len(points)} kenar, {used} kayıt, CRS {geo.get('authority', 'yok')}."
+            f"Ne görüyorum? {len(points)} bağlantı, {used} satır. "
+            f"Koordinat sistemi: {geo.get('authority') or 'belirtilmemiş'}."
         ),
         "read": (
-            f"Nasıl yorumlamalıyım? Kapsam {len(extent)} koordinat sınırıyla verilir; "
-            f"{len(points)} çizgi birer kayıttır."
+            f"Nasıl yorumlamalıyım? Her çizgi bir satırdır; {len(points)} çizgi iki yeri "
+            "birbirine bağlar."
         ),
         "caution": (
-            f"Neye dikkat etmeliyim? Çizgi bir yol veya güzergâh değildir; "
-            f"CRS ataması koordinatı dönüştürmez. Kayıt {used}."
+            "Neye dikkat etmeliyim? Çizgi bir yol ya da güzergâh değildir; "
+            f"yalnız iki ucu gösterir. Satır {used}."
         ),
-        "next": f"Sonraki adım: {len(points)} kenarı notlayın.",
+        "next": f"Sonraki adım: {len(points)} bağlantıyı notla.",
     }
 
 
@@ -794,15 +794,15 @@ def _map_flow(result, points, used, details):
     peak = max(magnitudes) if magnitudes else 0
     return {
         "see": (
-            f"Ne görüyorum? {len(points)} akış, en büyük büyüklük {_fmt(peak)}, {used} kayıt."
+            f"Ne görüyorum? {len(points)} akış, en büyüğü {_fmt(peak)}, {used} satır."
         ),
         "read": (
             f"Nasıl yorumlamalıyım? Çizgi kalınlığı büyüklükle orantılıdır; "
             f"{len(points)} akış aynı ölçekte çizilir."
         ),
         "caution": (
-            f"Neye dikkat etmeliyim? Büyüklük negatif olamaz ve mesafe değildir; "
-            f"CRS {geo.get('authority', 'yok')} dönüştürmez. Kayıt {used}."
+            "Neye dikkat etmeliyim? Çizginin kalınlığı büyüklüktür, uzunluğu değil. "
+            f"Koordinat sistemi: {geo.get('authority') or 'belirtilmemiş'}. Satır {used}."
         ),
         "next": f"Sonraki adım: en büyük {_fmt(peak)} akışı notlayın.",
     }

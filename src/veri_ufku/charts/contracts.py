@@ -535,9 +535,9 @@ class ChartSpec:
                 and self.geo_classification == "manual"
                 and not self.geo_thresholds
             ):
-                raise ProjectError("Manual sınıflar açık eşik ister.")
+                raise ProjectError("Renk aralıkları için en az bir sınır yaz.")
             if self.kind == "map-choropleth" and not 2 <= self.bins <= 10:
-                raise ProjectError("Choropleth2–10sınıf ister.")
+                raise ProjectError("Renk sayısı 2 ile 10 arasında olmalı.")
         if self.kind == "array-heatmap" and len(self.columns) != 3:
             raise ProjectError("Isı haritası iki koordinat ve ölçüm sütunu ister.")
         if self.kind == "array-profile" and (not self.x or not self.y):

@@ -28,9 +28,7 @@ def calculate(request, specification, workspace, control=None):
     checked(request, control)
     spec = validate(specification, request)
     if spec.kind.startswith("workflow_"):
-        raise ProjectError(
-            "Workflow OperationSpec yalnız typed DAG runner içinde çalışır."
-        )
+        raise ProjectError("Bu adım yalnız İşlem akışı kartından çalıştırılabilir.")
     diagnostics = {}
     relation = None
     prepared_output = None

@@ -27,11 +27,11 @@ class DashboardFilter:
             or self.operator not in FILTER_OPS
             or self.scope not in ("global", "local")
         ):
-            raise ProjectError("Dashboard filtresi sütun/işlem/kapsamı geçersiz.")
+            raise ProjectError("Filtre için sütunu ve koşulu seç.")
         if self.operator == "in" and (
             not isinstance(self.value, list) or len(self.value) > 1000
         ):
-            raise ProjectError("IN filtresi en fazla 1000 açık değer içerebilir.")
+            raise ProjectError("Bir filtre en çok 1.000 değer alır.")
 
 
 @dataclass(frozen=True)
@@ -56,7 +56,7 @@ class DashboardWidget:
     def validate(self):
         entity_id(self.id, "widget")
         if self.kind not in WIDGET_TYPES or not self.dataset_version:
-            raise ProjectError("Widget türü ve veri sürümü zorunludur.")
+            raise ProjectError("Kartın türünü ve tablosunu seç.")
         if (
             len(self.grid) != 4
             or any(type(x) is not int for x in self.grid)
@@ -71,7 +71,7 @@ class DashboardWidget:
             not self.aggregation or not self.denominator or not self.previous_period
         ):
             raise ProjectError(
-                "Gösterge kutusu için hesap türünü, paydayı ve önceki dönemi seç."
+                "Özet sayı kartı için hesap türünü, böleni ve önceki dönemi seç."
             )
         if self.kind == "chart" and not self.chart_result_id:
             raise ProjectError("Grafik kutusu için kayıtlı bir grafik seç.")
@@ -82,7 +82,7 @@ class DashboardWidget:
             "min",
             "max",
         ) or self.denominator_mode not in ("none", "rows", "non-null", "column-sum"):
-            raise ProjectError("Gösterge hesabı ya da bölen türü geçersiz.")
+            raise ProjectError("Özet sayının hesabı ya da böleni geçersiz.")
         if self.denominator_mode == "column-sum" and not self.denominator_column:
             raise ProjectError("Oranın böleni için bir sütun seç.")
         if self.previous_period != "none" and not self.previous_filters:
@@ -91,9 +91,9 @@ class DashboardWidget:
             not isinstance(t, str) or len(t) > 2000
             for t in (self.title, self.text, self.denominator, self.previous_period)
         ):
-            raise ProjectError("Widget metni sınırı aşıldı.")
+            raise ProjectError("Kartın başlığı ya da notu çok uzun.")
         if len(self.filters) + len(self.previous_filters) > 100:
-            raise ProjectError("Widget filtre sayısı en fazla 100 olmalı.")
+            raise ProjectError("Bir kartta en çok 100 filtre olabilir.")
         for f in (*self.filters, *self.previous_filters):
             item = f if isinstance(f, DashboardFilter) else DashboardFilter(**f)
             item.validate()
@@ -102,7 +102,7 @@ class DashboardWidget:
                 self.dataset_version,
             ):
                 raise ProjectError(
-                    "Kutunun filtresi kendi verisinin sütununu kullanmalı."
+                    "Karta özel filtre, o kartın tablosundaki bir sütunu kullanmalı."
                 )
 
 
@@ -128,7 +128,9 @@ class DashboardSpec:
             or len(self.widgets) > 100
             or len(self.global_filters) > 100
         ):
-            raise ProjectError("Dashboard adı/şeması/widget sayısı geçersiz.")
+            raise ProjectError(
+                "Panoya bir ad ver. Bir panoda en çok 100 kart olabilir."
+            )
         for raw_widget in self.widgets:
             widget = (
                 raw_widget
@@ -137,7 +139,7 @@ class DashboardSpec:
             )
             widget.validate()
             if widget.dataset_version not in versions:
-                raise ProjectError("Dashboard widget veri sürümü projede bulunmuyor.")
+                raise ProjectError("Bir kartın kullandığı tablo bu projede yok.")
             if isinstance(versions, dict):
                 columns = {
                     c["id"]
@@ -159,16 +161,16 @@ class DashboardSpec:
                     for f in (*widget.filters, *widget.previous_filters)
                 )
                 if not chosen <= columns:
-                    raise ProjectError("Kutunun kullandığı bir sütun bu veride yok.")
+                    raise ProjectError("Kartın kullandığı bir sütun bu veride yok.")
         if len(
             {
                 (w.id if isinstance(w, DashboardWidget) else w["id"])
                 for w in self.widgets
             }
         ) != len(self.widgets):
-            raise ProjectError("Widget kimlikleri farklı olmalı.")
+            raise ProjectError("Panoda aynı kart iki kez var.")
         if type(self.drill_down) is not bool or not isinstance(self.selection, dict):
-            raise ProjectError("Dashboard seçim sözleşmesi geçersiz.")
+            raise ProjectError("Seçim okunamadı. Satırları yeniden seç.")
         if self.selection and (
             set(self.selection) != {"dataset_version", "row_ids"}
             or self.selection["dataset_version"] not in versions
@@ -183,7 +185,7 @@ class DashboardSpec:
             item = f if isinstance(f, DashboardFilter) else DashboardFilter(**f)
             item.validate()
             if item.scope != "global":
-                raise ProjectError("Global filtre global kapsam taşımalıdır.")
+                raise ProjectError("Ortak filtre okunamadı. Filtreyi yeniden ekle.")
             if isinstance(versions, dict):
                 raw = f if isinstance(f, dict) else f.__dict__
                 source = versions.get(raw.get("dataset_version"))
@@ -194,7 +196,7 @@ class DashboardSpec:
                     raise ProjectError("Ortak filtre için tabloyu ve sütunu seç.")
         # Only explicit mappings are accepted; no name or position matching.
         if not isinstance(self.filter_mappings, dict):
-            raise ProjectError("Kaynaklar arası filtre eşlemesi açık sözlük olmalıdır.")
+            raise ProjectError("Tablolar arası eşleme okunamadı.")
         for mapping in self.filter_mappings.values():
             if not isinstance(mapping, dict) or set(mapping) not in (
                 {"target_version", "target_column"},
@@ -210,7 +212,7 @@ class DashboardSpec:
                 "source_version" in mapping
                 and mapping["source_version"] not in versions
             ):
-                raise ProjectError("Filtre eşlemesinin kaynak sürümü projede yok.")
+                raise ProjectError("Eşlemede kullanılan tablo bu projede yok.")
             if isinstance(versions, dict):
                 if "source_version" not in mapping:
                     raise ProjectError(
@@ -296,7 +298,7 @@ def map_selection(
 ):
     """Transfer a brush only through an explicitly chosen key-column mapping."""
     if not source_column or not target_column:
-        raise ProjectError("Kaynaklar arası seçim için kullanıcı eşlemesi gerekli.")
+        raise ProjectError("Seçimi öteki tabloya taşımak için sütunları eşle.")
     keys = {
         source_rows[rid].get(source_column)
         for rid in selected_row_ids
@@ -322,7 +324,7 @@ def kpi_value(rows, column_id, aggregation, denominator, previous_period):
     elif aggregation == "max":
         value = max(vals) if vals else None
     else:
-        raise ProjectError("KPI agregasyonu count/sum/mean/min/max olmalıdır.")
+        raise ProjectError("Özet sayının nasıl hesaplanacağını seç.")
     return {
         "value": value,
         "aggregation": aggregation,
@@ -349,7 +351,7 @@ def save_dashboard(state, spec):
             w.chart_result_id not in charts
             or charts[w.chart_result_id]["dataset_version"] != w.dataset_version
         ):
-            raise ProjectError("Kaydedilmiş grafik widget veri sürümüyle uyuşmuyor.")
+            raise ProjectError("Kayıtlı grafik bu tablodan çizilmemiş.")
     record = {
         "id": "result:" + uid(),
         "dataset_version_ids": sorted(spec.bound_versions()),
@@ -366,7 +368,7 @@ def open_dashboard(state, result_id, active_versions):
         (r for r in state["results"] if r["id"] == result_id and "dashboard" in r), None
     )
     if record is None:
-        raise ProjectError("Kaydedilmiş dashboard bulunamadı.")
+        raise ProjectError("Kayıtlı pano bulunamadı.")
     saved = record["dashboard"]
     return {
         "spec": saved,
@@ -411,21 +413,25 @@ class FigureSpec:
             self.palette not in ("accessible", "colorblind", "grayscale")
             or not 6 <= self.font_size <= 48
         ):
-            raise ProjectError("Figure renk/typography preset geçersiz.")
+            raise ProjectError("Resmin renk ya da yazı tipi ayarı geçersiz.")
         if not (2 <= self.width <= 40 and 2 <= self.height <= 40):
-            raise ProjectError("Figure boyutu 2–40 inç aralığında olmalı.")
+            raise ProjectError("Resmin kenarları 2 ile 40 inç arasında olmalı.")
         if (
             self.font not in ("DejaVu Sans", "DejaVu Serif", "DejaVu Sans Mono")
             or type(self.shared_legend) is not bool
         ):
-            raise ProjectError("Figure font/ortak legend seçimi geçersiz.")
+            raise ProjectError(
+                "Resmin yazı boyutu ya da açıklama kutusu ayarı geçersiz."
+            )
 
 
 def validate_axis_policy(spec):
     """Require a warning and legend whenever a chart declares dual axes."""
     dual = bool(spec.get("dual_axis"))
     if dual and (not spec.get("axis_warning") or not spec.get("legend")):
-        raise ProjectError("Çift eksen açık uyarı ve legend gerektirir.")
+        raise ProjectError("Çift eksenli grafikte uyarı ve açıklama kutusu olmalı.")
     if spec.get("automatic_axis_truncation"):
-        raise ProjectError("Yanıltıcı otomatik eksen kırpma kabul edilmez.")
+        raise ProjectError(
+            "Eksenin kendiliğinden kırpılması kabul edilmez; yanıltıcı olur."
+        )
     return True

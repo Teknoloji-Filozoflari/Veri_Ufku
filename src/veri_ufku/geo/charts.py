@@ -3,6 +3,7 @@
 import numpy as np
 
 from veri_ufku.addons.lazy import lazy
+from veri_ufku.charts.contracts import KIND_NAMES
 from veri_ufku.geo import CHART_SCHEMAS as SCHEMAS
 from veri_ufku.geo.core import crs, geographic_check, geometries, inspect, metric
 from veri_ufku.geo.operations import metadata
@@ -18,6 +19,18 @@ KINDS = (
     "map-connection",
     "map-flow",
 )
+# Sonuçta saklanan ölçüm anlamının grafikte görünen adı.
+VALUE_NAMES = {
+    "count": "sayı",
+    "rate": "oran",
+    "count/m²": "metrekareye düşen nokta",
+    "sum": "toplam",
+    "mean": "ortalama",
+    "median": "medyan",
+    "min": "en küçük",
+    "max": "en büyük",
+    "raw count": "değer",
+}
 
 
 def world_choropleth(spec, values, numbers, add, used, details, control):
@@ -37,7 +50,7 @@ def world_choropleth(spec, values, numbers, add, used, details, control):
             skipped += 1
             continue
         if measure is not None and not np.isfinite(measure[i]):
-            raise ProjectError("Choropleth sonlu ölçüm ister.")
+            raise ProjectError("Ölçüm sütunundaki değerler sayı olmalı.")
         if measure is not None and spec.geo_aggregate == "sum" and measure[i] < 0:
             raise ProjectError(
                 "Toplam negatif değerlerde anlamsızdır; ortalama/medyan/en küçük/en büyük seç."
@@ -129,21 +142,27 @@ def calculate(request, spec, values, numbers, add, used, details, control):
         return
     system = spec.geo_crs or meta.get("crs")
     if not system:
-        raise ProjectError("Harita CRS ister; koordinat kolonlarında açık CRS seç.")
+        raise ProjectError(
+            "Verinin koordinat sistemi belli değil. Enlem ve boylam için “Enlem ve boylam (derece)”yi seç."
+        )
     c = crs(system)
     if (
         meta.get("crs")
         and spec.geo_crs
         and not c.equals(crs(meta["crs"]), ignore_axis_order=True)
     ):
-        raise ProjectError("Harita CRS atamaz/dönüştürmez; ayrı CRS işlemi seç.")
+        raise ProjectError(
+            "Seçtiğin koordinat sistemi verininkinden farklı. “Verinin kendi sistemi”ni seç ya da Temizle sayfasında veriyi çevir."
+        )
     if spec.kind == "map-raster":
         if not meta.get("raster") or not meta.get("window"):
             raise ProjectError(
-                "Raster haritası doğrulanmış GeoTIFF kesiti ister; tablodan raster uydurulmaz."
+                "Bu harita yalnız GeoTIFF dosyasından aktarılan görüntüleri çizer."
             )
         if used > 65536:
-            raise ProjectError("Raster kesit65536hücre sınırı.")
+            raise ProjectError(
+                "Görüntü en çok 65.536 hücre çizer. Daha küçük bir bölge aktar."
+            )
         columns = {column["id"]: column["name"] for column in request["columns"]}
         if (
             spec.geometry
@@ -152,12 +171,14 @@ def calculate(request, spec, values, numbers, add, used, details, control):
             or columns.get(spec.geo_measure) != "value"
         ):
             raise ProjectError(
-                "Raster haritası captured x/y/value sütunlarını ister; satır/sütun indeksi veya başka ölçüm piksel yerine kullanılamaz."
+                "Raster (görüntü) haritasında yatay eksene “x”, dikey eksene “y”, ölçüme “value” sütununu seç."
             )
         x, y, z = numbers(spec.x), numbers(spec.y), numbers(spec.geo_measure)
         for i in range(used):
             if x[i] is None or y[i] is None:
-                raise ProjectError("Raster koordinatı eksik.")
+                raise ProjectError(
+                    "Bazı satırlarda koordinat eksik. Dosyayı yeniden aktar."
+                )
             if z[i] is not None:
                 add(x[i], y[i], [i], z=z[i], label="pixel")
         details["geospatial"] = dict(
@@ -183,19 +204,21 @@ def calculate(request, spec, values, numbers, add, used, details, control):
         )
         return
     if used > 10000:
-        raise ProjectError("Harita10000feature sınırı; açık kesit gerekir.")
+        raise ProjectError("Harita en çok 10.000 satır çizer. Veriyi daralt.")
     if spec.geometry:
         gs = geometries(values[spec.geometry])
     else:
         x, y = numbers(spec.x), numbers(spec.y)
         if any(v is None for v in x + y):
-            raise ProjectError("Eksik koordinat; sessiz dışlama yok.")
+            raise ProjectError(
+                "Bazı satırlarda koordinat eksik. Önce boş satırları temizle."
+            )
         gs = [shapely.Point(a, b) for a, b in zip(x, y)]
     geographic_check(gs, c)
     info = inspect([g.wkt for g in gs], system)
     if spec.kind == "map-density":
         if any(g.geom_type != "Point" for g in gs):
-            raise ProjectError("Yoğunluk yalnız Point geometri ister.")
+            raise ProjectError("Yoğunluk haritası yalnız noktalarla çizilir.")
         metric(gs, c)
         x = np.array([g.x for g in gs])
         y = np.array([g.y for g in gs])
@@ -232,16 +255,20 @@ def calculate(request, spec, values, numbers, add, used, details, control):
         )
     elif spec.kind == "map-choropleth":
         if any(g.geom_type not in ("Polygon", "MultiPolygon") for g in gs):
-            raise ProjectError("Choropleth polygon/multipolygon ister.")
+            raise ProjectError(
+                "Bölge haritası alan şekilleri ister; bu sütunda nokta ya da çizgi var."
+            )
         vals = numbers(spec.geo_measure)
         if any(v is None or v < 0 for v in vals):
             raise ProjectError(
-                "Choropleth sonlu/nonnegative ölçüm ister; sessiz eksik dışlama yok."
+                "Bölge haritasındaki ölçüm boş ya da eksi olamaz. Önce boş satırları temizle."
             )
         if spec.geo_measure_mode == "rate":
             den = numbers(spec.geo_denominator)
             if any(v is None or v <= 0 for v in den):
-                raise ProjectError("Oran her sütun için pozitif sonlu payda ister.")
+                raise ProjectError(
+                    "Bölünecek sütundaki değerlerin hepsi pozitif olmalı."
+                )
             vals = [a / b for a, b in zip(vals, den)]
             info["denominator_column"] = spec.geo_denominator
         if spec.geo_classification == "manual":
@@ -282,7 +309,9 @@ def calculate(request, spec, values, numbers, add, used, details, control):
         )
     else:
         if any(g.geom_type != "Point" for g in gs):
-            raise ProjectError("Nokta haritası Point geometri ister.")
+            raise ProjectError(
+                "Nokta haritası nokta ister; bu sütunda alan ya da çizgi var."
+            )
         for i, g in enumerate(gs):
             add(g.x, g.y, [i], geometry=g.wkt, label=str(i))
         info.update(mode="point", value_semantics="one point per source occurrence")
@@ -362,7 +391,7 @@ def draw(result, spec, fig, palette):
             handles.append(Patch(facecolor="#D9D9D9", label="veri yok"))
         ax.legend(
             handles=handles,
-            title=geo["value_semantics"],
+            title=VALUE_NAMES.get(geo["value_semantics"], geo["value_semantics"]),
         )
     elif geo["mode"] == "density":
         for p in points:
@@ -379,7 +408,7 @@ def draw(result, spec, fig, palette):
         a, b, c, d, e, f, *_ = geo["transform"]
         if abs(b) > 1e-12 or abs(d) > 1e-12:
             raise ProjectError(
-                "Raster rotated/sheared preview desteklenmez; source warp işlemi gerekli."
+                "Bu görüntü eğik duruyor; döndürülmüş görüntüler çizilmez."
             )
         col, row, width, height = geo["window"]
         grid = np.ma.masked_all((height, width), dtype=float)
@@ -387,7 +416,9 @@ def draw(result, spec, fig, palette):
             ci = int(round((p["x"] - c) / a - 0.5)) - col
             ri = int(round((p["y"] - f) / e - 0.5)) - row
             if not (0 <= ci < width and 0 <= ri < height):
-                raise ProjectError("Raster point/window metadata uyuşmazlığı.")
+                raise ProjectError(
+                    "Görüntünün hücreleri dosya bilgisiyle uyuşmuyor. Dosyayı yeniden aktar."
+                )
             grid[ri, ci] = p["z"]
             point_axes[p["point_id"]] = ax
         left = c + a * col
@@ -436,17 +467,15 @@ def draw(result, spec, fig, palette):
         fig.colorbar(
             ScalarMappable(norm=norm, cmap=cmap),
             ax=ax,
-            label=geo.get("value_semantics", "value"),
+            label=VALUE_NAMES.get(geo.get("value_semantics"), "değer"),
         )
     ax.autoscale_view()
     ax.set_aspect("equal", adjustable="datalim")
-    ax.set_title(spec.title or spec.kind)
-    ax.set_xlabel(
-        "x / longitude" if crs(geo["crs"]).is_geographic else "Easting (CRS unit)"
-    )
-    ax.set_ylabel(
-        "y / latitude" if crs(geo["crs"]).is_geographic else "Northing (CRS unit)"
-    )
+    ax.set_title(spec.title or KIND_NAMES.get(spec.kind, spec.kind))
+    system = crs(geo["crs"])
+    unit = {"metre": "metre"}.get(system.axis_info[0].unit_name, "haritanın birimi")
+    ax.set_xlabel("Boylam" if system.is_geographic else f"Doğu yönü ({unit})")
+    ax.set_ylabel("Enlem" if system.is_geographic else f"Kuzey yönü ({unit})")
     return [ax], point_axes
 
 
@@ -460,9 +489,11 @@ def connection(request, spec, values, numbers, add, used, details, control, syst
     ty = numbers(target_y)
     magnitudes = numbers(magnitude_column) if magnitude_column else None
     if any(v is None for v in xs + ys + tx + ty):
-        raise ProjectError("Eksik bağlantı koordinatı; sessiz dışlama yok.")
+        raise ProjectError(
+            "Bazı satırlarda koordinat eksik. Önce boş satırları temizle."
+        )
     if magnitudes is not None and any(v is None or v < 0 for v in magnitudes):
-        raise ProjectError("Akış büyüklüğü eksik veya negatif olamaz.")
+        raise ProjectError("Akış büyüklüğü boş ya da eksi olamaz.")
     sources = [shapely.Point(a, b) for a, b in zip(xs, ys)]
     targets = [shapely.Point(a, b) for a, b in zip(tx, ty)]
     geographic_check(sources, c)

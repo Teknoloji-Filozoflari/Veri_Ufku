@@ -14,6 +14,7 @@ from matplotlib.figure import Figure
 from matplotlib.text import Text
 
 from veri_ufku.charts.dashboard import FigureSpec, validate_axis_policy
+from veri_ufku.charts.dashboard_text import kpi_lines
 from veri_ufku.charts.plot import PALETTE, file_metadata, render
 from veri_ufku.exports.files import publish
 from veri_ufku.importers.delimited import Control
@@ -21,7 +22,7 @@ from veri_ufku.storage.project_model import ProjectError
 
 WIDGET_NAMES = {
     "chart": "Grafik",
-    "kpi": "Gösterge",
+    "kpi": "Özet sayı",
     "table": "Tablo",
     "note": "Not",
 }
@@ -266,10 +267,8 @@ def interactive_export(result, destination, project_root, workspace, control=Non
             body += "</tbody></table>"
         elif widget["kind"] == "kpi":
             body = (
-                "<p>"
-                + html.escape(str(widget["kpi"]["value"]))
-                + "</p><p>"
-                + html.escape(widget["kpi"]["definition"])
+                '<p class="value">'
+                + "</p><p>".join(html.escape(line) for line in kpi_lines(widget["kpi"]))
                 + "</p>"
             )
         else:
@@ -309,9 +308,13 @@ def interactive_export(result, destination, project_root, workspace, control=Non
     figure = result["spec"].get("figure", {})
     export_context = " | ".join(
         (
-            "Caption: " + (figure.get("caption") or "belirtilmedi"),
-            "Unit: " + (figure.get("unit") or "grafik eksenlerine bakın"),
-            "Source: " + (figure.get("source") or "bağlı dataset snapshotları"),
+            label + figure[key]
+            for label, key in (
+                ("", "caption"),
+                ("Birim: ", "unit"),
+                ("Kaynak: ", "source"),
+            )
+            if figure.get(key)
         )
     )
     document = (
@@ -319,11 +322,11 @@ def interactive_export(result, destination, project_root, workspace, control=Non
         + html.escape(result["spec"]["name"])
         + "</title><style>@font-face{font-family:DashboardFont;src:url(data:font/ttf;base64,"
         + font_data
-        + ")}body{font-family:DashboardFont,sans-serif;margin:2em}main{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:minmax(70px,auto);gap:1em}section{border:1px solid #777;padding:1em;overflow:auto;position:relative}img{width:100%;cursor:crosshair}td,th{padding:.4em;border:1px solid #aaa}tr.selected{background:#ffdba8}.selection{font-weight:bold}</style><h1>"
+        + ")}body{font-family:DashboardFont,sans-serif;margin:2em}main{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:minmax(70px,auto);gap:1em}section{border:1px solid #777;padding:1em;overflow:auto;position:relative}img{width:100%;cursor:crosshair}td,th{padding:.4em;border:1px solid #aaa}tr.selected{background:#ffdba8}.selection{font-weight:bold}.value{font-size:2em;font-weight:bold;margin:.2em 0}</style><h1>"
         + html.escape(result["spec"]["name"])
         + "</h1><p>"
         + html.escape(export_context)
-        + '</p><p>Yerel SVG adapter/v1 · dondurulmuş snapshot ve kayıtlı filtreler; yeni veri alınmaz. Seçim tablolar/grafikler arasında RowId ve açık eşlemeyle bağlanır; agregasyonlar değişmez.</p><button id="clear">Seçimi temizle</button><main>'
+        + '</p><p>Bu sayfa kaydedildiği andaki veriyi gösterir, sonradan güncellenmez. Bir grafiğe ya da satıra tıklarsan aynı satırlar öbür kartlarda da işaretlenir.</p><button id="clear">Seçimi temizle</button><main>'
         + "".join(panels)
         + "</main><details><summary>Veri, filtre ve kaynak bağlamı</summary><pre>"
         + html.escape(json.dumps(result["spec"], ensure_ascii=False, indent=2))

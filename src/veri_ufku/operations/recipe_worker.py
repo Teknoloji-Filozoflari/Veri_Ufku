@@ -45,11 +45,11 @@ def process_entry(request, action, workspace, cancel, connection, budget):
                 or path.stat().st_size > 128 * 1024**2
                 or file_hash(path) != prediction["output_fingerprint"]
             ):
-                raise ProjectError("Tahmin dosyası değişmiş/boyut sınırını aşmış.")
+                raise ProjectError("Tahmin dosyası sonradan değişmiş ya da çok büyük.")
             checked(target, control)
             a, b = pl.read_parquet(path), pl.read_parquet(target["path"])
             if max(a.height, b.height) > 100000:
-                raise ProjectError("Performans ölçümü 100000 kayıtla sınırlı.")
+                raise ProjectError("Bu ölçüm en çok 100.000 satırla çalışır.")
             result = evaluate(
                 a,
                 b,
@@ -78,7 +78,9 @@ def process_entry(request, action, workspace, cancel, connection, budget):
             )
             checked(target, control)
             if file_hash(path) != prediction["output_fingerprint"]:
-                raise ProjectError("Ölçüm sırasında tahmin dosyası değişmiş.")
+                raise ProjectError(
+                    "Ölçüm sürerken tahmin dosyası değişti. Yeniden dene."
+                )
         else:
             result = compare(
                 request["old"], request["new"], request["mapping"], control

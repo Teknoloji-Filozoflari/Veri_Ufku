@@ -3,6 +3,7 @@ import QtQuick.Layouts
 
 // Önce / sonra tablosu (docs/DESIGN.md §4): sütun adları ve değerler sabit genişlikli yazıyla.
 // `diff`, operations.previewDiff biçimindedir: { columns: [{ title, kind }], rows: [{ state, cells: [{ text, tone }] }] }.
+// Yeni sütunun hücreleri (kind "added") oksuz vurgu rozetiyle gelir.
 // Değişen hücre "boş → 28,0" biçiminde iki rozetle gösterilir; çıkarılan satır üstü çizili görünür.
 ColumnLayout {
     id: table
@@ -97,6 +98,7 @@ ColumnLayout {
                             x: 6
                             spacing: 6
                             UiSymbol {
+                                visible: cell.after
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 14
                                 height: 14

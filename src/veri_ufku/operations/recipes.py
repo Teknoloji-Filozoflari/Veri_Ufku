@@ -32,9 +32,9 @@ def validate(value):
         or not value["sources"]
         or len(value["sources"]) > 100
     ):
-        raise ProjectError("Tarif kaynakları geçersiz.")
+        raise ProjectError("Tarif dosyasındaki tablo bilgisi okunamadı.")
     if not isinstance(value["steps"], list) or not 1 <= len(value["steps"]) <= 100:
-        raise ProjectError("Tarif 1–100 adım içermeli.")
+        raise ProjectError("Bir tarifte 1 ile 100 arası adım olabilir.")
     available = {}
     for version, source in value["sources"].items():
         entity_id(version, "dv")
@@ -43,12 +43,12 @@ def validate(value):
             "semantic_metadata",
             "fingerprint",
         } or not isinstance(source["columns"], list):
-            raise ProjectError("Tarif kaynak şeması geçersiz.")
+            raise ProjectError("Tarif dosyasındaki tablo bilgisi okunamadı.")
         ids, names = set(), set()
         if not 1 <= len(source["columns"]) <= 2000 or not isinstance(
             source["semantic_metadata"], dict
         ):
-            raise ProjectError("Tarif kolon/rol sınırı geçersiz.")
+            raise ProjectError("Tarif dosyasındaki sütun bilgisi okunamadı.")
         for column in source["columns"]:
             if not isinstance(column, dict) or set(column) != {
                 "id",
@@ -56,7 +56,7 @@ def validate(value):
                 "original_name",
                 "type",
             }:
-                raise ProjectError("Tarif kolon alanları geçersiz.")
+                raise ProjectError("Tarif dosyasındaki sütun bilgisi okunamadı.")
             entity_id(column["id"], "col")
             if (
                 column["id"] in ids
@@ -68,11 +68,11 @@ def validate(value):
                     for k in ("name", "original_name", "type")
                 )
             ):
-                raise ProjectError("Tarif kolon kimlik/ad/tür geçersiz.")
+                raise ProjectError("Tarif dosyasındaki sütun bilgisi okunamadı.")
             ids.add(column["id"])
             names.add(column["name"])
         if not set(source["semantic_metadata"]) <= ids:
-            raise ProjectError("Tarif rol bağı bilinmeyen kolon içeriyor.")
+            raise ProjectError("Tarif dosyasında bilinmeyen bir sütun var.")
         from veri_ufku.analytics.contracts import validate_semantics
 
         validate_semantics(
@@ -103,12 +103,16 @@ def validate(value):
             or step["output_version"] in available
             or any(v not in available for v in spec.input_version_ids)
         ):
-            raise ProjectError("Tarif giriş/çıktı zinciri geçersiz.")
+            raise ProjectError(
+                "Tarifin adımları birbirine bağlanmıyor; dosya bozuk olabilir."
+            )
         available[step["output_version"]] = spec.output_schema
     if value["origin_version"] != value["steps"][-1]["output_version"]:
-        raise ProjectError("Tarif son sürüm bağı geçersiz.")
+        raise ProjectError(
+            "Tarifin adımları birbirine bağlanmıyor; dosya bozuk olabilir."
+        )
     if len(raw_json(value)) > MAX_BYTES:
-        raise ProjectError("Tarif 2MiB sınırını aşıyor.")
+        raise ProjectError("Tarif dosyası çok büyük (en çok 2 MB).")
     return copy.deepcopy(value)
 
 
@@ -116,11 +120,11 @@ def read(path):
     with open(path, "rb") as stream:
         raw = stream.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
-        raise ProjectError("Tarif 2MiB sınırını aşıyor.")
+        raise ProjectError("Tarif dosyası çok büyük (en çok 2 MB).")
     try:
         return validate(parse(raw))
     except (TypeError, KeyError, RecursionError) as error:
-        raise ProjectError("Tarif şeması geçersiz.") from error
+        raise ProjectError("Tarif dosyası okunamadı.") from error
 
 
 def export(state, version, artifacts, seed=42):
@@ -135,7 +139,7 @@ def export(state, version, artifacts, seed=42):
         steps.insert(0, dict(spec=copy.deepcopy(op["spec"]), output_version=cursor))
         cursor = op["spec"]["input_version_id"]
         if len(steps) > 100:
-            raise ProjectError("Tarif 100 adım sınırını aşıyor.")
+            raise ProjectError("Bir tarifte en çok 100 adım olabilir.")
     sources = {}
     produced = {s["output_version"] for s in steps}
     for step in steps:
@@ -238,6 +242,9 @@ def parameters_for(original, ids, columns, secondary_ids=None):
     return parameters
 
 
+ROLE_WORDS = {"role": "rolü", "unit": "birimi", "ordinal_order": "sıralaması"}
+
+
 def remap(value, ids):
     if isinstance(value, str):
         return ids.get(value, value)
@@ -259,7 +266,9 @@ def dry_run(recipe, sources, mappings, workspace, control=None):
     for source, required in recipe["sources"].items():
         actual = requests.get(source)
         if not actual:
-            errors.append(f"Kaynak eşlenmedi: {source}")
+            errors.append(
+                "Tarifteki bir tablonun yerine hangi tablonun kullanılacağını seç."
+            )
             continue
         ids[source] = actual["version_id"]
         used = set()
@@ -267,10 +276,14 @@ def dry_run(recipe, sources, mappings, workspace, control=None):
             selected = mappings.get(source, {}).get(c["id"])
             target = next((a for a in actual["columns"] if a["id"] == selected), None)
             if not target:
-                errors.append(f"Eksik kolon/eşleme: {c['name']}")
+                errors.append(
+                    f"“{c['name']}” sütununun yeni tablodaki karşılığını seç."
+                )
                 continue
             if target["id"] in used:
-                errors.append(f"Tekrarlanan eşleme: {c['name']}")
+                errors.append(
+                    f"“{c['name']}” için seçtiğin sütun başka bir sütunda da seçili."
+                )
             used.add(target["id"])
             compatible = target["type"] == c["type"]
             if not compatible:
@@ -282,13 +295,15 @@ def dry_run(recipe, sources, mappings, workspace, control=None):
                     compatible = False
             if not compatible:
                 errors.append(
-                    f"Tür uyumsuz: {c['name']} ({c['type']} → {target['type']})"
+                    f"“{c['name']}” sütununun türü yeni tabloda farklı ({c['type']} yerine {target['type']}). Önce türünü değiştir."
                 )
             old_role = required["semantic_metadata"].get(c["id"], {})
             new_role = actual.get("semantic_metadata", {}).get(target["id"], {})
             for key in ("role", "unit", "ordinal_order"):
                 if old_role.get(key) and old_role.get(key) != new_role.get(key):
-                    errors.append(f"Rol/birim/sıra uyumsuz: {c['name']} · {key}")
+                    errors.append(
+                        f"“{c['name']}” sütununun {ROLE_WORDS[key]} iki tabloda farklı. Temizle sayfasında aynı yap."
+                    )
             ids[c["id"]] = target["id"]
     if errors:
         return dict(
@@ -415,7 +430,7 @@ def dry_run(recipe, sources, mappings, workspace, control=None):
                     index=j + 1,
                     kind=s["spec"]["kind"],
                     status="blocked",
-                    error="Önceki adım başarısız",
+                    error="Önceki adım durdu.",
                 )
                 for j, s in enumerate(recipe["steps"][i + 1 :], i + 1)
             )

@@ -16,6 +16,7 @@ from test_dataset import column, prepare
 from veri_ufku.charts.contracts import ChartSpec
 from veri_ufku.charts.engine import calculate
 from veri_ufku.geo.core import (
+    coordinate_values,
     crs,
     geographic_check,
     geometries,
@@ -227,3 +228,31 @@ def test_raster_map_rejects_other_columns_as_captured_pixels(tmp_path, mapping):
             ),
             work,
         )
+
+
+def test_text_file_coordinates_become_points(tmp_path):
+    """CSV latitude and longitude arrive as “decimal”; they are the usual map source."""
+    store, request, work = prepare(
+        tmp_path,
+        pl.DataFrame(
+            {
+                "boylam": pl.Series([Decimal("29.025")], dtype=pl.Decimal(38, 6)),
+                "enlem": pl.Series([Decimal("41.1")], dtype=pl.Decimal(38, 6)),
+            }
+        ),
+    )
+    with closing(store):
+        for c in request["columns"]:
+            c["type"] = "decimal"
+        spec = build(
+            request,
+            "geo_coordinates",
+            [column(request, "boylam"), column(request, "enlem")],
+            dict(crs="EPSG:4326", output_id="col:" + uid(), output_name="konum"),
+        )
+        out = operate(request, spec, work)
+        assert pl.read_parquet(out["path"])["konum"].to_list() == [
+            "POINT (29.025 41.1)"
+        ]
+        with pytest.raises(ProjectError, match="hassasiyet"):
+            coordinate_values([Decimal("0.12345678901234567890")])

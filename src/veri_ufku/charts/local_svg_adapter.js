@@ -19,7 +19,7 @@
             const widget = widgets.get(panel.dataset.widget);
             const selected = transfer(source, rows, widget.dataset_version);
             const count = widget.row_ids.filter(r => selected.has(r)).length;
-            panel.querySelector('.selection').textContent = count + ' bağlantılı RowId seçildi';
+            panel.querySelector('.selection').textContent = count ? count + ' satır seçili' : '';
             for (const row of panel.querySelectorAll('tr[data-row]')) row.classList.toggle('selected', selected.has(row.dataset.row));
             const img = panel.querySelector('img');
             if (img) img.style.outline = count ? '3px solid #B45309' : '';

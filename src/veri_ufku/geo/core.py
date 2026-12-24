@@ -17,23 +17,39 @@ def numeric_values(values):
     result = []
     for value in values:
         if not isinstance(value, (int, float, Decimal)) or isinstance(value, bool):
-            raise ProjectError("Mekânsal ölçüm/koordinat sonlu sayısal değer ister.")
+            raise ProjectError(
+                "Koordinat ve ölçüm sütunlarında boş ya da sayı olmayan değer olamaz."
+            )
         try:
             converted = float(value)
         except (OverflowError, ValueError) as error:
             raise ProjectError(
-                "Mekânsal ölçüm/koordinat Float64 aralığını aşıyor."
+                "Bu sütunda bilgisayarın sayı sınırını (Float64) aşan bir değer var."
             ) from error
         if not math.isfinite(converted):
-            raise ProjectError("Mekânsal ölçüm/koordinat sonlu Float64 değer ister.")
+            raise ProjectError(
+                "Koordinat ve ölçüm sütunlarındaki değerler sayı (Float64) olmalı."
+            )
         if isinstance(value, (int, Decimal)) and Decimal.from_float(
             converted
         ) != Decimal(value):
             raise ProjectError(
-                "Mekânsal Integer/Decimal → Float64 hassasiyet kaybı; önce açık tür/ölçek dönüşümü seç."
+                "Bu sütundaki sayılar kesin ondalık olarak duruyor; hesapta hassasiyet kaybı olur. Temizle sayfasında sütunun türünü “Ondalık sayı” yap, sonra yeniden dene."
             )
         result.append(converted)
     return result
+
+
+def coordinate_values(values):
+    """Text files keep 39.93 as an exact decimal; it is accepted when Float64 gives the same digits back."""
+    return numeric_values(
+        [
+            float(v)
+            if isinstance(v, Decimal) and v.is_finite() and Decimal(repr(float(v))) == v
+            else v
+            for v in values
+        ]
+    )
 
 
 def crs(value):
@@ -41,10 +57,12 @@ def crs(value):
         result = pyproj.CRS.from_user_input(value)
     except Exception as error:
         raise ProjectError(
-            "CRS bilinmiyor; CRS atama koordinatları dönüştürmez."
+            "Koordinat sistemi tanınmadı. EPSG kodunu “EPSG:32635” gibi yaz."
         ) from error
     if not (result.is_geographic or result.is_projected) or len(result.axis_info) != 2:
-        raise ProjectError("Yalnız iki boyutlu geographic/projected CRS desteklenir.")
+        raise ProjectError(
+            "Bu koordinat sistemi desteklenmiyor. İki boyutlu bir sistem seç."
+        )
     return result
 
 
@@ -53,16 +71,18 @@ def geometries(values, valid=True):
         result = [shapely.from_wkt(v) if v is not None else None for v in values]
     except Exception as error:
         raise ProjectError(
-            "Geometri WKT çözümlenemedi; otomatik repair yok."
+            "Sütundaki şekiller okunamadı. Şekiller “POINT (30 40)” gibi yazılmalı."
         ) from error
     if any(g is None or g.is_empty or g.has_z or g.has_m for g in result):
         raise ProjectError(
-            "Null/empty/Z/M geometri bu işlemde desteklenmez; yalnız 2D xy."
+            "Bazı satırlarda şekil boş ya da yükseklik (Z, M) gibi ek değer taşıyor. Yalnız iki boyutlu, dolu şekiller işlenir."
         )
     if not np.isfinite(shapely.get_coordinates(result)).all():
-        raise ProjectError("Geometri koordinatları sonlu olmalı.")
+        raise ProjectError("Şekillerin koordinatları sayı olmalı.")
     if valid and not all(g.is_valid for g in result):
-        raise ProjectError("Geçersiz geometri; önce repair önizle, sonra açık apply.")
+        raise ProjectError(
+            "Geçersiz şekil var. Temizle sayfasında önce “Bozuk şekilleri onar” işlemini uygula."
+        )
     return result
 
 
@@ -119,7 +139,7 @@ def geographic_check(gs, c):
     xy = shapely.get_coordinates(gs) * factors
     if ((abs(xy[:, 0]) > 180) | (abs(xy[:, 1]) > 90)).any():
         raise ProjectError(
-            "Longitude/latitude sınırı veya eksen sırası yanlış; x=longitude,y=latitude."
+            "Koordinatlar enlem ve boylam sınırlarının dışında. Yatay eksen boylam, dikey eksen enlem olmalı."
         )
     pending = list(gs)
     while pending:
@@ -136,7 +156,7 @@ def geographic_check(gs, c):
             longitude = shapely.get_coordinates(r)[:, 0] * factors[0]
             if len(longitude) > 1 and (np.abs(np.diff(longitude)) > 180).any():
                 raise ProjectError(
-                    "Antimeridian geçişi: açık split/wrap gerekir; düzlemsel eşleşme yapılmadı."
+                    "Bazı şekiller 180. boylamı (Antimeridian) geçiyor. Bu şekilleri ikiye böl ya da çıkar."
                 )
 
 
@@ -147,7 +167,7 @@ def metric(gs, c):
         or any(abs(a.unit_conversion_factor - 1) > 1e-12 for a in c.axis_info)
     ):
         raise ProjectError(
-            "Mesafe/alan/buffer metre birimli uygun projected CRS ister; derece ve Web Mercator reddedilir."
+            "Bu işlem metreyle ölçer. Veriyi önce bulunduğu UTM dilimine çevir (EPSG kodunda “projected” yazan sistemler)."
         )
     geographic_check(gs, c)
     area = c.area_of_use
@@ -160,7 +180,7 @@ def metric(gs, c):
             for lon, lat in zip(x, y)
         ):
             raise ProjectError(
-                "Geometri seçilen CRS kullanım alanı dışında; uygun yerel projeksiyon seç."
+                "Veri, seçilen sistemin kullanım alanı dışında. Verinin bulunduğu yere uygun UTM dilimini seç."
             )
 
 
@@ -168,7 +188,7 @@ def reproject(gs, source, target):
     s, t = crs(source), crs(target)
     if any(g.has_z or g.has_m for g in gs):
         raise ProjectError(
-            "CRS dönüşümü yalnız 2D xy destekler; Z/M kaybına izin verilmez."
+            "Yalnız iki boyutlu şekiller çevrilir; bu şekiller yükseklik (Z, M) gibi ek değer taşıyor."
         )
     geographic_check(gs, s)
     transformer = pyproj.Transformer.from_crs(
@@ -184,7 +204,9 @@ def reproject(gs, source, target):
             for g in gs
         ]
     except Exception as error:
-        raise ProjectError("CRS dönüşümü/grid başarısız; ağ indirmesi yok.") from error
+        raise ProjectError(
+            "Koordinatlar bu sisteme çevrilemedi. Başka bir sistem seç."
+        ) from error
     geographic_check(result, t)
     return result, dict(
         source=s.to_wkt(),

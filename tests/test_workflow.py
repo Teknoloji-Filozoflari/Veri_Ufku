@@ -67,11 +67,11 @@ def test_ports_cycles_dry_run(tmp_path):
         spec = recipe(r)
         bad = copy.deepcopy(spec)
         bad["nodes"][0]["after"] = ["summary"]
-        with pytest.raises(ProjectError, match="cycle"):
+        with pytest.raises(ProjectError, match="döngü"):
             DAGSpec.from_dict(bad)
         bad = copy.deepcopy(spec)
         bad["nodes"][1]["inputs"]["data"]["port"] = "model"
-        with pytest.raises(ProjectError, match="port/type"):
+        with pytest.raises(ProjectError, match="birbirine bağlanamaz"):
             DAGSpec.from_dict(bad)
         value = run(store, spec, tmp_path, dry_run=True)
         assert value["status"] == "dry_run"
@@ -233,7 +233,7 @@ def test_corrupt_cache_recomputed_and_owned_temp_cleanup(tmp_path):
         assert not orphan.exists()
         owner = Cache(tmp_path / "cache", Control())
         try:
-            with pytest.raises(ProjectError, match="başka runner"):
+            with pytest.raises(ProjectError, match="Başka bir akış"):
                 Cache(tmp_path / "cache", Control())
         finally:
             owner.close()
@@ -292,7 +292,10 @@ def test_batch_dataset_mapping_sweep_and_native_ids(tmp_path):
         assert load(store, state["results"][-1])["status"] == "completed"
         broken = copy.deepcopy(spec)
         broken["cases"][1]["columns"] = {}
-        with pytest.raises(ProjectError, match="ColumnId"):
+        with pytest.raises(
+            ProjectError,
+            match="Sütunu yeniden seç",
+        ):
             run(store, broken, tmp_path)
 
 
@@ -496,3 +499,32 @@ def test_ledger_publication_barrier_precedes_external_effect(tmp_path):
         with pytest.raises(ProjectError, match="test geçmişi"):
             publish(store, store.state, value)
         assert not list(out.iterdir()) and store.state == previous
+
+
+def test_flow_accepts_text_file_type_names_and_decimals(tmp_path):
+    """CSV imports store “int64” and “decimal”; the flow must not read them as changed data."""
+    from decimal import Decimal
+
+    store, r, _ = prepare(
+        tmp_path,
+        pl.DataFrame(
+            {
+                "x": pl.Series(
+                    [Decimal("1.5"), Decimal("2.5"), Decimal("4.5"), Decimal("5.5")],
+                    dtype=pl.Decimal(38, 6),
+                ),
+                "y": [2, 4, 7, 9],
+            }
+        ),
+    )
+    with closing(store):
+        for c in store.state["datasets"][-1]["import_metadata"]["columns"]:
+            c["type"] = {"x": "decimal", "y": "int64"}[c["name"]]
+        spec = recipe(r, full=True)
+        spec["nodes"] = [n for n in spec["nodes"] if n["kind"] != "export"]
+        result = run(store, spec, tmp_path)
+        entries = {n["node"]: n for n in result["nodes"]}
+        assert result["status"] == "completed", {
+            k: v.get("error") for k, v in entries.items()
+        }
+        assert entries["predict"]["value"]["report"]["predicted_n"] == 4

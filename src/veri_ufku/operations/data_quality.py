@@ -263,7 +263,7 @@ def execute(request, spec, workspace, control):
                 .item(),
                 quarantine_kind="contract_error_rows",
                 warnings=[
-                    "Karantina hata kayıtlarını ayrı saklar; uyarılar veride kalır. Kaynak değiştirilmedi."
+                    "Kurala uymayan satırlar ayrı bir tabloya alındı. Asıl veri değişmedi."
                 ],
             )
             query = query.filter(~mask)
@@ -297,20 +297,21 @@ def execute(request, spec, workspace, control):
                             decision="unreviewed",
                         )
                     )
-        require(len(found) <= 200, "En fazla 200 kategori adayı; eşiği artırın.")
+        require(
+            len(found) <= 200,
+            "200’den fazla benzer çift çıktı. Benzerlik sınırını yükselt.",
+        )
         diagnostics.update(
             category_candidates=sorted(found, key=lambda c: -c["score"]),
             publication_allowed=False,
-            warnings=[
-                "Benzer kategoriler otomatik eşlenmez; onay kaynak değeri hedef değere açıkça eşler."
-            ],
+            warnings=["Bunlar yalnız öneri. Birleştirmek istediklerini sen onayla."],
         )
     elif kind == "entity_candidates":
         diagnostics.update(
             candidates=candidates(request, p, control),
             publication_allowed=False,
             warnings=[
-                "Skor aynı kişi olma olasılığı değildir. Blocking dışında aday yok; benzer ad kimlik kanıtı değildir."
+                "Puan yalnız yazım benzerliğini gösterir. Benzer iki ad farklı kişilere ait olabilir."
             ],
         )
     elif kind == "category_map":
@@ -333,7 +334,7 @@ def execute(request, spec, workspace, control):
             changed_columns=1,
             approval=p["approval"],
             mapping=p["mapping"],
-            warnings=["Yalnız açıkça onaylanan kategori değerleri eşlendi."],
+            warnings=["Yalnız onayladığın kategoriler birleştirildi."],
         )
     elif kind == "entity_merge":
         found = candidates(
@@ -442,7 +443,7 @@ def execute(request, spec, workspace, control):
             canonical_column=p["canonical_column"],
             identity_policy="all rows and SourceRecordIds preserved; canonical groups only; immutable parent is complete inverse",
             warnings=[
-                "Canonical atama kayıt silmez. İnsan onayı doğruluk garantisi değildir. Bağlı sonuçlar giriş sürümüne bağlı kalır."
+                "Hiçbir satır silinmez; onayladığın kayıtlar yeni sütunda aynı ada bağlanır."
             ],
         )
     output = Path(workspace) / (uid() + ".parquet")

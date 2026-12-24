@@ -113,7 +113,7 @@ def test_missing_type_role_and_bad_last_step_dry_run(tmp_path):
         missing = copy.deepcopy(mappings)
         missing[r["version_id"]].pop(column(r, "x"))
         out = dry_run(recipe, {r["version_id"]: r}, missing, w)
-        assert not out["valid"] and "Eksik kolon" in out["errors"][0]
+        assert not out["valid"] and "karşılığını seç" in out["errors"][0]
         wrong = copy.deepcopy(r)
         wrong["columns"][0]["type"] = "String"
         assert not dry_run(recipe, {r["version_id"]: wrong}, mappings, w)["valid"]

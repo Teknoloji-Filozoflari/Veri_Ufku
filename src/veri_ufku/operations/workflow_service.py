@@ -35,13 +35,13 @@ def request_for(
     roots = references(store, state)
     source = next((n for n in spec.nodes if n["kind"] == "source"), None)
     if not source or source["params"].get("version_id") not in roots:
-        raise ProjectError("DAG bir yerel source node gerektirir.")
+        raise ProjectError("Akışta en az bir veri adımı olmalı.")
     cache = Path(cache).absolute()
     project = Path(store.root).resolve()
     if cache.resolve().is_relative_to(project):
-        raise ProjectError("Workflow cache proje dışında olmalı.")
+        raise ProjectError("Akışın geçici klasörü projenin dışında olmalı.")
     if type(allow_export) is not bool or type(dry_run) is not bool:
-        raise ProjectError("Workflow explicit action flags geçersiz.")
+        raise ProjectError("Akışın çalıştırma ayarı geçersiz.")
     if allow_export:
         p = Path(output_dir).absolute()
         if (
@@ -51,17 +51,19 @@ def request_for(
             or p.is_relative_to(cache.resolve())
         ):
             raise ProjectError(
-                "Export directory var olan, gerçek, proje/cache dışında yerel dizin olmalı."
+                "Dosyaların yazılacağı klasör bilgisayarında var olmalı ve projenin dışında durmalı."
             )
         output_dir = str(p)
     elif not dry_run and any(n["kind"] == "export" for n in spec.nodes):
-        raise ProjectError("Export için açık allow_export gerekir.")
+        raise ProjectError(
+            "Dosyaya kaydetme adımı var. Dosya yazılmasına izin veren kutuyu işaretle."
+        )
     token = export_token or str(uuid.uuid4())
     try:
         if str(uuid.UUID(token)) != token:
             raise ValueError()
     except (ValueError, AttributeError):
-        raise ProjectError("Export idempotency token canonical UUID olmalı.") from None
+        raise ProjectError("Önceki kaydın kodu geçersiz.") from None
     r = copy.deepcopy(roots[source["params"]["version_id"]])
     r.update(
         run_id="run:" + uid(),
@@ -105,7 +107,7 @@ def worker(
         connection.send(
             (
                 "error",
-                "DAG worker tamamlanmadı: " + type(e).__name__ + "; kaynak korundu.",
+                "Akış tamamlanamadı: " + type(e).__name__ + "; kaynak korundu.",
             )
         )
     finally:
@@ -152,7 +154,7 @@ def run_headless(
                     if time.monotonic() - cancel_at > budget.cancel_grace_ms / 1000:
                         process.kill()
                         raise ProjectError(
-                            "DAG CLI iptal/timeout: son published sonuç korundu."
+                            "Akış durduruldu ya da süresi doldu; son kayıtlı sonuç duruyor."
                         )
                 if parent.poll(0.025):
                     try:
@@ -164,9 +166,11 @@ def run_headless(
                         state = publish(store, store.state, value)
                         return state
                     raise ProjectError(
-                        value if kind == "error" else "DAG canceled; başarı sayılmadı."
+                        value
+                        if kind == "error"
+                        else "Akış durduruldu; yeni sonuç kaydedilmedi."
                     )
-            raise ProjectError("DAG worker sonuç üretmedi; başarılı sayılmadı.")
+            raise ProjectError("Akış sonuç üretmeden kapandı. Yeniden dene.")
         finally:
             if process.is_alive():
                 process.kill()

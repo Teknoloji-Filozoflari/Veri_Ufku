@@ -78,7 +78,7 @@ def main():
             (output / f"{kind}-preview.json").write_text(
                 json.dumps(result, ensure_ascii=False, indent=2) + "\n"
             )
-            name = "geoOperationParameters"
+            name = "geoOperationKind"
         else:
             name = "geoSourceMetadata"
         for width in (1366, 720):

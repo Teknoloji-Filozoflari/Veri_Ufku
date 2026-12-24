@@ -31,6 +31,7 @@ from veri_ufku.importers.worker import process_entry
 from veri_ufku.jobs.admission import close_process, drained, start_controller
 from veri_ufku.jobs.workers import Canceled
 from veri_ufku.storage.project_model import ProjectError
+from veri_ufku.ui import geo_report
 from veri_ufku.ui.projects import project_error_text
 
 
@@ -226,6 +227,11 @@ class ImportController(QObject):
         notify=changed,
     )
     choices = Property("QVariantMap", lambda self: self._choices, notify=changed)
+    mapReport = Property(
+        "QVariantMap",
+        lambda self: geo_report.source_report((self._choices or {}).get("geospatial")),
+        notify=changed,
+    )
     formatId = Property(
         str,
         lambda self: self.snapshot.get("adapter_id", "csv") if self.snapshot else "csv",

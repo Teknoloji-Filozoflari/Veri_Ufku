@@ -93,7 +93,7 @@ def compare(old, new, mapping, control=None):
         checked(request, control)
         if request["row_count"] > 100000:
             raise ProjectError(
-                "Dağılım karşılaştırması tam kopya için 100000 kayıtla sınırlı."
+                "Bu karşılaştırma en çok 100.000 satırlık tablolarla çalışır."
             )
     a, b = pl.read_parquet(old["path"]), pl.read_parquet(new["path"])
     reports = []
@@ -165,14 +165,14 @@ def evaluate(
     """No positional join, duplicate keys or inferred target. Report unmatched and invalid."""
     if purpose not in ("regression", "classification"):
         raise ProjectError(
-            "Performans yalnız etiketli regression/classification için hesaplanır."
+            "Bu ölçüm yalnız sayı ya da sınıf tahmin eden modellerle çalışır."
         )
     if (
         prediction_column not in predictions.columns
         or target_column not in targets.columns
     ):
         raise ProjectError(
-            "Tahmin veya gerçek hedef kolonu bulunamadı; başarı metriği hesaplanmadı."
+            "Tahmin ya da gerçek sonuç sütunu bulunamadı. Sütunları yeniden seç."
         )
     for frame, key in ((predictions, prediction_key), (targets, target_key)):
         if (
@@ -181,10 +181,12 @@ def evaluate(
             or frame[key].n_unique() != frame.height
         ):
             raise ProjectError(
-                "Eşleme anahtarı boş/tekrarlı; satır sırası ile eşleme yapılmaz."
+                "Satırları tanıtan sütunda boş ya da tekrar eden değer var. Her satırı tek başına tanıtan bir sütun seç."
             )
     if predictions[prediction_key].dtype != targets[target_key].dtype:
-        raise ProjectError("Kimlik türleri uyuşmuyor.")
+        raise ProjectError(
+            "Satırları tanıtan iki sütunun türü farklı; örneğin biri sayı, öteki metin."
+        )
     joined = predictions.select(
         pl.col(prediction_key).alias("key"),
         pl.col(prediction_column).alias("prediction"),
@@ -204,14 +206,18 @@ def evaluate(
             not valid["prediction"].dtype.is_numeric()
             or not valid["target"].dtype.is_numeric()
         ):
-            raise ProjectError("Sayısal performans için sayısal hedef/tahmin gerekir.")
+            raise ProjectError(
+                "Bu model sayı tahmin ediyor. Tahmin ve gerçek sonuç için sayı sütunu seç."
+            )
         # Refuse silent precision loss for large integer/decimal targets.
         if any(
             isinstance(valid[k].dtype, pl.Decimal) for k in ("prediction", "target")
         ) or any(
             abs(float(v)) > 2**53 for k in ("prediction", "target") for v in valid[k]
         ):
-            raise ProjectError("Float64 hassasiyet sınırı; performans hesaplanmadı.")
+            raise ProjectError(
+                "Değerler güvenle hesaplanamayacak kadar büyük; ölçüm yapılmadı."
+            )
         valid = valid.filter(
             pl.col("prediction").is_finite() & pl.col("target").is_finite()
         )
@@ -226,7 +232,9 @@ def evaluate(
         )
     else:
         if valid["prediction"].dtype != valid["target"].dtype:
-            raise ProjectError("Tahmin/hedef sınıf türleri uyuşmuyor.")
+            raise ProjectError(
+                "Tahmin ile gerçek sonuç sütununun türü farklı; örneğin biri sayı, öteki metin."
+            )
         metrics = (
             dict(accuracy=sum(p == t for _, p, t in valid.rows()) / valid.height)
             if valid.height

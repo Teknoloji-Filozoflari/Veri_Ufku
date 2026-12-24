@@ -72,7 +72,7 @@ def move(state, dataset_id, direction):
     if direction == "undo":
         parents = current.get("parent_version_ids", [])
         if not parents:
-            raise ProjectError("Kaynak sürümünden önce geri alınamaz.")
+            raise ProjectError("Verinin ilk hâlindesin; daha geri alınamaz.")
         redo.append(current["version_id"])
         target = parents[0]
     elif direction == "redo":
@@ -80,7 +80,7 @@ def move(state, dataset_id, direction):
             raise ProjectError("Yinelenecek adım yok.")
         target = redo.pop()
     else:
-        raise ProjectError("Geçmiş eylemi bilinmiyor.")
+        raise ProjectError("Geçmişteki bu adım tanınmadı.")
     w["heads"][dataset_id] = target
     return target
 
@@ -146,7 +146,7 @@ def build(request, kind, column_ids=(), parameters=None, destination="chain"):
     if not set(column_ids) <= ids or len(set(column_ids)) != len(column_ids):
         raise ProjectError("İşlemdeki bir sütun bu veride yok ya da iki kez seçilmiş.")
     if destination not in ("chain", "copy"):
-        raise ProjectError("İşlem hedefi mevcut zincir veya kopya veri olmalı.")
+        raise ProjectError("Sonucun nereye yazılacağını seç.")
     if kind in WORKFLOW_KINDS:
         from veri_ufku.operations.workflow_contracts import (
             parameters as workflow_parameters,
@@ -206,7 +206,7 @@ def build(request, kind, column_ids=(), parameters=None, destination="chain"):
             raise ProjectError("Kaynak grafik kimliği geçersiz.")
     elif kind == "filter":
         if set(parameters) != {"filters"} or not parameters["filters"]:
-            raise ProjectError("Kalıcı filtre için en az bir koşul seç.")
+            raise ProjectError("Önce tabloda en az bir filtre koşulu ekle.")
         filters = parameters["filters"]
         view_items = []
         for f in filters:
@@ -215,10 +215,10 @@ def build(request, kind, column_ids=(), parameters=None, destination="chain"):
                 "operator",
                 "literal",
             }:
-                raise ProjectError("Tipli filtre alanları geçersiz.")
+                raise ProjectError("Filtre okunamadı. Filtreyi yeniden kur.")
             value = f["literal"]
             if not isinstance(value, dict) or set(value) != {"dtype", "text"}:
-                raise ProjectError("Filtre literal fiziksel tür ve metin taşımalı.")
+                raise ProjectError("Filtre değeri eksik. Değeri yeniden yaz.")
             col = next((c for c in columns if c["id"] == f["column_id"]), None)
             if not col or value["dtype"] != col["type"]:
                 raise ProjectError("Yazdığın değer bu sütunun türüne uymuyor.")
@@ -231,7 +231,7 @@ def build(request, kind, column_ids=(), parameters=None, destination="chain"):
             )
         ViewSpec(filters=tuple(view_items)).validate(columns)
         if set(column_ids) != {f["column_id"] for f in filters}:
-            raise ProjectError("Filtre kolon bağı koşullarla uyuşmuyor.")
+            raise ProjectError("Filtredeki sütun değişmiş. Filtreyi yeniden kur.")
     elif kind == "roles":
         from veri_ufku.analytics.contracts import validate_semantics
 
@@ -275,12 +275,12 @@ def validate(spec, request):
         spec.data() if isinstance(spec, OperationSpec) else spec
     )
     if spec.input_version_id != request["version_id"]:
-        raise ProjectError("İşlem eski giriş sürümüne bağlı; tekrar önizle.")
+        raise ProjectError("Veri bu arada değişti. Önizlemeyi yeniden al.")
     expected = build(
         request, spec.kind, spec.column_ids, spec.parameters, spec.destination
     )
     if tuple(spec.input_version_ids) != tuple(expected.input_version_ids):
-        raise ProjectError("İşlem giriş sürümü bağları uyuşmuyor.")
+        raise ProjectError("Veri bu arada değişti. Önizlemeyi yeniden al.")
     if spec.learned_scope != expected.learned_scope:
         raise ProjectError("Öğrenme kapsamı yöntemle uyuşmuyor.")
     if list(spec.output_schema) != list(expected.output_schema):

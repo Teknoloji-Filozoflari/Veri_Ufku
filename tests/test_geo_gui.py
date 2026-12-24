@@ -1,7 +1,5 @@
 """Real QML/offline/spawn and preview-before-apply spatial paths."""
 
-import json
-
 import pytest
 from phase38_fixtures import fixture
 from PySide6.QtCore import QObject, Qt
@@ -60,9 +58,7 @@ def test_qml_geo_source_preview_and_reopen(tmp_path, monkeypatch, kind, render=N
         assert not imports.errorText, imports.errorText
         panel = window.findChild(QObject, "geoSourceMetadata")
         assert panel is not None
-        assert "crs" in panel.property("text") and "invalid_count" in panel.property(
-            "text"
-        )
+        assert "Koordinat sistemi: UTM 35. dilim" in panel.property("text")
         imports.importData()
         spin(app, lambda: not imports.busy)
         assert not imports.errorText, imports.errorText
@@ -127,7 +123,7 @@ def test_qml_offline_map_help_export_save_open(
         assert not charts.errorText, charts.errorText
         assert charts.result and charts.imageUrl
         assert "geospatial" in charts.result["details"]
-        assert "CRS" in charts.methodSummary
+        assert "Koordinat sistemi: UTM 35. dilim" in charts.methodSummary
         button = window.findChild(QObject, "chartCreate")
         button.forceActiveFocus()
         QTest.keyClick(window, Qt.Key_F1)
@@ -191,46 +187,38 @@ def test_qml_geo_operation_preview_apply_undo(tmp_path, monkeypatch, kind, rende
                     else columns["count"],
                 ),
             )
-        p = {"crs": "EPSG:32635"}
-        if kind in (
-            "geo_coordinates",
-            "geo_area",
-            "geo_distance",
-            "geo_join",
-            "geo_block",
-        ):
-            p.update(output_id=ops.newColumnId(), output_name="geo_result")
+        source_field = window.findChild(QObject, "geoOperationSystem")
+        source_field.setProperty("currentIndex", 1)  # UTM 35
         if kind == "geo_reproject":
-            p["target_crs"] = "EPSG:4326"
+            field(window, "geoOperationTarget", "currentIndex", 0)
         if kind == "geo_buffer":
-            p["distance"] = 10
+            field(window, "geoDistance", "value", 10)
         if kind == "geo_distance":
-            p["reference_wkt"] = "POINT (500000 4500000)"
+            field(window, "geoPointX", "text", "500000")
+            field(window, "geoPointY", "text", "4500000")
         if kind == "geo_clip":
-            p["mask_wkt"] = (
-                "POLYGON ((499999 4499999,500010 4499999,500010 4500010,499999 4500010,499999 4499999))"
-            )
+            for name, value in (
+                ("geoWest", "499999"),
+                ("geoSouth", "4499999"),
+                ("geoEast", "500010"),
+                ("geoNorth", "4500010,5"),
+            ):
+                field(window, name, "text", value)
         if kind == "geo_join":
-            p["predicate"] = "intersects"
             picker = window.findChild(QObject, "geoJoinGeometry")
             picker.setProperty("currentIndex", index_of(picker, columns["geometry"]))
         if kind == "geo_block":
-            p.update(block_size=10.0, folds=2, seed=42)
+            field(window, "geoBlockSize", "value", 10)
+            field(window, "geoFolds", "value", 2)
         if kind == "geo_moran":
-            p.update(
-                neighbors="rook",
-                threshold=10,
-                standardization="row",
-                permutations=99,
-                seed=42,
-            )
-        field(window, "geoOperationParameters", "text", json.dumps(p))
+            field(window, "geoNeighbors", "currentIndex", 1)
         button = window.findChild(QObject, "operationPreview")
         button.clicked.emit()
         spin(app, lambda: not ops.busy)
         assert not ops.errorText, ops.errorText
         assert ops.canApply and data.dataset()["version_id"] == before
         assert "geospatial" in ops.preview["diagnostics"]
+        assert ops.mapReport["headline"].startswith("Önizleme hazır")
         assert source.read_bytes() == original
         if render:
             render(app, window, kind)

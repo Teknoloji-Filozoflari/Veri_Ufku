@@ -13,14 +13,21 @@ from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QImage
 from PySide6.QtQuick import QQuickImageProvider
 
-from veri_ufku.charts.contracts import COMPOSITION_KINDS, MULTIVARIATE_KINDS, ChartSpec
+from veri_ufku.charts.contracts import (
+    COMPOSITION_KINDS,
+    KIND_NAMES,
+    MULTIVARIATE_KINDS,
+    ChartSpec,
+)
 from veri_ufku.charts.engine import suggest
 from veri_ufku.charts.worker import process_entry
 from veri_ufku.compat import read_saved_json
 from veri_ufku.jobs.admission import close_process, drained, start_controller
 from veri_ufku.storage.chart_store import publish
 from veri_ufku.storage.project_model import ProjectError, uid
+from veri_ufku.ui import geo_report
 from veri_ufku.ui.projects import project_error_text
+from veri_ufku.ui.record_names import numbered
 
 
 def without_row_ids(view):
@@ -186,30 +193,17 @@ class ChartController(QObject):
         ]
         if details.get("geospatial"):
             geo = details["geospatial"]
-            summary = {
-                key: geo[key]
-                for key in (
-                    "authority",
-                    "axis_order",
-                    "geometry_types",
-                    "extent",
-                    "invalid_count",
-                    "mode",
-                    "classification",
-                    "thresholds",
-                    "value_semantics",
-                    "normalization",
-                    "window",
-                    "band",
-                    "nodata_count",
-                    "attribution",
-                    "cache_policy",
-                )
-                if key in geo
-            }
+            report = geo_report.source_report(geo)
             lines.append(
-                "CRS / geometry / extent / nodata / classification: " + str(summary)
+                " · ".join(f"{name}: {value}" for name, value in report["rows"])
             )
+            if geo.get("thresholds"):
+                lines.append(
+                    "Renk sınırları: "
+                    + "; ".join(geo_report.number(v) for v in geo["thresholds"])
+                )
+            if geo.get("attribution"):
+                lines.append(f"Kaynak: {geo['attribution']}")
         if details.get("world"):
             world = details["world"]
             lines.append(
@@ -280,15 +274,18 @@ class ChartController(QObject):
     columns = Property("QVariantList", lambda self: self.column_rows(), notify=changed)
     savedCharts = Property(
         "QVariantList",
-        lambda self: [
-            dict(
-                id=r["id"],
-                label=r["chart"]["spec"]["title"] or r["chart"]["spec"]["kind"],
-                version=r["chart"]["dataset_version"],
-            )
-            for r in self.projects.draft["results"]
-            if "chart" in r
-        ],
+        lambda self: numbered(
+            [
+                dict(
+                    id=r["id"],
+                    label=r["chart"]["spec"]["title"]
+                    or KIND_NAMES.get(r["chart"]["spec"]["kind"], "Grafik"),
+                    version=r["chart"]["dataset_version"],
+                )
+                for r in self.projects.draft["results"]
+                if "chart" in r
+            ]
+        ),
         notify=changed,
     )
 

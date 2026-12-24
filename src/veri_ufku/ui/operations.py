@@ -17,6 +17,7 @@ from veri_ufku.operations.contracts import activate, active_datasets, build, mov
 from veri_ufku.operations.worker import process_entry
 from veri_ufku.storage import finding_store, plan_store
 from veri_ufku.storage.project_model import ProjectError, decode, uid
+from veri_ufku.ui import geo_report
 from veri_ufku.ui.dataset import DatasetTableModel, dataset_label
 from veri_ufku.ui.projects import project_error_text
 
@@ -87,8 +88,46 @@ def _cell_text(page, nulls, row, column):
     )
 
 
+def new_table(after, before, limit, max_columns):
+    """Satırları baştan kurulan sonucun (özet, pivot, birleştirme) ilk satırları."""
+    old = {c["id"] for c in before["columns"]}
+    nulls = {tuple(c) for c in after.get("null_cells", ())}
+    added = [i for i, c in enumerate(after["columns"]) if c["id"] not in old]
+    kept = [i for i, c in enumerate(after["columns"]) if c["id"] in old]
+    room = max(1, max_columns - min(len(added), max_columns // 2))
+    kept = kept[:room]
+    shown = sorted(kept + added[: max_columns - len(kept)])
+    rows = []
+    for r in range(min(limit, len(after["rows"]))):
+        texts = [_cell_text(after, nulls, r, i) for i in shown]
+        rows.append(
+            dict(
+                id=after["row_ids"][r],
+                state="added",
+                cells=[
+                    dict(
+                        text="boş" if t is None else str(t),
+                        tone="empty" if t is None else "",
+                    )
+                    for t in texts
+                ],
+            )
+        )
+    return dict(
+        columns=[dict(title=after["columns"][i]["name"], kind="plain") for i in shown],
+        rows=rows,
+        newTable=True,
+        changedRows=len(rows),
+        pageRows=len(after["rows"]),
+        shown=len(rows),
+    )
+
+
 def preview_diff(preview, limit=6, context=2, max_columns=6):
     """Önce/sonra karşılaştırması (yalnız gösterim): aynı RowId'li satırları hizalar.
+
+    Yeni sütunlar en sonda "(yeni)" başlığıyla gelir. Satırları baştan kuran işlemlerde
+    (gruplama, pivot, birleştirme) eşleşecek satır olmadığı için sonuç tablosu gösterilir.
 
     Odak sütunları "(önce)" ve "(sonra)" olarak ikiye açılır; değişen hücreler
     işaretlenir. İlk sayfadaki ilk ``context`` değişmeyen satır ile değişen satırlar
@@ -103,6 +142,10 @@ def preview_diff(preview, limit=6, context=2, max_columns=6):
     columns = before["columns"]
     after_position = {c["id"]: i for i, c in enumerate(after["columns"])}
     after_row = {rid: i for i, rid in enumerate(after["row_ids"])}
+    if after["rows"] and (preview.get("impact") or {}).get("added_rows"):
+        return new_table(after, before, limit, max_columns)
+    old = {c["id"] for c in columns}
+    added = [i for i, c in enumerate(after["columns"]) if c["id"] not in old][:2]
     before_null = {tuple(c) for c in before.get("null_cells", ())}
     after_null = {tuple(c) for c in after.get("null_cells", ())}
 
@@ -128,11 +171,16 @@ def preview_diff(preview, limit=6, context=2, max_columns=6):
             if any(changed_cell(r, i) for r in range(rows_total))
         ][:2]
     focus = focus[:2]
-    plain_budget = max(1, max_columns - 2 * len(focus))
+    if added and not any(changed_cell(r, i) for r in range(rows_total) for i in focus):
+        # Kaynak sütun değişmedi; iki kez değil, yeni sütunun yanında bir kez görünür.
+        keep, focus = set(focus), []
+    else:
+        keep = set()
+    plain_budget = max(1, max_columns - 2 * len(focus) - len(added))
     plain = [i for i in range(len(columns)) if i not in focus]
     # Kimlik gibi ilk sütun her zaman gelir; kalanlar odağa en yakın sütunlardır.
-    keep = set(plain[:1])
-    anchor = focus[0] if focus else 0
+    anchor = min(focus or keep or {0})
+    keep |= set(plain[:1])
     for i in sorted(plain[1:], key=lambda i: (abs(i - anchor), i)):
         if len(keep) >= plain_budget:
             break
@@ -143,9 +191,14 @@ def preview_diff(preview, limit=6, context=2, max_columns=6):
         name = columns[i]["name"]
         if i in focus:
             layout.append(dict(index=i, kind="before", title=f"{name} (önce)"))
-            layout.append(dict(index=i, kind="after", title=f"{name} (sonra)"))
+            position = after_position.get(columns[i]["id"])
+            now = name if position is None else after["columns"][position]["name"]
+            layout.append(dict(index=i, kind="after", title=f"{now} (sonra)"))
         else:
             layout.append(dict(index=i, kind="plain", title=name))
+    for i in added:
+        name = after["columns"][i]["name"]
+        layout.append(dict(index=i, kind="added", title=f"{name} (yeni)"))
 
     states = []
     for r in range(rows_total):
@@ -165,6 +218,17 @@ def preview_diff(preview, limit=6, context=2, max_columns=6):
         cells = []
         for item in layout:
             i = item["index"]
+            if item["kind"] == "added":
+                now = (
+                    None if target is None else _cell_text(after, after_null, target, i)
+                )
+                cells.append(
+                    dict(
+                        text="boş" if now is None else str(now),
+                        tone="empty" if now is None else "new",
+                    )
+                )
+                continue
             was = _cell_text(before, before_null, r, i)
             if item["kind"] == "after":
                 if target is None:
@@ -586,11 +650,38 @@ class OperationsController(QObject):
         notify=changed,
     )
 
+    def map_metadata(self):
+        d = self.data.dataset()
+        parts = (
+            (d["import_metadata"]["settings"].get("format_metadata") or {}).get("parts")
+            or []
+            if d
+            else []
+        )
+        return parts[0].get("geospatial") or {} if len(parts) == 1 else {}
+
+    mapSystem = Property(
+        str,
+        lambda self: (
+            self.map_metadata().get("authority") or self.map_metadata().get("crs") or ""
+        ),
+        notify=changed,
+    )
+    mapSystemName = Property(
+        str, lambda self: geo_report.system_name(self.mapSystem), notify=changed
+    )
+    mapReport = Property(
+        "QVariantMap",
+        lambda self: geo_report.operation_report(self.preview or {}),
+        notify=changed,
+    )
+
     secondaryDatasets = Property(
         "QVariantList",
         lambda self: [
             dict(
                 version_id=d["version_id"],
+                current=d["dataset_id"] == self.data.dataset_id,
                 label=dataset_label(self.projects.draft, d),
                 columns=self.native_columns(d),
             )

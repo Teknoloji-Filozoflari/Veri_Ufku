@@ -185,15 +185,25 @@ ColumnLayout {
         let removed = impact.removed_rows || 0
         let cells = impact.changed_cells || 0
         let droppedColumns = (impact.before_columns || 0) - (impact.after_columns || 0)
+        let addedColumns = impact.added_columns || 0
+        let kind = (operations.previewResult.spec || ({})).kind || ""
+        if ((impact.added_rows || 0) > 0)
+            return qsTr("Yeni tablo: %1 satır, %2 sütun").arg(Format.integer(impact.after_rows)).arg(Format.integer(impact.after_columns))
         if (removed > 0)
             return qsTr("%1 satır çıkacak (%2)").arg(Format.integer(removed)).arg(Format.percent(before > 0 ? removed / before : 0))
         if (droppedColumns > 0)
             return qsTr("%1 sütun çıkacak").arg(Format.integer(droppedColumns))
+        if (addedColumns > 0)
+            return qsTr("%1 yeni sütun").arg(Format.integer(addedColumns))
+        if (kind === "rename")
+            return qsTr("Sütunun adı değişecek")
         if (cells > 0)
             return qsTr("%1 hücre değişecek (%2)").arg(Format.integer(cells)).arg(Format.percent(before > 0 ? cells / (before * Math.max(1, impact.changed_columns || 1)) : 0))
         return qsTr("Değişiklik yok")
     }
-    readonly property bool impactChanges: root.hasPreview && root.impactText !== qsTr("Değişiklik yok")
+    // Uyarı rengi yalnız bir şey silinince ya da var olan değer değişince; yeni sütun kayıp değildir.
+    readonly property bool impactLoses: root.hasPreview && (impact.added_rows || 0) === 0
+        && ((impact.removed_rows || 0) > 0 || (impact.changed_cells || 0) > 0 || (impact.before_columns || 0) > (impact.after_columns || 0))
 
     function versionLabel(index) {
         return index === 0 ? qsTr("Sürüm 1 · Ham veri") : qsTr("Sürüm %1").arg(index + 1)
@@ -409,8 +419,8 @@ ColumnLayout {
                 objectName: "prepareImpactChip"
                 visible: root.hasPreview
                 compact: false
-                icon: root.impactChanges ? "triangle-alert" : "circle-check"
-                tone: root.impactChanges ? "warning" : "success"
+                icon: root.impactLoses ? "triangle-alert" : "circle-check"
+                tone: root.impactLoses ? "warning" : "success"
                 text: root.impactText
             }
 
@@ -480,6 +490,8 @@ ColumnLayout {
                     }
                 }
                 LabeledField {
+                    // Tek seçenek varsa sorma; düğme yeni sürümü zaten söylüyor.
+                    visible: catalog.scopeOptions.length > 1
                     label: qsTr("Nereye uygulansın?")
                     UiCombo {
                         objectName: "prepareScopeModeCombo"
@@ -593,7 +605,7 @@ ColumnLayout {
                 UiLabel {
                     visible: root.hasPreview
                     text: root.impactText
-                    color: root.impactChanges ? Theme.warning : Theme.secondary
+                    color: root.impactLoses ? Theme.warning : Theme.secondary
                     font.pixelSize: Theme.small
                     font.weight: Font.Medium
                 },
@@ -609,6 +621,23 @@ ColumnLayout {
                 objectName: "prepareDiffTable"
                 visible: root.diffReady
                 diff: root.diff
+            }
+            // Bu işleme özel bilgiler: eşleşmeyen satırlar, bulunamayan ülke kodları, sıra uyarısı…
+            ColumnLayout {
+                objectName: "prepareNotes"
+                visible: root.hasPreview && notes.count > 0
+                Layout.fillWidth: true
+                Layout.margins: 14
+                Layout.leftMargin: 20
+                Layout.rightMargin: 20
+                spacing: Theme.xs
+                Repeater {
+                    id: notes
+                    // Doldurmanın notu zaten üstteki kartta duruyor (prepareLearnedNote).
+                    model: catalog.learnedNote.length > 0 && (operations.previewResult.spec || {}).kind === "fill"
+                        ? [] : (operations.previewResult.diagnostics || {}).warnings || []
+                    HintText { required property string modelData; text: modelData }
+                }
             }
             UiLabel {
                 objectName: "prepareEmptyState"

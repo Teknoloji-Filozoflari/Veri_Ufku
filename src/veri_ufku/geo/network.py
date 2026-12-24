@@ -21,15 +21,17 @@ def tile_capture(spec, secret, workspace, control):
     safe_url(spec.endpoint, spec.allow_loopback_http)
     if not spec.attribution or spec.cache_policy != "project-permitted":
         raise ProjectError(
-            "Tile attribution ve sağlayıcının project cache izni açık seçilmeli."
+            "Harita karosu için kaynak adını yaz ve saklama iznini işaretle."
         )
     if secret:
         raise ProjectError(
-            "Tile auth desteklenmez; public HTTPS endpoint seç. Credential URL kabul edilmez."
+            "Yalnız parolasız ve herkese açık https adresleri kullanılabilir."
         )
     z, x, y = spec.tile_z, spec.tile_x, spec.tile_y
     if not (0 <= z <= 18 and 0 <= x < 2**z and 0 <= y < 2**z):
-        raise ProjectError("XYZ tile z/x/y sınırı dışında.")
+        raise ProjectError(
+            "Yakınlık, sütun ya da satır numarası bu haritanın sınırı dışında."
+        )
     opener = urllib.request.build_opener(
         NoRedirect(),
         urllib.request.ProxyHandler({}),
@@ -60,19 +62,19 @@ def tile_capture(spec, secret, workspace, control):
                     or response.headers.get("Content-Encoding", "identity")
                     != "identity"
                 ):
-                    raise ProjectError("Tile PNG/JPEG identity içerik ister.")
+                    raise ProjectError("Sunucu PNG ya da JPEG görüntü göndermedi.")
                 maximum = min(
                     spec.max_bytes, 4 * 1024**2, control.budget.ram_bytes // 8
                 )
                 if int(response.headers.get("Content-Length", "0")) > maximum:
-                    raise ProjectError("Tile içerik sınırı.")
+                    raise ProjectError("Karo çok büyük; indirilmedi.")
                 chunks = []
                 size = 0
                 while chunk := response.read(65536):
                     control.check()
                     size += len(chunk)
                     if size > maximum:
-                        raise ProjectError("Tile içerik sınırı.")
+                        raise ProjectError("Karo çok büyük; indirilmedi.")
                     chunks.append(chunk)
                 raw = b"".join(chunks)
                 validator = dict(
@@ -82,7 +84,7 @@ def tile_capture(spec, secret, workspace, control):
                 )
                 if "no-store" in (validator["cache_control"] or "").lower():
                     raise ProjectError(
-                        "Provider no-store koşulu: proje cache üretilmedi."
+                        "Sağlayıcı karonun saklanmasına izin vermiyor (no-store); projeye eklenmedi."
                     )
                 break
         except urllib.error.HTTPError as error:
@@ -90,17 +92,17 @@ def tile_capture(spec, secret, workspace, control):
                 pause(retry_after(error.headers.get("Retry-After"), attempt), control)
                 continue
             raise ProjectError(
-                f"Tile HTTP {error.code}; redirect uygulanmadı."
+                f"Karo indirilemedi: sunucu HTTP {error.code} cevabı verdi."
             ) from None
         except (urllib.error.URLError, TimeoutError, OSError):
             if attempt < spec.retries:
                 pause(min(2**attempt, 8), control)
                 continue
             raise ProjectError(
-                "Tile ağ/TLS/timeout hatası; URL/credential loglanmadı."
+                "Karo indirilemedi: bağlantı kurulamadı ya da süre doldu (timeout). Adresi ve interneti kontrol et."
             ) from None
     if not raw:
-        raise ProjectError("Tile boş içerik.")
+        raise ProjectError("Sunucu boş bir karo gönderdi.")
     with rasterio.Env(GDAL_PAM_ENABLED="NO", GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR"):
         with _rio_io.MemoryFile(raw) as mem:
             with mem.open() as image:
@@ -110,12 +112,14 @@ def tile_capture(spec, secret, workspace, control):
                     or image.height != image.width
                     or image.count not in (1, 3, 4)
                 ):
-                    raise ProjectError("Tile256/512 kare PNG/JPEG ve1/3/4kanal ister.")
+                    raise ProjectError(
+                        "Karo 256 ya da 512 noktalık kare bir görüntü olmalı."
+                    )
                 if (
                     image.width * image.height * image.count
                     > control.budget.ram_bytes // 8
                 ):
-                    raise ProjectError("Tile decoded RAM sınırı.")
+                    raise ProjectError("Karo boş belleğe sığmıyor.")
                 data = image.read()
                 width = image.width
                 count = image.count

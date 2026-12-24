@@ -12,11 +12,14 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from veri_ufku.exports.files import publish as publish_file
 from veri_ufku.jobs.admission import start_controller
-from veri_ufku.operations.workflow_contracts import DAGSpec
+from veri_ufku.operations.workflow_contracts import DAGSpec, dependencies
 from veri_ufku.operations.workflow_service import request_for, worker
 from veri_ufku.storage.neural_store import load, publish
 from veri_ufku.storage.project_model import ProjectError, uid
+from veri_ufku.ui import workflow_report as report_view
+from veri_ufku.ui.monitoring import table_choices
 from veri_ufku.ui.projects import project_error_text
+from veri_ufku.ui.record_names import numbered
 
 
 class WorkflowController(QObject):
@@ -35,7 +38,7 @@ class WorkflowController(QObject):
         self.spec = None
         self.active = None
         self._error = ""
-        self._message = "DAG yalnız Dry-run veya Çalıştır eyleminde işler. Schedule mevcut değil; uygulama kapalıyken otomatik iş çalışmaz."
+        self._message = "Akış yalnız sen başlatınca çalışır."
         self.stale = True
         self._root = None
         self.timer = QTimer(self)
@@ -75,7 +78,31 @@ class WorkflowController(QObject):
     nodes = Property(
         "QVariantList", lambda s: (s.spec or {}).get("nodes", []), notify=changed
     )
+    steps = Property("QVariantList", lambda s: s.step_rows(), notify=changed)
+    dataSteps = Property(
+        "QVariantList",
+        lambda s: [
+            n
+            for n in s.step_rows()
+            if n["kind"] in ("source", "transform", "quality", "predict")
+        ],
+        notify=changed,
+    )
+    modelSteps = Property(
+        "QVariantList",
+        lambda s: [n for n in s.step_rows() if n["kind"] == "train"],
+        notify=changed,
+    )
+    tables = Property(
+        "QVariantList", lambda s: table_choices(s.projects.draft), notify=changed
+    )
+    hasExport = Property(
+        bool, lambda s: any(n["kind"] == "export" for n in s.nodes), notify=changed
+    )
     report = Property("QVariantMap", lambda s: s.active or {}, notify=changed)
+    summary = Property(
+        "QVariantMap", lambda s: report_view.run(s.active or {}), notify=changed
+    )
     staleResult = Property(bool, lambda s: s.stale, notify=changed)
     graphText = Property(
         str,
@@ -84,16 +111,25 @@ class WorkflowController(QObject):
     )
     savedRuns = Property(
         "QVariantList",
-        lambda s: [
-            dict(
-                id=r["id"],
-                label=r["neural"]["status"] + " · " + r["neural"]["run_id"][-8:],
-            )
-            for r in s.projects.draft["results"]
-            if r.get("neural", {}).get("schema") == "WorkflowRun/v1"
-        ],
+        lambda s: numbered(
+            [
+                dict(id=r["id"], label=report_view.saved_label(r["neural"]))
+                for r in s.projects.draft["results"]
+                if r.get("neural", {}).get("schema") == "WorkflowRun/v1"
+            ]
+        ),
         notify=changed,
     )
+
+    def step_rows(self):
+        tables = table_choices(self.projects.draft)
+        columns = {c["id"]: c["name"] for t in tables for c in t["columns"]}
+        for n in self.nodes:
+            if n["kind"] == "predict":
+                columns[n["params"].get("prediction_column")] = "prediction"
+        return report_view.steps(
+            self.nodes, columns, {t["id"]: t["name"] for t in tables}
+        )
 
     def fail(self, e):
         self._error = project_error_text(e)
@@ -138,6 +174,12 @@ class WorkflowController(QObject):
                 ]
             ).data()
         )
+
+    @Slot(str, str, str, str, str, str, bool)
+    def addStep(self, kind, upstream, model, column, target, value, confirmed):
+        """Adds a step under a free id, so nobody has to invent one."""
+        ident = report_view.new_id(kind, {n["id"] for n in self.nodes})
+        self.addNode(kind, ident, upstream, model, column, target, value, confirmed)
 
     @Slot(str, str, str, str, str, str, str, bool)
     def addNode(self, kind, ident, upstream, model, column, target, value, confirmed):
@@ -187,6 +229,15 @@ class WorkflowController(QObject):
         except (ValueError, KeyError, TypeError, StopIteration) as e:
             self.fail(e)
 
+    @Slot(str, str, str)
+    def connectSteps(self, target, input_port, source):
+        """A data input takes a table, a model input takes a trained model."""
+        self.connectPorts(target, input_port, source, input_port)
+
+    @Slot(str, "QVariantList")
+    def waitFor(self, target, parents):
+        self.setAfter(target, ",".join(parents))
+
     @Slot(str, str)
     def setAfter(self, target, parents):
         if self.busy or not self.spec:
@@ -204,6 +255,10 @@ class WorkflowController(QObject):
         if self.busy or not self.spec:
             return
         try:
+            if any(ident in dependencies(n) for n in self.nodes):
+                raise ProjectError("Bu adımı kullanan başka adım var. Önce onu kaldır.")
+            if len(self.nodes) == 1:
+                raise ProjectError("Akışın en az bir adımı olmalı.")
             spec = copy.deepcopy(self.spec)
             spec["nodes"] = [n for n in spec["nodes"] if n["id"] != ident]
             self.update(spec)
@@ -233,7 +288,7 @@ class WorkflowController(QObject):
                     "filter",
                 ):
                     raise ProjectError(
-                        "DAG zincir köprüsü yalnız rename/drop/filter destekler; diğer adımlar için ayrı source kopya seç."
+                        "Akış yalnız sütun adlandırma, sütun çıkarma ve satır süzme işlemlerini alabilir. Bu tabloda başka işlemler de var; “Seçili veriyle yeni akış başlat”ı kullan."
                     )
                 chain.append(operation)
                 d = next(
@@ -279,7 +334,7 @@ class WorkflowController(QObject):
                 p = Path(work) / "dag.json"
                 p.write_text(json.dumps(self.spec, ensure_ascii=False, indent=2))
                 publish_file(p, Path(destination), self.projects.store.root)
-            self._message = "Declarative DAG kaydedildi; veri/model/secret gömülmedi. Mevcut dosya ezilmez."
+            self._message = "Akış dosyaya kaydedildi. Dosyada verin ya da modelin yok, yalnız adımlar var."
             self.changed.emit()
         except (ValueError, OSError) as e:
             self.fail(e)
@@ -290,9 +345,7 @@ class WorkflowController(QObject):
             return
         try:
             if not self.spec:
-                raise ProjectError(
-                    "Geçerli DAG gerekir; eski tarif sessiz çalıştırılmaz."
-                )
+                raise ProjectError("Önce geçerli bir akış oluştur.")
             self.cache.mkdir(parents=True, exist_ok=True)
             request = request_for(
                 self.projects.store,
@@ -326,7 +379,7 @@ class WorkflowController(QObject):
             if not start_controller(self, child):
                 return
             child.close()
-            self._message = "DAG çalışıyor; her node kaynak/config/yöntem/ortam ve ComputeBudget ile doğrulanır."
+            self._message = "Akış çalışıyor…"
             self.changed.emit()
         except (ValueError, KeyError, TypeError, OSError) as e:
             self.cleanup()
@@ -347,7 +400,9 @@ class WorkflowController(QObject):
             self.active = load(self.projects.store, record)
             self.spec = copy.deepcopy(self.active["workflow_spec"])
             self.stale = True
-            self._message = "Geçmiş sonuç: açmak çalıştırmaz. Güncellik için yeniden dry-run/çalıştır; verified_at geçmiş erişim zamanıdır."
+            self._message = (
+                "Kayıtlı sonuç açıldı. Güncel sonuç için akışı yeniden çalıştır."
+            )
             self.changed.emit()
         except (ValueError, OSError, KeyError, StopIteration) as e:
             self.fail(e)
@@ -383,9 +438,7 @@ class WorkflowController(QObject):
                 self.active = load(self.projects.store, state["results"][-1])
                 self.stale = False
                 self._message = (
-                    "DAG "
-                    + self.active["status"]
-                    + " · doğrulama zamanı kaydedildi. Ana veri head değişmedi."
+                    "Akışın sonucu projeye kaydedildi; asıl verin değişmedi."
                 )
             except (ValueError, OSError, KeyError, TypeError) as e:
                 self.fail(e)
@@ -404,14 +457,16 @@ class WorkflowController(QObject):
                 > self.budget.cancel_grace_ms / 1000
             ):
                 raise ProjectError(
-                    "DAG iptal/timeout; önceki yayınlar korundu, başarı sayılmadı."
+                    "Akış durduruldu ya da süresi doldu; önceki sonuçlar duruyor."
                 )
             if self.connection.poll():
                 kind, value = self.connection.recv()
                 self.cleanup()
                 if kind != "result":
                     raise ProjectError(
-                        value if kind == "error" else "DAG canceled; başarı sayılmadı."
+                        value
+                        if kind == "error"
+                        else "Akış durduruldu; yeni sonuç kaydedilmedi."
                     )
                 self.future = self.projects.executor.submit(
                     publish,
@@ -421,7 +476,7 @@ class WorkflowController(QObject):
                 )
                 self.changed.emit()
             elif not self.process.is_alive():
-                raise ProjectError("DAG worker sonuçsuz kapandı; başarı sayılmadı.")
+                raise ProjectError("Akış sonuç üretmeden kapandı. Yeniden dene.")
         except (ValueError, OSError, EOFError, TypeError) as e:
             self.cleanup()
             self.projects.dataset_active = False
