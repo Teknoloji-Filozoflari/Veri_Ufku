@@ -406,11 +406,11 @@ class OperationsController(QObject):
                 for step in plan_steps(record)
             ]
             if plan.get("status") != "planned":
-                can_plan, reason = False, "Plan uygulandı veya iptal edildi."
+                can_plan, reason = False, "Bu plan uygulandı ya da plandan vazgeçildi."
             elif plan.get("dataset_version") not in history:
                 can_plan, reason = (
                     False,
-                    "Planın veri sürümü bu datasetin geçmişinde değil.",
+                    "Bu plan başka bir veriye ait. Planı yeniden kur.",
                 )
             else:
                 can_plan, reason = True, ""
@@ -435,7 +435,7 @@ class OperationsController(QObject):
         """Mod 2 planı: dönüşüm yalnız eğitim katında öğrenilecek; veri sürümü yok."""
         try:
             if self.busy or self.projects.busy or self.projects.readOnly:
-                raise ProjectError("Devam eden işi bekleyin; proje yazılabilir olmalı.")
+                raise ProjectError("Devam eden işi bekle; proje yazılabilir olmalı.")
             operation = self.mod2_candidate()
             if self.applied_dataset_scope(operation):
                 raise ProjectError(MOD1_CONFLICT)
@@ -449,7 +449,7 @@ class OperationsController(QObject):
     def mod2_candidate(self):
         """Yalnız öğrenilen doldurma Mod 2 kapsamındadır."""
         if not self.preview or not self.canApply:
-            raise ProjectError("Geçerli önizleme yok; yeniden önizleyin.")
+            raise ProjectError("Geçerli önizleme yok; yeniden önizle.")
         operation = self.preview_operation()
         if (
             operation["kind"] != "fill"
@@ -518,15 +518,13 @@ class OperationsController(QObject):
         """Mod 2 planını iptal eder; veri sürümü ve dönüşüm geçmişi korunur."""
         try:
             if self.busy or self.projects.busy or self.projects.readOnly:
-                raise ProjectError("Devam eden işi bekleyin; proje yazılabilir olmalı.")
+                raise ProjectError("Devam eden işi bekle; proje yazılabilir olmalı.")
             state = copy.deepcopy(self.projects.draft)
             self.publication_commit = self.projects.store.commit_id
             self.future = self.projects.executor.submit(
                 plan_store.remove, self.projects.store, state, plan_id
             )
-            self._pending_message = (
-                "Mod 2 planı iptal edildi; veri sürümü ve dönüşüm geçmişi korundu."
-            )
+            self._pending_message = "Plandan vazgeçildi; verin değişmedi."
             self.projects.dataset_active = True
             self._state = "publishing"
             self._message = self._pending_message
@@ -737,7 +735,7 @@ class OperationsController(QObject):
             or self.preview["spec"]["kind"] != "entity_candidates"
             or self.binding != self.current_binding()
         ):
-            return self.fail(ProjectError("Güncel aday listesinden çift seçin."))
+            return self.fail(ProjectError("Güncel aday listesinden çift seç."))
         d = self.data.dataset()
         p = copy.deepcopy(self.preview["spec"]["parameters"])
         p.update(
@@ -768,7 +766,7 @@ class OperationsController(QObject):
                 for c in self.preview["diagnostics"].get("category_candidates", [])
             )
         ):
-            return self.fail(ProjectError("Güncel kategori adayından eşleme seçin."))
+            return self.fail(ProjectError("Güncel kategori adayından eşleme seç."))
         self.start_preview(
             "category_map",
             cleaning_columns=[column],
@@ -792,7 +790,7 @@ class OperationsController(QObject):
         try:
             d = self.data.dataset()
             if not d:
-                raise ProjectError("Dataset seçin.")
+                raise ProjectError("Veri seç.")
             value = json.loads(recipe)
             parameters(
                 {},
@@ -811,7 +809,7 @@ class OperationsController(QObject):
                 target
             ).resolve().is_relative_to(self.projects.store.root):
                 raise ProjectError(
-                    "Kaynak veya proje iç dosyası üzerine tarif yazılamaz; ayrı çıktı yolu seçin."
+                    "Kaynak veya proje iç dosyası üzerine tarif yazılamaz; ayrı çıktı yolu seç."
                 )
             if not Path(target).is_absolute() or Path(target).suffix != ".json":
                 raise ProjectError("Mutlak .json tarif yolu gerekli.")
@@ -832,8 +830,8 @@ class OperationsController(QObject):
                 or file.write(payload) != len(payload)
                 or not file.commit()
             ):
-                raise ProjectError("Tarif atomik dışa yazılamadı.")
-            self._message = "Taşınabilir tarif yazıldı; başka dataset için ColumnId ve referans sürümü açıkça yeniden bağlanmalı."
+                raise ProjectError("Tarif dosyaya yazılamadı. Başka bir klasör seç.")
+            self._message = "Tarif dosyaya yazıldı. Başka bir veride kullanırken sütunları yeniden eşleştir."
             self.changed.emit()
         except (TypeError, ValueError) as error:
             self.fail(error)
@@ -916,7 +914,7 @@ class OperationsController(QObject):
             self.start_preview(kind, "", "", columns, parameters, destination)
         except (ValueError, TypeError):
             self.fail(
-                ProjectError("Temizlik seçimleri geçersiz; parametreleri kontrol edin.")
+                ProjectError("Temizlik seçimleri geçersiz; parametreleri kontrol et.")
             )
 
     @Slot(str)
@@ -930,7 +928,7 @@ class OperationsController(QObject):
                 or not rows
             ):
                 raise ProjectError(
-                    "Güncel ve tam seçim gerekli; grafik filtresi en fazla10000 kayıt destekler."
+                    "Güncel ve tam seçim gerekli; grafik filtresi en fazla 10000 kayıt destekler."
                 )
             self.start_preview(
                 "filter",
@@ -955,12 +953,12 @@ class OperationsController(QObject):
     ):
         if self.busy or self.projects.busy or self.projects.readOnly:
             return self.fail(
-                ProjectError("Devam eden işi bekleyin; proje yazılabilir olmalı.")
+                ProjectError("Devam eden işi bekle; proje yazılabilir olmalı.")
             )
         try:
             d = self.data.dataset()
             if not d:
-                raise ProjectError("Önce dataset içe aktarın.")
+                raise ProjectError("Önce veri içe aktar.")
             self.clear_preview()
             artifact = self.projects.store.manifest["artifacts"][d["snapshot_uri"]]
             request = dict(
@@ -1007,7 +1005,7 @@ class OperationsController(QObject):
                     None,
                 )
                 if not other:
-                    raise ProjectError("İkinci dataset sürümünü seçin.")
+                    raise ProjectError("İkinci veri sürümünü seç.")
                 info = self.projects.store.manifest["artifacts"][other["snapshot_uri"]]
                 request["secondary"] = dict(
                     path=str(self.projects.store.path(other["snapshot_uri"])).replace(
@@ -1081,7 +1079,7 @@ class OperationsController(QObject):
             self.projects.dataset_active = True
             self._error = ""
             self._state = "running"
-            self._message = "Önizleme hesaplanıyor… Eski dataset korunuyor."
+            self._message = "Önizleme hesaplanıyor… Eski veri korunuyor."
             self.projects.changed.emit()
             self.changed.emit()
         except (ValueError, OSError, KeyError, TypeError) as error:
@@ -1109,7 +1107,7 @@ class OperationsController(QObject):
     @Slot()
     def apply(self):
         if not self.canApply:
-            return self.fail(ProjectError("Geçerli önizleme yok; yeniden önizleyin."))
+            return self.fail(ProjectError("Geçerli önizleme yok; yeniden önizle."))
         if self._prepare_scope_mode == "mod2":
             return self.planForModel()
         if self.mod2_record(self.preview_operation()):
@@ -1136,9 +1134,7 @@ class OperationsController(QObject):
         )
         self.projects.dataset_active = True
         self._state = "publishing"
-        self._message = (
-            "İşlem ve geçmiş atomik kaydediliyor… Bu eylem proje taslağını da kaydeder."
-        )
+        self._message = "İşlem ve geçmişi kaydediliyor… Projen de kaydedilir."
         self.projects.changed.emit()
         self.changed.emit()
 
@@ -1223,7 +1219,7 @@ class OperationsController(QObject):
             self.release()
             self.clear_preview()
             self._state = "canceled"
-            self._message = "İptal edildi; eski dataset korundu."
+            self._message = "Vazgeçildi; eski veri korundu."
             self.projects.changed.emit()
             self.changed.emit()
             return
@@ -1252,16 +1248,14 @@ class OperationsController(QObject):
                     self.fail(ProjectError(value))
                 else:
                     self._state = "canceled"
-                    self._message = (
-                        "İptal/eski sürüm: sonuç uygulanmadı; dataset korundu."
-                    )
+                    self._message = "Sonuç uygulanmadı; verin değişmedi."
             self.projects.changed.emit()
             self.changed.emit()
             return
         if not self.process.is_alive() and not self.connection.poll():
             self.release()
             self.clear_preview()
-            self.fail(ProjectError("İşlem süreci durdu; eski dataset korundu."))
+            self.fail(ProjectError("İşlem süreci durdu; eski veri korundu."))
             self.projects.changed.emit()
 
     def shutdown(self):

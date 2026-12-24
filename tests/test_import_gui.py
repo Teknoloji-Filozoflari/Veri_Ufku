@@ -313,7 +313,7 @@ def test_phase06_four_formats_real_worker_qml_controls_and_reopen(
         imports.refreshPreview()
         spin(app, lambda: not imports.busy)
         assert imports.ready and imports.model.rowCount() == 7, imports.errorText
-        assert "kartesyen" in imports.message
+        assert "satırlar çoğalır" in imports.message
         imports.importData(True)
         spin(app, lambda: not imports.busy)
         assert not imports.errorText, imports.errorText

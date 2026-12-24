@@ -82,9 +82,7 @@ def parameters(request, kind, ids, p, columns):
     if kind == "geo_moran" and not names[ids[1]]["type"].startswith(
         ("Float", "Int", "UInt", "Decimal")
     ):
-        raise ProjectError(
-            "Moran ölçüm kolonu sayısal olmalı; açık tür dönüşümü seçin."
-        )
+        raise ProjectError("Moran ölçüm kolonu sayısal olmalı; açık tür dönüşümü seç.")
     if "output_id" in p:
         entity_id(p["output_id"], "col")
         if (
@@ -118,7 +116,7 @@ def parameters(request, kind, ids, p, columns):
     if kind in ("geo_buffer", "geo_block"):
         key = "distance" if kind == "geo_buffer" else "block_size"
         if type(p[key]) not in (int, float) or not math.isfinite(p[key]) or p[key] <= 0:
-            raise ProjectError("Pozitif sonlu metre büyüklüğü seçin.")
+            raise ProjectError("Pozitif sonlu metre büyüklüğü seç.")
     if kind == "geo_block" and (
         type(p["folds"]) is not int or not 2 <= p["folds"] <= 10
     ):
@@ -142,7 +140,9 @@ def execute(request, spec, workspace, control):
         request["row_count"] > 10000
         or request["fingerprint"]["size"] > control.budget.ram_bytes // 4
     ):
-        raise ProjectError("Mekânsal10000satır/RAM admission sınırı.")
+        raise ProjectError(
+            "Harita işlemi en çok 10.000 satırla ya da boş bellek kadar çalışır. Veriyi daralt."
+        )
     frame = pl.read_parquet(request["path"])
     names = {c["id"]: c["name"] for c in request["columns"]}
     c = crs(p["crs"])
@@ -209,7 +209,7 @@ def execute(request, spec, workspace, control):
             diagnostics["unit"] = "m; planar minimum geometry distance"
         else:
             if len(gs) > 2000:
-                raise ProjectError("Spatial block plan en fazla2000satır.")
+                raise ProjectError("Spatial block plan en fazla 2000satır.")
             blocks = [
                 (
                     math.floor(g.centroid.x / p["block_size"]),
@@ -312,7 +312,9 @@ def execute(request, spec, workspace, control):
             pl.DataFrame(edges).write_parquet(relation)
     elif kind == "geo_moran":
         if len(gs) > 500:
-            raise ProjectError("Moran500satır/neighborhood önkontrol sınırı.")
+            raise ProjectError(
+                "Mekânsal ilişki ölçümü en çok 500 satırla çalışır. Veriyi daralt."
+            )
         vals = frame[names[spec.column_ids[1]]].to_list()
         report = moran(gs, vals, c, p, control)
         diagnostics["moran"] = report
@@ -335,7 +337,7 @@ def moran(gs, values, system, p, control):
     if values.ndim != 1 or len(values) != n:
         raise ProjectError("Moran geometri ve ölçüm sayısı uyuşmalı.")
     if n < 3 or not np.isfinite(values).all() or (values == values[0]).all():
-        raise ProjectError("Moran en az3 sonlu/sabit olmayan ölçüm ister.")
+        raise ProjectError("Moran en az 3 sonlu/sabit olmayan ölçüm ister.")
     if p["neighbors"] == "distance":
         metric(gs, system)
         if (
@@ -364,7 +366,7 @@ def moran(gs, values, system, p, control):
     degrees = w.sum(axis=1)
     if (degrees == 0).any():
         raise ProjectError(
-            "İzole komşuluk kaydı var; threshold/graph değiştirin, sessiz dışlama yok."
+            "İzole komşuluk kaydı var; threshold/graph değiştir, sessiz dışlama yok."
         )
     if p["standardization"] == "row":
         w = w / degrees[:, None]

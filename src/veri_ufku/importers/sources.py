@@ -50,22 +50,26 @@ def directory_members(source):
         for name in directories + files:
             path = Path(parent) / name
             if path.is_symlink():
-                raise ProjectError("Dataset klasöründe symlink desteklenmez.")
+                raise ProjectError(
+                    "Klasörde kısayol dosya var. Asıl dosyaları kopyala."
+                )
         for name in files:
             path = Path(parent) / name
             if not path.is_file() or (
                 not zarr and path.suffix.lower() not in DATA_SUFFIXES
             ):
                 raise ProjectError(
-                    "Dataset klasörü yalnız Parquet veya Arrow IPC parçaları içermeli."
+                    "Veri klasörü yalnız Parquet veya Arrow IPC parçaları içermeli."
                 )
             member = path.relative_to(source).as_posix()
             safe_member(member)
             entries.append((member, path))
             if len(entries) > MAX_FILES:
-                raise ProjectError("Dataset/arşiv parça sayısı1024 sınırını aştı.")
+                raise ProjectError(
+                    "Arşivde 1.024’ten fazla dosya var. Daha az dosyayla yeniden dene."
+                )
     if not entries:
-        raise ProjectError("Dataset klasöründe veri parçası yok.")
+        raise ProjectError("Veri klasöründe veri parçası yok.")
     return sorted(entries)
 
 
@@ -82,7 +86,9 @@ def zarr_root(snapshot):
         if not target.exists():
             os.link(member["path"], target)
         elif target.is_symlink() or not os.path.samefile(member["path"], target):
-            raise ProjectError("Zarr kopya bağı değişti.")
+            raise ProjectError(
+                "Bu Zarr sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+            )
     return root
 
 
@@ -124,11 +130,11 @@ def bundle_directory(source, control, output=None):
                     target.write(raw)
                     if sink.size > maximum + 1024**2:
                         raise ProjectError(
-                            "Dataset kopyası büyüdü; kaynak değişmiş olabilir."
+                            "Veri kopyası büyüdü; kaynak değişmiş olabilir."
                         )
             control.progress("Dataset parçası kopyası", sink.size, None)
     if directory_members(source) != entries:
-        raise ProjectError("Dataset parçaları okuma sırasında değişti.")
+        raise ProjectError("Veri parçaları okuma sırasında değişti.")
     return dict(sha256=sink.digest.hexdigest(), size=sink.size)
 
 
@@ -136,7 +142,7 @@ def directory_fingerprint(source, control=None):
     control = control or Control()
     first = bundle_directory(source, control)
     if first != bundle_directory(source, control):
-        raise ProjectError("Dataset klasörü okuma sırasında değişti.")
+        raise ProjectError("Veri klasörü okuma sırasında değişti.")
     return first
 
 
@@ -145,7 +151,7 @@ def capture_source(source, workspace, control):
         Path(str(source) + suffix).exists() for suffix in ("-wal", "-journal", "-shm")
     ):
         raise ProjectError(
-            "GeoPackage active WAL/journal; checkpoint edilmiş dosya seçin."
+            "GeoPackage başka bir programda açık. Orada kapatıp yeniden dene."
         )
     if Path(source).suffix.lower() == ".shp":
         return capture_shape(source, workspace, control)
@@ -153,7 +159,7 @@ def capture_source(source, workspace, control):
         Path(str(source) + s).exists() for s in (".msk", ".aux.xml", ".ovr")
     ):
         raise ProjectError(
-            "GeoTIFF dış sidecar içeriyor; self-contained export kullanın."
+            "GeoTIFF dış sidecar içeriyor; self-contained export kullan."
         )
     path = Path(source)
     if path.name in ("images.json", "audio.json") and path.is_file():
@@ -161,13 +167,13 @@ def capture_source(source, workspace, control):
     if not path.is_dir():
         return capture(path, workspace, control, any_format=True)
     if path.is_symlink():
-        raise ProjectError("Dataset kökü symlink olamaz.")
+        raise ProjectError("Bu klasör bir kısayol. Asıl klasörü seç.")
     path = path.resolve(strict=True)
     target = Path(workspace) / (uid() + ".source")
     with target.open("xb") as stream:
         fingerprint = bundle_directory(path, control, stream)
     if fingerprint != directory_fingerprint(path, control):
-        raise ProjectError("Dataset kopyalama sırasında değişti; yeniden seçin.")
+        raise ProjectError("Veri kopyalama sırasında değişti; yeniden seç.")
     return dict(
         path=str(target),
         original=str(path),
@@ -201,7 +207,7 @@ def unpack(snapshot, workspace, control):
                 total += len(raw)
                 if total > maximum:
                     raise ProjectError(
-                        "Açılmış arşiv/gzip boyutu512MiB veya disk bütçesini aştı."
+                        "Dosya açılınca 512 MB’ı ya da boş disk alanını aşıyor."
                     )
                 output.write(raw)
                 digest.update(raw)
@@ -229,7 +235,9 @@ def unpack(snapshot, workspace, control):
             seen = set()
             infos = archive.infolist()
             if len(infos) > MAX_FILES:
-                raise ProjectError("Arşiv1024 üye sınırını aştı.")
+                raise ProjectError(
+                    "Arşivde 1.024’ten fazla dosya var. Daha az dosyayla yeniden dene."
+                )
             for info in infos:
                 safe_member(info.filename)
                 kind = stat.S_IFMT(info.external_attr >> 16)
@@ -239,7 +247,7 @@ def unpack(snapshot, workspace, control):
                     or info.flag_bits & 1
                 ):
                     raise ProjectError(
-                        "Arşiv yinelenen/encrypted/link/özel üye içeriyor."
+                        "Arşivin içinde şifreli ya da tekrar eden dosyalar var. Arşivi açıp dosyayı doğrudan seç."
                     )
                 seen.add(info.filename)
                 if (
@@ -279,7 +287,7 @@ def verify_sources(snapshot, control):
             raise ProjectError("Shapefile kaynak bileşeni değişti.")
     for member in snapshot.get("members", []):
         if hash_artifact(member["path"], control) != member["fingerprint"]:
-            raise ProjectError("Açılmış kaynak parçası değişti; yeniden seçin.")
+            raise ProjectError("Açılmış kaynak parçası değişti; yeniden seç.")
     if snapshot.get("strict_source"):
         path = Path(snapshot["original"])
         current = (
@@ -288,7 +296,7 @@ def verify_sources(snapshot, control):
             else hash_artifact(path, control)
         )
         if current != snapshot["fingerprint"]:
-            raise ProjectError("Kaynak dosya/parçaları değişti; yeniden önizleyin.")
+            raise ProjectError("Kaynak dosya/parçaları değişti; yeniden önizle.")
 
 
 def capture_shape(source, workspace, control):
@@ -306,7 +314,9 @@ def capture_shape(source, workspace, control):
     originals = []
     for p in components:
         if p.is_symlink():
-            raise ProjectError("Shapefile symlink bileşen desteklenmez.")
+            raise ProjectError(
+                "Shapefile parçalarından biri kısayol. Asıl dosyaların olduğu klasörü seç."
+            )
         snap = capture(p, workspace, control, any_format=True)
         members.append(
             dict(name=p.name, path=snap["path"], fingerprint=snap["fingerprint"])

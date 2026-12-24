@@ -48,7 +48,7 @@ def cell_range(value):
     left, top = location(items[0])
     right, bottom = location(items[-1])
     if left > right or top > bottom or right - left >= 256:
-        raise ProjectError("Excel aralığı ters veya256 sütundan geniş.")
+        raise ProjectError("Excel aralığı ters yazılmış ya da 256 sütundan geniş.")
     return left, top, right, bottom
 
 
@@ -87,7 +87,7 @@ class Workbook:
                     or stat.S_ISLNK(info.external_attr >> 16)
                 ):
                     raise ProjectError(
-                        "XLSX arşiv yolu/tekrar/symlink geçersiz; dışarı dosya açılmadı."
+                        "Excel dosyası bozuk ya da güvenli değil; açılmadı."
                     )
                 names.add(info.filename)
                 total += info.file_size
@@ -154,7 +154,7 @@ class Workbook:
                         )
                         if len(value.encode()) > MAX_RECORD:
                             raise ProjectError(
-                                "Excel metin hücresi1 MiB sınırını aşıyor."
+                                "Excel’deki bir hücrede 1 MB’tan uzun metin var."
                             )
                         self.strings.append(value)
                 if kind.endswith("/styles"):
@@ -221,7 +221,7 @@ class Workbook:
 
     def sheet_xml(self, name):
         if name not in self.sheets:
-            raise ProjectError("Excel sayfası bulunamadı; sayfa seçimini düzeltin.")
+            raise ProjectError("Excel sayfası bulunamadı; sayfa seçimini düzelt.")
         root = self.xml(self.sheets[name])
         if local(root.tag) != "worksheet":
             raise ProjectError("Excel worksheet yapısı geçersiz.")
@@ -237,12 +237,12 @@ def excel_date(value, date1904):
         fraction = value - Decimal(day)
         if not date1904 and day == 60:
             raise ProjectError(
-                "Excel1900 seri60: gerçek olmayan1900-02-29. Seri sayı seçin; tarih uydurulmadı."
+                "Excel’de var olmayan bir tarih var: 29 Şubat 1900. Sütunu sayı olarak oku."
             )
         micros = fraction * Decimal(86400000000)
         if micros != micros.to_integral_value():
             raise ProjectError(
-                "Excel tarih kesri mikrosaniyeye kayıpsız çevrilemiyor. Seri sayı seçin; yuvarlama yapılmadı."
+                "Excel tarih kesri mikrosaniyeye kayıpsız çevrilemiyor. Seri sayı seç; yuvarlama yapılmadı."
             )
         epoch = datetime(1904, 1, 1) if date1904 else datetime(1899, 12, 31)
         if not date1904 and day > 60:
@@ -261,12 +261,12 @@ def cell_value(cell, book, settings):
         if settings.formulas in ("formula", "text"):
             if not formula.text:
                 raise ProjectError(
-                    "Paylaşılan/array formül metni bu hücrede yok; formül uydurulmadı. Önbellek seçin."
+                    "Bu hücrenin formülü okunamıyor. Formül yerine hesaplanmış değerleri oku."
                 )
             return ("=" if settings.formulas == "formula" else "") + formula.text
         if text is None:
             raise ProjectError(
-                "Formül önbelleği yok. Formül/metin seçin; sonuç hesaplanmadı."
+                "Formül önbelleği yok. Formül/metin seç; sonuç hesaplanmadı."
             )
     kind = cell.get("t", "n")
     if kind == "inlineStr":
@@ -280,15 +280,19 @@ def cell_value(cell, book, settings):
                 raise ValueError("negative string index")
             return book.strings[index]
         except (ValueError, IndexError) as error:
-            raise ProjectError("Excel shared-string indeksi geçersiz.") from error
+            raise ProjectError(
+                "Excel dosyası bozuk. Excel’de açıp yeniden kaydet."
+            ) from error
     if kind in ("str",):
         return text
     if kind == "b":
         if text not in ("0", "1"):
-            raise ProjectError("Excel boolean hücresi geçersiz.")
+            raise ProjectError("Doğru/yanlış hücresi okunamadı.")
         return text == "1"
     if kind == "e":
-        raise ProjectError("Excel hata hücresi; otomatik null yapılmadı.")
+        raise ProjectError(
+            "Hücrede Excel hatası (#YOK, #SAYI/0! gibi) var. Excel’de düzelt ya da hatalı hücreleri boş say."
+        )
     if kind == "d":
         try:
             dt = datetime.fromisoformat(text)
@@ -314,7 +318,7 @@ def cell_value(cell, book, settings):
     if date_format and settings.excel_dates == "dates":
         if elapsed:
             raise ProjectError(
-                "Excel elapsed süre biçimi tarih değildir. Seri sayı seçin."
+                "Excel elapsed süre biçimi tarih değildir. Seri sayı seç."
             )
         return excel_date(number, book.date1904)
     return int(number) if number == number.to_integral_value() else number
@@ -355,7 +359,7 @@ def excel_records(snapshot, settings, control):
                     if settings.merged_cells != "reject":
                         continue
                     raise ProjectError(
-                        "Seçimde birleştirilmiş hücre var. Yalnız sol üst hücre seçeneğini açıkça seçin; değer yayılmaz."
+                        "Seçimde birleştirilmiş hücre var. Yalnız sol üst hücre seçeneğini açıkça seç; değer yayılmaz."
                     )
         data = first(root, "sheetData")
         if data is None:
@@ -426,7 +430,7 @@ def excel_records(snapshot, settings, control):
                 }
             )
             if len(raw.encode()) > MAX_RECORD:
-                raise ProjectError("Excel satırı1 MiB sınırını aşıyor.")
+                raise ProjectError("Excel’deki bir satır 1 MB’tan uzun.")
             # Keep original headers alongside unique names; adapter metadata owns this mapping.
             locator = f"{name}!{column_name(left)}{row_number}:{column_name(right)}{row_number}"
             yield dict(

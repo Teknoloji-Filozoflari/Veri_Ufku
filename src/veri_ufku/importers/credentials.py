@@ -15,7 +15,7 @@ def backend():
         # silently fall back to a file or environment credential chain.
         if not isinstance(selected, Keyring):
             raise ProjectError(
-                "Linux Secret Service keyring açılmadı; dosyaya parola yazılmadı."
+                "Bilgisayarın parola kasası açılmadı. Kasayı açıp yeniden dene."
             )
         return selected
     except ImportError as error:
@@ -48,5 +48,5 @@ def load(reference):
         return secret
     except Exception as error:
         raise ProjectError(
-            "Secret Service credential okunamadı; bağlantı başlatılmadı."
+            "Kayıtlı parola okunamadı. Parola kasasını açıp yeniden dene."
         ) from error

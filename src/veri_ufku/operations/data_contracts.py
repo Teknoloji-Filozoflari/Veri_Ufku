@@ -239,7 +239,7 @@ def parameters(request, kind, selected, p, columns):
         if canonical not in ids:
             require(
                 not any(c["name"] == "canonical_id" for c in columns),
-                "canonical_id adı kullanımda; mevcut String ColumnId seçin.",
+                "“canonical_id” adında bir sütun zaten var. Bir metin sütunu seç.",
             )
             columns.append(
                 dict(

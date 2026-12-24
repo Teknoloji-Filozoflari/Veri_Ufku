@@ -66,7 +66,7 @@ def move(state, dataset_id, direction):
         (d for d in active_datasets(state) if d["dataset_id"] == dataset_id), None
     )
     if not current:
-        raise ProjectError("Dataset bulunamadı.")
+        raise ProjectError("Veri bulunamadı.")
     w = workflow(state)
     redo = w["redo"].setdefault(dataset_id, [])
     if direction == "undo":
@@ -144,9 +144,9 @@ def build(request, kind, column_ids=(), parameters=None, destination="chain"):
     ids = {c["id"] for c in columns}
     parameters = copy.deepcopy(parameters or {})
     if not set(column_ids) <= ids or len(set(column_ids)) != len(column_ids):
-        raise ProjectError("İşlem bilinmeyen/tekrarlanan ColumnId içeriyor.")
+        raise ProjectError("İşlemdeki bir sütun bu veride yok ya da iki kez seçilmiş.")
     if destination not in ("chain", "copy"):
-        raise ProjectError("İşlem hedefi mevcut zincir veya kopya dataset olmalı.")
+        raise ProjectError("İşlem hedefi mevcut zincir veya kopya veri olmalı.")
     if kind in WORKFLOW_KINDS:
         from veri_ufku.operations.workflow_contracts import (
             parameters as workflow_parameters,
@@ -185,20 +185,18 @@ def build(request, kind, column_ids=(), parameters=None, destination="chain"):
         next(c for c in columns if c["id"] == column_ids[0])["name"] = name
     elif kind == "drop":
         if parameters or not column_ids or len(column_ids) == len(columns):
-            raise ProjectError("En az bir sütun korunmalı; çıkarılacak sütun seçin.")
+            raise ProjectError("En az bir sütun korunmalı; çıkarılacak sütun seç.")
         columns = [c for c in columns if c["id"] not in column_ids]
     elif kind == "filter" and "row_ids" in parameters:
         if set(parameters) != {"row_ids", "chart_result_id"} or column_ids:
-            raise ProjectError(
-                "RowId filtresi kimlikler ve kaynak grafik kimliği ister."
-            )
+            raise ProjectError("Önce grafikte bir bölge seç.")
         row_ids = parameters["row_ids"]
         if (
             not isinstance(row_ids, list)
             or not 1 <= len(row_ids) <= 10000
             or len(set(row_ids)) != len(row_ids)
         ):
-            raise ProjectError("Grafik filtresi 1–10000 farklı kaynak RowId ister.")
+            raise ProjectError("Grafikten en az 1, en çok 10.000 satır seç.")
         for row_id in row_ids:
             entity_id(row_id, "row")
         if (
@@ -208,7 +206,7 @@ def build(request, kind, column_ids=(), parameters=None, destination="chain"):
             raise ProjectError("Kaynak grafik kimliği geçersiz.")
     elif kind == "filter":
         if set(parameters) != {"filters"} or not parameters["filters"]:
-            raise ProjectError("Kalıcı filtre için en az bir koşul seçin.")
+            raise ProjectError("Kalıcı filtre için en az bir koşul seç.")
         filters = parameters["filters"]
         view_items = []
         for f in filters:
@@ -223,7 +221,7 @@ def build(request, kind, column_ids=(), parameters=None, destination="chain"):
                 raise ProjectError("Filtre literal fiziksel tür ve metin taşımalı.")
             col = next((c for c in columns if c["id"] == f["column_id"]), None)
             if not col or value["dtype"] != col["type"]:
-                raise ProjectError("Filtre literal türü ColumnId ile uyuşmuyor.")
+                raise ProjectError("Yazdığın değer bu sütunun türüne uymuyor.")
             view_items.append(
                 dict(
                     column_id=f["column_id"],
@@ -277,7 +275,7 @@ def validate(spec, request):
         spec.data() if isinstance(spec, OperationSpec) else spec
     )
     if spec.input_version_id != request["version_id"]:
-        raise ProjectError("İşlem eski giriş sürümüne bağlı; tekrar önizleyin.")
+        raise ProjectError("İşlem eski giriş sürümüne bağlı; tekrar önizle.")
     expected = build(
         request, spec.kind, spec.column_ids, spec.parameters, spec.destination
     )

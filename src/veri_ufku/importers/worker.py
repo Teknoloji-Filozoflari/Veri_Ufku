@@ -67,7 +67,7 @@ def process_entry(
 
             spec = ConnectorSpec.from_dict(source)
             if not spec.terms_acknowledged:
-                raise ProjectError("Bağlantı/servis koşullarını açıkça onaylayın.")
+                raise ProjectError("Bağlantı/servis koşullarını açıkça onayla.")
             secret = credentials.load(spec.credential_ref)
             if action == "connector_tables":
                 connection.send(("tables", connectors.discover(spec, secret, control)))
@@ -122,7 +122,7 @@ def process_entry(
 
         result["learning_content_version"] = str(Catalog().data["content_version"])
         if action == "import" and result["examined"] > 10000000:
-            raise ProjectError("İçe aktarma10000000 satır sınırını aştı; yayın yok.")
+            raise ProjectError("Dosyada 10 milyondan fazla satır var; içeri alınmadı.")
         verify_capture(snapshot, control)
         if adapter_id not in CONNECTORS:
             verify_sources(snapshot, control)

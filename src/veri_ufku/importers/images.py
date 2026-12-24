@@ -259,7 +259,7 @@ def scan(snapshot, control=None):
             or manifest["schema"] != "VisionManifest/v1"
         ):
             raise ProjectError(
-                "images.json dosyasında schema, classes, mask_labels ve images alanları olmalı."
+                "images.json dosyasında sınıflar ve resim listesi eksik. Resimleri sınıf adlarıyla klasörlere ayırman yeterli."
             )
         rows, classes, mask_labels = (
             manifest["images"],

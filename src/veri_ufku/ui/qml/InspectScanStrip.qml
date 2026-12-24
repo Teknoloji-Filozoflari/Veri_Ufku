@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Genel durum şeridi (İlk bakış): satır × sütun, eksik değer, tekrar, uç değer adayı, özel tür.
-// Beş küçük sayı kutusu; uyarı gerektirenler sarı yazılır (renk tek başına anlam taşımaz,
+// Genel durum şeridi (İlk bakış): satır × sütun, eksik değer, tekrar, uç değer adayı, özel tür, sayı sütunu.
+// Altı küçük sayı kutusu; uyarı gerektirenler sarı yazılır (renk tek başına anlam taşımaz,
 // her kutuda sayı ve ad vardır). Kutuya basınca ilgili ayrıntı kartı açılır.
 GridLayout {
     id: strip
@@ -10,7 +10,7 @@ GridLayout {
     property int selectedBlock: 3
     signal cardChosen(int block)
 
-    columns: Math.max(2, Math.min(5, Math.floor((width + columnSpacing) / (150 + columnSpacing))))
+    columns: Math.max(2, Math.min(6, Math.floor((width + columnSpacing) / (150 + columnSpacing))))
     columnSpacing: Theme.sm
     rowSpacing: Theme.sm
     uniformCellWidths: true
@@ -62,14 +62,18 @@ GridLayout {
         let special = (expertWorkspace.dataSpecialAdapters || []).filter(function(a) {
             return a.installed
         }).length
-        let specialLabel = special > 0 ? (special + qsTr(" tür tanınır")) : qsTr("yok")
+        let specialLabel = special > 0 ? (special + qsTr(" tür")) : qsTr("yok")
+        // Ondalık, tam sayı ve kesirli sütunlar; toplam sütun sayısıyla birlikte yazılır.
+        let numeric = (dataView.datasetColumns || []).filter(function(c) {
+            return /int|float|double|decimal/i.test(String(c.physical_type || ""))
+        }).length
         return [
             { block: 1, label: qsTr("Satır × sütun"), value: rows + " × " + cols, warn: false },
             { block: 3, label: qsTr("Eksik değer"), value: missingDen ? ("%" + missingPct) : qsTr("taranmadı"), warn: missing > 0 },
             { block: 4, label: qsTr("Tekrar eden satır"), value: scanned ? String(dups) : (dataView.busy ? qsTr("taranıyor…") : "—"), warn: dups > 0 },
             { block: 4, label: qsTr("Uç değer adayı"), value: (outliers || scanned) ? String(outliers) : (dataView.busy ? qsTr("taranıyor…") : "—"), warn: outliers > 0 },
-            { block: 5, label: qsTr("Özel veri türü"), value: specialLabel, warn: false },
-            { block: 2, label: qsTr("Temel özet"), value: qsTr("aç"), warn: false }
+            { block: 5, label: qsTr("Tanınan özel veri"), value: specialLabel, warn: false },
+            { block: 2, label: qsTr("Sayı sütunu"), value: numeric + " / " + cols, warn: false }
         ]
     }
 

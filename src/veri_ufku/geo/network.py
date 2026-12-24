@@ -25,7 +25,7 @@ def tile_capture(spec, secret, workspace, control):
         )
     if secret:
         raise ProjectError(
-            "Tile auth desteklenmez; public HTTPS endpoint seçin. Credential URL kabul edilmez."
+            "Tile auth desteklenmez; public HTTPS endpoint seç. Credential URL kabul edilmez."
         )
     z, x, y = spec.tile_z, spec.tile_x, spec.tile_y
     if not (0 <= z <= 18 and 0 <= x < 2**z and 0 <= y < 2**z):

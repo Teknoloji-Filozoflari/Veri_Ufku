@@ -118,7 +118,7 @@ StepLayout {
         return q.scope === "sample" ? qsTr("Örneklemden tarandı") : qsTr("Tüm veri tarandı")
     }
     readonly property string primaryLabel: {
-        if (dataView.busy) return qsTr("İptal")
+        if (dataView.busy) return qsTr("Vazgeç")
         if (dataView.qualityResult.dataset_version) return qsTr("Tarama sonucunu kaydet")
         return qsTr("Taramayı çalıştır")
     }

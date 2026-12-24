@@ -191,7 +191,7 @@ def test_tile_retry_one_result_and_explicit_cancel(tmp_path):
 def test_geo_network_terms_cache_attribution_required():
     with pytest.raises(ProjectError, match="Attribution"):
         ConnectorSpec(kind="tile", endpoint="https://example.org/tile")
-    with pytest.raises(ProjectError, match="credential"):
+    with pytest.raises(ProjectError, match="Parolayı adrese yazma"):
         ConnectorSpec(
             kind="geocoding",
             endpoint="https://example.org/?api_key=hidden",

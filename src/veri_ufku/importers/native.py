@@ -44,7 +44,7 @@ PRIMITIVES = {
 
 def describe(dtype, depth=0):
     if depth > 16:
-        raise ProjectError("Nested tür derinliği16 sınırını aşıyor.")
+        raise ProjectError("İç içe alanlar 16 kattan derin; okunamıyor.")
     if str(dtype) in PRIMITIVES:
         return {"kind": str(dtype)}
     if isinstance(dtype, pl.Decimal):
@@ -230,22 +230,20 @@ class StructuredSettings:
             )
             or len(set(self.expand_lists)) != len(self.expand_lists)
         ):
-            raise ProjectError("En fazla8 farklı JSON Pointer listesi seçin.")
+            raise ProjectError("En çok 8 liste seçebilirsin.")
         for pointer in (
             (self.record_path,) if self.adapter_id != "xml" else ()
         ) + self.expand_lists:
             if pointer and (
                 not pointer.startswith("/") or re.search(r"~(?![01])", pointer)
             ):
-                raise ProjectError(
-                    "JSON Pointer yolu geçersiz; ~0 ve ~1 kaçışlarını kullanın."
-                )
+                raise ProjectError("Kayıtların yolu geçersiz. Önizlemeden bir yol seç.")
         paths = sorted(self.expand_lists)
         if any(
             b.startswith(a + "/") for i, a in enumerate(paths) for b in paths[i + 1 :]
         ):
             raise ProjectError(
-                "Bir listenin kendisi ve iç listesi aynı anda açılamaz; ayrı seçim yapın."
+                "Bir listenin kendisi ve iç listesi aynı anda açılamaz; ayrı seçim yap."
             )
         if (
             len(self.types) > 256
@@ -272,9 +270,7 @@ class StructuredSettings:
             )
             > 262144
         ):
-            raise ProjectError(
-                "Format metadata256KiB sınırını aştı; metadata kaybedilmedi, import durdu."
-            )
+            raise ProjectError("Dosyanın bilgi bölümü çok büyük; içeri alma durdu.")
         if (
             len(self.widths) > 256
             or any(type(w) is not int or not 1 <= w <= 1048576 for w in self.widths)
@@ -342,7 +338,7 @@ def canonical(value):
             )
             + "}"
         )
-    raise ProjectError("JSON değeri desteklenmiyor.")
+    raise ProjectError("Dosyada okunamayan bir değer var.")
 
 
 class TypeProfile:
@@ -364,7 +360,7 @@ class TypeProfile:
 
     def add(self, value, depth=0):
         if depth > 16:
-            raise ProjectError("JSON nested derinliği16 sınırını aştı.")
+            raise ProjectError("İç içe geçen yapı 16 düzeyi aşıyor.")
         self.count += 1
         if value is None:
             self.nulls += 1
@@ -400,10 +396,12 @@ class TypeProfile:
         elif isinstance(value, dict):
             kind = "struct"
             if len(value) > 256:
-                raise ProjectError("JSON nesnesi256 alan sınırını aştı.")
+                raise ProjectError("Bir kayıtta 256’dan fazla alan var.")
             for k, v in value.items():
                 if k not in self.fields and len(self.fields) >= 256:
-                    raise ProjectError("Nested alan birleşimi256 sınırını aştı.")
+                    raise ProjectError(
+                        "İç içe alanlar 256’dan fazla sütun oluşturuyor. Daha az alan seç."
+                    )
                 if k not in self.fields:
                     self.fields[k] = TypeProfile(self.nodes)
                 self.fields[k].add(v, depth + 1)

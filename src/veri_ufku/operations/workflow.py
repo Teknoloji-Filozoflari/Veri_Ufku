@@ -77,7 +77,7 @@ def verified_source(request, control):
         for c in request["columns"]
     ) or not {"__vu_row_id", "__vu_source_record_id"} <= set(schema):
         raise ProjectError(
-            "DAG source schema/identity metadata snapshot ile uyuşmuyor."
+            "Bu iş akışı sonucunun dayandığı veri değişmiş; sonuç açılmadı."
         )
 
 
@@ -179,7 +179,7 @@ def compile_case(item, requests):
             model = compiled[n["inputs"]["model"]["node"]]
             features = model["params"].get("feature")
             if features not in {c["id"] for c in req["columns"]}:
-                raise ProjectError("Predict training feature ColumnId eşlemesi yok.")
+                raise ProjectError("Predict training sütun ColumnId eşlemesi yok.")
         out = copy.deepcopy(req)
         if kind in ("transform", "predict"):
             out.update(columns=list(op.output_schema))
@@ -284,7 +284,7 @@ class Cache:
                 entry, ensure_ascii=False, allow_nan=False, sort_keys=True
             ).encode()
             if len(raw) > MAX_JSON:
-                raise ProjectError("Cache entry16MiB sınırı.")
+                raise ProjectError("Ara sonuç 16 MB’ı aşıyor.")
             (tmp / "entry.json").write_bytes(raw)
             self.control.disk(self.root, force=True)
             os.rename(tmp, directory)
@@ -489,7 +489,9 @@ def calculate(
         total += cost
         plans.append((item, compiled))
     if total > 500000:
-        raise ProjectError("DAG batch önkontrol500000row×node bütçesi.")
+        raise ProjectError(
+            "İş akışı bu veri için çok büyük. Veriyi ya da adımları azalt."
+        )
     if (
         any(n["kind"] == "export" for n in spec.nodes)
         and not runtime["dry_run"]
@@ -774,4 +776,4 @@ def validate(data):
     for n in data["nodes"]:
         OperationSpec.from_dict(n["operation_spec"])
     if len(json.dumps(data, allow_nan=False).encode()) > MAX_JSON:
-        raise ProjectError("WorkflowRun16MiB safe JSON sınırı.")
+        raise ProjectError("İş akışı sonucu 16 MB’ı aşıyor.")

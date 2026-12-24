@@ -40,12 +40,12 @@ def world_choropleth(spec, values, numbers, add, used, details, control):
             raise ProjectError("Choropleth sonlu ölçüm ister.")
         if measure is not None and spec.geo_aggregate == "sum" and measure[i] < 0:
             raise ProjectError(
-                "Toplam negatif değerlerde anlamsızdır; ortalama/medyan/en küçük/en büyük seçin."
+                "Toplam negatif değerlerde anlamsızdır; ortalama/medyan/en küçük/en büyük seç."
             )
         rows.setdefault(code, []).append(i)
     if not rows:
         raise ProjectError(
-            "Hiçbir ülke adı eşleşmedi; ülke sütununu veya yazımı (Kategori eşle) gözden geçirin."
+            "Hiçbir ülke adı eşleşmedi; ülke sütununu veya yazımı (Kategori eşle) gözden geçir."
         )
     reducers = dict(
         sum=lambda a: float(sum(a)),
@@ -129,14 +129,14 @@ def calculate(request, spec, values, numbers, add, used, details, control):
         return
     system = spec.geo_crs or meta.get("crs")
     if not system:
-        raise ProjectError("Harita CRS ister; koordinat kolonlarında açık CRS seçin.")
+        raise ProjectError("Harita CRS ister; koordinat kolonlarında açık CRS seç.")
     c = crs(system)
     if (
         meta.get("crs")
         and spec.geo_crs
         and not c.equals(crs(meta["crs"]), ignore_axis_order=True)
     ):
-        raise ProjectError("Harita CRS atamaz/dönüştürmez; ayrı CRS işlemi seçin.")
+        raise ProjectError("Harita CRS atamaz/dönüştürmez; ayrı CRS işlemi seç.")
     if spec.kind == "map-raster":
         if not meta.get("raster") or not meta.get("window"):
             raise ProjectError(
@@ -241,7 +241,7 @@ def calculate(request, spec, values, numbers, add, used, details, control):
         if spec.geo_measure_mode == "rate":
             den = numbers(spec.geo_denominator)
             if any(v is None or v <= 0 for v in den):
-                raise ProjectError("Oran her feature için pozitif sonlu payda ister.")
+                raise ProjectError("Oran her sütun için pozitif sonlu payda ister.")
             vals = [a / b for a, b in zip(vals, den)]
             info["denominator_column"] = spec.geo_denominator
         if spec.geo_classification == "manual":

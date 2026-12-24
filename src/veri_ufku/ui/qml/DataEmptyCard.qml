@@ -415,6 +415,7 @@ ColumnLayout {
             icon: "sliders-horizontal"
             GridLayout {
                 Layout.fillWidth: true
+                Layout.maximumWidth: Number.POSITIVE_INFINITY
                 columns: width >= 520 ? 2 : 1
                 columnSpacing: Theme.lg
                 rowSpacing: Theme.md

@@ -22,11 +22,13 @@ def native_query(snapshot, adapter="parquet"):
         # Polars has no lazy IPC-stream reader. Bound decoded allocation at the adapter boundary.
         if Path(snapshot["path"]).stat().st_size > 64 * 1024**2:
             raise ProjectError(
-                "Arrow IPC stream64MiB sınırı aşıldı; IPC file/Parquet kullanın."
+                "Arrow akış dosyası 64 MB’ı aşıyor. Dosyayı Parquet olarak kaydet."
             )
         frame = pl.read_ipc_stream(snapshot["path"])
         if frame.estimated_size() > 256 * 1024**2:
-            raise ProjectError("Arrow IPC stream decoded256MiB sınırı aşıldı.")
+            raise ProjectError(
+                "Arrow akış dosyası açılınca 256 MB’ı aşıyor. Dosyayı Parquet olarak kaydet."
+            )
         return frame.lazy()
     return pl.scan_parquet(snapshot["path"])
 
@@ -50,7 +52,7 @@ def parquet_schema(snapshot, adapter="parquet"):
         footer = stream.read(4)
     if magic != b"PAR1" or footer != b"PAR1":
         raise ProjectError(
-            "Parquet PAR1 başlık/son işareti yok; uzantı format kanıtı değildir."
+            "Bu dosya gerçek bir Parquet dosyası değil ya da yarım kalmış."
         )
     try:
         schema = pl.read_parquet_schema(snapshot["path"])
@@ -121,7 +123,7 @@ def preview_parquet(snapshot, settings, control=None):
         for n, t in original.items()
     }
     warnings.append(
-        "Parquet native türler korunur; list/struct açılmaz. Naive tarih UTC varsayılmaz; zaman birimi/timezone, Decimal ölçeği ve UInt64 değiştirilmez. Sütun türü dönüşümü bu adaptörde kapalı."
+        "Sütun türleri dosyadaki gibi kalır; liste sütunları açılmaz. Türleri aktardıktan sonra Temizle’de değiştirebilirsin."
     )
     verify_capture(snapshot, control)
     return dict(
@@ -159,7 +161,7 @@ def import_parquet(snapshot, settings, workspace, control=None):
     source = native_query(snapshot, settings.adapter_id)
     count = source.select(pl.len()).collect(engine="streaming").item()
     if not 1 <= count <= 10000000:
-        raise ProjectError("Parquet kayıt sayısı1–10000000 sınırında olmalı.")
+        raise ProjectError("Dosyada 1 ile 10 milyon arasında satır olmalı.")
     source = (
         source.rename(rename)
         .with_row_index("__vu_start_line", offset=1)
@@ -205,7 +207,7 @@ def import_parquet(snapshot, settings, workspace, control=None):
     verify_capture(snapshot, control)
     if accepted != count or pl.read_parquet_schema(output) != schema:
         raise ProjectError(
-            "Parquet tür/satır doğrulaması uyuşmadı; sonuç yayımlanmadı."
+            "Okunan satırlar dosyayla uyuşmadı; veri aktarılmadı. Dosyayı denetle."
         )
     saved = replace(settings, native_schema={n: describe(t) for n, t in schema.items()})
     return dict(

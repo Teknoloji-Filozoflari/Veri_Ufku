@@ -150,6 +150,7 @@ def create_application():
     data_view = DatasetController(
         projects, paths.cache / "dataset", settings.budget, engine
     )
+    imports.imported.connect(data_view.expect)
     operations = OperationsController(
         data_view, projects, paths.cache / "operations", settings.budget, engine
     )

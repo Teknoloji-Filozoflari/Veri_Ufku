@@ -128,7 +128,7 @@ def test_mixed_precision_requires_explicit_lossless_policy(tmp_path, text):
     snap, work = captured(tmp_path, text=text)
     settings = StructuredSettings()
     assert not get_adapter("json").preview(snap, settings)["importable"]
-    with pytest.raises(ProjectError, match="Karışık"):
+    with pytest.raises(ProjectError, match="farklı türde"):
         run(snap, settings, work)
     result, frame = run(snap, replace(settings, mixed_policy="json_text"), work)
     assert result["accepted"] > 0
@@ -323,7 +323,7 @@ def test_full_jsonl_profile_catches_type_and_new_field_after_preview(tmp_path):
     settings = StructuredSettings(adapter_id="jsonl")
     sample = adapter.preview(snap, settings)
     assert sample["importable"] and len(sample["rows"]) == 200
-    with pytest.raises(ProjectError, match="Karışık"):
+    with pytest.raises(ProjectError, match="farklı türde değerler"):
         run(snap, settings, work)
     with pytest.raises(ProjectError, match="önizlemeden farklı"):
         run(
@@ -386,7 +386,7 @@ def test_json_duplicate_keys_empty_object_and_array_intermediate_boundary(tmp_pa
     with pytest.raises(ProjectError, match="tekrar"):
         run(snap, StructuredSettings(), work)
     snap, work = captured(tmp_path, text='[{"x":{}}]')
-    with pytest.raises(ProjectError, match="Karışık"):
+    with pytest.raises(ProjectError, match="farklı türde"):
         run(snap, StructuredSettings(), work)
     _, frame = run(snap, StructuredSettings(mixed_policy="json_text"), work)
     assert frame["x"].to_list() == ["{}"]

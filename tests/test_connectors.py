@@ -249,7 +249,7 @@ def test_http_freshness_unknown_tls_bounds_timeout_cancel(tmp_path, api):
     api["state"]["mode"] = "slow"
     work = tmp_path / "slow"
     work.mkdir()
-    with pytest.raises(ProjectError, match="timeout"):
+    with pytest.raises(ProjectError, match="Adres okunamadı"):
         capture(replace(spec, timeout=1, retries=0), None, work, Control())
     event = threading.Event()
     event.set()
@@ -361,7 +361,7 @@ def test_s3_object_signed_read_publish_without_an_account(tmp_path):
         ):
             work = tmp_path / name
             work.mkdir()
-            with pytest.raises(ProjectError, match="S3"):
+            with pytest.raises(ProjectError, match="Dosya okunamadı"):
                 capture(asked, auth, work, Control())
     details = result["capture"]["connector"]["details"]
     assert seen[1][2] == details["etag"]

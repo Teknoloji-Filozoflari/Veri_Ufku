@@ -43,7 +43,7 @@ def retry_after(value, attempt):
                 pass
     if not 0 <= delay <= 30:
         raise ProjectError(
-            "Rate-limit bekleme sınırı30 saniye; yeniden açıkça deneyin."
+            "Adres çok sık istek geldiğini söylüyor. Biraz bekleyip yeniden dene."
         )
     return delay
 
@@ -75,7 +75,7 @@ def page(spec, url, secret, control, remaining_bytes):
                     and "no-store" in response.headers.get("Cache-Control", "").lower()
                 ):
                     raise ProjectError(
-                        "Geocoding cache no-store: proje snapshot kaydı yapılamaz."
+                        "Geocoding cache no-store: proje kopya kaydı yapılamaz."
                     )
                 if response.headers.get("Content-Encoding", "identity") != "identity":
                     raise ProjectError(
@@ -85,7 +85,7 @@ def page(spec, url, secret, control, remaining_bytes):
                     "application/json",
                     "application/problem+json",
                 ):
-                    raise ProjectError("API JSON içeriği gerekli.")
+                    raise ProjectError("Adres JSON döndürmüyor.")
                 if int(response.headers.get("Content-Length", "0")) > remaining_bytes:
                     raise ProjectError("API içerik boyutu sınırı aşıldı.")
                 chunks, size = [], 0
@@ -139,7 +139,7 @@ def page(spec, url, secret, control, remaining_bytes):
                 pause(retry_after(None, attempt), control)
                 continue
             raise ProjectError(
-                "HTTP TLS/timeout/JSON okuma hatası; secret ve ham yanıt gösterilmez."
+                "Adres okunamadı. Adresi, kayıtlı parolayı ve interneti denetle."
             ) from None
     raise ProjectError("API tekrar denemesi sınırı aşıldı.")
 
@@ -160,7 +160,7 @@ def rest_capture(spec, secret, workspace, control, identity):
                 origin.port,
             ):
                 raise ProjectError(
-                    "API next başka origin'e gidiyor; credential aktarılmadı."
+                    "Sonraki sayfa başka bir siteye gidiyor; parola gönderilmedi ve okuma durdu."
                 )
             if url in visited or len(visited) >= spec.max_pages:
                 raise ProjectError(
@@ -174,14 +174,16 @@ def rest_capture(spec, secret, workspace, control, identity):
             if not isinstance(document, dict) or not isinstance(
                 document.get(spec.records_field), list
             ):
-                raise ProjectError("API kayıt dizisi alanını seçin.")
+                raise ProjectError("API kayıt dizisi alanını seç.")
             if spec.next_field and spec.next_field not in document:
                 raise ProjectError(
                     "API next alanı bulunamadı; yanlış alan adıyla ilk sayfa tamamlanmış sayılmaz."
                 )
             batch = document[spec.records_field]
             if len(batch) + records > spec.max_rows:
-                raise ProjectError("API satır sınırı; kısmi dataset yayımlanmadı.")
+                raise ProjectError(
+                    "Kaynak satır sınırını aşıyor; veri aktarılmadı. Sınırı büyüt ya da sorguyu daralt."
+                )
             total = document.get(spec.total_field) if spec.total_field else None
             if total is not None:
                 if (
@@ -190,14 +192,12 @@ def rest_capture(spec, secret, workspace, control, identity):
                     or expected_total not in (None, total)
                 ):
                     raise ProjectError(
-                        "API toplam kayıt sayısı değişti/geçersiz; tutarlı snapshot yok."
+                        "Okuma sırasında kaynaktaki satır sayısı değişti. Yeniden dene."
                     )
                 expected_total = total
             if spec.snapshot_header:
                 if not token or snapshot_token not in (None, token):
-                    raise ProjectError(
-                        "API snapshot token kayıp/değişti; yeniden açıkça okuyun."
-                    )
+                    raise ProjectError("Okuma sırasında kaynak değişti. Yeniden dene.")
                 snapshot_token = token
             for record in batch:
                 if not isinstance(record, dict) or spec.key_column not in record:
@@ -229,9 +229,7 @@ def rest_capture(spec, secret, workspace, control, identity):
             control.progress("API sayfası okuma", records, expected_total)
             next_url = document.get(spec.next_field)
             if next_url is not None and not isinstance(next_url, str):
-                raise ProjectError(
-                    "API next URL/null olmalı; implicit offset sayfalama yok."
-                )
+                raise ProjectError("Yanıttaki “sonraki sayfa” alanı bir adres değil.")
             if not batch and next_url:
                 raise ProjectError("Boş API sayfasında next: ilerleme yok.")
             url = urljoin(url, next_url) if next_url else None
@@ -294,7 +292,9 @@ def s3_capture(spec, secret, workspace, control):
 
         def reject_redirect(response=None, **kwargs):
             if response and 300 <= response[0].status_code < 400:
-                raise ProjectError("S3 redirect izlenmez; doğru endpoint/region seçin.")
+                raise ProjectError(
+                    "Bölge ya da adres yanlış. Dosyanın bulunduğu bölgeyi yaz."
+                )
 
         client.meta.events.register_first("needs-retry.s3", reject_redirect)
         args = dict(Bucket=spec.bucket, Key=spec.object_key)
@@ -325,7 +325,7 @@ def s3_capture(spec, secret, workspace, control):
             body.close()
             client.close()
         if size != head["ContentLength"] or response["ETag"] != head["ETag"]:
-            raise ProjectError("S3 nesne snapshot'ı değişti/eksik; yayın yok.")
+            raise ProjectError("Dosya okunurken değişti. Yeniden dene.")
         return (
             source,
             spec.object_format,
@@ -343,14 +343,14 @@ def s3_capture(spec, secret, workspace, control):
         )
     except ImportError as error:
         raise ProjectError(
-            "Veri bağlayıcıları eklentisi kurulu değil (yaklaşık 18 MB). Modüller ekranından indirin."
+            "Veri bağlayıcıları eklentisi kurulu değil (yaklaşık 18 MB). Modüller ekranından indir."
         ) from error
     except Exception as error:
         control.check()
         if isinstance(error, ProjectError):
             raise
         raise ProjectError(
-            "S3 TLS/auth/timeout/nesne okuma hatası; credential ve sunucu hata gövdesi gösterilmez."
+            "Dosya okunamadı. Adresi, kayıtlı parolayı ve interneti denetle."
         ) from None
     finally:
         if client is not None:

@@ -44,16 +44,14 @@ ADVANCED_FORMATS = (
 
 def storage_type(dtype, depth=0):
     if depth > 16:
-        raise ProjectError("Nested derinliği16 sınırını aştı.")
+        raise ProjectError("İç içe alanlar 16 kattan derin; okunamıyor.")
     if pa.types.is_dictionary(dtype):
         if depth:
             raise ProjectError("Nested dictionary varyantı henüz desteklenmiyor.")
         return storage_type(dtype.value_type, depth + 1)
     if pa.types.is_decimal(dtype):
         if dtype.precision > 38 or not 0 <= dtype.scale <= dtype.precision:
-            raise ProjectError(
-                "Decimal precision/scale Polars128 kesin sınırını aşıyor; kayıplı dönüşüm yok."
-            )
+            raise ProjectError("Ondalık sayılar 38 basamağı aşıyor ve tam okunamıyor.")
         return pa.decimal128(dtype.precision, dtype.scale)
     if pa.types.is_struct(dtype):
         return pa.struct(
@@ -71,7 +69,7 @@ def storage_type(dtype, depth=0):
         return pa.large_list(storage_type(dtype.value_type, depth + 1))
     if pa.types.is_timestamp(dtype) and dtype.unit not in ("ms", "us", "ns"):
         raise ProjectError(
-            "Timestamp saniye birimi bu native sözleşmede yok; açık yeniden export gerekir."
+            "Dosyadaki tarih birimi okunamıyor. Dosyayı milisaniyeli tarihle yeniden kaydet."
         )
     if (
         pa.types.is_integer(dtype)
@@ -153,7 +151,7 @@ def merge_type(left, right):
             ]
         )
     raise ProjectError(
-        f"Tür çatışması: {left} / {right}. Kayıpsız ortak tür yok; sessiz string/float dönüşümü yapılmadı."
+        f"Tür çatışması: {left} / {right}. Dosyalar arasında sütunun türü farklı. Türleri eşitleyip yeniden dene."
     )
 
 
@@ -193,9 +191,7 @@ def parts_for(snapshot, adapter):
     if adapter in ("parquet_dataset", "arrow_dataset"):
         members = snapshot.get("members", [])
         if not members:
-            raise ProjectError(
-                "Çok parçalı format için dataset klasörü veya ZIP seçin."
-            )
+            raise ProjectError("Çok parçalı format için veri klasörü veya ZIP seç.")
         suffixes = (
             {".parquet"}
             if adapter == "parquet_dataset"
@@ -203,7 +199,7 @@ def parts_for(snapshot, adapter):
         )
         if any(Path(m["name"]).suffix.lower() not in suffixes for m in members):
             raise ProjectError(
-                "Dataset parçaları seçilen formatla uyuşmuyor; karma format desteklenmez."
+                "Veri parçaları seçilen formatla uyuşmuyor; karma format desteklenmez."
             )
         return members
     single = input_snapshot(snapshot)
@@ -340,7 +336,7 @@ def schema_plan(parts, settings, control):
                     blocked = True
                     changes.append(dict(column=name, error=str(error)))
     if len(target) > 256:
-        raise ProjectError("Birleşik şema256 sütun sınırını aştı.")
+        raise ProjectError("Dosyaların toplam sütun sayısı 256’yı aşıyor.")
     target_schema = pa.schema([pa.field(n, t) for n, t in target.items()])
     blocked = blocked or any(
         p.get("multidimensional", {}).get("cost", {}).get("blocked", False)
@@ -356,7 +352,7 @@ def schema_plan(parts, settings, control):
         dict(
             parts=metadata,
             schema_changes=changes,
-            resolution="Birleştirme: eksik alanlar null; yalnız kayıpsız tür genişletmesi"
+            resolution="Bir dosyada olmayan sütunlar boş kalır"
             if settings.schema_policy == "union"
             else "Farklı şemada dur: birleştirme çözümünü önce önizleyin",
             dictionaries=[],
@@ -486,14 +482,14 @@ class AdvancedAdapter:
         parts = parts_for(snapshot, self.adapter_id)
         if self.adapter_id in arrays.ARRAY_FORMATS and not settings.array_variable:
             if workspace:
-                raise ProjectError("Array değişkenini ve kesitini önce önizleyin.")
+                raise ProjectError("Array değişkenini ve kesitini önce önizle.")
             return dict(
                 schema=dict(
                     names=[],
                     original_headers=[],
                     types=[],
                     warnings=[
-                        "Değişken seçin; tam tensor açılmadı. Kesit maliyeti veri okumadan hesaplanır."
+                        "Bir değişken seç. Kesitin boyutu veri okunmadan hesaplanır."
                     ],
                 ),
                 rows=[],
@@ -527,7 +523,7 @@ class AdvancedAdapter:
                 f"Kesit: {cost['output_rows']} satır; tahmini {cost['estimated_bytes']} bayt. "
                 f"Tam tensor: {cost['full_tensor_cells']} hücre. "
                 + (
-                    "Bütçe aşıldı; daha küçük kesit seçin."
+                    "Seçilen kesit çok büyük. Daha küçük bir kesit seç."
                     if cost["blocked"]
                     else "İçe aktarma açık kullanıcı eylemidir."
                 )
@@ -542,7 +538,7 @@ class AdvancedAdapter:
             )
         if workspace and blocked:
             raise ProjectError(
-                "Şema çatışması çözülmedi; union çözümünü önizleyin veya kaynak parçalarını düzeltin."
+                "Şema çatışması çözülmedi; union çözümünü önizle veya kaynak parçalarını düzelt."
             )
         all_schema = {renamed[n]: t for n, t in physical.items()}
         all_schema.update(
@@ -566,7 +562,7 @@ class AdvancedAdapter:
                             64 * 1024**2, control.budget.ram_bytes // 4
                         ):
                             raise ProjectError(
-                                "Tek decoded format batch bellek sınırını aştı."
+                                "Tek decoded format parti bellek sınırını aştı."
                             )
                         if not workspace:
                             remaining = 200 - count
@@ -666,9 +662,7 @@ class AdvancedAdapter:
                             writer.write_table(arrow)
                             byte_count += arrow.nbytes
                             if byte_count > control.budget.temp_disk_bytes:
-                                raise ProjectError(
-                                    "Decoded dataset disk bütçesini aştı."
-                                )
+                                raise ProjectError("Decoded veri disk bütçesini aştı.")
                             control.disk(workspace)
                         count += size
                         ordinal += size

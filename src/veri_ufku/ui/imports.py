@@ -88,6 +88,7 @@ def publish(project, state, result, portable, cancel):
 
 class ImportController(QObject):
     changed = Signal()
+    imported = Signal(str)
 
     def __init__(self, projects, cache, budget=ComputeBudget(), parent=None):
         super().__init__(parent)
@@ -479,7 +480,9 @@ class ImportController(QObject):
             return self.fail(ProjectError("Süren işlemin bitmesini bekle."))
         try:
             if self.projects.opened and self.projects.readOnly:
-                raise ProjectError("Önce bir proje oluştur ya da aç.")
+                raise ProjectError(
+                    "Bu proje salt okunur. Veri aktarmak için yazılabilir bir kopyasını aç."
+                )
             source = self.projects.local(value)
             if self.projects.opened and source.resolve().is_relative_to(
                 self.projects.store.root
@@ -706,6 +709,7 @@ class ImportController(QObject):
                 )
                 self.valid = False
                 self._done_names.append(Path(self._path).name)
+                self.imported.emit(state["datasets"][-1]["dataset_id"])
             except Canceled:
                 self._message = "Vazgeçildi. Veri kaydedilmedi."
                 self._queue = []

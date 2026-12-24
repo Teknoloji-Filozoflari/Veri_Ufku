@@ -206,11 +206,11 @@ ColumnLayout {
         spacing: Theme.sm
         UiButton { tone: "violet"; objectName: root.prepareShell ? "" : "operationPreview"; text: qsTr("Önizle"); enabled: !projects.busy && !projects.readOnly && dataView.datasets.length > 0; primary: !operations.canApply; onClicked: root.runPreview() }
         UiButton { tone: "violet"; objectName: root.prepareShell ? "" : "operationApply"; text: qsTr("Uygula ve projeye kaydet"); enabled: operations.canApply; primary: true; onClicked: root.runApply() }
-        UiButton { tone: "violet"; objectName: root.prepareShell ? "" : "operationCancel"; text: qsTr("İptal"); enabled: operations.busy && operations.state !== "publishing"; onClicked: root.runCancel() }
+        UiButton { tone: "violet"; objectName: root.prepareShell ? "" : "operationCancel"; text: qsTr("Vazgeç"); enabled: operations.busy && operations.state !== "publishing"; onClicked: root.runCancel() }
     }
     UiLabel {
         visible: !root.prepareShell
-        text: operations.message + " · " + ({idle: "Hazır", running: "Hesaplanıyor", previewed: "Önizleme hazır", publishing: "Kaydediliyor", succeeded: "Tamamlandı", failed: "Hata", canceled: "İptal edildi", cancel_requested: "İptal bekleniyor"}[operations.state] || operations.state)
+        text: operations.message + " · " + ({idle: "Hazır", running: "Hesaplanıyor", previewed: "Önizleme hazır", publishing: "Kaydediliyor", succeeded: "Tamamlandı", failed: "Hata", canceled: "Vazgeçildi", cancel_requested: "Durduruluyor"}[operations.state] || operations.state)
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         Accessible.role: Accessible.StaticText

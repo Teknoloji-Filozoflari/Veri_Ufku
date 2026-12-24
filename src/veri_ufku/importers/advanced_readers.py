@@ -39,7 +39,7 @@ def json_safe(value):
 
 def avro_type(spec, depth=0):
     if depth > 16:
-        raise ProjectError("Avro nested derinliği16 sınırını aştı.")
+        raise ProjectError("Avro dosyasında iç içe alanlar 16 kattan derin.")
     if isinstance(spec, list):
         choices = [s for s in spec if s != "null"]
         if len(choices) != 1 or len(spec) > 2:
@@ -146,7 +146,9 @@ def hdf_keys(path, control):
         def walk(group, prefix, depth):
             control.check()
             if depth > 16 or len(visited) > 4096:
-                raise ProjectError("HDF5 nesne/derinlik sınırı aşıldı.")
+                raise ProjectError(
+                    "HDF5 dosyasında çok fazla ya da çok derin bölüm var."
+                )
             address = h5py.h5o.get_info(group.id).addr
             if address in visited:
                 return
@@ -155,14 +157,18 @@ def hdf_keys(path, control):
                 control.check()
                 link = group.get(name, getlink=True)
                 if not isinstance(link, h5py.HardLink):
-                    raise ProjectError("HDF5 external/soft link desteklenmez.")
+                    raise ProjectError(
+                        "HDF5 dosyası başka bir dosyaya bağlanıyor; okunamıyor."
+                    )
                 obj = group[name]
                 key = prefix + "/" + name
                 if isinstance(obj, h5py.Group):
                     walk(obj, key, depth + 1)
                 elif isinstance(obj, h5py.Dataset):
                     if obj.is_virtual or obj.external:
-                        raise ProjectError("HDF5 virtual/external veri desteklenmez.")
+                        raise ProjectError(
+                            "HDF5 dosyası başka bir dosyaya bağlanıyor; okunamıyor."
+                        )
                     if obj.ndim == 1 and obj.dtype.names:
                         keys.append(key)
 
@@ -178,7 +184,7 @@ def hdf_schema(dataset):
         dt = dataset.dtype.fields[name][0]
         if dt.subdtype or dt.names or dt.kind in "OVcmM":
             raise ProjectError(
-                "HDF5 vlen/reference/array/complex/nested tablo alanı desteklenmez."
+                "HDF5 tablosunda düz sayı ya da metin olmayan bir alan var; okunamıyor."
             )
         enum = h5py.check_enum_dtype(dt)
         if dt.kind == "S":
@@ -201,7 +207,7 @@ def hdf_info(path, settings, control):
 
     keys = hdf_keys(path, control)
     if not settings.sheet or settings.sheet not in keys:
-        raise ProjectError("HDF5 tablo key seçin; otomatik ilk key seçilmez.")
+        raise ProjectError("HDF5 dosyasından okunacak tabloyu seç.")
     with h5py.File(path, "r") as file:
         dataset = file[settings.sheet]
         # Filters never trigger a dynamic plugin loader from input files.
@@ -209,12 +215,14 @@ def hdf_info(path, settings, control):
         if any(
             plist.get_filter(i)[0] not in (1, 2, 3) for i in range(plist.get_nfilters())
         ):
-            raise ProjectError("HDF5 özel filtre/plugin desteklenmez.")
+            raise ProjectError(
+                "HDF5 dosyası okunamayan özel bir sıkıştırma kullanıyor."
+            )
         if (
             dataset.chunks
             and math.prod(dataset.chunks) * dataset.dtype.itemsize > 16 * 1024**2
         ):
-            raise ProjectError("HDF5 chunk16MiB sınırını aştı.")
+            raise ProjectError("HDF5 dosyasının bir parçası 16 MB’ı aşıyor.")
         return hdf_schema(dataset), dict(
             key=settings.sheet,
             rows=len(dataset),
@@ -261,7 +269,7 @@ class BoundedXML:
         if self.segment_bytes > MAX_RECORD or any(
             len(p) > MAX_RECORD for p in pieces[1:]
         ):
-            raise ProjectError("XML metin/markup alanı1MiB sınırını aştı.")
+            raise ProjectError("XML dosyasında 1 MB’tan uzun bir alan var.")
         if len(pieces) > 1:
             self.segment_bytes = len(pieces[-1])
         return raw
@@ -275,7 +283,7 @@ def text_records(path, settings, control):
             or len(settings.column_names) != len(settings.widths)
         ):
             raise ProjectError(
-                "Sabit genişlik için sütun adları ve karakter genişliklerini seçin."
+                "Sabit genişlik için sütun adları ve karakter genişliklerini seç."
             )
         if len(set(settings.column_names)) != len(settings.column_names) or any(
             not n for n in settings.column_names
@@ -289,7 +297,7 @@ def text_records(path, settings, control):
                     settings.widths
                 ):
                     raise ProjectError(
-                        "Sabit genişlik satırı seçilen genişlikle uyuşmuyor veya1MiB sınırında değil."
+                        "Bir satırın uzunluğu seçtiğin genişliklere uymuyor."
                     )
                 offset, row = 0, {}
                 for name, width in zip(
@@ -305,7 +313,7 @@ def text_records(path, settings, control):
         r"/[A-Za-z_][\w.-]*(?:/[A-Za-z_][\w.-]*)+", settings.record_path
     ):
         raise ProjectError(
-            "XML kayıt yolunu seçin (ör. /root/record); XPath/namespace bu varyantta yok."
+            "XML kayıt yolunu seç (ör. /root/record); XPath/namespace bu varyantta yok."
         )
     stack, elements, record_bytes = [], [], 0
     with open(path, "rb") as stream:
@@ -327,7 +335,7 @@ def text_records(path, settings, control):
                     and "/" + "/".join(stack[:-1]) == settings.record_path
                     and len(elements[-2]) > 256
                 ):
-                    raise ProjectError("XML kayıt child256 sınırını aştı.")
+                    raise ProjectError("XML’de bir kayıt 256’dan fazla alan içeriyor.")
                 if "/" + "/".join(stack) == settings.record_path:
                     record_bytes = sum(len(k) + len(v) for k, v in elem.attrib.items())
                 continue
@@ -336,7 +344,7 @@ def text_records(path, settings, control):
             if current_path.startswith(settings.record_path + "/"):
                 record_bytes += len(elem.text or "") + len(elem.tail or "")
                 if record_bytes > MAX_RECORD:
-                    raise ProjectError("XML kayıt1MiB sınırını aştı.")
+                    raise ProjectError("XML’de 1 MB’tan uzun bir kayıt var.")
             if matched:
                 if (elem.text or "").strip() or any(
                     (child.tail or "").strip() for child in elem
@@ -408,7 +416,7 @@ def statistical_reader(adapter, path):
     with open(path, "rb") as stream:
         if stream.read(20).startswith(b"HEADER RECORD"):
             raise ProjectError(
-                "SAS XPORT tagged missing korunumu henüz doğrulanmadı; sas7bdat seçin."
+                "SAS XPORT tagged missing korunumu henüz doğrulanmadı; sas7bdat seç."
             )
     return pyreadstat.read_sas7bdat
 

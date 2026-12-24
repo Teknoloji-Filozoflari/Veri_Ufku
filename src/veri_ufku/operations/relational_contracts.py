@@ -75,9 +75,7 @@ def target(params):
         pl.UInt64,
         pl.Float64,
     ) and not isinstance(dt, pl.Decimal):
-        raise ProjectError(
-            "Hesaplanmış hedef String/Boolean/Int64/UInt64/Float64/Decimal olmalı."
-        )
+        raise ProjectError("Yeni sütunun türünü listeden seç.")
     return dt
 
 
@@ -85,7 +83,7 @@ def input_versions(request, kind, params):
     if kind in MULTI:
         other = request.get("secondary")
         if not other or params.get("secondary_version_id") != other["version_id"]:
-            raise ProjectError("İkinci dataset'in değişmez sürümünü açıkça seçin.")
+            raise ProjectError("Birleştirilecek ikinci tabloyu seç.")
         return (request["version_id"], other["version_id"])
     return (request["version_id"],)
 
@@ -127,25 +125,25 @@ def validate_parameters(request, kind, column_ids, p):
             not scalar(types[i]) or types[i].is_temporal() for i in refs
         ):
             raise ProjectError(
-                "Formül kolonları kalıcı kimliklere bağlı skaler sayı/metin/Boolean olmalı; tarih için Tarih parçaları seçin."
+                "Formül kolonları kalıcı kimliklere bağlı skaler sayı/metin/Boolean olmalı; tarih için Tarih parçaları seç."
             )
         if "tree" in p and p["tree"] != tree:
             raise ProjectError("Saklanan formül AST'si metinle uyuşmuyor.")
         p["tree"] = tree
         if p["zero_policy"] not in ("reject", "null"):
-            raise ProjectError("Sıfıra bölme reject/null politikası gerektirir.")
+            raise ProjectError("Sıfıra bölünen satırlarda ne yapılacağını seç.")
         columns.append(add(p["output"], target(p["target"])))
     elif kind == "country_iso":
         if len(column_ids) != 1 or types[column_ids[0]] != pl.String:
             raise ProjectError(
-                "Ülke kodu işlemi tek String ülke adı sütunu ister; önce açık tür dönüşümü seçin."
+                "Ülke kodu işlemi tek String ülke adı sütunu ister; önce açık tür dönüşümü seç."
             )
         require(p, ["output"])
         columns.append(add(p["output"], pl.String))
     elif kind in ("text_split", "text_combine"):
         if not column_ids or any(types[i] != pl.String for i in column_ids):
             raise ProjectError(
-                "Metin işlemleri String sütunları gerektirir; önce açık tür dönüşümü seçin."
+                "Metin işlemleri String sütunları gerektirir; önce açık tür dönüşümü seç."
             )
         if kind == "text_split":
             require(p, ["delimiter", "outputs"], ["from_end"])
@@ -166,7 +164,7 @@ def validate_parameters(request, kind, column_ids, p):
             require(p, ["separator", "null_policy", "output"])
             text(p["separator"], 100)
             if p["null_policy"] not in ("propagate", "skip"):
-                raise ProjectError("Birleştirme null politikası propagate/skip olmalı.")
+                raise ProjectError("Boş değerlere ne yapılacağını seç.")
             columns.append(add(p["output"], pl.String))
     elif kind == "date_parts":
         require(p, ["timezone", "parts"])
@@ -176,20 +174,20 @@ def validate_parameters(request, kind, column_ids, p):
             or isinstance(types[column_ids[0]], pl.Datetime)
         ):
             raise ProjectError(
-                "Tarih parçaları native Date/Datetime gerektirir; önce tarih parse edin."
+                "Bu sütun tarih olarak tanınmıyor. Önce türünü tarihe çevir."
             )
         dt = types[column_ids[0]]
         if p["timezone"] != "preserve":
             if not isinstance(dt, pl.Datetime) or not dt.time_zone:
                 raise ProjectError(
-                    "Saat dilimsiz veriye örtük timezone atanmaz; önce açık DST doğrulamalı dönüşüm yapın."
+                    "Saat dilimsiz veriye örtük timezone atanmaz; önce açık DST doğrulamalı dönüşüm yap."
                 )
             try:
                 ZoneInfo(p["timezone"])
             except (ZoneInfoNotFoundError, ValueError) as error:
                 raise ProjectError("IANA timezone geçersiz.") from error
         if not isinstance(p["parts"], list) or not 1 <= len(p["parts"]) <= 8:
-            raise ProjectError("En az bir tarih parçası seçin.")
+            raise ProjectError("En az bir tarih parçası seç.")
         seen = set()
         for part in p["parts"]:
             if (
@@ -217,7 +215,7 @@ def validate_parameters(request, kind, column_ids, p):
         require(p, ["function", "periods", "order", "output"])
         if p["function"] not in WINDOW_FUNCTIONS:
             raise ProjectError(
-                "Kaydırma işlevi lag, diff, rolling_mean veya rolling_median olmalı."
+                "Önceki satır, fark ya da hareketli ortalama hesabından birini seç."
             )
         if (
             not isinstance(p["periods"], int)
@@ -279,7 +277,7 @@ def validate_parameters(request, kind, column_ids, p):
         used_names = {c["name"] for c in columns}
         if kind == "aggregate":
             if not isinstance(p["metrics"], list) or not 1 <= len(p["metrics"]) <= 64:
-                raise ProjectError("1–64 toplulaştırma ölçümü seçin.")
+                raise ProjectError("1–64 toplulaştırma ölçümü seç.")
             referenced = set(groups)
             for m in p["metrics"]:
                 if (
@@ -302,7 +300,7 @@ def validate_parameters(request, kind, column_ids, p):
                 dt = restore(m["target"])
                 if m["method"] in ("count", "count_valid"):
                     if dt != pl.Int64:
-                        raise ProjectError("Sayım çıktısı Int64 olmalı.")
+                        raise ProjectError("Sayım sonucu tam sayı olmalı.")
                 elif m["method"] in ("sum", "mean"):
                     if not types[i].is_numeric() or not dt.is_numeric():
                         raise ProjectError("Sum/mean sayısal giriş/çıktı gerektirir.")
@@ -310,7 +308,9 @@ def validate_parameters(request, kind, column_ids, p):
                     raise ProjectError("Min/max giriş türünü tam korumalı.")
                 columns.append(add(m["output"], dt))
             if referenced != set(column_ids):
-                raise ProjectError("Toplulaştırma ColumnId bağı uyuşmuyor.")
+                raise ProjectError(
+                    "Özetleme ayarındaki sütunlar bu veride yok. Sütunları yeniden seç."
+                )
         else:
             ids([p["header_column"], p["value_column"]], available)
             if (
@@ -320,10 +320,10 @@ def validate_parameters(request, kind, column_ids, p):
                 or types[p["header_column"]] not in (pl.String, pl.Int64, pl.UInt64)
             ):
                 raise ProjectError(
-                    "Pivot başlığı String/Int64/UInt64 ve grup/değerden ayrı olmalı."
+                    "Çapraz tablonun başlık sütunu metin ya da tam sayı olmalı; grup ve değer sütunundan ayrı olmalı."
                 )
             if p["aggregation"] not in ("reject", "count", "sum", "mean", "min", "max"):
-                raise ProjectError("Pivot çakışma için açık agregasyon seçin.")
+                raise ProjectError("Pivot çakışma için açık agregasyon seç.")
             dt = restore(p["target"])
             if p["aggregation"] in ("sum", "mean") and (
                 not types[p["value_column"]].is_numeric() or not dt.is_numeric()
@@ -337,7 +337,9 @@ def validate_parameters(request, kind, column_ids, p):
             ):
                 raise ProjectError("Pivot hedef türü yöntemle uyuşmuyor.")
             if set(column_ids) != set(groups + [p["header_column"], p["value_column"]]):
-                raise ProjectError("Pivot ColumnId bağı uyuşmuyor.")
+                raise ProjectError(
+                    "Geniş tablo ayarındaki sütunlar bu veride yok. Sütunları yeniden seç."
+                )
             headers = p.get("resolved_headers", [])
             if not isinstance(headers, list) or len(headers) > 256 - len(groups):
                 raise ProjectError("Pivot başlık sınırı aşıldı.")
@@ -372,7 +374,7 @@ def validate_parameters(request, kind, column_ids, p):
         dt = types[p["value_columns"][0]]
         if not scalar(dt) or any(types[i] != dt for i in p["value_columns"]):
             raise ProjectError(
-                "Unpivot değer türleri tam aynı olmalı; önce açık dönüşüm seçin."
+                "Unpivot değer türleri tam aynı olmalı; önce açık dönüşüm seç."
             )
         columns = [copy.deepcopy(by[i]) for i in p["index_columns"]]
         used_ids = {c["id"] for c in columns}
@@ -408,11 +410,11 @@ def validate_parameters(request, kind, column_ids, p):
                 or type(p["nulls_equal"]) is not bool
                 or p["equality"] != EQUALITY
             ):
-                raise ProjectError("Join türü/anahtar/null/eşitlik seçimi geçersiz.")
+                raise ProjectError("Eşleştirme sütunlarını ve birleştirme türünü seç.")
             for a, b in zip(p["left_keys"], p["right_keys"], strict=True):
                 if types[a] != right_types[b] or not scalar(types[a]):
                     raise ProjectError(
-                        "Join anahtar türleri aynı skaler tür olmalı; önce açık tür dönüşümü yapın."
+                        "Join anahtar türleri aynı skaler tür olmalı; önce açık tür dönüşümü yap."
                     )
             if not isinstance(p["right_outputs"], list) or len(
                 p["right_outputs"]
@@ -434,7 +436,7 @@ def validate_parameters(request, kind, column_ids, p):
         else:
             require(p, ["secondary_version_id", "mapping", "max_output_rows"])
             if not isinstance(p["mapping"], list) or not 1 <= len(p["mapping"]) <= 256:
-                raise ProjectError("Append için açık sütun eşleme seçin.")
+                raise ProjectError("Append için açık sütun eşleme seç.")
             columns = []
             used_ids = set()
             used_names = set()
@@ -450,13 +452,13 @@ def validate_parameters(request, kind, column_ids, p):
                     and m["right_column"] is None
                 ):
                     raise ProjectError(
-                        "Append alan eşlemesi geçersiz; eksik taraf açık null ile seçilebilir."
+                        "Alt alta eklemede her sütunun karşılığını seç ya da “boş kalsın”ı işaretle."
                     )
                 a = by.get(m["left_column"])
                 b = right.get(m["right_column"])
                 if a and b and types[a["id"]] != right_types[b["id"]]:
                     raise ProjectError(
-                        "Append türleri uyuşmuyor; önce açık tür dönüştürün, örtük yuvarlama yok."
+                        "Append türleri uyuşmuyor; önce açık tür dönüştür, örtük yuvarlama yok."
                     )
                 if a:
                     left_seen.add(a["id"])
@@ -471,7 +473,7 @@ def validate_parameters(request, kind, column_ids, p):
                 or set(column_ids) != available
             ):
                 raise ProjectError(
-                    "Append hiçbir sütunu sessiz düşürmez; tüm alanları eşleyin veya önce açık sütun çıkarma yapın."
+                    "Append hiçbir sütunu sessiz düşürmez; tüm alanları eşleyin veya önce açık sütun çıkarma yap."
                 )
     else:
         raise ProjectError("Dönüşüm türü bilinmiyor.")

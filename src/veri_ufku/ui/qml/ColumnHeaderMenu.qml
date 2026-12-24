@@ -94,7 +94,7 @@ Popup {
             }
             UiButton {
                 objectName: "columnHeaderCancel"
-                text: qsTr("İptal")
+                text: qsTr("Vazgeç")
                 onClicked: menu.close()
             }
         }

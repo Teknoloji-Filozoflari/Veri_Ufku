@@ -13,7 +13,7 @@ def reject_live_companions(original):
         companion = Path(str(original) + suffix)
         if companion.exists() and companion.stat().st_size:
             raise ProjectError(
-                "SQLite WAL/journal etkin: önce kaynak uygulamada checkpoint/kapatma yapın; eksik snapshot alınmadı."
+                "Veritabanı başka bir programda açık. Orada kapatıp yeniden dene."
             )
 
 
@@ -49,7 +49,7 @@ def quote(name):
 def records(snapshot, settings, control):
     if settings.sheet not in tables(snapshot):
         raise ProjectError(
-            "Salt okunur SQLite tablosunu seçin; view/virtual table desteklenmez."
+            "Salt okunur SQLite tablosunu seç; view/virtual table desteklenmez."
         )
     try:
         with closing(connect(snapshot)) as db:
@@ -78,7 +78,7 @@ def records(snapshot, settings, control):
                 ]
                 if not keys[0]:
                     raise ProjectError(
-                        "SQLite gizli rowid isimlerinin tümü örtülmüş; açık sıralı dışa aktarım kullanın."
+                        "SQLite gizli rowid isimlerinin tümü örtülmüş; açık sıralı dışa aktarım kullan."
                     )
             cursor = db.execute(
                 "SELECT "

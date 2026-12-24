@@ -93,7 +93,7 @@ def compare(old, new, mapping, control=None):
         checked(request, control)
         if request["row_count"] > 100000:
             raise ProjectError(
-                "Dağılım karşılaştırması tam snapshot için 100000 kayıtla sınırlı."
+                "Dağılım karşılaştırması tam kopya için 100000 kayıtla sınırlı."
             )
     a, b = pl.read_parquet(old["path"]), pl.read_parquet(new["path"])
     reports = []

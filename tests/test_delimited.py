@@ -297,7 +297,7 @@ def test_preview_bounded_and_disk_time_record_limits(tmp_path):
     sample = preview(snapshot, ImportSettings())
     assert len(sample["rows"]) == 200 and sample["limited"]
     assert sample["schema"]["types"] == ("text",) and sample["suggestions"] == ["text"]
-    with pytest.raises(ProjectError, match="disk bütçesi"):
+    with pytest.raises(ProjectError, match="boş yer"):
         import_snapshot(
             snapshot,
             ImportSettings(),
@@ -379,7 +379,7 @@ def test_decimal_int_limits_and_thousands_are_exact():
     ) == Decimal("99999999999999999999999999999999.000001")
     with pytest.raises(ValueError, match="Binlik"):
         convert("12.34,50", "decimal", settings)
-    with pytest.raises(ValueError, match="alt sınırı"):
+    with pytest.raises(ValueError, match="kadar küçük"):
         convert("1e-9999", "float64", ImportSettings())
 
 

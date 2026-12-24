@@ -273,7 +273,7 @@ Card {
         nameFilters: ["HTML (*.html)"]
         onAccepted: {
             if (dataView.exportExploreHtml(selectedFile.toString()))
-                card.savedPath = decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, ""))
+                card.savedPath = Format.localPath(selectedFile)
         }
     }
 }

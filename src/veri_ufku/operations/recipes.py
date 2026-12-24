@@ -20,15 +20,13 @@ def validate(value):
         "steps",
         "origin_version",
     }:
-        raise ProjectError(
-            "Tarif alanları geçersiz; yalnız declarative JSON kabul edilir."
-        )
+        raise ProjectError("Bu dosya bir Veri_Ufku tarifi değil.")
     if (
         value["schema"] != "AnalysisRecipe/v1"
         or type(value["seed"]) is not int
         or not 0 <= value["seed"] < 2**32
     ):
-        raise ProjectError("Tarif sürümü/seed desteklenmiyor.")
+        raise ProjectError("Tarif başka bir sürümle hazırlanmış ve açılamıyor.")
     if (
         not isinstance(value["sources"], dict)
         or not value["sources"]
@@ -93,7 +91,7 @@ def validate(value):
             or len(fingerprint["sha256"]) != 64
             or any(c not in "0123456789abcdef" for c in fingerprint["sha256"])
         ):
-            raise ProjectError("Tarif fingerprint geçersiz.")
+            raise ProjectError("Tarif dosyası bozulmuş ya da değiştirilmiş.")
         available[version] = source["columns"]
     for step in value["steps"]:
         if set(step) != {"spec", "output_version"}:
@@ -439,7 +437,7 @@ def dry_run(recipe, sources, mappings, workspace, control=None):
 
 def publish(store, state, preview, checkpoint=lambda point: None):
     if not preview.get("valid") or not preview.get("results"):
-        raise ProjectError("Başarılı güncel dry-run gerekli.")
+        raise ProjectError("Önce “Ön kontrol yap”a bas.")
     previous, pending = copy.deepcopy(store.state), dict(store.pending)
     commit = store.commit_id
     try:

@@ -50,7 +50,9 @@ def ids(value, available, allow_empty=False):
         or len(set(value)) != len(value)
         or (not value and not allow_empty)
     ):
-        raise ProjectError("Temizleme ColumnId seçimi geçersiz.")
+        raise ProjectError(
+            "Temizlenecek sütunlardan biri bu veride yok. Sütunu yeniden seç."
+        )
 
 
 def order(params, available):
@@ -61,7 +63,7 @@ def order(params, available):
         or params["null_order"] != "reject"
     ):
         raise ProjectError(
-            "Açık sıra, eşitlikte giriş sırası/RowId ve null sıra reddi gereklidir."
+            "Sıralama sütununu seç; boş değeri olan sütun sıralamada kullanılamaz."
         )
 
 
@@ -77,9 +79,7 @@ def validate_parameters(kind, column_ids, params, columns):
             "any",
             "all",
         ):
-            raise ProjectError(
-                "Eksiklik null veya açık null+NaN; seçim herhangi biri/tümü olmalı."
-            )
+            raise ProjectError("Neyin boş sayılacağını ve kaç sütunda aranacağını seç.")
         if kind == "missing_columns":
             drop = params.get("resolved_drop_ids", [])
             ids(drop, set(column_ids), True)
@@ -202,7 +202,7 @@ def validate_parameters(kind, column_ids, params, columns):
         require(params, ["action", "multiplier", "flag_name", "flag_column_id"])
         if len(column_ids) != 1 or params["action"] not in ("mark", "filter"):
             raise ProjectError(
-                "IQR için tek ölçüm sütunu ve açık işaretle/filtrele seçin."
+                "IQR için tek ölçüm sütunu ve açık işaretle/filtrele seç."
             )
         from decimal import Decimal, InvalidOperation
 
@@ -239,7 +239,7 @@ def validate_parameters(kind, column_ids, params, columns):
     else:
         raise ProjectError("Temizlik yöntemi bilinmiyor.")
     if len(output) > 256:
-        raise ProjectError("Çıktı256 sütun sınırını aşamaz.")
+        raise ProjectError("Sonuç 256 sütunu aşamaz. Daha az sütun seç.")
     return output
 
 

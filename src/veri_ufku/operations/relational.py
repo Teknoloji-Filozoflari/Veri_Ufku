@@ -60,7 +60,7 @@ def safe_keys(query, names, schema):
             .item()
         ):
             raise ProjectError(
-                "Join/grup anahtarında NaN/inf var; null'dan ayrı tutulur. Önce açık temizleme seçin."
+                "Eşleştirme ya da grup sütununda sonsuz veya sayı olmayan değer var. Önce onları temizle."
             )
 
 
@@ -247,7 +247,7 @@ def grouped(request, spec, workspace, control, diagnostics):
             .item()
         ):
             raise ProjectError(
-                "Pivot başlığı null olamaz; önce açık eşleme/doldurma seçin."
+                "Sütun başlığı olacak değerlerin bir kısmı boş. Önce onları doldur."
             )
         categories = (
             query.select(header)
@@ -258,7 +258,7 @@ def grouped(request, spec, workspace, control, diagnostics):
         )
         if len(categories) > 256 - len(groups):
             raise ProjectError(
-                "Pivot256 sütun sınırını aşıyor; kategori kapsamını azaltın."
+                "Çapraz tablo 256 sütunu aşıyor. Daha az kategorisi olan bir sütun seç."
             )
         if not categories:
             raise ProjectError("Boş veride pivot başlıkları yok.")
@@ -268,7 +268,7 @@ def grouped(request, spec, workspace, control, diagnostics):
             name = "Pivot_" + str(value)
             if name in used:
                 raise ProjectError(
-                    "Pivot başlık adı grup sütunuyla çakışıyor; grup adını değiştirin."
+                    "Pivot başlık adı grup sütunuyla çakışıyor; grup adını değiştir."
                 )
             used.add(name)
             resolved.append(
@@ -362,7 +362,7 @@ def grouped(request, spec, workspace, control, diagnostics):
                             collisions += 1
                             if p["aggregation"] == "reject":
                                 raise ProjectError(
-                                    "Pivot hücresinde birden çok kayıt var; sum/mean/min/max/count agregasyonunu açıkça seçin."
+                                    "Pivot hücresinde birden çok kayıt var; sum/mean/min/max/count agregasyonunu açıkça seç."
                                 )
                         n = cols.get(m["column_id"])
                         value = (
@@ -374,7 +374,7 @@ def grouped(request, spec, workspace, control, diagnostics):
                         )
                         if isinstance(value, float) and not math.isfinite(value):
                             raise ProjectError(
-                                "Toplulaştırma NaN/inf ölçümünü sessiz null saymaz; önce açık temizleme seçin."
+                                "Özetlenecek sütunda sonsuz ya da sayı olmayan değer var. Önce onları temizle."
                             )
                         metric_update(accumulator, value, m["method"])
                         column_out = mi if spec.kind == "pivot" else None
@@ -505,7 +505,7 @@ def execute(request, spec, workspace, control):
         for c in r["columns"]
     ):
         raise ProjectError(
-            "Girdi geçici işlem ad alanıyla çakışıyor; önce sütunu yeniden adlandırın."
+            "Girdi geçici işlem ad alanıyla çakışıyor; önce sütunu yeniden adlandır."
         )
     p = spec.parameters
     cols = {c["id"]: c["name"] for c in request["columns"]}

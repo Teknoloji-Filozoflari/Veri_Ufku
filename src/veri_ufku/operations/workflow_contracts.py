@@ -44,7 +44,7 @@ def parameters(request, kind, columns, params):
         params["confirmed"] is not True or params["feature"] == params["target"]
     ):
         raise ProjectError(
-            "OLS feature/target farklı ve assumptions explicit confirmed olmalı."
+            "OLS sütun/target farklı ve assumptions explicit confirmed olmalı."
         )
     if k == "predict":
         entity_id(params["prediction_column"], "col")
@@ -158,7 +158,7 @@ class DAGSpec:
             remaining -= set(ready)
         s.expanded()
         if len(json.dumps(raw, allow_nan=False).encode()) > 65536:
-            raise ProjectError("DAG64KiB sınırı.")
+            raise ProjectError("İş akışı tarifi çok uzun.")
         return s
 
     def expanded(self):
@@ -168,7 +168,9 @@ class DAGSpec:
             or len(self.cases) > 8
             or len(self.sweep) > 3
         ):
-            raise ProjectError("Batch8case/sweep3 sınırı.")
+            raise ProjectError(
+                "Toplu çalıştırma en çok 8 durum ve 3 değişken ayar alır."
+            )
         sources = {n["id"] for n in self.nodes if n["kind"] == "source"}
         ids = {n["id"] for n in self.nodes}
         seen = set()

@@ -50,7 +50,7 @@ def key(value):
         return ["date", value.isoformat()]
     if isinstance(value, (list, dict, bytes, pl.Series)):
         raise ProjectError(
-            "Nested/binary temizlik anahtarı desteklenmiyor; önce desteklenen skaler sütun seçin."
+            "Nested/binary temizlik anahtarı desteklenmiyor; önce desteklenen skaler sütun seç."
         )
     return [type(value).__name__, str(value)]
 
@@ -217,7 +217,7 @@ def statistic(request, name, dtype, method, params, workspace, control):
                 control.disk(workspace)
             if not total:
                 raise ProjectError(
-                    "Tüm değerler eksik/geçersiz; öğrenilecek değer yok. Sabit doldurma veya başka sütun seçin."
+                    "Tüm değerler eksik/geçersiz; öğrenilecek değer yok. Sabit doldurma veya başka sütun seç."
                 )
             if method == "mean":
                 return summation / total, {"valid_n": total}
@@ -265,7 +265,7 @@ def statistic(request, name, dtype, method, params, workspace, control):
                         )
                     ]
                     raise ProjectError(
-                        f"Mod eşitliği: {tie_n} değer aynı sıklıkta. İlk en fazla5 aday (görüntü örneği): {examples}. Açık bir değer seçin veya başka yöntem kullanın."
+                        f"Mod eşitliği: {tie_n} değer aynı sıklıkta. İlk en fazla 5 aday (görüntü örneği): {examples}. Açık bir değer seç veya başka yöntem kullan."
                     )
                 selected = exact_value(params["value"], dtype)
                 chosen = encode(key(selected)).decode()
@@ -321,7 +321,7 @@ def execute(request, spec, workspace, control):
     k = spec.kind
     if k == "fill" and any(schema[n] == pl.Null for n in names):
         raise ProjectError(
-            "Fiziksel türü Null olan sütunda hedef tür bilinmiyor; önce açık tür dönüşümü, ardından doldurma seçin."
+            "Fiziksel türü Null olan sütunda hedef tür bilinmiyor; önce açık tür dönüşümü, ardından doldurma seç."
         )
     if k in ("trim", "map_categories") and any(schema[n] != pl.String for n in names):
         raise ProjectError("Kırpma/kategori eşleme yalnız metin sütunlarında çalışır.")
@@ -337,7 +337,7 @@ def execute(request, spec, workspace, control):
         for n in names
     ):
         raise ProjectError(
-            "ns tarih doldurması hassasiyet kaybı riski nedeniyle reddedilir. Açık kayıpsız us dönüşümü yapın; metin veya native kaynak korunur."
+            "Bu tarih sütunu saniyenin milyarda birini taşıyor ve kayıpsız doldurulamıyor. Önce türünü tarih-saat olarak değiştir."
         )
     values = {}
     relation = None
@@ -420,7 +420,7 @@ def execute(request, spec, workspace, control):
             for c in p["order_columns"]
         ):
             raise ProjectError(
-                "Zamansal doldurma sırası fiziksel sayı/tarih olmalı; metin tarihini önce açık biçimle dönüştürün."
+                "Zamansal doldurma sırası fiziksel sayı/tarih olmalı; metin tarihini önce açık biçimle dönüştür."
             )
         if (
             query.select(
@@ -440,7 +440,7 @@ def execute(request, spec, workspace, control):
             .item()
         ):
             raise ProjectError(
-                "Sıra/grup anahtarında null/NaN/inf var; önce açıkça düzeltin veya başka anahtar seçin."
+                "Sıralama ya da grup sütununda boş veya sonsuz değer var. Önce onları düzelt ya da başka sütun seç."
             )
         query = query.with_row_index(TOKEN)
         reverse = k == "ordered_fill" and p["direction"] == "backward"
@@ -596,7 +596,7 @@ def execute(request, spec, workspace, control):
                                     )
                                 if p["on_error"] == "reject":
                                     raise ProjectError(
-                                        f"Dönüşüm hatası: RowId {row['__vu_row_id']}, sütun {n}; hiçbir sonuç uygulanmadı. Hataları yeni null olarak raporlamak için açık null politikasını seçebilirsiniz."
+                                        f"Dönüştürülemeyen satırlar: {row['__vu_row_id']}, sütun {n}. Veri değişmedi. Bu değerlerin boş kalmasını istiyorsan “Boş bırak”ı seç."
                                     )
                                 new = None
                                 diagnostics["new_nulls"] += 1

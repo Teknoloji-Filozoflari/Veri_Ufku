@@ -89,7 +89,7 @@ def calculate(request, specification, workspace, control=None):
             query = query.filter(pl.col("__vu_row_id").is_in(requested))
             if query.select(pl.len()).collect().item() != len(requested):
                 raise ProjectError(
-                    "Grafik seçimi mevcut kaynakta olmayan RowId içeriyor; filtre uygulanmadı."
+                    "Grafikte seçilen satırlar bu veride yok. Grafiği yeniden çiz."
                 )
         else:
             query, _, _ = filtered(request, filter_view(spec))

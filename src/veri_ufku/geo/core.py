@@ -30,7 +30,7 @@ def numeric_values(values):
             converted
         ) != Decimal(value):
             raise ProjectError(
-                "Mekânsal Integer/Decimal → Float64 hassasiyet kaybı; önce açık tür/ölçek dönüşümü seçin."
+                "Mekânsal Integer/Decimal → Float64 hassasiyet kaybı; önce açık tür/ölçek dönüşümü seç."
             )
         result.append(converted)
     return result
@@ -62,9 +62,7 @@ def geometries(values, valid=True):
     if not np.isfinite(shapely.get_coordinates(result)).all():
         raise ProjectError("Geometri koordinatları sonlu olmalı.")
     if valid and not all(g.is_valid for g in result):
-        raise ProjectError(
-            "Geçersiz geometri; önce repair önizleyin, sonra açık apply."
-        )
+        raise ProjectError("Geçersiz geometri; önce repair önizle, sonra açık apply.")
     return result
 
 
@@ -162,7 +160,7 @@ def metric(gs, c):
             for lon, lat in zip(x, y)
         ):
             raise ProjectError(
-                "Geometri seçilen CRS kullanım alanı dışında; uygun yerel projeksiyon seçin."
+                "Geometri seçilen CRS kullanım alanı dışında; uygun yerel projeksiyon seç."
             )
 
 

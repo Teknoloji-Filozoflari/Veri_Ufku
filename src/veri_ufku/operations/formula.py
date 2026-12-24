@@ -23,19 +23,19 @@ def parse(expression, columns):
         or not expression.strip()
         or len(expression) > 4096
     ):
-        raise ProjectError("Formül boş olamaz; en fazla4096 karakter.")
+        raise ProjectError("Formül boş olamaz; en fazla 4096 karakter.")
     try:
         root = ast.parse(expression, mode="eval")
     except (SyntaxError, ValueError, RecursionError) as error:
         raise ProjectError("Formül sözdizimi geçersiz.") from error
     if sum(1 for _ in ast.walk(root)) > 256:
-        raise ProjectError("Formül256 AST düğüm sınırını aşıyor.")
+        raise ProjectError("Formül çok uzun. Birkaç adıma böl.")
     available = {c["id"] for c in columns}
     referenced = []
 
     def visit(node, depth=0):
         if depth > 16:
-            raise ProjectError("Formül derinliği16 sınırını aşıyor.")
+            raise ProjectError("Formülde çok fazla iç içe ayraç var. Birkaç adıma böl.")
 
         def child(n):
             return visit(n, depth + 1)
@@ -81,7 +81,7 @@ def parse(expression, columns):
                 n = node.args[0]
                 if not isinstance(n, ast.Constant) or n.value not in available:
                     raise ProjectError(
-                        "col() bilinen kalıcı ColumnId metni gerektirir."
+                        "Formüldeki sütun adı bu veride yok. Sütunu listeden ekle."
                     )
                 if n.value not in referenced:
                     referenced.append(n.value)
@@ -127,12 +127,12 @@ def parse(expression, columns):
 def numeric(value):
     if type(value) is bool or not isinstance(value, (int, float, Decimal)):
         raise ProjectError(
-            "Formül aritmetiği sayısal tür gerektirir; örtük metin/bool dönüşümü yok."
+            "Formülde yalnız sayı sütunları toplanıp çarpılabilir. Metin sütununu önce sayıya çevir."
         )
     number = Decimal.from_float(value) if isinstance(value, float) else Decimal(value)
     if not number.is_finite():
         raise ProjectError(
-            "Formülde NaN/inf açıkça dönüştürülmeli; sonlu sayı gerekiyor."
+            "Formüldeki bir sütunda sonsuz ya da sayı olmayan değer var. Önce onu temizle."
         )
     return number
 
@@ -175,7 +175,7 @@ def evaluate(tree, values, policy, diagnostics):
                 diagnostics["zero_divisions"] += 1
                 if policy == "reject":
                     raise ProjectError(
-                        "Formülde sıfıra bölme; işlem uygulanmadı. Açık null politikasını seçebilirsiniz."
+                        "Formül bazı satırlarda sıfıra bölüyor; veri değişmedi. O satırların boş kalmasını seçebilirsin."
                     )
                 return None
             return (

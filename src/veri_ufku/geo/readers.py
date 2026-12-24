@@ -91,7 +91,7 @@ def source_guard(path, settings):
                     "SELECT table_name FROM gpkg_contents WHERE data_type='features'"
                 ).fetchall()
             except sqlite3.DatabaseError as error:
-                raise ProjectError("GeoPackage feature metadata eksik.") from error
+                raise ProjectError("GeoPackage sütun metadata eksik.") from error
             for (layer,) in layers:
                 entry = db.execute(
                     "SELECT type,sql FROM sqlite_master WHERE name=?", (layer,)
@@ -102,10 +102,10 @@ def source_guard(path, settings):
                     or "VIRTUAL TABLE" in (entry[1] or "").upper()
                 ):
                     raise ProjectError(
-                        "GeoPackage feature yalnız ordinary table; view/virtual/external ret."
+                        "GeoPackage sütun yalnız ordinary table; view/virtual/external ret."
                     )
             if settings.sheet and settings.sheet not in [n for (n,) in layers]:
-                raise ProjectError("GeoPackage ordinary feature layer seçin.")
+                raise ProjectError("GeoPackage ordinary sütun layer seç.")
     elif kind == "shapefile" and magic[:4] != b"\x00\x00\x27\x0a":
         raise ProjectError("Shapefile magic uyuşmuyor.")
     elif kind == "geoparquet" and not magic.startswith(b"PAR1"):
@@ -120,7 +120,7 @@ def vector(path, settings, control):
     if settings.adapter_id == "geoparquet":
         file = pq.ParquetFile(path)
         if file.metadata.num_rows > MAX_FEATURES:
-            raise ProjectError("Vektör10000 feature sınırı; açık dış kesit gerekir.")
+            raise ProjectError("Harita dosyası çok büyük. Daha küçük bir bölge seç.")
         try:
             geo = json.loads(file.schema_arrow.metadata[b"geo"])
             name = settings.geo_geometry or geo["primary_column"]
@@ -156,7 +156,7 @@ def vector(path, settings, control):
         if info["driver"] != expected:
             raise ProjectError("Seçilen vektör driver kaynakla uyuşmuyor.")
         if info["features"] > MAX_FEATURES:
-            raise ProjectError("Vektör10000 feature sınırı aşıldı.")
+            raise ProjectError("Harita dosyası çok büyük. Daha küçük bir bölge seç.")
         meta, table = pyogrio.read_arrow(
             path,
             layer=settings.sheet or None,
@@ -164,7 +164,7 @@ def vector(path, settings, control):
             return_fids=True,
         )
         if len(table) > MAX_FEATURES:
-            raise ProjectError("Vektör10000 feature sınırı aşıldı.")
+            raise ProjectError("Harita dosyası çok büyük. Daha küçük bir bölge seç.")
         name = meta["geometry_name"] or "wkb_geometry"
         if name not in table.column_names:
             raise ProjectError("Vektör geometri alanı yok.")
@@ -241,7 +241,7 @@ def raster(path, settings, control, decode=True):
                 raise ProjectError("Raster kesit sınır dışında.")
             if w * h > 65536 or w * h * 160 > control.budget.ram_bytes // 4:
                 raise ProjectError(
-                    "Raster kesit65536 hücre/RAM sınırını aştı; tüm raster açılmadı."
+                    "Seçilen harita bölgesi 65.536 hücreyi aşıyor. Daha küçük bir bölge seç."
                 )
             blocks = ds.block_shapes
             if (

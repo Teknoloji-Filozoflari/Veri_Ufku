@@ -13,15 +13,15 @@ ColumnLayout {
     property var groups: []
     property var mapping: []
     property var advice: ({
-        fill: "Eksikleri tamamlar; dağılım ve değişkenlik yapay biçimde değişebilir. Genel temizleme tam veriden öğrenir; ML pipeline doldurması ileride yalnız eğitim katında öğrenilmelidir.",
-        missing_rows: "Eksik kayıtları çıkarır; kayıt sayısı ve temsil gücü azalabilir. Null ve NaN aynı değildir; kapsamı açık seçin.",
-        missing_columns: "Eksikliği olan alanları çıkarır; o alandaki tüm bilgi kaybolur. Varsayılan yalnız tüm değerleri eksik alanları kaldırır.",
-        dedup: "Tekrarları açık anahtara göre azaltır; aynı içerik meşru ayrı olay olabilir. Tutulacak kayıt seçtiğiniz sıranın ilk/son kaydıdır; görüntü sırası kullanılmaz.",
-        trim: "Metnin başındaki/sonundaki boşluğu kırpar; anlamlı boşluklar kaybolabilir. Harf veya iç boşluk değişmez; boş metin null olmaz.",
-        map_categories: "Yalnız açık eski → yeni çiftlerini eşler. Yazım veya harf büyüklüğü otomatik birleştirilmez; farklı kategoriler aynı hedefe bağlanırsa ayrım kaybolur.",
-        convert: "Türü açık hedefe dönüştürür. Varsayılan hata tüm işlemi durdurur; açık yeni null seçimiyle hatalar sayılır. Sessiz yuvarlama, tarih düzeltme veya timezone silme yoktur.",
-        ordered_fill: "Grup içindeki önceki/sonraki değeri taşır; gruplar arasında geçiş yapmaz. Geri doldurma veya azalan sırada ileri doldurma geleceği kullanabilir ve ML sızıntısı yaratabilir.",
-        outlier: "IQR istatistiksel aday üretir; hatalı kayıt kanıtı değildir. Varsayılan yalnız işaretler. Filtreleme meşru uç gözlemleri kaldırabilir; sabit kolonda aday yoktur."
+        fill: "Boş hücreleri doldurur. Çok hücre doldurursan verinin dağılımı değişir. Model eğiteceksen doldurmayı Model adımına bırakabilirsin.",
+        missing_rows: "Boş hücresi olan satırları çıkarır. Satır sayısı azalır.",
+        missing_columns: "Boş hücresi olan sütunları çıkarır; o sütundaki bilgi yeni sürümde olmaz.",
+        dedup: "Aynı olan satırlardan birini bırakır. Aynı görünen iki satır iki ayrı olay da olabilir; önce kontrol et.",
+        trim: "Metnin başındaki ve sonundaki boşlukları siler. Aradaki boşluklar ve harfler değişmez.",
+        map_categories: "Yazdığın eski adları yeni adlarla değiştirir. İki adı aynı yeni ada bağlarsan aralarındaki fark kaybolur.",
+        convert: "Sütunun türünü değiştirir. Çevrilemeyen değer çıkarsa işlem durur ya da o hücre boş kalır; sen seçersin.",
+        ordered_fill: "Boş hücreye aynı gruptaki önceki ya da sonraki değeri yazar. Sonraki değer gelecekten bilgi taşır; model eğiteceksen öncekini seç.",
+        outlier: "Çoğunluktan uzak değerleri bulur (IQR kuralı). Uzak değer hatalı demek değildir; önce işaretleyip bak."
     })
     property string helpContext: kind === "fill" ? ["clean.fill.constant", "clean.fill.mean", "clean.fill.median", "clean.fill.mode"][fillMethod.currentIndex] : kind === "ordered_fill" ? ["clean.ordered-fill.forward", "clean.ordered-fill.backward"][direction.currentIndex] : ({fill: "clean.fill", missing_rows: "clean.missing-rows", missing_columns: "clean.missing-columns", dedup: "clean.dedup", trim: "clean.trim", map_categories: "clean.map-categories", convert: "clean.convert", ordered_fill: "clean.ordered-fill", outlier: "clean.outlier"})[kind]
     spacing: Theme.md
@@ -182,12 +182,12 @@ ColumnLayout {
             p.inspect_origin = operations.inspectDraft.origin
         operations.previewCleaning(kind, JSON.stringify(ids), JSON.stringify(p), destination.currentIndex === 0 ? "chain" : "copy")
     }
-    UiCombo { accessibleLabel: "Temizlik yöntemi"; id: method; objectName: "cleaningMethod"; Layout.fillWidth: true; model: ["Eksik değer doldur", "Eksik satır kaldır", "Eksik sütun kaldır", "Tekrar kaldır", "Metin kırp", "Kategori eşle", "Tür / tarih dönüştür", "Grup içinde ileri / geri doldur", "Aykırı adayı işaretle / filtrele"]; enabled: !operations.busy; onActivated: { root.selected = []; root.groups = []; allColumns.checked = false; multi.checked = false; root.invalidate() } }
+    UiCombo { accessibleLabel: "Temizlik yöntemi"; id: method; objectName: "cleaningMethod"; Layout.fillWidth: true; model: ["Eksik değer doldur", "Eksik satır kaldır", "Eksik sütun kaldır", "Tekrar kaldır", "Metin kırp", "Kategori eşle", "Tür / tarih dönüştür", "Grup içinde ileri / geri doldur", "Uzak değerleri işaretle ya da çıkar"]; enabled: !operations.busy; onActivated: { root.selected = []; root.groups = []; allColumns.checked = false; multi.checked = false; root.invalidate() } }
     UiLabel { text: root.advice[root.kind]; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.secondary }
-    UiLabel { text: "İşlem hedefi" }
-    UiCombo { accessibleLabel: "Yeni sürümün yeri"; id: destination; objectName: "cleaningDestination"; Layout.fillWidth: true; model: ["Mevcut zincirde yeni sürüm", "Ayrı kopya dataset'te yeni zincir"]; onActivated: root.invalidate() }
+    UiLabel { text: "Sonuç nereye yazılsın?" }
+    UiCombo { accessibleLabel: "Sonuç nereye yazılsın?"; id: destination; objectName: "cleaningDestination"; Layout.fillWidth: true; model: ["Bu verinin yeni sürümü", "Ayrı bir kopya"]; onActivated: root.invalidate() }
     UiLabel { text: destination.currentIndex === 0 ? "Eski sürüm korunur; çalışma verisi yeni sürüme geçer." : "Mevcut veri değişmez; sonuç ayrı bir kopyaya yazılır. Kopyada geri alma, kopyanın başlangıcına döner."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-    UiCheckBox { id: allColumns; objectName: "cleaningAllColumns"; text: "Tüm veri sütunlarını anahtar olarak kullan"; visible: root.kind === "dedup"; onToggled: root.invalidate() }
+    UiCheckBox { id: allColumns; objectName: "cleaningAllColumns"; text: "Bütün sütunları karşılaştır"; visible: root.kind === "dedup"; onToggled: root.invalidate() }
     UiCheckBox { id: multi; text: "Birden çok sütun seç"; visible: root.kind !== "outlier" && !allColumns.checked; onToggled: root.invalidate() }
     UiCombo { accessibleLabel: "Temizlik sütunu"; id: column; objectName: "cleaningColumn"; model: dataView.datasetColumns; textRole: "name"; valueRole: "id"; Layout.fillWidth: true; visible: !multi.checked && !(allColumns.checked && root.kind === "dedup"); onActivated: root.invalidate() }
     Repeater {
@@ -198,47 +198,47 @@ ColumnLayout {
             onToggled: { let ids = root.selected.filter(id => id !== modelData.id); if (checked) ids.push(modelData.id); root.selected = ids; root.invalidate() }
         }
     }
-    UiCombo { accessibleLabel: "Eksik değer türü"; id: missingMode; objectName: "cleaningMissing"; model: ["Yalnız boş değer", "Boş değer ve NaN", "Boş değer, NaN ve boş metin"]; Layout.fillWidth: true; visible: ["fill", "missing_rows", "missing_columns", "ordered_fill"].indexOf(root.kind) >= 0; onActivated: root.invalidate() }
-    UiCombo { accessibleLabel: "Eksik kayıt kuralı"; id: missingRule; model: ["Seçili alanların / değerlerin tümü eksikse", "Seçili alanların / değerlerin herhangi biri eksikse"]; Layout.fillWidth: true; visible: root.kind === "missing_rows" || root.kind === "missing_columns"; onActivated: root.invalidate() }
+    UiCombo { accessibleLabel: "Neler boş sayılsın?"; id: missingMode; objectName: "cleaningMissing"; model: ["Yalnız boş hücreler", "Boş hücreler ve geçersiz sayılar (NaN)", "Boş hücreler, geçersiz sayılar ve boş metin"]; Layout.fillWidth: true; visible: ["fill", "missing_rows", "missing_columns", "ordered_fill"].indexOf(root.kind) >= 0; onActivated: root.invalidate() }
+    UiCombo { accessibleLabel: "Ne zaman çıkarılsın?"; id: missingRule; model: ["Hepsi boşsa", "Biri bile boşsa"]; Layout.fillWidth: true; visible: root.kind === "missing_rows" || root.kind === "missing_columns"; onActivated: root.invalidate() }
     ColumnLayout {
         visible: root.kind === "fill"; Layout.fillWidth: true
-        UiCombo { accessibleLabel: "Doldurma yöntemi"; id: fillMethod; objectName: "cleaningFillMethod"; model: ["Sabit değer", "Ortalama", "Medyan", "En sık değer — mod"]; Layout.fillWidth: true; onActivated: root.invalidate() }
-        UiLabel { text: "Sabit değer veya eşit modda seçilecek değer"; visible: fillMethod.currentIndex === 0 || fillMethod.currentIndex === 3 }
+        UiCombo { accessibleLabel: "Doldurma yöntemi"; id: fillMethod; objectName: "cleaningFillMethod"; model: ["Sabit değer", "Ortalama", "Medyan", "En sık değer (mod)"]; Layout.fillWidth: true; onActivated: root.invalidate() }
+        UiLabel { text: "Yazılacak değer"; visible: fillMethod.currentIndex === 0 || fillMethod.currentIndex === 3 }
         UiTextField { id: fillValue; objectName: "cleaningValue"; Accessible.name: "Doldurma değeri"; maximumLength: 4096; Layout.fillWidth: true; visible: fillMethod.currentIndex === 0 || fillMethod.currentIndex === 3; onTextEdited: root.invalidate() }
-        UiCombo { accessibleLabel: "En sık değerde eşitlik seçimi"; id: modeTie; objectName: "cleaningModeTie"; model: ["Mod eşitliğinde durdur", "Yazdığım mod adayını seç"]; visible: fillMethod.currentIndex === 3; Layout.fillWidth: true; onActivated: root.invalidate() }
-        UiLabel { text: "Tümü eksikse ortalama/medyan/mod durur; sabit seçilebilir. Kesirli sonuç tam sayı veya decimal ölçeğine tam uymuyorsa işlem reddedilir. Önce açık tür dönüşümü seçin. Sayısal kimliklere ortalama uygulamayın."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+        UiCombo { accessibleLabel: "En sık iki değer eşitse"; id: modeTie; objectName: "cleaningModeTie"; model: ["Dur ve bana sor", "Yazdığım değeri kullan"]; visible: fillMethod.currentIndex === 3; Layout.fillWidth: true; onActivated: root.invalidate() }
+        UiLabel { text: "Sütunun hepsi boşsa sabit bir değer yaz. Tam sayı sütununda ortalama kesirli çıkabilir; o zaman önce türü ondalık sayıya çevir."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
     }
-    UiCombo { accessibleLabel: "Boşluk temizleme yönü"; id: trimSide; model: ["İki uç", "Sol", "Sağ"]; visible: root.kind === "trim"; Layout.fillWidth: true; onActivated: root.invalidate() }
+    UiCombo { accessibleLabel: "Hangi uçtaki boşluklar?"; id: trimSide; model: ["Baş ve son", "Yalnız baş", "Yalnız son"]; visible: root.kind === "trim"; Layout.fillWidth: true; onActivated: root.invalidate() }
     ColumnLayout {
         visible: root.kind === "map_categories"; Layout.fillWidth: true
-        UiTextField { id: fromValue; objectName: "cleaningFrom"; placeholderText: "Eski kategori (tam metin)"; Accessible.name: "Eski kategori"; Layout.fillWidth: true }
-        UiTextField { id: toValue; objectName: "cleaningTo"; placeholderText: "Yeni kategori"; Accessible.name: "Yeni kategori"; Layout.fillWidth: true }
-        UiButton { objectName: "cleaningAddMapping"; text: "Eşleme çiftini ekle"; onClicked: { root.mapping = root.mapping.concat([{from: fromValue.text, to: toValue.text}]); root.invalidate() } }
+        UiTextField { id: fromValue; objectName: "cleaningFrom"; placeholderText: "Eski ad (birebir)"; Accessible.name: "Eski ad"; Layout.fillWidth: true }
+        UiTextField { id: toValue; objectName: "cleaningTo"; placeholderText: "Yeni ad"; Accessible.name: "Yeni ad"; Layout.fillWidth: true }
+        UiButton { objectName: "cleaningAddMapping"; text: "Eşleştirmeyi ekle"; onClicked: { root.mapping = root.mapping.concat([{from: fromValue.text, to: toValue.text}]); root.invalidate() } }
         Repeater { model: root.mapping; delegate: UiLabel { required property var modelData; text: modelData.from + " → " + modelData.to; Layout.fillWidth: true; wrapMode: Text.WordWrap } }
-        UiButton { text: "Eşleme listesini temizle"; onClicked: { root.mapping = []; root.invalidate() } }
-        UiCombo { accessibleLabel: "Eşlenmeyen kategori politikası"; id: unmapped; model: ["Eşlenmeyeni koru", "Eşlenmeyen varsa durdur"]; Layout.fillWidth: true; onActivated: root.invalidate() }
+        UiButton { text: "Listeyi temizle"; onClicked: { root.mapping = []; root.invalidate() } }
+        UiCombo { accessibleLabel: "Listede olmayan kategoriler"; id: unmapped; model: ["Olduğu gibi kalsın", "Varsa işlemi durdur"]; Layout.fillWidth: true; onActivated: root.invalidate() }
     }
     ColumnLayout {
         visible: root.kind === "convert"; Layout.fillWidth: true
-        UiCombo { accessibleLabel: "Hedef veri türü"; id: targetType; objectName: "cleaningTarget"; model: ["Metin", "Tam sayı — Int64", "Pozitif tam sayı — UInt64", "Kayan sayı — Float64", "Doğru/yanlış", "Kesin ondalık — Decimal", "Tarih", "Tarih ve saat"]; Layout.fillWidth: true; onActivated: root.invalidate() }
-        UiLabel { text: "Decimal toplam basamak / ondalık basamak"; visible: targetType.currentIndex === 5 }
-        RowLayout { visible: targetType.currentIndex === 5; UiSpinBox { Accessible.name: "Decimal toplam basamak / ondalık basamak"; id: precision; from: 1; to: 38; value: 38; onValueModified: root.invalidate() } UiSpinBox { Accessible.name: "Decimal toplam basamak / ondalık basamak"; id: scale; from: 0; to: precision.value; value: 6; onValueModified: root.invalidate() } }
-        UiLabel { text: "Tarih biçimi (boş: ISO); örnek %Y-%m-%d"; visible: targetType.currentIndex >= 6 }
+        UiCombo { accessibleLabel: "Yeni tür"; id: targetType; objectName: "cleaningTarget"; model: ["Metin", "Tam sayı", "Pozitif tam sayı", "Ondalık sayı", "Doğru/yanlış", "Kesin ondalık (para gibi)", "Tarih", "Tarih ve saat"]; Layout.fillWidth: true; onActivated: root.invalidate() }
+        UiLabel { text: "Toplam basamak ve virgülden sonraki basamak"; visible: targetType.currentIndex === 5 }
+        RowLayout { visible: targetType.currentIndex === 5; UiSpinBox { Accessible.name: "Toplam basamak ve virgülden sonraki basamak"; id: precision; from: 1; to: 38; value: 38; onValueModified: root.invalidate() } UiSpinBox { Accessible.name: "Toplam basamak ve virgülden sonraki basamak"; id: scale; from: 0; to: precision.value; value: 6; onValueModified: root.invalidate() } }
+        UiLabel { text: "Tarih nasıl yazılmış? Boş bırakırsan 2026-12-31 biçimi beklenir. 31.12.2026 için %d.%m.%Y yaz."; visible: targetType.currentIndex >= 6 }
         UiTextField { id: dateFormat; objectName: "cleaningDateFormat"; Accessible.name: qsTr("Tarih biçimi"); Layout.fillWidth: true; visible: targetType.currentIndex >= 6; maximumLength: 100; onTextEdited: root.invalidate() }
-        UiTextField { id: timezone; placeholderText: "IANA timezone (örn. Europe/Istanbul); boş: saat dilimsiz"; Accessible.name: qsTr("Saat dilimi"); Layout.fillWidth: true; visible: targetType.currentIndex === 7; maximumLength: 100; onTextEdited: root.invalidate() }
-        UiCombo { accessibleLabel: "Saat değişiminde çift saat politikası"; id: dst; model: ["DST belirsizliğinde durdur", "Çift zamanın erken anını seç", "Çift zamanın geç anını seç"]; visible: targetType.currentIndex === 7; Layout.fillWidth: true; onActivated: root.invalidate() }
-        UiCombo { accessibleLabel: "Dönüşüm hata politikası"; id: onError; objectName: "cleaningOnError"; model: ["Hata varsa bütün işlemi durdur", "Hataları açıkça yeni null yap ve raporla"]; Layout.fillWidth: true; onActivated: root.invalidate() }
-        UiLabel { text: "Var olmayan DST saati düzeltilmez. 0.1 gibi binary float'ta tam temsil edilmeyen kesin değerler için Decimal seçin. ns → us hassasiyet kaybı ve saat dilimi silme reddedilir."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+        UiTextField { id: timezone; placeholderText: "Örnek: Europe/Istanbul. Boş bırakabilirsin."; Accessible.name: qsTr("Saat dilimi"); Layout.fillWidth: true; visible: targetType.currentIndex === 7; maximumLength: 100; onTextEdited: root.invalidate() }
+        UiCombo { accessibleLabel: "Yaz saatinde iki kez yaşanan saat"; id: dst; model: ["Varsa işlemi durdur", "Erken olanı kullan", "Geç olanı kullan"]; visible: targetType.currentIndex === 7; Layout.fillWidth: true; onActivated: root.invalidate() }
+        UiCombo { accessibleLabel: "Çevrilemeyen değer olursa"; id: onError; objectName: "cleaningOnError"; model: ["İşlemi durdur", "Boş bırak"]; Layout.fillWidth: true; onActivated: root.invalidate() }
+        UiLabel { text: "Para gibi kuruşu kuruşuna doğru kalması gereken sayılar için “Kesin ondalık” seç."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
     }
     ColumnLayout {
         visible: root.kind === "ordered_fill" || root.kind === "dedup"; Layout.fillWidth: true
-        UiLabel { text: "Tutulacak kaydı / zaman akışını belirleyen sıra sütunu"; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+        UiLabel { text: "Satırlar hangi sütuna göre sıralansın?"; Layout.fillWidth: true; wrapMode: Text.WordWrap }
         UiCombo { accessibleLabel: "Sıra sütunu"; id: orderColumn; objectName: "cleaningOrder"; model: dataView.datasetColumns; textRole: "name"; valueRole: "id"; currentIndex: -1; onModelChanged: currentIndex = -1; Layout.fillWidth: true; onActivated: root.invalidate() }
-        UiCheckBox { id: descending; text: "Azalan sıra (geleceği kullanma riskini kontrol edin)"; onToggled: root.invalidate() }
-        UiCombo { accessibleLabel: "Tekrarda tutulacak kayıt"; id: keep; objectName: "cleaningKeep"; model: ["Seçilen sıranın ilk kaydını tut", "Seçilen sıranın son kaydını tut"]; visible: root.kind === "dedup"; Layout.fillWidth: true; onActivated: root.invalidate() }
-        UiLabel { text: "Eşit sıralarda özgün giriş sırası ve satır numarası kullanılır. Sıralama anahtarında boş değer ya da geçersiz sayı varsa işlem reddedilir. Yinelenen satır aranırken boş değerler birbirine eşittir, geçersiz sayılar da birbirine eşittir ama boş değere eşit değildir; +0 ile −0 aynıdır; ondalık sayılar sayı olarak, saat dilimli zamanlar aynı an olarak karşılaştırılır; metinler tam eşleşir, otomatik kırpma yapılmaz."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-        UiCombo { accessibleLabel: "Doldurma yönü"; id: direction; objectName: "cleaningDirection"; model: ["İleri — önceki değer", "Geri — sonraki değer"]; visible: root.kind === "ordered_fill"; Layout.fillWidth: true; onActivated: root.invalidate() }
-        UiLabel { text: "Grup sütunlarını açıkça seç (en az bir)"; visible: root.kind === "ordered_fill"; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+        UiCheckBox { id: descending; text: "Büyükten küçüğe sırala"; onToggled: root.invalidate() }
+        UiCombo { accessibleLabel: "Hangi satır kalsın?"; id: keep; objectName: "cleaningKeep"; model: ["İlk satır", "Son satır"]; visible: root.kind === "dedup"; Layout.fillWidth: true; onActivated: root.invalidate() }
+        UiLabel { text: "Metinler birebir aynıysa eşit sayılır; başta ya da sonda boşluk varsa önce “Metin kırp” işlemini uygula. İki boş hücre birbirine eşittir."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+        UiCombo { accessibleLabel: "Doldurma yönü"; id: direction; objectName: "cleaningDirection"; model: ["Önceki değerle", "Sonraki değerle"]; visible: root.kind === "ordered_fill"; Layout.fillWidth: true; onActivated: root.invalidate() }
+        UiLabel { text: "Grup sütunları (en az bir)"; visible: root.kind === "ordered_fill"; Layout.fillWidth: true; wrapMode: Text.WordWrap }
         Repeater {
             model: root.kind === "ordered_fill" ? dataView.datasetColumns : []
             delegate: UiCheckBox {
@@ -250,10 +250,10 @@ ColumnLayout {
     }
     ColumnLayout {
         visible: root.kind === "outlier"; Layout.fillWidth: true
-        UiCombo { accessibleLabel: "Uç değer adayı eylemi"; id: outlierAction; objectName: "cleaningOutlierAction"; model: ["Yalnız aday sütunuyla işaretle", "Adayları açık seçimle filtrele"]; Layout.fillWidth: true; onActivated: root.invalidate() }
-        UiLabel { text: "IQR çarpanı" }
-        UiTextField { id: multiplier; text: "1.5"; Accessible.name: "IQR çarpanı"; Layout.fillWidth: true; onTextEdited: root.invalidate() }
-        UiTextField { id: flagName; text: "Aykırı_adayı"; Accessible.name: "Aday sütunu adı"; visible: outlierAction.currentIndex === 0; Layout.fillWidth: true; onTextEdited: root.invalidate() }
+        UiCombo { accessibleLabel: "Uzak değerlere ne yapılsın?"; id: outlierAction; objectName: "cleaningOutlierAction"; model: ["Yeni bir sütunda işaretle", "O satırları çıkar"]; Layout.fillWidth: true; onActivated: root.invalidate() }
+        UiLabel { text: "Uzaklık çarpanı (1,5 olağan)" }
+        UiTextField { id: multiplier; text: "1.5"; Accessible.name: "Uzaklık çarpanı (1,5 olağan)"; Layout.fillWidth: true; onTextEdited: root.invalidate() }
+        UiTextField { id: flagName; text: "Aykırı_adayı"; Accessible.name: "İşaret sütununun adı"; visible: outlierAction.currentIndex === 0; Layout.fillWidth: true; onTextEdited: root.invalidate() }
     }
     UiButton { visible: false; tone: "mint"; text: "Yöntem ne işe yarar?"; onClicked: root.helpRequested(this, root.helpContext) }
 }
