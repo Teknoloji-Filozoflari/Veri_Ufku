@@ -195,7 +195,7 @@ class RecipeController(PreparationController):
     @Slot()
     def dryRun(self):
         if not self.recipe:
-            return self.fail(ProjectError("Önce tarif seçin."))
+            return self.fail(ProjectError("Önce tarif seç."))
         self.start(
             "dry",
             dict(
@@ -233,7 +233,7 @@ class RecipeController(PreparationController):
             if not result.get("output_fingerprint") or not result.get(
                 "dataset_version"
             ):
-                raise ProjectError("Önce Modeli uygula ile tahmin dosyası oluşturun.")
+                raise ProjectError("Önce Modeli uygula ile tahmin dosyası oluştur.")
             self.start(
                 "evaluate",
                 dict(
@@ -345,7 +345,7 @@ class RecipeController(PreparationController):
             and time.monotonic() - self.cancel_time > self.budget.cancel_grace_ms / 1000
         ):
             self.release()
-            self._message = "İptal edildi; proje korundu."
+            self._message = "Vazgeçildi; proje korundu."
             self.changed.emit()
             self.projects.changed.emit()
             return
@@ -371,7 +371,7 @@ class RecipeController(PreparationController):
                 self.projects.dataset_active = False
                 self.result, self.result_binding = value, self.binding
                 self._message = (
-                    "Dry-run hazır; her adımın etkisini inceleyin."
+                    "Dry-run hazır; her adımın etkisini incele."
                     if self.action == "dry"
                     else "Yeni veri raporu hazır; yöntem ve kapsam aşağıda."
                 )
@@ -379,7 +379,7 @@ class RecipeController(PreparationController):
                 self.release()
                 self.result_binding = None
                 self._error = (
-                    value if kind == "error" else "İptal/eski sonuç; proje korundu."
+                    value if kind == "error" else "Sonuç uygulanmadı; projen değişmedi."
                 )
             self.changed.emit()
             self.projects.changed.emit()

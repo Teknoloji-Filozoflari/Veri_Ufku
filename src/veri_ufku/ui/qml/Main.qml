@@ -1015,7 +1015,7 @@ ApplicationWindow {
                 UiLabel {
                     objectName: "reportWithoutModel"
                     visible: window.selectedSection === 6 && !window.modelInstalled
-                    text: qsTr("Model eklentisi kurulu değil. Kayıtlı analiz bulguları rapora gelir; model ölçüsü uydurulmaz.")
+                    text: qsTr("Model eklentisi kurulu değil. Rapora yalnız kayıtlı analizlerin gelir.")
                     color: Theme.warning
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.xl

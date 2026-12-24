@@ -32,7 +32,7 @@ class ReproController(QObject):
         self.archive = ""
         self.selected = ""
         self._error = ""
-        self._message = "Kaydedilmiş rapor/dataset/run seçin. Köken veya bundle açmak analiz çalıştırmaz; re-run ayrı açık eylemdir."
+        self._message = "Kaydedilmiş rapor/dataset/run seç. Köken veya bundle açmak analiz çalıştırmaz; re-run ayrı açık eylemdir."
         self._root = None
         self.timer = QTimer(self)
         self.timer.setInterval(25)
@@ -106,7 +106,7 @@ class ReproController(QObject):
                 and self.projects.draft != self.projects.store.state
             ):
                 raise ProjectError(
-                    "Önce projeyi kaydedin; lineage yalnız durable commit kayıtlarını okur."
+                    "Önce projeyi kaydet; lineage yalnız durable commit kayıtlarını okur."
                 )
             self.cache.mkdir(parents=True, exist_ok=True)
             request.update(
@@ -187,7 +187,7 @@ class ReproController(QObject):
     @Slot(bool, str, str)
     def rerun(self, use_project, mode, destination):
         if not self.opened:
-            self.fail(ProjectError("Önce bundle açıp hash doğrulayın."))
+            self.fail(ProjectError("Önce bundle açıp özet doğrula."))
             return
         if use_project is not True and not self.opened["manifest"]["include_data"]:
             self.fail(
@@ -272,7 +272,7 @@ class ReproController(QObject):
                     self._message = (
                         "Repro "
                         + self.action
-                        + " tamamlandı; sonuç kapsamını ve karşılaştırma farklarını inceleyin."
+                        + " tamamlandı; sonuç kapsamını ve karşılaştırma farklarını incele."
                     )
                     if not self.projects.readOnly:
                         refs = (

@@ -137,7 +137,7 @@ class CodeController(QObject):
     def ready(self):
         if not self.canAct:
             raise ProjectError(
-                "Yazılabilir proje ve seçili dataset gerekir; başka işin bitmesini bekleyin."
+                "Yazılabilir proje ve seçili veri gerekir; başka işin bitmesini bekle."
             )
         self.cache.mkdir(parents=True, exist_ok=True)
 
@@ -222,7 +222,7 @@ class CodeController(QObject):
                 or p["numeric"]["suppressed"]
             ):
                 raise ProjectError(
-                    "Önce seçili dataset için numeric measurement sütun profilini hesaplayın. View/filter veya diğer GUI analizleri kod köprüsünde desteklenmez."
+                    "Önce seçili veri için numeric measurement sütun profilini hesapla. View/filter veya diğer GUI analizleri kod köprüsünde desteklenmez."
                 )
             if p["column_id"] != self.data.column_id or (
                 p["scope"] == "sample" and p["used_n"] > 10000

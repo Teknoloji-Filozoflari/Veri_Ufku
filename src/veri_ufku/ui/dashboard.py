@@ -140,7 +140,7 @@ class DashboardController(QObject):
 
     def edit(self, candidate):
         if self.busy or self.projects.busy:
-            raise ProjectError("Devam eden işi bekleyin veya iptal edin.")
+            raise ProjectError("Devam eden işi bekle veya iptal et.")
         DashboardSpec(**candidate).validate(
             {d["version_id"]: d for d in self.projects.draft["datasets"]}
         )
@@ -369,7 +369,7 @@ class DashboardController(QObject):
 
     def request(self):
         if not self.projects.store:
-            raise ProjectError("Önce proje oluşturun veya açın.")
+            raise ProjectError("Önce proje oluştur veya aç.")
         by_version = {d["version_id"]: d for d in self.projects.draft["datasets"]}
         spec = DashboardSpec(**self.spec)
         spec.validate(by_version)
@@ -484,7 +484,7 @@ class DashboardController(QObject):
         try:
             if not self.current:
                 raise ProjectError(
-                    "Export için geçerli filtre/ayar hesaplamasını çalıştırın."
+                    "Export için geçerli filtre/ayar hesaplamasını çalıştır."
                 )
             result = copy.deepcopy(self.result)
             dynamic = {w["id"]: w for w in self.display_widgets()}
@@ -520,7 +520,7 @@ class DashboardController(QObject):
 
     def start(self, action, request):
         if self.busy or self.projects.busy:
-            raise ProjectError("Devam eden işi bekleyin veya iptal edin.")
+            raise ProjectError("Devam eden işi bekle veya iptal et.")
         self.cache.mkdir(parents=True, exist_ok=True)
         self.workspace = tempfile.mkdtemp(prefix="dashboard-", dir=self.cache)
         ctx = mp.get_context("spawn")
@@ -583,7 +583,7 @@ class DashboardController(QObject):
             and time.monotonic() - self.cancel_time > self.budget.cancel_grace_ms / 1000
         ):
             self.release()
-            self._message = "İptal edildi; proje korundu."
+            self._message = "Vazgeçildi; proje korundu."
             self.projects.changed.emit()
             self.changed.emit()
             return
@@ -610,7 +610,7 @@ class DashboardController(QObject):
             )
             self.release(keep)
             if canceled or kind == "canceled":
-                self._message = "İptal edildi; önceki görünüm korundu."
+                self._message = "Vazgeçildi; önceki görünüm korundu."
             elif not valid:
                 self._message = "Eski oturum/ayar sonucu güncel görünüme bağlanmadı."
             elif kind == "error":

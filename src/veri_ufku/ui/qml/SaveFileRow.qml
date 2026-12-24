@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
+import "Format.js" as Format
 
 // "Dosyaya kaydet" satırı: konum kutusu, konum seçici ve kaydet düğmesi. Yolu elle yazmak zorunlu
 // değildir. folder: true ise seçilen klasörün içinde yeni bir klasör adı önerir.
@@ -20,22 +21,17 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: Theme.sm
 
-    function localPath(url) {
-        let text = decodeURIComponent(String(url)).replace(/^file:\/\//, "")
-        // Windows: /C:/Users → C:/Users
-        return text.replace(/^\/([A-Za-z]:)/, "$1")
-    }
     FileDialog {
         id: fileDialog
         title: row.label
         fileMode: FileDialog.SaveFile
         nameFilters: [row.filter]
-        onAccepted: target.text = row.localPath(selectedFile)
+        onAccepted: target.text = Format.localPath(selectedFile)
     }
     FolderDialog {
         id: folderDialog
         title: qsTr("Yeni klasör nereye açılsın?")
-        onAccepted: target.text = row.localPath(selectedFolder).replace(/\/+$/, "") + "/" + row.suggestedName
+        onAccepted: target.text = Format.localPath(selectedFolder).replace(/\/+$/, "") + "/" + row.suggestedName
     }
     RowLayout {
         Layout.fillWidth: true

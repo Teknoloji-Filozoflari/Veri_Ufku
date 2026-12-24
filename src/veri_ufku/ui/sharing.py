@@ -90,8 +90,12 @@ class SharingController(MonitoringController):
         ),
         notify=shareChanged,
     )
-    outputText = Property(str, lambda s: dump(s.result), notify=shareChanged)
-    previewText = Property(str, lambda s: dump(s._preview), notify=shareChanged)
+    outputText = Property(
+        str, lambda s: dump(s.result) if s.result else "", notify=shareChanged
+    )
+    previewText = Property(
+        str, lambda s: dump(s._preview) if s._preview else "", notify=shareChanged
+    )
     limitations = Property(str, lambda s: "\n".join(LIMITATIONS), constant=True)
     reviewTargets = Property(
         "QVariantList",
@@ -101,7 +105,9 @@ class SharingController(MonitoringController):
         ],
         notify=shareChanged,
     )
-    commentsText = Property(str, lambda s: dump(s.saved), notify=shareChanged)
+    commentsText = Property(
+        str, lambda s: dump(s.saved) if s.saved else "", notify=shareChanged
+    )
     errorText = Property(
         str, lambda s: s._error.replace("Monitoring", "Paylaşım"), notify=shareChanged
     )
@@ -189,7 +195,7 @@ class SharingController(MonitoringController):
         if mode not in FRIENDLY_MODES:
             mode = "full-copy"
         if not self.projects.opened:
-            self.fail(ProjectError("Önce bir proje açın."))
+            self.fail(ProjectError("Önce bir proje aç."))
             return
         self.inspect(self.template(mode))
 
@@ -224,10 +230,10 @@ class SharingController(MonitoringController):
             or "/" in clean
             or "\\" in clean
         ):
-            self.fail(ProjectError("Klasör seçin ve geçerli bir proje adı yazın."))
+            self.fail(ProjectError("Klasör seç ve geçerli bir proje adı yaz."))
             return
         if not self._archive:
-            self.fail(ProjectError("Önce paylaşım dosyasını açın."))
+            self.fail(ProjectError("Önce paylaşım dosyasını aç."))
             return
         self.restoreCopy(self._archive, str(Path(folder) / clean), True)
 
@@ -262,7 +268,7 @@ class SharingController(MonitoringController):
     @Slot(str, bool, bool)
     def exportBundle(self, destination, reviewed, allow_pii):
         if not self._preview or self._spec is None:
-            self.fail(ProjectError("Önce inclusion/redaction önizlemesi oluşturun."))
+            self.fail(ProjectError("Önce inclusion/redaction önizlemesi oluştur."))
             return
         self.run(
             dump(
@@ -290,7 +296,7 @@ class SharingController(MonitoringController):
         try:
             self.ready()
             if not self.projection():
-                raise ProjectError("Önce hedef paket veya yerel preview açın.")
+                raise ProjectError("Önce hedef paket veya yerel preview aç.")
             bound = storage.subject(
                 self.projection(), target, self._opened.get("fingerprint")
             )
@@ -317,7 +323,7 @@ class SharingController(MonitoringController):
             self.ready()
             if not reviewed or not self._opened:
                 raise ProjectError(
-                    "Önce paketi hash kontrolüyle açıp inclusion onayı verin."
+                    "Önce paketi özet kontrolüyle açıp inclusion onayı verin."
                 )
             self.cancel_event = threading.Event()
             self._io = True

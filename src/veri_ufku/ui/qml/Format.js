@@ -108,6 +108,11 @@ function plainReportText(text) {
     s = s.replace(/immutable/g, "değişmez")
     return s
 }
+// Dosya penceresinin adresini bilgisayardaki yola çevirir: boşluk ve Türkçe harf bozulmaz.
+function localPath(url) {
+    // Windows: /C:/Users → C:/Users
+    return decodeURIComponent(String(url)).replace(/^file:\/\//, "").replace(/^\/([A-Za-z]:)/, "$1")
+}
 // Başarı ölçüsü kodlarını «sade ad (yaygın terim)» biçiminde yazar.
 function metricName(metric) {
     return ({

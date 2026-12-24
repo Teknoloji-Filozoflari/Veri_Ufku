@@ -111,7 +111,7 @@ class WorkflowController(QObject):
             return
         try:
             if len(text.encode()) > 65536:
-                raise ProjectError("DAG64KiB sınırı.")
+                raise ProjectError("İş akışı tarifi çok uzun.")
             self.update(json.loads(text))
         except (ValueError, TypeError, KeyError) as e:
             # Invalid edited content cannot silently run the previous recipe.
@@ -233,7 +233,7 @@ class WorkflowController(QObject):
                     "filter",
                 ):
                     raise ProjectError(
-                        "DAG zincir köprüsü yalnız rename/drop/filter destekler; diğer adımlar için ayrı source snapshot seçin."
+                        "DAG zincir köprüsü yalnız rename/drop/filter destekler; diğer adımlar için ayrı source kopya seç."
                     )
                 chain.append(operation)
                 d = next(
@@ -385,7 +385,7 @@ class WorkflowController(QObject):
                 self._message = (
                     "DAG "
                     + self.active["status"]
-                    + " · doğrulama zamanı kaydedildi. Ana dataset head değişmedi."
+                    + " · doğrulama zamanı kaydedildi. Ana veri head değişmedi."
                 )
             except (ValueError, OSError, KeyError, TypeError) as e:
                 self.fail(e)

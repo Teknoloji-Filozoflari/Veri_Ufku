@@ -12,19 +12,19 @@ Card {
     toggleName: "reproExpanded"
     signal helpRequested(var origin,string context)
     ColumnLayout {Layout.fillWidth:true;spacing:Theme.sm
-        UiLabel {text:"Verinden sonuca giden yolu görmek ve başkasının aynı sonuca ulaşabilmesi için paket hazırlamak içindir. Yalnızca kaydedilmiş bağlantılar gösterilir; eksik olan tamamlanmış gibi sunulmaz. Önce projeyi kaydet.";wrapMode:Text.Wrap;Layout.fillWidth:true}
-        UiCombo {id:focus;objectName:"reproFocus";accessibleLabel:"Lineage rapor run veya dataset seçimi";model:reproducibility.targets;textRole:"label";valueRole:"id";Layout.fillWidth:true}
-        UiCheckBox {id:includeData;objectName:"reproIncludeData";text:"Veri kopyasını pakete ayrıca ekle: ham ya da kişisel değer ve satır numarası içerebilir. Paylaşmadan önce içeriği inceleyin.";Layout.fillWidth:true;enabled:!reproducibility.busy}
-        UiButton {objectName:"reproInspect";text:"Köken ve gizleme önizlemesini oluştur";enabled:reproducibility.canAct&&focus.currentIndex>=0;onClicked:reproducibility.inspect(focus.currentValue,includeData.checked);Layout.fillWidth:true}
-        UiLabel {objectName:"reproPreviewCaption";text:reproducibility.preview.schema?"Veri inclusion: "+reproducibility.preview.include_data+" · data bytes="+reproducibility.preview.estimated_data_bytes+" · re-run="+reproducibility.preview.rerun_supported+"\n"+reproducibility.preview.rerun_reason:"Önizleme henüz yok";wrapMode:Text.Wrap;Layout.fillWidth:true}
-        UiLabel {text:reproducibility.preview.storage?"Storage: "+reproducibility.preview.storage.artifact_usage_bytes+" / quota "+reproducibility.preview.storage.quota_bytes+" bayt. Veri kopyası değişmez bir kopyadır; referans yalnız kimlik, adres ve özet bilgisidir. Saklama: geçmiş çıktılar tutulur, kendiliğinden silme yoktur. Arşivlemek disk boşaltmaz. Projeyi ya da paketi silmek kalıcı veri kaybına yol açabilir.":"";wrapMode:Text.Wrap;Layout.fillWidth:true}
-        UiLabel {text:"Dış gizli bilgi ve dosya yolu gizleme önizlemesi (değerler gösterilmez):";font.bold:true;Layout.fillWidth:true}
+        UiLabel {text:"Verinden sonuca giden yolu gör ve başkasının aynı sonuca ulaşabilmesi için paket hazırla. Önce projeyi kaydet.";wrapMode:Text.Wrap;Layout.fillWidth:true}
+        UiCombo {id:focus;objectName:"reproFocus";accessibleLabel:"Hangi sonuç ya da veri?";model:reproducibility.targets;textRole:"label";valueRole:"id";Layout.fillWidth:true}
+        UiCheckBox {id:includeData;objectName:"reproIncludeData";text:"Verinin kendisini de pakete koy (kişisel bilgi içerebilir, önce kontrol et)";Layout.fillWidth:true;enabled:!reproducibility.busy}
+        UiButton {objectName:"reproInspect";text:"Paketi önizle";enabled:reproducibility.canAct&&focus.currentIndex>=0;onClicked:reproducibility.inspect(focus.currentValue,includeData.checked);Layout.fillWidth:true}
+        UiLabel {objectName:"reproPreviewCaption";text:reproducibility.preview.schema?"Veri: "+reproducibility.preview.include_data+" · veri boyutu (bayt): "+reproducibility.preview.estimated_data_bytes+" · yeniden hesaplanabilir: "+reproducibility.preview.rerun_supported+"\n"+reproducibility.preview.rerun_reason:"Önizleme henüz yok";wrapMode:Text.Wrap;Layout.fillWidth:true}
+        UiLabel {text:reproducibility.preview.storage?"Kullanılan alan: "+reproducibility.preview.storage.artifact_usage_bytes+" / sınır "+reproducibility.preview.storage.quota_bytes+" bayt. Eski çıktılar kendiliğinden silinmez.":"";wrapMode:Text.Wrap;Layout.fillWidth:true}
+        UiLabel {text:"Paketten çıkarılan gizli bilgiler ve dosya yolları:";font.bold:true;Layout.fillWidth:true}
         Repeater {model:(reproducibility.preview.redactions||[]).slice(0,100)
             UiLabel {required property var modelData;text:modelData.field+" · "+modelData.reason;wrapMode:Text.Wrap;Layout.fillWidth:true}
         }
-        UiLabel {visible:(reproducibility.preview.redactions||[]).length>100;text:"İlk 100 gizleme gösteriliyor; tüm alan konumları paket önizleme kaydında korunur.";wrapMode:Text.Wrap;Layout.fillWidth:true}
-        UiLabel {text:"Gizli bilgi, dosya yolu ve serbest metin alanları temizlenir; ayar değişirse yeniden çalıştırma desteklenmiş sayılmaz. Otomatik tarama her gizli bilgiyi yakalamaz; verinin pakete eklenmesi ayrıca sizin incelemenizi ister. Özet sonuçlar ve parametreler de hassas olabilir. Özet bütünlüğü kimlik doğrulama ya da imza değildir.";wrapMode:Text.Wrap;Layout.fillWidth:true}
-        UiLabel {text:"Kayıtlı ilişki grafiği · oklar kaynak/girdi → sonuç yönündedir; listeden bir düğüm seçerek özet, adres, şema, ayar ve ortam ayrıntısını açın. Büyük grafikte yalnız seçili sonucun atalarını gösterir.";wrapMode:Text.Wrap;Layout.fillWidth:true}
+        UiLabel {visible:(reproducibility.preview.redactions||[]).length>100;text:"İlk 100 tanesi gösteriliyor.";wrapMode:Text.Wrap;Layout.fillWidth:true}
+        UiLabel {text:"Parola gibi bilgiler, dosya yolları ve serbest metinler çıkarılır. Tarama her gizli bilgiyi yakalayamaz; paylaşmadan önce kendin de bak.";wrapMode:Text.Wrap;Layout.fillWidth:true}
+        UiLabel {text:"Oklar veriden sonuca gider. Ayrıntısını görmek için listeden bir adım seç.";wrapMode:Text.Wrap;Layout.fillWidth:true}
         Item {
             id:graphView
             Layout.fillWidth:true
@@ -46,36 +46,36 @@ Card {
                 Rectangle {required property var modelData;required property int index;x:70;y:index*74;width:Math.max(100,graphView.width-78);height:60;color:Theme.surface;border.color:Theme.border;radius:Theme.radius
                     Column {anchors.fill:parent;anchors.margins:Theme.sm
                         UiLabel {text:modelData.kind+" · "+modelData.id.slice(-36);font.bold:true;elide:Text.ElideRight;width:parent.width}
-                        UiLabel {text:modelData.metadata.status||(typeof modelData.metadata.version==="string"?modelData.metadata.version:"Kayıtlı bağ; detay için seçin");elide:Text.ElideRight;width:parent.width}
+                        UiLabel {text:modelData.metadata.status||(typeof modelData.metadata.version==="string"?modelData.metadata.version:"Ayrıntı için seç");elide:Text.ElideRight;width:parent.width}
                     }
                 }
             }
         }
-        UiLabel {visible:(reproducibility.graph.nodes||[]).length>30;text:"Diagram30node görünüm bütçesi. Aşağıdaki listede tüm node/edge kimlikleri korunur; daha dar focus seçin.";wrapMode:Text.Wrap;Layout.fillWidth:true}
-        UiCombo {id:node;objectName:"reproNode";accessibleLabel:"Kayıtlı lineage düğümü";model:reproducibility.graph.nodes||[];textRole:"id";valueRole:"id";Layout.fillWidth:true}
-        UiButton {objectName:"reproSelectNode";text:"Düğüm ayrıntısını göster";enabled:node.currentIndex>=0;onClicked:reproducibility.selectNode(node.currentValue);Layout.fillWidth:true}
-        UiTextArea {objectName:"reproNodeDetails";Accessible.name:"Kayıtlı provenance ve eksik alanlar";visible:!!reproducibility.report.selected_node;readOnly:true;text:JSON.stringify(reproducibility.report.selected_node||{},null,2);textFormat:TextEdit.PlainText;wrapMode:TextEdit.Wrap;Layout.fillWidth:true;Layout.preferredHeight:240}
-        UiLabel {visible:(reproducibility.graph.edges||[]).length>200;text:"İlk200 edge görünümü; tüm bağlantılar graph/bundle metadata içinde korunur. Daha dar focus seçin.";wrapMode:Text.Wrap;Layout.fillWidth:true}
+        UiLabel {visible:(reproducibility.graph.nodes||[]).length>30;text:"Şemada en çok 30 adım gösterilir; hepsi aşağıdaki listede. Daha dar bir sonuç seçebilirsin.";wrapMode:Text.Wrap;Layout.fillWidth:true}
+        UiCombo {id:node;objectName:"reproNode";accessibleLabel:"Adım";model:reproducibility.graph.nodes||[];textRole:"id";valueRole:"id";Layout.fillWidth:true}
+        UiButton {objectName:"reproSelectNode";text:"Adımın ayrıntısını göster";enabled:node.currentIndex>=0;onClicked:reproducibility.selectNode(node.currentValue);Layout.fillWidth:true}
+        UiTextArea {objectName:"reproNodeDetails";Accessible.name:"Adımın ayrıntısı";visible:!!reproducibility.report.selected_node;readOnly:true;text:JSON.stringify(reproducibility.report.selected_node||{},null,2);textFormat:TextEdit.PlainText;wrapMode:TextEdit.Wrap;Layout.fillWidth:true;Layout.preferredHeight:240}
+        UiLabel {visible:(reproducibility.graph.edges||[]).length>200;text:"İlk 200 bağlantı gösteriliyor; hepsi pakette bulunur.";wrapMode:Text.Wrap;Layout.fillWidth:true}
         Repeater {model:(reproducibility.graph.edges||[]).slice(0,200)
             UiLabel {required property var modelData;text:modelData.source+" → "+modelData.target+" · "+modelData.relation;wrapMode:Text.Wrap;Layout.fillWidth:true}
         }
-        UiLabel {text:"Satır numarası çok kaynak destekler: birleştirme, açma ve toplama ilişkisi yalnız kaydedilmiş köken Parquet dosyası varsa bulunur. Veri düzeyindeki bağ tek bir satırın kökeni değildir. Genel satır izleme ve yeniden kurma yoktur; ilişki adresi ve özeti gösterilir. Eski kayıtlarda donanım, kod ve karar alanları \"kaydedilmedi\" kalır; bugünkü donanım geçmişe yazılmaz.";wrapMode:Text.Wrap;Layout.fillWidth:true}
-        UiTextField {id:destination;objectName:"reproDestination";Accessible.name:"Yeni repro bundle dosya yolu";placeholderText:"Yeni .vurepro dosya yolu";Layout.fillWidth:true}
-        UiButton {objectName:"reproExport";text:"Önizlemedeki seçimle repro bundle oluştur";enabled:reproducibility.canAct&&!!reproducibility.preview.schema;onClicked:reproducibility.exportBundle(destination.text);Layout.fillWidth:true}
-        UiLabel {text:"Paket; bildirim, ayar, güvenli özet çıktılar, ortam kilidi, yöntem ve yardım sürümü ile erişim koşulunu içerir. Varsayılan olarak veri içermez; referans, kaynak verinin yedeği ya da erişim izni değildir. Anahtarlık, kimlik bilgisi ve ortam gizlileri okunmaz. Rastgele Python kodu ya da model nesnesi içe aktarılmaz.";wrapMode:Text.Wrap;Layout.fillWidth:true}
-        UiTextField {id:archive;objectName:"reproArchive";Accessible.name:"Açılacak yerel repro bundle";placeholderText:"Var olan .vurepro dosyası";Layout.fillWidth:true}
-        UiButton {objectName:"reproOpen";text:"Bundle aç ve tüm hashleri doğrula (çalıştırmaz)";enabled:reproducibility.canAct;onClicked:reproducibility.openBundle(archive.text);Layout.fillWidth:true}
-        UiLabel {objectName:"reproOpenCaption";text:reproducibility.openedBundle.status||"Bundle açılmadı";wrapMode:Text.Wrap;Layout.fillWidth:true}
-        UiCheckBox {id:projectAccess;objectName:"reproProjectAccess";text:"Re-run için açık projedeki snapshotlara salt okunur erişim ver (işaret yoksa included data gerekir)";Layout.fillWidth:true}
-        UiCombo {id:mode;objectName:"reproMode";accessibleLabel:"Re-run exact veya tanımlı numeric tolerance";model:["exact","numeric"];Layout.fillWidth:true}
-        UiLabel {text:"Doğrulayıcı: ondalık 80 hanelik profil, sayımlar ve kimlikler birebir; sayısal kısım yalnız sınırlı OLS Float64 katsayı ve tahminlerde göreli 1e-9 + mutlak 1e-12 toleransla (çıktı biriminde) karşılaştırılır. Bu bilimsel eşdeğerlik garantisi değildir; koşullanma ve ölçek önemlidir. Motor, Python, kod ya da platform kilidi değişirse geçiş varsayılmaz, güvenle başarısız olunur. Rastgelelik numarası tek başına yeniden üretim garantisi değildir. Diğer modeller ve rapor düzeni için otomatik yeniden çalıştırma yoktur.";wrapMode:Text.Wrap;Layout.fillWidth:true}
-        UiTextField {id:testDestination;objectName:"reproTestDestination";Accessible.name:"Yeni reference actual comparison test artifact dosyası";placeholderText:"Yeni .vureprotest dosyası";Layout.fillWidth:true}
-        UiButton {objectName:"reproRerun";text:"Re-run ve reference/actual karşılaştırmasını açıkça başlat";enabled:reproducibility.canAct&&!!reproducibility.openedBundle.status;onClicked:reproducibility.rerun(projectAccess.checked,mode.currentText,testDestination.text);Layout.fillWidth:true}
-        UiLabel {objectName:"reproResultCaption";text:reproducibility.report.comparison?reproducibility.report.comparison.status+" · fark="+reproducibility.report.comparison.difference_count:reproducibility.report.bundle_id||"Henüz karşılaştırma yok";wrapMode:Text.Wrap;Layout.fillWidth:true}
-        UiTextArea {objectName:"reproComparison";Accessible.name:"Karşılaştırma farkları ve tolerance policy";visible:!!reproducibility.report.comparison;readOnly:true;text:JSON.stringify(reproducibility.report.comparison||{},null,2);textFormat:TextEdit.PlainText;wrapMode:TextEdit.Wrap;Layout.fillWidth:true;Layout.preferredHeight:220}
-        UiButton {objectName:"reproCancel";text:"Repro işlemini iptal et";visible:reproducibility.busy;onClicked:reproducibility.cancel();Layout.fillWidth:true}
+        UiLabel {text:"Eski kayıtlarda bazı bilgiler “kaydedilmedi” görünür; sonradan tahmin edilip doldurulmaz.";wrapMode:Text.Wrap;Layout.fillWidth:true}
+        UiTextField {id:destination;objectName:"reproDestination";Accessible.name:"Kaydedilecek paket";placeholderText:"/ev/sonuc.vurepro";Layout.fillWidth:true}
+        UiButton {objectName:"reproExport";text:"Paketi kaydet";enabled:reproducibility.canAct&&!!reproducibility.preview.schema;onClicked:reproducibility.exportBundle(destination.text);Layout.fillWidth:true}
+        UiLabel {text:"Pakette ayarlar, özet sonuçlar ve paket sürümleri bulunur. Sen seçmedikçe veri bulunmaz.";wrapMode:Text.Wrap;Layout.fillWidth:true}
+        UiTextField {id:archive;objectName:"reproArchive";Accessible.name:"Açılacak paket";placeholderText:"/ev/sonuc.vurepro";Layout.fillWidth:true}
+        UiButton {objectName:"reproOpen";text:"Paketi aç ve kontrol et";enabled:reproducibility.canAct;onClicked:reproducibility.openBundle(archive.text);Layout.fillWidth:true}
+        UiLabel {objectName:"reproOpenCaption";text:reproducibility.openedBundle.status||"Paket açılmadı";wrapMode:Text.Wrap;Layout.fillWidth:true}
+        UiCheckBox {id:projectAccess;objectName:"reproProjectAccess";text:"Pakette veri yoksa açık projedeki veriyi kullan";Layout.fillWidth:true}
+        UiCombo {id:mode;objectName:"reproMode";accessibleLabel:"Karşılaştırma yöntemi";model: [{id: "exact", name: qsTr("Birebir aynı mı?")}, {id: "numeric", name: qsTr("Küçük sayı farklarına izin ver")}]; textRole: "name"; valueRole: "id";Layout.fillWidth:true}
+        UiLabel {text:"Sayımlar birebir, model katsayıları çok küçük bir farkla (milyarda bir) karşılaştırılır. Paket sürümleri farklıysa yeniden hesaplama başlamaz.";wrapMode:Text.Wrap;Layout.fillWidth:true}
+        UiTextField {id:testDestination;objectName:"reproTestDestination";Accessible.name:"Karşılaştırmanın kaydedileceği dosya";placeholderText:"/ev/karsilastirma.vureprotest";Layout.fillWidth:true}
+        UiButton {objectName:"reproRerun";text:"Yeniden hesapla ve karşılaştır";enabled:reproducibility.canAct&&!!reproducibility.openedBundle.status;onClicked:reproducibility.rerun(projectAccess.checked,mode.currentValue,testDestination.text);Layout.fillWidth:true}
+        UiLabel {objectName:"reproResultCaption";text:reproducibility.report.comparison?reproducibility.report.comparison.status+" · fark = "+reproducibility.report.comparison.difference_count:reproducibility.report.bundle_id||"Henüz karşılaştırma yok";wrapMode:Text.Wrap;Layout.fillWidth:true}
+        UiTextArea {objectName:"reproComparison";Accessible.name:"Karşılaştırma sonucu";visible:!!reproducibility.report.comparison;readOnly:true;text:JSON.stringify(reproducibility.report.comparison||{},null,2);textFormat:TextEdit.PlainText;wrapMode:TextEdit.Wrap;Layout.fillWidth:true;Layout.preferredHeight:220}
+        UiButton {objectName:"reproCancel";text:"Vazgeç";visible:reproducibility.busy;onClicked:reproducibility.cancel();Layout.fillWidth:true}
         UiLabel {objectName:"reproStatusCaption";text:reproducibility.errorText||reproducibility.message;wrapMode:Text.Wrap;Layout.fillWidth:true}
-        StateNotice {heading:"Köken / yeniden üretim durumu";detail:reproducibility.errorText||reproducibility.message;kind:reproducibility.errorText?"error":reproducibility.busy?"loading":"info";Layout.fillWidth:true}
-        UiButton { visible: false;objectName:"reproHelp";text:"Köken, veri kopyası, ortam ve tolerans konularını öğren";helpContext:"repro.lineage";onClicked:panel.helpRequested(this,helpContext);Layout.fillWidth:true}
+        StateNotice {heading:"Durum";detail:reproducibility.errorText||reproducibility.message;kind:reproducibility.errorText?"error":reproducibility.busy?"loading":"info";Layout.fillWidth:true}
+        UiButton { visible: false;objectName:"reproHelp";text:"Aynı sonuca yeniden ulaşmak ne demek?";helpContext:"repro.lineage";onClicked:panel.helpRequested(this,helpContext);Layout.fillWidth:true}
     }
 }

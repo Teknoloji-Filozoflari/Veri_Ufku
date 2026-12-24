@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
+import "Format.js" as Format
 
 // Proje merkezi, Paylaş sekmesi: projeyi tek dosya (.vushare) yapar ya da
 // gelen dosyayı yeni, ayrı bir proje olarak açar. Ağ yok; dosyayı sen taşırsın.
@@ -17,7 +18,7 @@ ColumnLayout {
     property string chosenFolder: ""
 
     function pathText(url) {
-        return decodeURIComponent(String(url).replace(/^file:\/\//, ""))
+        return Format.localPath(url)
     }
 
     // --- Projeyi paylaş ---
