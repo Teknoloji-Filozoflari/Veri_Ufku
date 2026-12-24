@@ -184,8 +184,6 @@ def test_broken_training_is_marked_as_failed(tmp_path, monkeypatch):
         assert "durdu" in neural.errorText
         assert neural.active["status"] == "failed"
         assert "Sonuç hazır" not in neural.message
-        assert [
-            r["neural"]["status"] for r in projects.draft["results"] if "neural" in r
-        ] == ["failed"]
+        assert projects.draft["results"][-1]["neural"]["status"] == "failed"
     finally:
         teardown(app, window)

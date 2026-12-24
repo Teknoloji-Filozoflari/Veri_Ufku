@@ -302,7 +302,11 @@ class NeuralController(PreparationController):
                 elif self.stage == "checkpoint":
                     self.active = self._incoming
                     self.stage = "running"
-                    self.connection.send("published")
+                    try:
+                        self.connection.send("published")
+                    except OSError:
+                        # Eğitim bu arada durdu; sıradaki yoklama bunu kaydeder.
+                        pass
                 else:
                     if (
                         self.active
@@ -347,7 +351,7 @@ class NeuralController(PreparationController):
         if self.connection.poll():
             try:
                 kind, value = self.connection.recv()
-            except EOFError:
+            except (EOFError, OSError):
                 kind, value = "error", "Eğitim beklenmeden durdu. Yeniden dene."
             if kind == "progress":
                 self._message = value.phase
