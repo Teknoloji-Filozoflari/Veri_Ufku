@@ -48,10 +48,10 @@ def coordinate(value):
         return float(value.toordinal())
     if isinstance(value, (int, float)):
         if not math.isfinite(value):
-            raise ProjectError("X sonlu olmalı.")
+            raise ProjectError("X sütununda boş ya da geçersiz değer var.")
         return float(value)
     raise ProjectError(
-        "X sıralı sayı veya Date/Datetime fiziksel tür ister; metin sessiz çevrilmez."
+        "Yatay eksen sayı ya da tarih olmalı. Metin sütununu önce Temizle adımında çevir."
     )
 
 
@@ -119,10 +119,10 @@ def category_amounts(spec, values, numbers, used, limit, details, nonnegative=Tr
             amounts[c] = math.fsum(measure[i] for i in buckets[c])
     if nonnegative and any(v < 0 for v in amounts.values()):
         raise ProjectError(
-            "Bu grafik negatif katkı kabul etmez; dot/lollipop/waterfall seç."
+            "Bu grafik eksi değer gösteremez. Nokta ya da şelale grafiği seç."
         )
     if not all(math.isfinite(v) for v in amounts.values()):
-        raise ProjectError("Toplam sonlu değil; veri sessizce düzeltilmedi.")
+        raise ProjectError("Toplam hesaplanamadı; sayılar çok büyük.")
     details["category_order"] = order
     included = {i for c in order for i in buckets[c]}
     return order, amounts, buckets, included
@@ -329,7 +329,7 @@ def tally(spec, values, numbers, add, used, details, warnings, control):
     )
     if any(v > MAX_TALLY for v in amounts.values()):
         raise ProjectError(
-            "Tally küçük sayımlar içindir (kategori başına en çok 200); histogram/çubuk seç."
+            "Çetele kategori başına en çok 200 satır içindir. Çubuk grafiği seç."
         )
     for k, c in enumerate(order):
         count = int(amounts[c])
@@ -480,11 +480,11 @@ def network(spec, values, numbers, add, used, details, warnings, control):
     if any(not isinstance(v, str) or not v for v in sources + targets):
         raise ProjectError("Ağ kaynak/hedef boş olmayan metin olmalı.")
     if any(v is None or v < 0 for v in amounts):
-        raise ProjectError("Ağ bağlantı ağırlığı sonlu ve negatif olmayan olmalı.")
+        raise ProjectError("Bağlantı ağırlığı boş ya da eksi olamaz.")
     edges = defaultdict(list)
     for i, (s, t) in enumerate(zip(sources, targets)):
         if s == t:
-            raise ProjectError("Ağ kendine dönen bağlantı (self-loop) desteklemez.")
+            raise ProjectError("Bir düğüm kendine bağlanamaz. O satırları çıkar.")
         if amounts[i] > 0:
             edges[tuple(sorted((s, t)))].append(i)
     nodes = sorted({n for pair in edges for n in pair})
@@ -685,7 +685,7 @@ def kagi(spec, values, numbers, add, used, details, warnings, control):
         raise ProjectError("Kagi 2000 gözlem sınırını aşıyor; filtre seç.")
     if len({r[0] for r in rows}) != len(rows):
         raise ProjectError(
-            "Kagi her X için tek değer ister; yinelenen zamanlar sessizce birleştirilmez."
+            "Kagi grafiği her tarih için tek değer ister; bu veride yinelenen tarihler var."
         )
     data = [r[1] for r in rows]
     reversal = 0.04 * (max(data) - min(data))
@@ -719,7 +719,7 @@ def kagi(spec, values, numbers, add, used, details, warnings, control):
                 direction, extreme, extreme_row = 1, value, position
     if direction == 0:
         raise ProjectError(
-            "Kagi için dönüş eşiğine (veri aralığının %4'ü) ulaşan hareket yok."
+            "Değerler Kagi grafiği için yeterince değişmiyor (en az %4)."
         )
     segments.append((start, extreme, direction, first_row, extreme_row))
     thick = False

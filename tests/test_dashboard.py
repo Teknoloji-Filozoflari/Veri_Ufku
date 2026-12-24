@@ -329,7 +329,7 @@ def test_actual_vector_composer_font_legend_context_export(tmp_path, fmt):
         caption = next(t for t in figure.texts if "Publication caption" in t.get_text())
         caption_box = caption.get_window_extent(figure.canvas.get_renderer())
         for subfigure in figure.subfigs:
-            footer = next(t for t in subfigure.texts if r["version_id"] in t.get_text())
+            footer = next(t for t in subfigure.texts if " satır" in t.get_text())
             assert not caption_box.overlaps(
                 footer.get_window_extent(figure.canvas.get_renderer())
             )
@@ -539,7 +539,7 @@ def test_offline_mapping_cannot_match_nonfinite_keys_before_any_selection(
             (DashboardWidget("note", av), DashboardWidget("note", bv)),
             filter_mappings=mapping,
         )
-        with pytest.raises(ProjectError, match="sonlu"):
+        with pytest.raises(ProjectError, match="geçersiz sayı"):
             evaluate(request(spec, [(a, ra), (b, rb)]), wa)
     finally:
         a.close()

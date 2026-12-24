@@ -275,7 +275,7 @@ def test_network_tree_timeline_and_kagi_details(tmp_path):
             "network",
             pl.DataFrame(dict(a=["x"], b=["x"], w=[1.0])),
             {},
-            "self-loop",
+            "kendine bağlanamaz",
         ),
         (
             "kagi",
@@ -293,13 +293,13 @@ def test_network_tree_timeline_and_kagi_details(tmp_path):
             "proportional-area",
             pl.DataFrame(dict(g=["A", "B"], v=[1.0, -2.0])),
             {},
-            "negatif",
+            "eksi değer",
         ),
         (
             "tally",
             pl.DataFrame(dict(g=["A"] * 201)),
             {},
-            "küçük sayımlar",
+            "en çok 200 satır",
         ),
         (
             "timeline",
@@ -307,7 +307,7 @@ def test_network_tree_timeline_and_kagi_details(tmp_path):
                 dict(d=["2024-01-01"], lane=["a"], e=["b"]),
             ),
             {},
-            "Date/Datetime",
+            "sayı ya da tarih olmalı",
         ),
         (
             "word-cloud",
@@ -327,12 +327,12 @@ def test_catalogue_rejects_broken_input(tmp_path, kind, frame, change, message):
 @pytest.mark.parametrize(
     ("kind", "change", "message"),
     [
-        ("tally", {"aggregation": "sum"}, "agregasyon"),
-        ("range", {"aggregation": "sum"}, "agregasyon"),
+        ("tally", {"aggregation": "sum"}, "özetleme"),
+        ("range", {"aggregation": "sum"}, "özetleme"),
         ("word-cloud", {"group": "@x"}, "grup"),
-        ("area", {"facet": "@x"}, "facet"),
+        ("area", {"facet": "@x"}, "panellere ayrılamıyor"),
         ("network", {"target": ""}, "Hedef"),
-        ("tree-diagram", {"parent": ""}, "parent"),
+        ("tree-diagram", {"parent": ""}, "Üst parça"),
     ],
 )
 def test_catalogue_contract_rejects_wrong_input(tmp_path, kind, change, message):

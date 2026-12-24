@@ -221,7 +221,7 @@ def test_calendar_leap_day_and_radar_normalized_units(tmp_path):
                     100.0,
                     400.0,
                 ]
-                with pytest.raises(ProjectError, match="advanced"):
+                with pytest.raises(ProjectError, match="gelişmiş seçim onayı"):
                     calculate(r, replace(spec, advanced=False), work)
 
 
@@ -236,7 +236,7 @@ def test_pie_category_and_area_string_limits(tmp_path):
                 ChartSpec("pie", x=column(r, "x"), y=column(r, "y"), aggregation="sum"),
                 work,
             )
-        with pytest.raises(ProjectError, match="Area yalnız"):
+        with pytest.raises(ProjectError, match="yatay ekseni sayı ya da tarih"):
             calculate(
                 r,
                 ChartSpec(
@@ -255,7 +255,10 @@ def test_pie_category_and_area_string_limits(tmp_path):
 )
 def test_value_schema_rejects_count_instead_of_summing(tmp_path, kind):
     store, r, work = prepare(tmp_path, frame(kind))
-    with closing(store), pytest.raises(ProjectError, match="agregasyon"):
+    with (
+        closing(store),
+        pytest.raises(ProjectError, match="özetleme şu olmalı: toplam"),
+    ):
         calculate(
             r,
             replace(
@@ -299,7 +302,7 @@ def test_waterfall_incomplete_roles_and_repeated_steps(tmp_path, problem):
 def test_nonpositive_denominator_and_negative_part_rejected(tmp_path, kind):
     f = frame("stacked-bar").with_columns(pl.lit(0.0).alias("y"))
     store, r, work = prepare(tmp_path, f)
-    with closing(store), pytest.raises(ProjectError, match="pozitif"):
+    with closing(store), pytest.raises(ProjectError, match="sıfırdan büyük"):
         calculate(r, ChartSpec.from_dict(options(kind, r["columns"])), work)
 
 
@@ -329,7 +332,7 @@ def test_calendar_string_and_cross_year_rejected(tmp_path):
     store, r, work = prepare(
         d, pl.DataFrame(dict(x=[date(2023, 12, 31), date(2024, 1, 1)], y=[2.0, 3.0]))
     )
-    with closing(store), pytest.raises(ProjectError, match="tek seçili yıl"):
+    with closing(store), pytest.raises(ProjectError, match="tek bir yıl gösterir"):
         calculate(r, ChartSpec.from_dict(options("calendar", r["columns"])), work)
 
 

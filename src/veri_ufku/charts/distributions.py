@@ -66,9 +66,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
         order.sort(key=lambda label: natural_key(keys.get(label), label))
     if spec.category_order:
         if set(spec.category_order) != set(order):
-            raise ProjectError(
-                "Kategorik sıra kullanılan grup etiketlerinin tümünü içermeli."
-            )
+            raise ProjectError("Kategori sırası bütün grup adlarını içermeli.")
         order = list(spec.category_order)
     if len(facet_order) > 4 or len(order) > spec.top_n:
         raise ProjectError(
@@ -77,10 +75,10 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
     w = numbers(spec.weight) if spec.weight else [1.0] * used
     if any(v is None or v < 0 or not math.isfinite(v) for v in w):
         raise ProjectError(
-            "Ağırlık eksik, negatif veya sonlu değil; kayıtlar sessizce atılmaz."
+            "Ağırlık sütununda boş ya da eksi değer var. Önce onları düzelt."
         )
     if spec.weight_type == "frequency" and any(v != int(v) or v > 1e9 for v in w):
-        raise ProjectError("Frekans ağırlığı en fazla 1e9 olan tam sayı olmalı.")
+        raise ProjectError("Sıklık ağırlığı tam sayı olmalı (en çok 1 milyar).")
     x = (
         numbers(spec.x)
         if spec.kind != "missing-pattern" and spec.kind != "error-bar"
@@ -120,10 +118,10 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
         len(included) > 5000 or len(included) * 128 * 96 > control.budget.ram_bytes // 2
     ):
         raise ProjectError(
-            "Yoğunluk en fazla 5000 örnek ve bütçe içinde; açık örneklem seç."
+            "Yoğunluk grafiği en çok 5.000 satırla çizilir. Örneklem seç."
         )
     if len(buckets) > spec.point_limit:
-        raise ProjectError("Grup/desen sayısı nokta sınırını aşıyor.")
+        raise ProjectError("Çok fazla grup var. Veriyi filtreyle daralt.")
     details.update(
         distribution_version=1,
         group_order=order,
@@ -175,7 +173,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
         weights = [w[i] for i in members]
         total = math.fsum(weights)
         if not math.isfinite(total) or total <= 0:
-            raise ProjectError("Ağırlık toplamı sonlu ve pozitif olmalı.")
+            raise ProjectError("Ağırlıkların toplamı sıfırdan büyük olmalı.")
         effective = (
             total
             if spec.weight_type == "frequency"
@@ -281,9 +279,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
                 else total - math.fsum(a * a for a in weights) / total
             )
             if len(vals) < 3 or denom <= 0 or min(vals) == max(vals):
-                raise ProjectError(
-                    "KDE/violin en az 3 sonlu ve değişken gözlem ister; sabit örneğe yoğunluk uydurulmaz."
-                )
+                raise ProjectError("Yoğunluk çizmek için en az 3 farklı değer gerekir.")
             variance = (
                 math.fsum(a * (v - mean) ** 2 for v, a in zip(vals, weights)) / denom
             )
@@ -294,7 +290,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
             )
             bandwidth = math.sqrt(variance) * factor
             if not math.isfinite(bandwidth) or bandwidth <= 0:
-                raise ProjectError("KDE bandwidth sonlu pozitif aralıkta değil.")
+                raise ProjectError("Yumuşatma genişliği sıfırdan büyük olmalı.")
             grid = np.linspace(
                 min(vals) - 3 * bandwidth, max(vals) + 3 * bandwidth, 128
             )
@@ -335,9 +331,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
             )
         elif spec.kind in ("qq", "pp"):
             if len(vals) < 2 or min(vals) == max(vals):
-                raise ProjectError(
-                    "QQ/PP en az 2 değişken gözlem ister; sabit dağılım tanımsız."
-                )
+                raise ProjectError("Bu grafik için en az 2 farklı değer gerekir.")
             mean, sd = float(np.mean(vals)), float(np.std(vals, ddof=1))
             sample.update(
                 reference="normal fitted sample mean/SD(ddof=1)",
@@ -376,7 +370,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
                     ]
                     if not valid:
                         raise ProjectError(
-                            "Swarm çakışma bütçesi doldu; strip veya açık örneklem seç."
+                            "Arı kovanında yer kalmadı. Şerit grafiğini ya da örneklem seç."
                         )
                     offset = valid[0]
                     placed.append((x[i], offset))
@@ -398,9 +392,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
             data = [y[i] for i in members]
             n = len(data)
             if n < 2:
-                raise ProjectError(
-                    "SD/SE/CI için her hücrede en az 2 sonlu gözlem gerekli."
-                )
+                raise ProjectError("Hata payı için her grupta en az 2 değer gerekir.")
             mean, sd = float(np.mean(data)), float(np.std(data, ddof=1))
             se = sd / math.sqrt(n)
             critical = (

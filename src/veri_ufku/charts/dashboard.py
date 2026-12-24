@@ -66,15 +66,15 @@ class DashboardWidget:
             or self.grid[0] + self.grid[2] > 48
             or self.grid[1] + self.grid[3] > 12
         ):
-            raise ProjectError("Widget grid konumu geçersiz.")
+            raise ProjectError("Pano kutusunun konumu geçersiz.")
         if self.kind == "kpi" and (
             not self.aggregation or not self.denominator or not self.previous_period
         ):
             raise ProjectError(
-                "KPI agregasyon, payda ve önceki dönem tanımını göstermelidir."
+                "Gösterge kutusu için hesap türünü, paydayı ve önceki dönemi seç."
             )
         if self.kind == "chart" and not self.chart_result_id:
-            raise ProjectError("Grafik widget kayıtlı grafik sonucuna bağlanmalıdır.")
+            raise ProjectError("Grafik kutusu için kayıtlı bir grafik seç.")
         if self.aggregation not in (
             "count",
             "sum",
@@ -82,9 +82,9 @@ class DashboardWidget:
             "min",
             "max",
         ) or self.denominator_mode not in ("none", "rows", "non-null", "column-sum"):
-            raise ProjectError("KPI agregasyonu/payda türü geçersiz.")
+            raise ProjectError("Gösterge hesabı ya da bölen türü geçersiz.")
         if self.denominator_mode == "column-sum" and not self.denominator_column:
-            raise ProjectError("Oranın paydası için bir sütun seç.")
+            raise ProjectError("Oranın böleni için bir sütun seç.")
         if self.previous_period != "none" and not self.previous_filters:
             raise ProjectError("Önceki dönemi bir filtreyle tanımla.")
         if any(
@@ -102,7 +102,7 @@ class DashboardWidget:
                 self.dataset_version,
             ):
                 raise ProjectError(
-                    "Yerel/dönem filtresi yalnız widget veri sürümüne bağlanmalıdır."
+                    "Kutunun filtresi kendi verisinin sütununu kullanmalı."
                 )
 
 
@@ -159,9 +159,7 @@ class DashboardSpec:
                     for f in (*widget.filters, *widget.previous_filters)
                 )
                 if not chosen <= columns:
-                    raise ProjectError(
-                        "Widget filtresi/KPI/tablo sütunu veri sürümüyle uyuşmuyor."
-                    )
+                    raise ProjectError("Kutunun kullandığı bir sütun bu veride yok.")
         if len(
             {
                 (w.id if isinstance(w, DashboardWidget) else w["id"])
@@ -216,7 +214,7 @@ class DashboardSpec:
             if isinstance(versions, dict):
                 if "source_version" not in mapping:
                     raise ProjectError(
-                        "Kaynak eşlemesi açık kaynak sürümü ve sütunu ister."
+                        "Filtreyi eşlemek için iki verinin sütunlarını da seç."
                     )
                 for prefix in ("source", "target"):
                     if prefix + "_version" in mapping:
@@ -408,9 +406,7 @@ class FigureSpec:
             or len(self.chart_result_ids) > self.rows * self.columns
             or self.rows * self.columns > 16
         ):
-            raise ProjectError(
-                "Figure subplot ızgarası seçili grafik sayısını kapsamıyor."
-            )
+            raise ProjectError("Satır ve sütun sayısı seçtiğin grafiklere yetmiyor.")
         if (
             self.palette not in ("accessible", "colorblind", "grayscale")
             or not 6 <= self.font_size <= 48

@@ -185,15 +185,15 @@ def calculate(request, spec, workspace, control=None):
         active = {d for d, s in array_source["selection"].items() if len(range(*s)) > 1}
         if active - set(axis_dims) and spec.aggregation == "reject":
             raise ProjectError(
-                "Ek boyutlar için açık toplulaştırma seç veya kesiti daralt."
+                "Aynı noktaya birden çok değer düşüyor. Ortalama ya da toplam seç veya kesiti daralt."
             )
         if spec.aggregation not in ("reject", "mean", "sum", "min", "max", "median"):
             raise ProjectError(
-                "Array ölçümü için açık toplulaştırma veya yinelenenlerde dur seç."
+                "Bu dizi ölçümü için bir özetleme seç: ortalama, toplam ya da “Özetleme yok”."
             )
         if not array_source["decoded"]:
             raise ProjectError(
-                "Array grafiği için fill/scale çözülmüş kesit içe aktar."
+                "Bu dizinin boş değerleri ve ölçeği çözülmemiş. Kesiti yeniden içe aktar."
             )
     view = ViewSpec.from_dict(spec.view) if spec.scope != "full" else ViewSpec()
     query, schema, names = filtered(request, view)
@@ -242,7 +242,9 @@ def calculate(request, spec, workspace, control=None):
     if spec.kind.startswith("map-") and used > (
         65536 if spec.kind == "map-raster" else 10000
     ):
-        raise ProjectError("Harita sütun/cell admission sınırı; collect yapılmadı.")
+        raise ProjectError(
+            "Harita için çok fazla sütun ya da hücre var. Daha az sütun seç."
+        )
     if not used:
         raise ProjectError(
             "Seçili veri/filtre kapsamı boş; oran veya grafik uydurulmadı."
@@ -380,7 +382,7 @@ def calculate(request, spec, workspace, control=None):
             else:
                 if len(valid) > 1:
                     raise ProjectError(
-                        "Aynı tarih/grup için çok kayıt var; sum/mean/median/min/max toplulaştırmasını açıkça seç."
+                        "Aynı noktaya birden çok satır düşüyor. “Özetleme” alanından ortalama ya da toplam seç."
                     )
                 result = valid[0]
             return numeric(result, spec.precision, losses)
@@ -410,7 +412,9 @@ def calculate(request, spec, workspace, control=None):
         for (cx, cy), indices in sorted(cells.items()):
             valid = [zv[i] for i in indices if zv[i] is not None]
             if spec.aggregation == "reject" and len(indices) > 1:
-                raise ProjectError("Yinelenen hücre; açık toplulaştırma seç.")
+                raise ProjectError(
+                    "Aynı hücreye birden çok satır düşüyor. Ortalama ya da toplam seç."
+                )
             z = (
                 None
                 if not valid
@@ -462,7 +466,7 @@ def calculate(request, spec, workspace, control=None):
         x = numbers(spec.x)
         valid = [v for v in x if v is not None]
         if not valid:
-            raise ProjectError("Histogram için sonlu ölçüm yok.")
+            raise ProjectError("Histogram için geçerli sayı yok.")
         low, high = min(valid), max(valid)
         if low == high:
             low, high = low - 0.5, high + 0.5
@@ -498,7 +502,7 @@ def calculate(request, spec, workspace, control=None):
             if v is not None:
                 groups[group_values[i] if spec.group else names[spec.x]].append(i)
         if not groups:
-            raise ProjectError("Kutu grafiği için sonlu ölçüm yok.")
+            raise ProjectError("Kutu grafiği için geçerli sayı yok.")
         if len(groups) > spec.top_n:
             raise ProjectError(
                 "Kutu grafiği için çok fazla grup var. Veriyi filtrele ya da sınırı büyüt."
@@ -638,7 +642,7 @@ def calculate(request, spec, workspace, control=None):
         x, y = numbers(spec.x), numbers(spec.y)
         valid = [i for i in range(used) if x[i] is not None and y[i] is not None]
         if not valid:
-            raise ProjectError("Dağılım grafiği için ortak sonlu gözlem yok.")
+            raise ProjectError("İki sütunun da dolu olduğu satır yok.")
         details.update(
             valid_pairs=len(valid),
             excluded_rows=used - len(valid),
@@ -950,16 +954,18 @@ def select(result, point_ids, row_ids=(), limit=200, page_row_ids=()):
 
 
 def stem_leaf(spec, values, numbers, add, used, details, warnings):
-    """Dalga-yaprak: gövde tam kısım, yaprak tek ondalık basamak."""
+    """Gövde-yaprak: yaprak son basamaktır; tam sayılarda birlik, ondalıklılarda onda bir."""
     x = numbers(spec.x)
     eligible = [i for i in range(used) if x[i] is not None]
     if not eligible:
-        raise ProjectError("Dalga-yaprak için sonlu ölçüm yok.")
+        raise ProjectError("Gövde-yaprak için geçerli sayı yok.")
+    # Tam sayıların (yaş, adet) ondalığı yoktur; gövde onlukları, yaprak birlikleri taşır.
+    whole = all(float(x[i]).is_integer() for i in eligible)
     stems = defaultdict(list)
     rounded = 0
     for i in eligible:
-        stem = math.floor(x[i])
-        leaf_value = (x[i] - stem) * 10
+        stem = math.floor(x[i] / 10) if whole else math.floor(x[i])
+        leaf_value = x[i] - 10 * stem if whole else (x[i] - stem) * 10
         leaf = int(round(leaf_value))
         if leaf == 10:
             stem += 1
@@ -988,13 +994,16 @@ def stem_leaf(spec, values, numbers, add, used, details, warnings):
         stems=len(ordered_stems),
         stem_labels=[str(stem) for stem in ordered_stems],
         observations=len(eligible),
-        leaf_rule="stem=floor(x); leaf=round((x-stem)*10); single decimal digit",
+        whole_numbers=whole,
+        leaf_rule="stem=floor(x/10); leaf=x-10*stem; ones digit"
+        if whole
+        else "stem=floor(x); leaf=round((x-stem)*10); single decimal digit",
         rounded_values=rounded,
     )
     if rounded:
         warnings.append(
-            f"Dalga-yaprak yaprak rakamı tek ondalığa yuvarlandı: {rounded} gözlem. "
-            "Gözlem sayısı ve üyelik korunur; yalnız basamak gösterimi yuvarlanmıştır."
+            f"Yaprak rakamı tek ondalığa yuvarlandı: {rounded} değer. "
+            "Kayıt sayısı değişmez; yalnız gösterim yuvarlanır."
         )
 
 
@@ -1008,7 +1017,7 @@ def dot_matrix(spec, values, numbers, add, used, details, warnings):
         i for i in range(used) if x[i] is not None and values[spec.group][i] is not None
     ]
     if not eligible:
-        raise ProjectError("Nokta matrisi için sonlu ölçüm ve kategori gerekli.")
+        raise ProjectError("Nokta matrisi için sayı ve kategori gerekir.")
     order = list(dict.fromkeys(categories[i] for i in eligible))
     if len(order) > 40:
         raise ProjectError("Nokta matrisi en fazla 40 kategori satırı.")
@@ -1038,6 +1047,8 @@ def dot_matrix(spec, values, numbers, add, used, details, warnings):
             rank=level,
             stack=level + 1,
         )
+    # Çizim, noktaları grup adına göre dağıtır.
+    details["group_order"] = list(order)
     details["dot_matrix"] = dict(
         rows=len(order),
         row_labels=list(order),

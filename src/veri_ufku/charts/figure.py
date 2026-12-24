@@ -14,10 +14,17 @@ from matplotlib.figure import Figure
 from matplotlib.text import Text
 
 from veri_ufku.charts.dashboard import FigureSpec, validate_axis_policy
-from veri_ufku.charts.plot import PALETTE, render
+from veri_ufku.charts.plot import PALETTE, file_metadata, render
 from veri_ufku.exports.files import publish
 from veri_ufku.importers.delimited import Control
 from veri_ufku.storage.project_model import ProjectError
+
+WIDGET_NAMES = {
+    "chart": "Grafik",
+    "kpi": "Gösterge",
+    "table": "Tablo",
+    "note": "Not",
+}
 
 PALETTES = {
     "accessible": PALETTE,
@@ -68,7 +75,7 @@ def build(spec, chart_results, control=None):
         control.check()
         if result.get("id") != expected or not result.get("points"):
             raise ProjectError(
-                "Figure kayıtlı hesaplanmış grafik koordinatları ister; raster panel vektör gibi sunulmaz."
+                "Şekil için kayıtlı bir grafik seç; resim olarak saklanan grafik kullanılamaz."
             )
         validate_axis_policy(result.get("spec", {}))
         data = copy.deepcopy(result)
@@ -101,7 +108,7 @@ def build(spec, chart_results, control=None):
                     new_color = str(getattr(handle, "get_color", lambda: "")())
                     if previous_color != new_color:
                         raise ProjectError(
-                            "Ortak legend aynı etiket için farklı kodlama içeriyor; ortak legend seçimini kapat."
+                            "Aynı ad iki grafikte farklı renkte. Ortak açıklamayı kapat."
                         )
                 legends.setdefault(label, handle)
             if spec.shared_legend and handles and ax.get_legend() is not None:
@@ -179,10 +186,9 @@ def compose(
         fmt not in ("svg", "png", "pdf")
         or Path(destination).suffix.lower() != "." + fmt
     ):
-        raise ProjectError(
-            "Statik figure için SVG/PNG/PDF seç; HTML yerel SVG adapter ile ayrıca üretilir."
-        )
+        raise ProjectError("Şekli SVG, PNG ya da PDF olarak kaydet.")
     fig, metadata = build(spec, chart_results, control)
+    versions = [result["dataset_version"] for result in chart_results]
     path = Path(destination)
     if path.exists() or path.is_symlink():
         raise ProjectError("Mevcut çıktı korunur; yeni dosya seç.")
@@ -191,7 +197,7 @@ def compose(
         fig.savefig(
             temporary,
             format=fmt,
-            metadata={"Creator": "Veri_Ufku local figure composer"},
+            metadata=file_metadata(fmt, versions),
         )
         published = publish(temporary, destination, project_root, control)
     else:
@@ -200,7 +206,7 @@ def compose(
 
         with tempfile.TemporaryDirectory() as directory:
             temporary = Path(directory) / ("figure." + fmt)
-            fig.savefig(temporary, format=fmt)
+            fig.savefig(temporary, format=fmt, metadata=file_metadata(fmt, versions))
             published = publish(temporary, destination, directory, control)
     return {
         **metadata,
@@ -284,9 +290,9 @@ def interactive_export(result, destination, project_root, workspace, control=Non
             + " / span "
             + str(widget["grid"][3])
             + '"><h2>'
-            + html.escape(widget["title"] or widget["kind"])
+            + html.escape(widget["title"] or WIDGET_NAMES.get(widget["kind"], "Kutu"))
             + "</h2><p>"
-            + html.escape(widget["status_text"] + " | " + widget["dataset_version"])
+            + html.escape(widget["status_text"])
             + '</p><p class="selection"></p>'
             + body
             + "</section>"

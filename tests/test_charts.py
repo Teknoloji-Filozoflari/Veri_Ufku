@@ -99,7 +99,7 @@ def test_bar_other_and_date_line_duplicate_policy(tmp_path):
             "2024-01-02",
             "2024-01-03",
         ]
-        with pytest.raises(ProjectError, match="Agregasyon|agregasyon|toplulaştır"):
+        with pytest.raises(ProjectError, match="Aynı noktaya birden çok satır"):
             run(r, work, "line", **dict(p, aggregation="reject"))
         nullbar = run(
             r, work, "bar", x=column(r, "cat"), y=column(r, "y"), aggregation="mean"

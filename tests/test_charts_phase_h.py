@@ -381,7 +381,7 @@ def test_phase_h_candle_rejects_broken_price_contract(tmp_path):
                 kind="candlestick",
                 columns=[column(r, name) for name in ("o", "h", "l")],
             ),
-            "dört sayısal sütun",
+            "dört sayı sütunu",
         ),
         (
             "gantt",
@@ -418,14 +418,14 @@ def test_phase_h_candle_rejects_broken_price_contract(tmp_path):
                 y=column(r, "y"),
                 aggregation="sum",
             ),
-            "seri/grup",
+            "ikinci bir kategori",
         ),
         (
             "target",
             lambda r: dict(
                 kind="target", x=column(r, "x"), y=column(r, "y"), aggregation="sum"
             ),
-            "target",
+            "Hedef sütununu seç",
         ),
         (
             "map-connection",
@@ -436,7 +436,7 @@ def test_phase_h_candle_rejects_broken_price_contract(tmp_path):
                 columns=[column(r, "tx"), column(r, "ty"), column(r, "tx")],
                 geo_crs="EPSG:4326",
             ),
-            "2 hedef koordinat",
+            "Varış noktası için iki sütun",
         ),
     ],
 )
@@ -653,3 +653,46 @@ def test_phase_h_new_kinds_are_creatable_from_the_ui(tmp_path, monkeypatch):
         assert json.dumps(charts.result["details"])[:10]
     finally:
         teardown(app, window)
+
+
+def test_whole_numbers_split_into_tens_and_ones(tmp_path):
+    """Yaş gibi tam sayılarda yaprak hep 0 çıkmaz; birlik basamağı yazılır."""
+    store, request, work, spec = _build(tmp_path, "stem-leaf")
+    with closing(store):
+        result = calculate(request, spec, work)
+        assert [(p["stem"], p["leaf"]) for p in result["points"]] == [
+            (1.0, 2),
+            (1.0, 5),
+            (1.0, 6),
+            (2.0, 4),
+            (2.0, 5),
+        ]
+
+
+@pytest.mark.parametrize("kind", ["dot-matrix", "marimekko"])
+def test_every_observation_is_really_drawn(tmp_path, kind):
+    """Boş ya da tek renk çizilen iki tür: noktalar ve paylar resimde olmalı."""
+    from matplotlib.figure import Figure
+
+    from veri_ufku.charts.plot import PALETTE
+
+    store, request, work, spec = _build(tmp_path, kind)
+    spec = ChartSpec.from_dict(spec)
+    with closing(store):
+        result = calculate(request, spec, work)
+        figure = Figure()
+        if kind == "dot-matrix":
+            from veri_ufku.charts.distribution_plot import draw
+
+            axes, _ = draw(result, spec, figure, PALETTE)
+            drawn = sum(len(c.get_offsets()) for c in axes[0].collections)
+            assert drawn == len(result["points"]) == 4
+        else:
+            from veri_ufku.charts.composition_plot import draw
+
+            axes, _ = draw(result, spec, figure, PALETTE)
+            heights = {}
+            for box in axes[0].patches:
+                heights[box.get_x()] = heights.get(box.get_x(), 0) + box.get_height()
+            assert len(heights) > 1
+            assert all(abs(total - 100) < 1e-9 for total in heights.values())

@@ -5,17 +5,7 @@ import math
 from matplotlib.patches import Circle, Patch, PathPatch, Rectangle, Wedge
 from matplotlib.path import Path
 
-from veri_ufku.charts.contracts import CATALOGUE_KINDS
-
-TITLES = {
-    "marimekko": "Marimekko · değişken genişlikli sütun",
-    "target": "Hedef (bullet) grafiği",
-    "circle-packing": "Daire paketleme",
-    "pyramid": "Nüfus piramidi",
-    "radial-column": "Radyal sütun",
-    "radial-bar": "Radyal çubuk",
-    "rose": "Gül (rose) grafiği",
-}
+from veri_ufku.charts.contracts import CATALOGUE_KINDS, default_title, measure_label
 
 
 def draw(result, spec, fig, palette):
@@ -130,7 +120,7 @@ def draw(result, spec, fig, palette):
         right.legend(loc="upper right")
         ax.legend(loc="upper left")
         right.set_ylim(0, 105)
-        right.set_ylabel("Birikimli yüzde · dahil edilen toplam")
+        right.set_ylabel("Birikimli pay (%)")
     elif k in ("pie", "donut"):
         start = 0
         for j, p in enumerate(points):
@@ -304,7 +294,9 @@ def draw(result, spec, fig, palette):
         ax.set_ylim(6.5, -0.5)
         ax.set_yticks(range(7), ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"])
         fig.colorbar(
-            ScalarMappable(norm=norm, cmap=cmap), ax=ax, label=spec.aggregation
+            ScalarMappable(norm=norm, cmap=cmap),
+            ax=ax,
+            label=measure_label(result, spec),
         )
         ax.set_title(str(d["calendar"]["year"]) + " · boş gün bilinmiyor")
     elif k == "marimekko":
@@ -315,11 +307,16 @@ def draw(result, spec, fig, palette):
             width = d["denominators"][c] / grand
             for p in [q for q in points if q["label"] == c]:
                 color = palette[d["series_order"].index(p["group"]) % len(palette)]
+                # Genişlik kategorinin, yükseklik serinin kategori içindeki payıdır.
+                low = 100 * p["bottom"] / d["denominators"][c]
+                high = 100 * p["top"] / d["denominators"][c]
+                p["glyph_x"] = cursor + width / 2
+                p["glyph_y"] = (low + high) / 2
                 ax.add_patch(
                     Rectangle(
-                        (cursor, p["bottom"]),
+                        (cursor, low),
                         width,
-                        p["top"] - p["bottom"],
+                        high - low,
                         facecolor=color,
                         edgecolor="white",
                     )
@@ -327,6 +324,7 @@ def draw(result, spec, fig, palette):
             centers.append((cursor + width / 2, c))
             cursor += width
         ax.set_xlim(0, 1)
+        ax.set_ylim(0, 100)
         ax.set_xticks(
             [x for x, _ in centers], [label for _, label in centers], rotation=30
         )
@@ -517,16 +515,16 @@ def finish(result, spec, axes, fig):
         ax.set_ylabel(
             spec.ylabel
             or (
-                "Yüzde · her X içindeki toplam"
+                "Pay (%)"
                 if spec.kind.startswith("percent")
                 else "Gün"
                 if spec.kind == "calendar"
-                else spec.aggregation
+                else measure_label(result, spec)
             )
         )
     if spec.kind == "marimekko":
-        ax.set_xlabel(spec.xlabel or "Kategori genişliği · toplam payı")
-        ax.set_ylabel(spec.ylabel or spec.aggregation)
+        ax.set_xlabel(spec.xlabel or "Sütun genişliği: toplam içindeki pay")
+        ax.set_ylabel(spec.ylabel or "Pay (%)")
     if spec.kind == "target":
         ax.set_xlabel(spec.xlabel or result["column_labels"].get(spec.y, "Ölçüm"))
         ax.set_ylabel(spec.ylabel or result["column_labels"].get(spec.x, "Kategori"))
@@ -535,9 +533,9 @@ def finish(result, spec, axes, fig):
         ax.set_ylabel(spec.ylabel or result["column_labels"].get(spec.x, "Yaş bandı"))
     if spec.kind == "radar":
         ax.set_xlabel("")
-        ax.set_ylabel("Per-column minmax [0,1]")
+        ax.set_ylabel("Kendi aralığındaki yeri (0–1)")
     fig.suptitle(
-        spec.title or TITLES.get(spec.kind, spec.kind),
+        spec.title or default_title(result, spec),
         fontfamily=spec.font,
         fontsize=spec.font_size + 2,
     )

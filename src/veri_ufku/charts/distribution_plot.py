@@ -7,24 +7,6 @@ from matplotlib.ticker import FixedLocator, PercentFormatter
 
 from veri_ufku.storage.project_model import ProjectError
 
-TITLES = {
-    "histogram": "Histogram",
-    "box": "Kutu grafiği",
-    "violin": "Violin · yoğunluk",
-    "kde": "KDE · yoğunluk",
-    "ecdf": "ECDF · birikimli olasılık",
-    "rug": "Rug · gözlenen değerler",
-    "strip": "Strip · gözlenen değerler",
-    "swarm": "Swarm · gözlenen değerler",
-    "qq": "QQ · normal referans",
-    "pp": "PP · normal referans",
-    "error-bar": "Ortalama ve hata çubuğu",
-    "ci-band": "Ortalama ve noktasal belirsizlik bandı",
-    "missing-pattern": "Eksiklik desenleri",
-    "stem-leaf": "Dalga-yaprak · gövde ve yaprak",
-    "dot-matrix": "Nokta matrisi · kategori satırları",
-}
-
 
 def draw(result, spec, fig, palette):
     points = result["points"]
@@ -90,7 +72,16 @@ def draw(result, spec, fig, palette):
             elif spec.kind == "rug":
                 ax.scatter(xs, ys, marker="|", s=100, color=color, label=group)
             elif spec.kind == "stem-leaf":
-                ax.scatter(xs, ys, s=42, color=color, marker="o", label=group)
+                # Yaprak bir rakamdır; nokta değil rakamın kendisi yazılır.
+                for digit in sorted({p["leaf"] for p in ps}):
+                    same = [p for p in ps if p["leaf"] == digit]
+                    ax.scatter(
+                        [p["x"] for p in same],
+                        [p["y"] for p in same],
+                        s=42,
+                        color=color,
+                        marker=f"${digit}$",
+                    )
                 ax.set_yticks(
                     range(len(result["details"]["stem_leaf"]["stem_labels"])),
                     result["details"]["stem_leaf"]["stem_labels"],
@@ -176,10 +167,10 @@ def validate_scales(result, spec, bounds):
         bad = sum(v is None or not math.isfinite(v) or v <= 0 for v in vals)
         if bad:
             raise ProjectError(
-                f"Log {axis}: {bad} sıfır/negatif veya tanımsız çizim değeri. Linear/symlog seç; sessiz kırpma yok."
+                f"Logaritmik {axis} ekseni sıfır ve eksi değer gösteremez ({bad} değer). Doğrusal eksen seç."
             )
         if bounds and bounds[0 if axis == "x" else 2] <= 0:
-            raise ProjectError("Log eksen sınırı pozitif olmalı.")
+            raise ProjectError("Logaritmik eksenin sınırı sıfırdan büyük olmalı.")
 
 
 def style(axes, spec, bounds):

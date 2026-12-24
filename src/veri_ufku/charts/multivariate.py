@@ -26,14 +26,14 @@ def preflight(spec, used, control):
     )
     if edges * 160 > control.budget.ram_bytes // 2:
         raise ProjectError(
-            f"Panel ön kontrolü: {panels} panel / {edges} üyelik; RAM bütçesi aşılıyor. Daha az sütun veya açık ilk-N örnek seç."
+            f"{panels} panel bu bilgisayarın belleğine sığmıyor. Daha az sütun seç ya da örneklem al."
         )
     if (
         spec.kind in ("pair", "parallel", "bubble", "facets", "conditional")
         and used > spec.point_limit
     ):
         raise ProjectError(
-            f"Panel ön kontrolü: {panels} panel / {used} satır; nokta limiti {spec.point_limit}. Örneklem al ya da yoğunluk grafiğini seç."
+            f"{panels} panelde {used} satır en fazla {spec.point_limit} nokta sınırını aşıyor. Örneklem al ya da yoğunluk grafiğini seç."
         )
 
 
@@ -165,7 +165,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
             center, scale = matrix.mean(axis=0), matrix.std(axis=0, ddof=0)
             if not np.isfinite(center).all() or not np.isfinite(scale).all():
                 raise ProjectError(
-                    "Heatmap ölçek hesabı sonlu değil; daha küçük ölçüm ölçeği seç."
+                    "Isı haritası için sayılar çok büyük. Daha küçük birim kullan."
                 )
             scale[scale == 0] = 1
             matrix = (matrix - center) / scale
@@ -224,7 +224,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
             except ProjectError:
                 # Never assign ordinal distances to category labels.
                 raise ProjectError(
-                    "Parallel coordinates sayısal ölçümler ister; kategoriler için grouped heatmap/facet seç."
+                    "Paralel koordinat yalnız sayı sütunu çizer. Kategoriler için ısı haritası seç."
                 ) from None
             finite = [v for v in arrays[c] if v is not None]
             if not finite:
@@ -361,13 +361,11 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
                 )
         else:
             if spec.kind == "conditional":
-                partitions = [("Pooled", eligible)] + [
+                partitions = [("Tümü", eligible)] + [
                     (g, [i for i in eligible if group[i] == g]) for g in group_order
                 ]
                 if len(partitions) > 5:
-                    raise ProjectError(
-                        "Koşullu ilişki en fazla 4 grup + pooled panel destekler."
-                    )
+                    raise ProjectError("Koşullu ilişki en fazla 4 grup gösterir.")
             elif spec.kind == "facets":
                 partitions = [
                     (f, [i for i in eligible if facets[i] == f]) for f in facet_order
@@ -410,7 +408,7 @@ def calculate(spec, values, numbers, add, used, details, warnings, control):
                 )
             if spec.kind == "conditional":
                 warnings.append(
-                    "Pooled ve grup içi ilişki farklı olabilir (Simpson); koşullama nedensellik kanıtı değildir."
+                    "Bütün satırlardaki ilişki ile grupların içindeki ilişki farklı olabilir. Bu, neden-sonuç kanıtı değildir."
                 )
     details.update(included_n=len(included), excluded_rows=used - len(included))
     if len(details["panels"]) > 1:
@@ -467,7 +465,7 @@ def price_candles(spec, values, numbers, add, used, details, warnings, control):
     c = numbers(close_c)
     if any(v is None for v in o + h + low + c):
         raise ProjectError(
-            "Mum/OHLC/kama dört sütunun tamamı sonlu olmalı; eksik gözlem sessizce atlanmaz."
+            "Açılış, yüksek, düşük ve kapanış sütunlarında boş değer olamaz."
         )
     for i in range(used):
         if h[i] < max(o[i], c[i]) or low[i] > min(o[i], c[i]) or low[i] > h[i]:
@@ -509,7 +507,7 @@ def joint_plot(spec, values, numbers, add, used, details, warnings, control):
     ys = numbers(spec.y)
     valid = [i for i in range(used) if xs[i] is not None and ys[i] is not None]
     if not valid:
-        raise ProjectError("Joint plot için ortak sonlu gözlem yok.")
+        raise ProjectError("İki sütunun da dolu olduğu satır yok.")
     if len(valid) > spec.point_limit:
         take = spec.point_limit
         valid = [valid[i * len(valid) // take] for i in range(take)]
@@ -582,7 +580,7 @@ def spiral_chart(spec, values, numbers, add, used, details, warnings, control):
     measure = numbers(spec.y)
     rows = [(coords[i], measure[i], i) for i in range(used) if measure[i] is not None]
     if len(rows) < 2:
-        raise ProjectError("Sarmal çizim en az 2 sonlu gözlem ister.")
+        raise ProjectError("Sarmal çizim en az 2 geçerli değer ister.")
     if len(rows) > 400:
         raise ProjectError("Sarmal çizim en fazla 400 gözlem.")
     rows.sort(key=lambda row: row[0])
@@ -624,7 +622,7 @@ def stream_graph(spec, values, numbers, add, used, details, warnings, control):
             continue
         cells[coords[i], group[i]].append(i)
     if not cells:
-        raise ProjectError("Akım grafiği için sonlu ölçüm yok.")
+        raise ProjectError("Akım grafiği için geçerli sayı yok.")
     order = sorted({coord for coord, _ in cells})
     series_order = list(dict.fromkeys(series for _, series in cells))
     if len(order) < 2 or len(series_order) < 2:
@@ -684,7 +682,7 @@ def dot_shape(spec, values, numbers, add, used, details, warnings, control):
         and (sizes is None or sizes[i] is not None)
     ]
     if not eligible:
-        raise ProjectError("Nokta ve şekil için sonlu gözlem yok.")
+        raise ProjectError("Nokta ve şekil için geçerli değer yok.")
     if len(eligible) > spec.point_limit:
         take = spec.point_limit
         eligible = [eligible[i * len(eligible) // take] for i in range(take)]
@@ -954,7 +952,7 @@ def advanced(spec, values, numbers, add, used, details, warnings, control):
             spec, values, numbers, add, used, details, warnings, control
         )
     else:
-        raise ProjectError("Desteklenmeyen Faz H grafiği: " + kind)
+        raise ProjectError("Bu grafik türü çizilemiyor: " + kind)
     details["included_indices"] = sorted(included)
     return included
 

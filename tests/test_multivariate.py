@@ -154,8 +154,8 @@ def test_facet_scale_actual_limits_and_sample_static_context(tmp_path, scale):
         svg = " ".join(
             re.findall(r"<!--(.*?)-->", Path(result["paths"]["svg"]).read_text(), re.S)
         )
-        assert "sample=True" in svg and f"facet_scale={scale}" in svg
-        assert "highlighted glyphs=1" in svg
+        assert "8 satırın 6 tanesi (tablonun ilk satırları)" in svg
+        assert "1 işaretli nokta" in svg
 
 
 def test_pair_diagonal_and_parallel_original_values(tmp_path):
@@ -168,7 +168,7 @@ def test_pair_diagonal_and_parallel_original_values(tmp_path):
         parallel = calculate(r, specification(r, "parallel"), work)
         assert parallel["points"][0]["y"] == 0 and parallel["points"][-2]["y"] == 1
         assert parallel["points"][-2]["original_value"] == 40
-        with pytest.raises(ProjectError, match="Parallel"):
+        with pytest.raises(ProjectError, match="Paralel"):
             calculate(
                 r,
                 replace(
@@ -182,9 +182,9 @@ def test_pair_diagonal_and_parallel_original_values(tmp_path):
 def test_preflight_no_silent_sample_and_budget(tmp_path):
     store, r, work = fixture(tmp_path)
     with closing(store):
-        with pytest.raises(ProjectError, match="ön kontrolü"):
+        with pytest.raises(ProjectError, match="nokta sınırını"):
             calculate(r, replace(specification(r, "pair"), point_limit=4), work)
-        with pytest.raises(ProjectError, match="RAM"):
+        with pytest.raises(ProjectError, match="belleği"):
             preflight(
                 specification(r, "pair"),
                 1000,

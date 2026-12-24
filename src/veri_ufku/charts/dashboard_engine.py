@@ -108,9 +108,7 @@ def selection_rows(spec, frames, target):
         source_frame.schema[a] != target_frame.schema[b]
         for a, b in zip(source_keys, target_keys)
     ):
-        raise ProjectError(
-            "Seçim eşleme sütunlarının fiziksel türleri aynı olmalı; otomatik dönüşüm yok."
-        )
+        raise ProjectError("Eşlenen iki sütunun türü aynı olmalı.")
     for frame, names_to_check in (
         (source_frame, source_keys),
         (target_frame, target_keys),
@@ -124,7 +122,7 @@ def selection_rows(spec, frames, target):
                     pl.col(name).is_not_null() & ~pl.col(name).is_finite()
                 ).height
             ):
-                raise ProjectError("Kaynak eşleme anahtarı sonlu değerler içermeli.")
+                raise ProjectError("Tabloları eşleştiren sütunda geçersiz sayı var.")
     keys = set(
         source_frame.filter(pl.col("__vu_row_id").is_in(sorted(selected)))
         .select(source_keys)
@@ -189,7 +187,7 @@ def kpi(frame, widget, names):
             )
             for v in vals
         ):
-            raise ProjectError("KPI paydası sonlu sayısal sütun olmalı.")
+            raise ProjectError("Göstergenin böleni sayı sütunu olmalı.")
         denominator = sum(v for v in vals if v is not None)
     value = (
         numerator
@@ -235,7 +233,7 @@ def evaluate(request, workspace, control=None):
         size += frame.estimated_size() * 8
         if size > control.budget.ram_bytes // 3:
             raise ProjectError(
-                "Dashboard veri kaynakları ortak bellek bütçesini aşıyor."
+                "Panodaki veriler belleğe sığmıyor. Daha az veri kullan."
             )
         frames[version] = frame
         frames.columns[version] = r["columns"]
@@ -252,9 +250,7 @@ def evaluate(request, workspace, control=None):
             f = f if isinstance(f, dict) else asdict(f)
             source = f.get("dataset_version")
             if source not in frames:
-                raise ProjectError(
-                    "Global filtre açık kaynak veri sürümüne bağlanmalı."
-                )
+                raise ProjectError("Ortak filtre için kaynak veriyi seç.")
             target = mapping_for(spec, source, f["column_id"], w.dataset_version)
             if target is None:
                 unmapped.append(f["column_id"])
@@ -265,7 +261,7 @@ def evaluate(request, workspace, control=None):
             saved = request["charts"].get(w.chart_result_id)
             if not saved or saved["dataset_version"] != w.dataset_version:
                 raise ProjectError(
-                    "Dashboard grafik sonucu widget veri sürümüyle uyuşmuyor."
+                    "Bu grafik başka bir veriden hesaplanmış. Grafiği yeniden çiz."
                 )
             chart_spec = copy.deepcopy(saved["spec"])
             filters.extend(chart_spec.get("view", {}).get("filters", []))
@@ -407,7 +403,7 @@ def evaluate(request, workspace, control=None):
                     & ~pl.col(names[column]).is_finite()
                 ).height
             ):
-                raise ProjectError("Kaynak eşleme anahtarı sonlu değerler içermeli.")
+                raise ProjectError("Tabloları eşleştiren sütunda geçersiz sayı var.")
             mapping_keys.setdefault(version, {})[column] = {
                 row[0]: str(dtype) + ":" + str(row[1]) if row[1] is not None else None
                 for row in frame.select("__vu_row_id", names[column]).rows()
