@@ -18,9 +18,17 @@ Card {
     icon: "printer"
     signal helpRequested(var origin, string context)
     property var selectedSections: ({ "1": true, "8": true })
+    // Kaydı olan bölümler seçili gelir; kullanıcı bir bölüme dokunduktan sonra seçim onundur.
+    property bool sectionsTouched: false
+    readonly property string openProject: projects && projects.opened ? (projects.name || "") : ""
+    onOpenProjectChanged: { root.sectionsTouched = false; root.selectRecorded() }
+    onVisibleChanged: if (visible) root.selectRecorded()
     property string recipeText: reportBuilder.template("scientific")
     property string exportFormat: "html"
     property bool reviewed: false
+    // Boşsa her kayıt düğmesi dosya penceresini açar; dolu yol doğrudan kullanılır (denemeler için).
+    property string destination: ""
+    property string savedPath: ""
 
     // Bölüm numaraları Python tarafındaki rapor tarifiyle aynıdır; sıra yolculuk sırasıdır.
     readonly property var chipDefs: [
@@ -71,7 +79,16 @@ Card {
             return
         reportBuilder.refreshNow(ident)
     }
+    function selectRecorded() {
+        if (root.sectionsTouched)
+            return
+        let next = ({})
+        for (const index of reportBuilder.recordedSections())
+            next[String(index)] = true
+        root.selectedSections = next
+    }
     function toggleSection(index) {
+        root.sectionsTouched = true
         let next = Object.assign({}, root.selectedSections)
         let key = String(index)
         next[key] = !next[key]
@@ -102,14 +119,16 @@ Card {
         root.exportFormat = fmt
         if (!root.canExport)
             return
-        let ident = reportBuilder.saved[reportBuilder.saved.length - 1].id
-        let dest = destination.text
-        if (!dest || dest.length === 0) {
+        if (root.destination.length === 0) {
             picker.selectedFormat = fmt
             picker.open()
             return
         }
-        reportBuilder.exportReport(ident, fmt, dest, root.reviewed)
+        root.saveTo(fmt, root.destination)
+    }
+    function saveTo(fmt, path) {
+        root.savedPath = path
+        reportBuilder.exportReport(root.latestReportId(), fmt, path, root.reviewed)
     }
 
     // Numaralı adım başlığı
@@ -144,9 +163,7 @@ Card {
             : selectedFormat === "zip" ? [qsTr("Paket (*.zip)")]
             : ["HTML (*.html)"]
         onAccepted: {
-            destination.text = selectedFile.toString().replace(/^file:\/\//, "")
-            let ident = reportBuilder.saved[reportBuilder.saved.length - 1].id
-            reportBuilder.exportReport(ident, selectedFormat, destination.text, root.reviewed)
+            root.saveTo(selectedFormat, Format.localPath(selectedFile))
         }
     }
 
@@ -166,7 +183,7 @@ Card {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             color: Theme.secondary
-            text: qsTr("Bölümleri seç. Rapor yalnızca defterinde kayıtlı olanları bir araya getirir; hiçbir analiz yeniden hesaplanmaz.")
+            text: qsTr("Kaydı olan bölümler seçili gelir; istemediğini kapat. Rapor kayıtlı sonuçları bir araya getirir, yeniden hesap yapmaz.")
         }
         Flow {
             Layout.fillWidth: true
@@ -343,15 +360,7 @@ Card {
             wrapMode: Text.Wrap
             color: Theme.secondary
             font.pixelSize: Theme.small
-            text: qsTr("Sınırlama: bu rapor analizi ya da modeli yeniden hesaplamaz; eksik ölçüt uydurulmaz.")
-        }
-        UiLabel {
-            objectName: "reportTestUsageNote"
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            color: Theme.secondary
-            font.pixelSize: Theme.small
-            text: qsTr("Rapor kayıtlı çalışmaları birleştirir; test verisi yeniden kullanılmaz.")
+            text: qsTr("Rapor kayıtlı sonuçları yeniden hesaplamaz; kaydı olmayan ölçü “kayıtlı değil” diye görünür.")
         }
         UiCheckBox {
             id: reviewedBox
@@ -377,18 +386,6 @@ Card {
         Layout.fillWidth: true
         spacing: Theme.md
         StepHeading { number: "03"; text: qsTr("Dışa aktar") }
-        LabeledField {
-            label: qsTr("Dosyanın kaydedileceği yer")
-            hint: qsTr("Boş bırakırsan dosya seçme penceresi açılır.")
-            fieldWidth: 360
-            UiTextField {
-                id: destination
-                objectName: "reportLayoutDestination"
-                Layout.fillWidth: true
-                placeholderText: qsTr("/klasör/rapor.pdf")
-                Accessible.name: qsTr("Dosyanın kaydedileceği yer")
-            }
-        }
         Flow {
             Layout.fillWidth: true
             spacing: Theme.sm
@@ -434,13 +431,21 @@ Card {
             }
         }
         UiLabel {
+            objectName: "reportSavedPath"
+            visible: root.savedPath.length > 0 && !reportBuilder.busy && (reportBuilder.errorText || "").length === 0
+            Layout.fillWidth: true
+            wrapMode: Text.WrapAnywhere
+            color: Theme.success
+            text: qsTr("Kaydedildi: ") + root.savedPath
+        }
+        UiLabel {
             objectName: "reportAdvancedModuleNote"
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             color: Theme.secondary
             font.pixelSize: Theme.small
-            text: (root.reviewed ? "" : qsTr("Kaydetme düğmeleri, yukarıdaki «inceledim» kutusunu işaretleyince açılır. "))
-                  + qsTr("Etkileşimli sayfa ve sunum çevrimdışı üretilir, ağ isteği yapılmaz. Grafikleri ve tabloları ilgili sayfadan, temiz veriyi aşağıdaki «Veriyi ve bulguları dosyaya kaydet» kartından kaydedebilirsin.")
+            text: (root.reviewed ? "" : qsTr("Kaydetme düğmeleri, yukarıdaki “inceledim” kutusunu işaretleyince açılır. "))
+                  + qsTr("Temiz veriyi aşağıdaki “Veriyi ve bulguları dosyaya kaydet” kartından kaydedebilirsin.")
         }
     }
 
@@ -507,5 +512,5 @@ Card {
         ]
     }
 
-    Component.onCompleted: root.rebuildRecipe()
+    Component.onCompleted: { root.selectRecorded(); root.rebuildRecipe() }
 }

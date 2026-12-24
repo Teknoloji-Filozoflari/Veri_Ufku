@@ -49,7 +49,7 @@ def test_model_record_is_counted_and_not_quoted():
     )
     assert "Kaydedilmiş istatistiksel analiz yok" in text
     assert "Model kaydı 1" in text
-    assert "uydurulmaz" in text
+    assert "yok" in text
     assert "4.25" not in text
     assert "s3cr3t-token" not in text
     assert "tahmin" not in text

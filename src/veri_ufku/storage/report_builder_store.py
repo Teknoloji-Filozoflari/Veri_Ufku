@@ -111,7 +111,7 @@ def request_for(store, state, parameters):
             if v not in all_refs or not set(b["columns"]) <= {
                 c["id"] for c in all_refs[v]["columns"]
             }:
-                raise ProjectError("Rapor dataset/ColumnId bağı projede yok.")
+                raise ProjectError("Rapor veri/ColumnId bağı projede yok.")
             sources[v] = copy.deepcopy(all_refs[v])
             sources[v]["dataset"] = copy.deepcopy(datasets[v])
         if "findings" in b:
@@ -139,7 +139,7 @@ def request_for(store, state, parameters):
         ):
             raise ProjectError("Grafik bloğu gerçek chart kaydı ister.")
         if b["kind"] == "model-card" and not value.get("model_card"):
-            raise ProjectError("Model kartı kaydedilmemiş; uydurulmaz.")
+            raise ProjectError("Bu modelin kartı kaydedilmemiş.")
         selected[ident] = copy.deepcopy(r)
         for v in r["dataset_version_ids"]:
             if v in all_refs:
@@ -154,12 +154,14 @@ def request_for(store, state, parameters):
                 encode(value["spec"]).decode().split('"')
             ):
                 raise ProjectError(
-                    "Maskeli kolon kullanan grafik redakte edilmeden eklenemez; temiz grafik kaydı oluşturun."
+                    "Maskeli kolon kullanan grafik redakte edilmeden eklenemez; temiz grafik kaydı oluştur."
                 )
             for fmt in ("png", "svg", "pdf"):
                 uri = value.get("artifact_uris", {}).get(fmt)
                 if not uri:
-                    raise ProjectError("Grafik PNG/SVG/PDF artifact seti eksik.")
+                    raise ProjectError(
+                        "Kayıtlı grafik dosyası değişmiş ya da bozuk; açılmadı."
+                    )
                 artifacts[ident + ":" + fmt] = artifact(store, uri)
         # Verify all recorded native artifact references, not only rendered values.
         for key, uri in value.get("artifact_uris", {}).items():
@@ -184,13 +186,15 @@ def request_for(store, state, parameters):
             + ", ".join(missing)
         )
     if any(r["fingerprint"]["size"] > 64 * 1024**2 for r in sources.values()):
-        raise ProjectError("Rapor snapshot64MiB sınırı; daha dar dataset seçin.")
+        raise ProjectError(
+            "Raporun dayandığı veri 64 MB’ı aşıyor. Daha küçük bir veri seç."
+        )
     safe_spec, redactions = redact(spec, masked_names)
     # Only text/caption changes are expected. Structural ids/units are validated again.
     recipe(safe_spec)
     if safe_spec != spec:
         raise ProjectError(
-            "Tarifte secret/path/sensitive alan var. Önce Önizleme maskesi ile temizlenmiş tarifi kullanın."
+            "Tarifte secret/path/sensitive alan var. Önce Önizleme maskesi ile temizlenmiş tarifi kullan."
         )
     request = dict(
         spec=spec,
@@ -279,9 +283,9 @@ def refresh_report(store, state, ident, workspace, control=None):
 def artifact(store, uri):
     meta = store.manifest["artifacts"].get(uri)
     if not meta:
-        raise ProjectError("Rapor artifact manifest bağı eksik.")
+        raise ProjectError("Kayıtlı rapor dosyası değişmiş ya da bozuk; açılmadı.")
     if meta["size"] > 16 * 1024**2:
-        raise ProjectError("Rapor artifact16MiB sınırı; daha dar sonuç seçin.")
+        raise ProjectError("Rapora eklenen bir sonuç 16 MB’ı aşıyor. O sonucu çıkar.")
     return dict(
         uri=uri,
         path=str(store.path(uri)).replace("/proc/self/", f"/proc/{os.getpid()}/", 1),
@@ -314,7 +318,7 @@ def validate_value(v, versions):
         or c["code_hash"] != byte_digest(encode(c["code_files"]))
         or c["environment_hash"] != byte_digest(encode(c["environment"]))
     ):
-        raise ProjectError("Rapor code/config/environment hash bozuk.")
+        raise ProjectError("Kayıtlı rapor dosyası değişmiş ya da bozuk; açılmadı.")
     if v["review_hash"] != digest(
         {
             k: x
@@ -322,7 +326,7 @@ def validate_value(v, versions):
             if k not in ("review_hash", "files", "file_refs", "bundle_ref")
         }
     ):
-        raise ProjectError("Rapor önizleme hash bozuk.")
+        raise ProjectError("Kayıtlı rapor dosyası değişmiş ya da bozuk; açılmadı.")
 
 
 def publish(store, state, value, control=None):
@@ -335,14 +339,16 @@ def publish(store, state, value, control=None):
         for k in ("source_refs", "record_refs", "prior_test_use_ids", "stale")
     ):
         raise ProjectError(
-            "Rapor kaynak/run/test/freshness değişti; açık önizlemeyi yenileyin."
+            "Rapor kaynak/run/test/freshness değişti; açık önizlemeyi yenile."
         )
     for a in req["artifacts"].values():
         if file_hash(Path(a["path"])) != a["fingerprint"]:
-            raise ProjectError("Rapor kaynak artifact hash değişmiş.")
+            raise ProjectError(
+                "Bu rapor sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+            )
     for a in req["sources"].values():
         if file_hash(Path(a["path"])) != a["fingerprint"]:
-            raise ProjectError("Rapor dataset hash değişmiş.")
+            raise ProjectError("Kayıtlı rapor dosyası değişmiş ya da bozuk; açılmadı.")
     files = v.pop("files")
     total = 0
     if (
@@ -366,9 +372,9 @@ def publish(store, state, value, control=None):
         decoded[name] = base64.b64decode(data, validate=True)
         total += len(decoded[name])
         if file_hash_bytes(decoded[name]) != v["file_hashes"].get(name):
-            raise ProjectError("Rapor dosya hash/preview eşlemesi bozuk.")
+            raise ProjectError("Kayıtlı rapor dosyası değişmiş ya da bozuk; açılmadı.")
     if total > MAX_TOTAL:
-        raise ProjectError("Rapor toplam32MiB sınırı.")
+        raise ProjectError("Rapor 32 MB’ı aşıyor. Daha az bölüm ya da grafik seç.")
     control.check()
 
     stage = store.path("staging") / uid()
@@ -425,7 +431,7 @@ def load(store, record):
         raise ProjectError("Rapor dosya/preview eşlemesi değişmiş.")
     for a in v["file_refs"].values():
         if file_hash(store.path(a["uri"])) != a["fingerprint"]:
-            raise ProjectError("Rapor artifact hash bozuk.")
+            raise ProjectError("Kayıtlı rapor dosyası değişmiş ya da bozuk; açılmadı.")
     return v
 
 
@@ -445,14 +451,14 @@ def export_file(store, state, ident, name, destination, review_hash, control=Non
         or value["prior_test_use_ids"] != current["prior_test_use_ids"]
     ):
         raise ProjectError(
-            "Önizlemeden sonra güncellik/test geçmişi değişti; yeni rapor oluşturun."
+            "Önizlemeden sonra güncellik/test geçmişi değişti; yeni rapor oluştur."
         )
     for source in current["sources"].values():
         if file_hash(Path(source["path"])) != source["fingerprint"]:
             raise ProjectError("Rapor kaynağı değişmiş.")
     for a in current["artifacts"].values():
         if file_hash(Path(a["path"])) != a["fingerprint"]:
-            raise ProjectError("Rapor referans artifact değişmiş.")
+            raise ProjectError("Kayıtlı rapor dosyası değişmiş ya da bozuk; açılmadı.")
     if name not in value["file_refs"] or name not in EXPORT_NAMES:
         raise ProjectError("Rapor formatı desteklenmiyor.")
     if Path(destination).suffix.lower() != Path(name).suffix:

@@ -59,7 +59,7 @@ def recipe(raw):
         "masked_columns",
         "allow_graphics",
     }:
-        raise ProjectError("ReportSpec/v1 kapalı alanlarını kullanın.")
+        raise ProjectError("ReportSpec/v1 kapalı alanlarını kullan.")
     v = copy.deepcopy(raw)
     text(v["title"], 200)
     text(v["protocol_note"])
@@ -136,7 +136,7 @@ def recipe(raw):
         elif kind == "bibliography":
             allowed.add("references")
             if not isinstance(b.get("references"), list) or len(b["references"]) > 20:
-                raise ProjectError("Kaynakça en fazla20açık referans.")
+                raise ProjectError("Kaynakça en fazla 20açık referans.")
             for ref in b["references"]:
                 if not isinstance(ref, dict) or set(ref) != {"title", "url"}:
                     raise ProjectError("Kaynakça title/url ister.")

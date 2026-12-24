@@ -35,7 +35,7 @@ class ExportController(QObject):
         self.workspace = None
         self.cancel_time = None
         self._error = ""
-        self._message = "Veri veya rapor için yeni çıktı dosyası seçin. Kaynak korunur."
+        self._message = "Veri veya rapor için yeni çıktı dosyası seç. Kaynak korunur."
         self.result = {}
         self.timer = QTimer(self)
         self.timer.setInterval(25)
@@ -61,11 +61,11 @@ class ExportController(QObject):
         from veri_ufku.exports.report_statistics import statistics_report_text
 
         if not self.data.dataset():
-            return "Veri yok. İstatistik sonucu uydurulmaz."
+            return "Henüz kayıtlı istatistik sonucu yok."
         try:
             analyses = self.report_context().get("analyses") or []
         except (KeyError, TypeError, ProjectError):
-            return "Kayıtlı istatistik okunamadı. Sonuç uydurulmaz."
+            return "Kayıtlı istatistik okunamadı."
         return statistics_report_text(analyses)
 
     operationPython = Property(
@@ -76,11 +76,11 @@ class ExportController(QObject):
         from veri_ufku.exports.operation_python import operation_history_python
 
         if not self.data.dataset():
-            return "Veri yok. Python dökümü uydurulmaz."
+            return "Henüz veri yok; gösterilecek kod da yok."
         try:
             operations = self.report_context().get("operations") or []
         except (KeyError, TypeError, ProjectError):
-            return "İşlem geçmişi okunamadı. Döküm uydurulmaz."
+            return "İşlem geçmişi okunamadı."
         return operation_history_python(operations)
 
     reportEnvironment = Property(
@@ -98,11 +98,11 @@ class ExportController(QObject):
         from veri_ufku.exports.source_note import source_note
 
         if not self.data.dataset():
-            return "Veri yok. Kaynak uydurulmaz."
+            return "Henüz veri yok; kaynağı da yok."
         try:
             sources = self.report_context().get("sources") or []
         except (KeyError, TypeError, ProjectError):
-            return "Kaynak kaydı okunamadı. Kaynak uydurulmaz."
+            return "Kaynak kaydı okunamadı."
         return source_note(sources)
 
     reportSeed = Property(str, lambda self: self.report_seed(), notify=changed)
@@ -111,11 +111,11 @@ class ExportController(QObject):
         from veri_ufku.exports.seed_text import seed_text
 
         if not self.data.dataset():
-            return "Veri yok. Tohum uydurulmaz."
+            return "Henüz veri yok; rastgelelik numarası da yok."
         try:
             context = self.report_context()
         except (KeyError, TypeError, ProjectError):
-            return "Tohum kaydı okunamadı. Tohum uydurulmaz."
+            return "Rastgelelik numarası okunamadı."
         return seed_text(
             context.get("project_seed"),
             context.get("operations") or [],
@@ -128,7 +128,7 @@ class ExportController(QObject):
         from veri_ufku.exports.report_privacy import column_findings, privacy_note
 
         if not self.data.dataset():
-            return "Veri yok. Kişisel sütun uydurulmaz."
+            return "Henüz veri yok; bakılacak sütun da yok."
         rows = table_rows if type(table_rows) is int and 1 <= table_rows <= 200 else 20
         try:
             request = self.request()
@@ -152,13 +152,13 @@ class ExportController(QObject):
                 else {}
             )
         except (KeyError, TypeError, ProjectError, ValueError, OSError):
-            return "Kişisel sütun önizlemesi okunamadı. Sütun uydurulmaz."
+            return "Kişisel sütun önizlemesi okunamadı."
         return privacy_note(column_findings(names, values), bool(include))
 
     def request(self):
         d = self.data.dataset()
         if not d or not self.projects.store:
-            raise ProjectError("Önce proje oluşturup dosya içe aktarın.")
+            raise ProjectError("Önce proje oluşturup dosya içe aktar.")
         fp = self.projects.store.manifest["artifacts"][d["snapshot_uri"]]
         return dict(
             path=str(self.projects.store.path(d["snapshot_uri"])).replace(
@@ -350,9 +350,7 @@ class ExportController(QObject):
     @Slot(str, str, str)
     def create(self, kind, parameters_json, destination):
         if kind not in ("data", "report", "package") or self.busy or self.projects.busy:
-            return self.fail(
-                ProjectError("Devam eden işi bekleyin; veri veya rapor seçin.")
-            )
+            return self.fail(ProjectError("Devam eden işi bekle; veri veya rapor seç."))
         try:
             request = self.request()
             parameters = json.loads(parameters_json)
@@ -426,7 +424,7 @@ class ExportController(QObject):
         if self.process and self.cancel_time is None:
             self.cancel_time = time.monotonic()
             self.cancel_event.set()
-            self._message = "İptal isteniyor…"
+            self._message = "Durduruluyor…"
             self.changed.emit()
 
     def release(self):
@@ -451,7 +449,7 @@ class ExportController(QObject):
             and time.monotonic() - self.cancel_time > self.budget.cancel_grace_ms / 1000
         ):
             self.release()
-            self._message = "İptal edildi; son proje ve kaynak korundu."
+            self._message = "Vazgeçildi; son proje ve kaynak korundu."
             self.projects.changed.emit()
             self.changed.emit()
             return
@@ -489,7 +487,7 @@ class ExportController(QObject):
             elif kind == "error":
                 self._error = value
             else:
-                self._message = "İptal edildi; mevcut dosyalar korundu."
+                self._message = "Vazgeçildi; mevcut dosyalar korundu."
             self.projects.changed.emit()
             self.changed.emit()
             return

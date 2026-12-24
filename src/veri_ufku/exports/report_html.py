@@ -9,7 +9,6 @@ JavaScript that the document's own content-security policy allows.
 
 import base64
 import html
-import json
 
 STYLE = """
 :root{color-scheme:light dark}
@@ -28,8 +27,6 @@ margin:0 0 .9rem;padding:.8rem 1rem}
 details>summary{cursor:pointer;font-weight:bold;font-size:1.05rem}
 h2{margin:.2rem 0 .6rem;font-size:1.1rem}
 h3{margin:.6rem 0 .3rem;font-size:.95rem;color:#33465e}
-pre{white-space:pre-wrap;word-wrap:break-word;background:#f2f4f7;border:1px solid
-#e2e7ee;border-radius:.35rem;padding:.55rem;font-size:8.6pt;overflow-x:auto}
 table{border-collapse:collapse;width:100%;margin:.5rem 0;font-size:9pt}
 th,td{border:1px solid #d7dde5;padding:.28rem .45rem;text-align:left}
 th{background:#eef2f7}
@@ -38,12 +35,7 @@ padding:0;color:#1b4f8a}
 .tools{margin:.4rem 0}
 .tools input{font:inherit;padding:.25rem .45rem;border:1px solid #c3ccd8;
 border-radius:.3rem;width:14rem}
-.check{border-left:4px solid #d08a1e;background:#fdf6e8;padding:.5rem .7rem;
-margin:0 0 .5rem;border-radius:.25rem}
-.check h3{margin:0 0 .25rem;color:#8a5a08}
-.check ul{margin:.2rem 0;padding-left:1.1rem}
-.check li{font-size:9.4pt}
-.empty{color:#5b6675;font-style:italic}
+ul{margin:.2rem 0;padding-left:1.1rem}
 img{max-width:100%;height:auto}
 .meta{color:#5b6675;font-size:9pt}
 @media print{nav{display:none}details{break-inside:avoid}}
@@ -127,133 +119,71 @@ def data_uri(name, files):
     return "data:image/png;base64," + base64.b64encode(raw).decode("ascii")
 
 
-def preflight_html(preflight):
-    if not preflight:
-        return ""
-    parts = ["<section id='preflight'><h2>Rapor öncesi kontrol</h2>"]
-    for check in preflight.get("checks") or []:
-        parts.append("<div class='check'><h3>" + escape(check["title"]))
-        parts.append(" · " + escape(check["count"]) + "</h3>")
-        items = check.get("items") or []
-        if not items:
-            parts.append("<p class='empty'>" + escape(check["empty"]) + "</p>")
-        else:
-            parts.append("<ul>")
-            parts.extend("<li>" + escape(item) + "</li>" for item in items)
-            parts.append("</ul>")
-        parts.append("</div>")
-    refresh = preflight.get("refresh")
-    if refresh:
-        from veri_ufku.exports.report_preflight import refresh_line
-
-        parts.append("<p class='meta'>" + escape(refresh_line(refresh)) + "</p>")
-    parts.append("</section>")
-    return "".join(parts)
-
-
-def table_html(block):
-    rows = block.get("data") or []
-    if not rows:
-        return "<p class='empty'>Bu blokta tablo satırı yok.</p>"
-    names = list(rows[0])
+def table_html(headers, rows):
     head = "".join(
-        "<th><button type='button' data-col='"
-        + str(index)
-        + "'>"
-        + escape(name)
-        + "</button></th>"
-        for index, name in enumerate(names)
+        f"<th><button type='button' data-col='{index}'>{escape(name)}</button></th>"
+        for index, name in enumerate(headers)
     )
-    body = []
-    for row in rows:
-        cells = "".join(
-            "<td>"
-            + escape("null" if row.get(name) is None else row.get(name))
-            + "</td>"
-            for name in names
-        )
-        body.append("<tr>" + cells + "</tr>")
+    body = "".join(
+        "<tr>" + "".join("<td>" + escape(c) + "</td>" for c in row) + "</tr>"
+        for row in rows
+    )
+    tools = (
+        "<div class='tools'><input class='filter' type='search' "
+        "placeholder='Tabloda ara' aria-label='Tabloda ara'></div>"
+        if len(rows) > 8
+        else ""
+    )
     return (
-        "<div class='table-wrap'><div class='tools'>"
-        "<input class='filter' type='search' placeholder='Tabloda ara' "
-        "aria-label='Tabloda ara'></div>"
-        "<table class='sortable'><thead><tr>"
+        "<div class='table-wrap'>"
+        + tools
+        + "<table class='sortable'><thead><tr>"
         + head
         + "</tr></thead><tbody>"
-        + "".join(body)
+        + body
         + "</tbody></table></div>"
     )
 
 
-def block_html(block, files):
-    parts = ["<details id='b" + escape(block.get("index", 0)) + "' open><summary>"]
-    parts.append(escape(block["title"]))
-    parts.append("</summary>")
-    if block["kind"] == "table":
-        parts.append(table_html(block))
-        parts.append("<p class='meta'>" + escape(block.get("caption", "")) + "</p>")
-    for key, item in block.items():
-        if key in (
-            "title",
-            "kind",
-            "image",
-            "attachments",
-            "references",
-            "findings",
-            "data",
-            "caption",
-            "index",
-        ):
-            continue
-        if isinstance(item, str):
-            text = item
-        else:
-            text = json.dumps(item, ensure_ascii=False, indent=2, default=str)
-        parts.append("<h3>" + escape(key) + "</h3>")
-        parts.append("<pre>" + escape(text) + "</pre>")
-    if block.get("image"):
-        uri = data_uri(block["image"], files)
-        if uri:
-            parts.append("<img src='" + uri + "' alt='" + escape(block["title"]) + "'>")
-    for name in block.get("attachments") or []:
-        parts.append("<p class='meta'>Ek: " + escape(name) + "</p>")
-    for ref in block.get("references") or []:
-        parts.append("<p>" + escape(ref["title"]) + " — " + escape(ref["url"]) + "</p>")
-    parts.append("</details>")
-    return "".join(parts)
+def part_html(part, files):
+    kind = part[0]
+    if kind == "heading":
+        return "<h3>" + escape(part[1]) + "</h3>"
+    if kind == "list":
+        return "<ul>" + "".join("<li>" + escape(i) + "</li>" for i in part[1]) + "</ul>"
+    if kind == "table":
+        return table_html(part[1], part[2])
+    if kind == "image":
+        uri = data_uri(part[1], files)
+        return f"<img src='{uri}' alt='{escape(part[2])}'>" if uri else ""
+    if kind == "link":
+        return "<p>" + escape(part[1]) + " — " + escape(part[2]) + "</p>"
+    mark = " class='meta'" if kind == "meta" else ""
+    return f"<p{mark}>" + escape(part[1]) + "</p>"
 
 
 def document(value, files):
     """Return the interactive single-file HTML document of a report value."""
+    from veri_ufku.exports.report_view import intro, sections
+
     spec = value["spec"]
-    blocks = []
-    for index, block in enumerate(value["blocks"]):
-        entry = dict(block)
-        entry["index"] = index
-        blocks.append(entry)
+    parts = sections(value)
     nav = "".join(
-        "<a href='#b" + str(index) + "'>" + escape(block["title"]) + "</a>"
-        for index, block in enumerate(blocks)
+        f"<a href='#b{index}'>" + escape(section["title"]) + "</a>"
+        for index, section in enumerate(parts)
     )
-    body = "".join(block_html(block, files) for block in blocks)
-    head = (
-        "<header><h1>"
-        + escape(spec["title"])
-        + "</h1><p>Protokol: "
-        + escape(spec["protocol"])
-        + "</p><p>"
-        + escape(spec["protocol_note"])
-        + "</p></header>"
+    body = "".join(
+        f"<details id='b{index}' open><summary>"
+        + escape(section["title"])
+        + "</summary>"
+        + "".join(part_html(part, files) for part in section["parts"])
+        + "</details>"
+        for index, section in enumerate(parts)
     )
+    head = "<header><h1>" + escape(spec["title"]) + "</h1>"
+    head += "".join("<p>" + escape(line) + "</p>" for line in intro(value))
+    head += "</header>"
     nav_bar = "<nav>" + nav + "</nav>"
-    limitations = "".join(
-        "<li>" + escape(item) + "</li>" for item in value.get("limitations") or []
-    )
-    tail = (
-        "<section id='limitations'><h2>Sınırlamalar</h2><ul>"
-        + limitations
-        + "</ul></section>"
-    )
     return (
         "<!doctype html><html lang='tr'><head><meta charset='utf-8'>"
         "<meta http-equiv='Content-Security-Policy' content=\""
@@ -266,9 +196,7 @@ def document(value, files):
         + head
         + nav_bar
         + "<main>"
-        + preflight_html(value.get("preflight"))
         + body
-        + tail
         + "</main><script>"
         + SCRIPT
         + "</script></body></html>"

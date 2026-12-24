@@ -8,7 +8,6 @@ the file opens from a local disk on its own.
 
 import base64
 import html
-import json
 
 STYLE = """
 :root{color-scheme:dark}
@@ -17,11 +16,13 @@ body{margin:0;background:#0d1420;color:#eef3fa;font-family:DejaVu Sans,sans-seri
 .slide{display:none;flex:1;padding:3.2rem 4rem 5.5rem;max-width:1200px;margin:0 auto}
 .slide.active{display:block}
 .slide h1{font-size:2.1rem;margin:0 0 .6rem}
-.slide h2{font-size:1.6rem;margin:0 0 .8rem}
+.slide h2{font-size:1.25rem;margin:1rem 0 .4rem}
 .slide p{font-size:1.05rem;color:#c8d6e8;white-space:pre-wrap}
-.slide pre{white-space:pre-wrap;word-wrap:break-word;background:#141f30;
-border:1px solid #25354c;border-radius:.4rem;padding:.8rem;font-size:.82rem;
-max-height:44vh;overflow:auto}
+.slide p.meta{font-size:.9rem;color:#9fb3cc}
+.scroll{max-height:52vh;overflow:auto}
+table{border-collapse:collapse;font-size:1rem}
+th,td{border:1px solid #25354c;padding:.35rem .7rem;text-align:left}
+th{background:#141f30}
 .slide img{max-width:100%;max-height:52vh;background:#fff;border-radius:.4rem;padding:6px}
 .controls{position:fixed;left:0;right:0;bottom:0;display:flex;gap:.6rem;
 align-items:center;justify-content:center;padding:.8rem;background:#0d1420;
@@ -93,69 +94,48 @@ def data_uri(name, files):
     return "data:image/png;base64," + base64.b64encode(raw).decode("ascii")
 
 
-def block_text(block):
-    parts = []
-    if block["kind"] == "table":
-        rows = block.get("data") or []
-        names = list(rows[0]) if rows else []
-        parts.append(
-            "Tablo: "
-            + str(len(rows))
-            + " satır · sütunlar: "
-            + (", ".join(names) if names else "not_recorded")
-        )
-        if block.get("caption"):
-            parts.append(str(block["caption"]))
-    for key, item in block.items():
-        if key in (
-            "title",
-            "kind",
-            "image",
-            "attachments",
-            "references",
-            "findings",
-            "data",
-            "caption",
-            "index",
-        ):
-            continue
-        if isinstance(item, str):
-            text = item
-        else:
-            text = json.dumps(item, ensure_ascii=False, indent=2, default=str)
-        parts.append(text)
-    return "\n\n".join(part for part in parts if part)
-
-
 def slides_of(value):
-    """Ordered (title, body, image) triples of the deck."""
-    spec = value["spec"]
-    out = [
-        (
-            spec["title"],
-            "Protokol: "
-            + spec["protocol"]
-            + "\n\n"
-            + spec["protocol_note"]
-            + "\n\nBulgular: "
-            + str((value.get("preflight") or {}).get("finding_total", 0))
-            + " kayıt rapora taşındı.",
-            "",
-        )
-    ]
-    preflight = value.get("preflight") or {}
-    if preflight:
-        body = []
-        for check in preflight.get("checks") or []:
-            body.append(check["title"] + ": " + str(check["count"]))
-            body.extend(check.get("items") or [check["empty"]])
-        out.append(("Rapor öncesi kontrol", "\n".join(body), ""))
-    for block in value["blocks"]:
-        out.append((block["title"], block_text(block), block.get("image") or ""))
-    limitations = value.get("limitations") or []
-    if limitations:
-        out.append(("Sınırlamalar", "\n".join(limitations), ""))
+    """Sıralı (başlık, parçalar) listesi: kapak, bulgular ve bölümler."""
+    from veri_ufku.exports.report_view import intro, sections
+
+    total = (value.get("preflight") or {}).get("finding_total", 0)
+    cover = [["text", line] for line in intro(value)]
+    if total:
+        cover.append(["meta", f"Bulgu sayısı: {total}"])
+    out = [(value["spec"]["title"], cover)]
+    for section in sections(value):
+        if not section.get("each"):
+            out.append((section["title"], section["parts"]))
+            continue
+        # Her bulgu kendi slaydında durur; başlığı slaydın başlığı olur.
+        for part in section["parts"]:
+            if part[0] == "heading":
+                out.append((part[1], []))
+            else:
+                out[-1][1].append(part)
     return out
+
+
+def part_html(part, files):
+    kind = part[0]
+    if kind == "heading":
+        return "<h2>" + escape(part[1]) + "</h2>"
+    if kind == "list":
+        return "<ul>" + "".join("<li>" + escape(i) + "</li>" for i in part[1]) + "</ul>"
+    if kind == "table":
+        head = "".join("<th>" + escape(name) + "</th>" for name in part[1])
+        rows = "".join(
+            "<tr>" + "".join("<td>" + escape(c) + "</td>" for c in row) + "</tr>"
+            for row in part[2]
+        )
+        return f"<div class='scroll'><table><tr>{head}</tr>{rows}</table></div>"
+    if kind == "image":
+        uri = data_uri(part[1], files)
+        return f"<img src='{uri}' alt='{escape(part[2])}'>" if uri else ""
+    if kind == "link":
+        return "<p>" + escape(part[1]) + " — " + escape(part[2]) + "</p>"
+    mark = " class='meta'" if kind == "meta" else ""
+    return f"<p{mark}>" + escape(part[1]) + "</p>"
 
 
 def document(value, files):
@@ -163,15 +143,10 @@ def document(value, files):
     spec = value["spec"]
     slides = slides_of(value)
     parts = []
-    for index, (title, body, image) in enumerate(slides):
+    for index, (title, body) in enumerate(slides):
         parts.append("<section class='slide" + (" active" if index == 0 else "") + "'>")
         parts.append("<h1>" + escape(title) + "</h1>")
-        if body:
-            parts.append("<pre>" + escape(body) + "</pre>")
-        if image:
-            uri = data_uri(image, files)
-            if uri:
-                parts.append("<img src='" + uri + "' alt='" + escape(title) + "'>")
+        parts.extend(part_html(part, files) for part in body)
         parts.append("</section>")
     index_buttons = "".join(
         "<button type='button' data-slide='"

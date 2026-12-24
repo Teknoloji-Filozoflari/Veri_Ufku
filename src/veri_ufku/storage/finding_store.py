@@ -35,7 +35,7 @@ SCOPES = ("full", "filtered", "sample")
 MAX_FINDINGS = 500
 MAX_TEXT = 2000
 MAX_SHORT = 500
-NOT_RECORDED = "Bağlı kayıt yok; sonuç uydurulmaz."
+NOT_RECORDED = "Bağlı kayıt yok."
 NOTE_METHOD = "Not"
 
 
@@ -194,6 +194,8 @@ def _record_summary(state, stage, version=None):
             primary = value.get("primary") or {}
             text = spec.get("method") or spec.get("path") or "analiz"
             sample = primary.get("n") or value.get("used_rows")
+            if isinstance(sample, list) and all(isinstance(n, int) for n in sample):
+                sample = sum(sample)
             if isinstance(sample, int):
                 text += f" · n={sample}"
             p = primary.get("p_value")

@@ -15,6 +15,7 @@ from veri_ufku.exports.report_contracts import (
     template,
 )
 from veri_ufku.exports.report_preflight import lines as preflight_lines
+from veri_ufku.exports.report_view import PLAIN_LIMITS
 from veri_ufku.exports.report_worker import worker
 from veri_ufku.importers.delimited import Control
 from veri_ufku.storage import report_builder_store as storage
@@ -27,9 +28,30 @@ def dump(value):
     return json.dumps(value, ensure_ascii=False, indent=2, default=str)
 
 
+PROTOCOL_TEXT = {
+    "exploratory": "Keşif raporu: fikir üretmek için hazırlandı. Sonuçları yeni veriyle sınamadan kesin sayma.",
+    "confirmatory": "Doğrulama raporu: baştan yazılmış bir varsayımı sınamak için hazırlandı.",
+}
 PROTOCOL_NAMES = {
     "exploratory": "Keşifsel inceleme",
     "confirmatory": "Doğrulayıcı çalışma",
+}
+
+
+KIND_NAMES = {
+    "section": "Bölüm başlığı",
+    "note": "Not",
+    "method": "Yöntem",
+    "assumption": "Varsayımlar",
+    "dictionary": "Sütun açıklamaları",
+    "chart": "Grafik",
+    "table": "Tablo",
+    "model-card": "Model kartı",
+    "uncertainty": "Belirsizlik",
+    "diagnostic": "Kontroller",
+    "result": "Sonuç",
+    "findings": "Bulgular",
+    "bibliography": "Kaynakça",
 }
 
 
@@ -79,7 +101,11 @@ class ReportBuilderController(MonitoringController):
         ],
         notify=builderChanged,
     )
-    kinds = Property("QVariantList", lambda s: list(KINDS), constant=True)
+    kinds = Property(
+        "QVariantList",
+        lambda s: [dict(id=k, name=KIND_NAMES[k]) for k in KINDS],
+        constant=True,
+    )
     limitations = Property("QVariantList", lambda s: list(LIMITATIONS), constant=True)
     preview = Property(
         str, lambda s: dump(s.result) if s.result else s._review, notify=builderChanged
@@ -182,6 +208,46 @@ class ReportBuilderController(MonitoringController):
                 return r["id"]
         return ""
 
+    def _chart_record(self):
+        for r in self.projects.draft["results"]:
+            cap = str(r.get("capability_id") or "")
+            if "chart" in cap and storage.result_value(r):
+                return r["id"]
+        return ""
+
+    def _preparation_record(self):
+        for r in self.projects.draft["results"]:
+            cap = str(r.get("capability_id") or "")
+            if ("clean" in cap or "prepar" in cap or "operation" in cap) and (
+                storage.result_value(r)
+            ):
+                return r["id"]
+        return ""
+
+    def _model_record(self):
+        """İlk model kaydı; istatistik testleri model sayılmaz."""
+        for r in self.projects.draft["results"]:
+            found = storage.result_value(r)
+            cap = str(r.get("capability_id") or "")
+            if found and (found[0] == "baseline" or "model" in cap):
+                return r["id"]
+        return ""
+
+    @Slot(result="QVariantList")
+    def recordedSections(self):
+        """Kaydı olan bölümlerin numaraları; rapor kartı bunları seçili açar."""
+        if not self.projects.draft:
+            return [1, 8]
+        found = {
+            2: bool(self.projects.draft.get("datasets")),
+            3: self._record_for("quality", "profile"),
+            4: self._chart_record(),
+            5: self._preparation_record(),
+            6: self._record_for("analysis"),
+            7: self._model_record(),
+        }
+        return [1, *[index for index, record in found.items() if record], 8]
+
     @Slot(str, str, str, result=str)
     def composeLayout(self, title, protocol, sections_json):
         """Layout A: selected journey sections → recipe; no recompute."""
@@ -195,27 +261,28 @@ class ReportBuilderController(MonitoringController):
                 raw["title"] = title.strip()[:200]
             if protocol in ("exploratory", "confirmatory"):
                 raw["protocol"] = protocol
+            raw["protocol_note"] = PROTOCOL_TEXT[raw["protocol"]]
             blocks = []
-            # Every recorded finding travels with the report; none is dropped.
-            findings = [f["id"] for f in (self.projects.draft.get("findings") or [])]
-            if findings:
-                blocks.append(
-                    dict(kind="findings", title="Bulgular", findings=findings)
-                )
             if 1 in indexes:
                 blocks.append(
                     dict(
                         kind="section",
                         title="Rapor özeti",
-                        text="Bu rapor seçilen immutable kayıtlardan birleştirilir; analiz/model yeniden hesaplanmaz.",
+                        text="Bu rapor projede kayıtlı sonuçlardan derlendi. Hiçbir hesap yeniden yapılmadı.",
                     )
                 )
                 blocks.append(
                     dict(
                         kind="note",
-                        title="Protokol",
-                        text=raw["protocol_note"],
+                        title="Rapor türü",
+                        text=PROTOCOL_TEXT[raw["protocol"]],
                     )
+                )
+            # Every recorded finding travels with the report; none is dropped.
+            findings = [f["id"] for f in (self.projects.draft.get("findings") or [])]
+            if findings:
+                blocks.append(
+                    dict(kind="findings", title="Bulgular", findings=findings)
                 )
             if 2 in indexes:
                 datasets = self.projects.draft.get("datasets") or []
@@ -235,83 +302,65 @@ class ReportBuilderController(MonitoringController):
                         dict(
                             kind="note",
                             title="Veri",
-                            text="Bu sürümde bağlı dataset yok; veri bölümü boş bırakıldı.",
+                            text="Bu projede tablo yok; bölüm boş bırakıldı.",
                         )
                     )
             if 3 in indexes:
                 rid = self._record_for("quality", "profile")
                 if rid:
-                    blocks.append(
-                        dict(kind="result", title="İncele bulguları", record=rid)
-                    )
+                    blocks.append(dict(kind="result", title="İlk bakış", record=rid))
                 else:
                     blocks.append(
                         dict(
                             kind="note",
-                            title="İncele",
-                            text="Bağlı kalite/profil kaydı yok; bulgu uydurulmaz.",
+                            title="İlk bakış",
+                            text="Bu adımda kayıtlı bir sonuç yok.",
                         )
                     )
             if 4 in indexes:
-                rid = self._record_for("analysis")  # charts may be under different keys
-                # Prefer chart-capable: scan capability_id
-                chart_id = ""
-                for r in self.projects.draft["results"]:
-                    cap = str(r.get("capability_id") or "")
-                    if "chart" in cap or cap.startswith("charts."):
-                        if storage.result_value(r):
-                            chart_id = r["id"]
-                            break
+                chart_id = self._chart_record()
                 if chart_id:
+                    # Bölümü kullanıcı seçti; dosyaya yazmadan önce önizleme onayı da istenir.
+                    raw["allow_graphics"] = True
                     blocks.append(
                         dict(
                             kind="chart",
-                            title="Görselleştir",
+                            title="Keşfet",
                             record=chart_id,
-                            caption="Kayıtlı grafik; örnekleme/filtre bağlamı korunur.",
+                            caption="Grafik, kaydedildiği andaki süzme ve örneklemeyle gösterilir.",
                         )
-                    )
-                elif rid:
-                    blocks.append(
-                        dict(kind="result", title="Görselleştir (kayıt)", record=rid)
                     )
                 else:
                     blocks.append(
                         dict(
                             kind="note",
-                            title="Görselleştir",
-                            text="Bağlı grafik kaydı yok; çizim uydurulmaz.",
+                            title="Keşfet",
+                            text="Bu adımda kayıtlı grafik yok.",
                         )
                     )
             if 5 in indexes:
-                prep_id = ""
-                for r in self.projects.draft["results"]:
-                    cap = str(r.get("capability_id") or "")
-                    if "clean" in cap or "prepar" in cap or "operation" in cap:
-                        if storage.result_value(r):
-                            prep_id = r["id"]
-                            break
+                prep_id = self._preparation_record()
                 if prep_id:
-                    blocks.append(dict(kind="result", title="Hazırla", record=prep_id))
+                    blocks.append(dict(kind="result", title="Temizle", record=prep_id))
                 else:
                     blocks.append(
                         dict(
                             kind="note",
-                            title="Hazırla",
-                            text="Bağlı hazırlama/temizlik kaydı yok.",
+                            title="Temizle",
+                            text="Bu adımda kayıtlı bir işlem yok.",
                         )
                     )
             if 6 in indexes:
                 rid = self._record_for("analysis")
                 if rid:
-                    blocks.append(dict(kind="result", title="İstatistik", record=rid))
+                    blocks.append(dict(kind="result", title="Analiz", record=rid))
                     if 7 not in indexes:
                         # The model stage was skipped: the robustness notes of
                         # the recorded analysis go into the report directly.
                         blocks.append(
                             dict(
                                 kind="diagnostic",
-                                title="İstatistik sağlamlık notları",
+                                title="Analizin sağlamlığı",
                                 record=rid,
                             )
                         )
@@ -319,25 +368,12 @@ class ReportBuilderController(MonitoringController):
                     blocks.append(
                         dict(
                             kind="note",
-                            title="İstatistik",
-                            text="Bağlı analiz kaydı yok; p/etki uydurulmaz.",
+                            title="Analiz",
+                            text="Bu adımda kayıtlı analiz yok.",
                         )
                     )
             if 7 in indexes:
-                model_id = ""
-                for r in self.projects.draft["results"]:
-                    cap = str(r.get("capability_id") or "")
-                    found = storage.result_value(r)
-                    if not found:
-                        continue
-                    kind, _ = found
-                    if (
-                        kind in ("baseline", "analysis")
-                        or "model" in cap
-                        or cap.startswith("statistics.")
-                    ):
-                        model_id = r["id"]
-                        break
+                model_id = self._model_record()
                 if model_id:
                     blocks.append(dict(kind="result", title="Model", record=model_id))
                 else:
@@ -345,7 +381,7 @@ class ReportBuilderController(MonitoringController):
                         dict(
                             kind="note",
                             title="Model",
-                            text="Bağlı model kaydı yok; katsayı uydurulmaz.",
+                            text="Bu adımda kayıtlı model yok.",
                         )
                     )
             if 8 in indexes:
@@ -353,7 +389,7 @@ class ReportBuilderController(MonitoringController):
                     dict(
                         kind="assumption",
                         title="Sınırlamalar",
-                        text=" · ".join(LIMITATIONS[:4]),
+                        text=PLAIN_LIMITS,
                     )
                 )
                 blocks.append(
@@ -503,7 +539,7 @@ class ReportBuilderController(MonitoringController):
             self.ready()
             if not reviewed:
                 raise ProjectError(
-                    "Önce redaction/artifact/protokol önizlemesini inceleyip onaylayın."
+                    "Önce redaction/artifact/protokol önizlemesini inceleyip onayla."
                 )
             record = next(
                 r
@@ -515,7 +551,7 @@ class ReportBuilderController(MonitoringController):
                 != record["scientific_report"]["review_hash"]
             ):
                 raise ProjectError(
-                    "Seçili raporu hash kontrolüyle açıp önizlemesini inceleyin."
+                    "Seçili raporu özet kontrolüyle açıp önizlemesini incele."
                 )
             name = {
                 "md": "report.md",
