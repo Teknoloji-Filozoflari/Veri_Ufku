@@ -182,7 +182,7 @@ def test_pair_diagonal_and_parallel_original_values(tmp_path):
 def test_preflight_no_silent_sample_and_budget(tmp_path):
     store, r, work = fixture(tmp_path)
     with closing(store):
-        with pytest.raises(ProjectError, match="önkontrol"):
+        with pytest.raises(ProjectError, match="ön kontrolü"):
             calculate(r, replace(specification(r, "pair"), point_limit=4), work)
         with pytest.raises(ProjectError, match="RAM"):
             preflight(
@@ -242,7 +242,7 @@ def test_selection_filter_preview_preserves_source_ids_and_rejects_unknown(tmp_p
                 chart_result_id=chart["result_id"],
             ),
         )
-        with pytest.raises(ProjectError, match="olmayan RowId"):
+        with pytest.raises(ProjectError, match="seçilen satırlar bu veride yok"):
             operation(r, bad, work)
 
 

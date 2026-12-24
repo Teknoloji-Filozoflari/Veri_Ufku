@@ -60,7 +60,7 @@ class CodeRecipe:
             or not 1 <= r.sample_limit <= 10000
         ):
             raise ProjectError(
-                "Yalnız dataset numeric profile, first-N<=10000 ve ddof0/1 destekli."
+                "Yalnız veri numeric profile, first-N<=10000 ve ddof0/1 destekli."
             )
         return r
 
@@ -119,7 +119,7 @@ def reference(request, recipe):
         or fp["size"] < 0
         or not re.fullmatch(r"[0-9a-f]{64}", fp["sha256"])
     ):
-        raise ProjectError("Dataset reference fingerprint geçersiz.")
+        raise ProjectError("Veri reference fingerprint geçersiz.")
     if recipe.column_id not in {c["id"] for c in request["columns"]}:
         raise ProjectError("ColumnId sürümde yok.")
     return dict(
@@ -144,7 +144,7 @@ def resolve(project_root, ref):
         }
         or ref["schema"] != "DatasetReference/v1"
     ):
-        raise ProjectError("Dataset reference kapalı şema geçersiz.")
+        raise ProjectError("Veri reference kapalı şema geçersiz.")
     with closing(ProjectStore.open(project_root, writable=False)) as store:
         d = next(
             (
@@ -158,9 +158,7 @@ def resolve(project_root, ref):
             not d
             or d["import_metadata"]["source_snapshot_id"] != ref["source_snapshot_id"]
         ):
-            raise ProjectError(
-                "Dataset reference projede yok; remapping otomatik değil."
-            )
+            raise ProjectError("Veri reference projede yok; remapping otomatik değil.")
         request = dict(
             path=str(store.path(d["snapshot_uri"])),
             fingerprint=ref["fingerprint"],
@@ -182,7 +180,7 @@ def verify_environment(expected):
     actual = environment()
     if actual != expected:
         raise ProjectError(
-            "Environment/engine lock farklı; aynı Python/paket build'i kullanın. Sessiz uyumluluk varsayılmaz."
+            "Environment/engine lock farklı; aynı Python/paket build'i kullan. Sessiz uyumluluk varsayılmaz."
         )
 
 
@@ -222,7 +220,7 @@ def run_sql(request, recipe, control=None, *, query_text=None):
 
     if query_text is not None and query_text != SQL:
         raise ProjectError(
-            "SQL şablonu değişti; GUI eşdeğerliği doğrulanmıyor. Kapalı query.sql kullanın."
+            "SQL şablonu değişti; GUI eşdeğerliği doğrulanmıyor. Kapalı query.sql kullan."
         )
 
     r = CodeRecipe.from_dict(recipe)
@@ -253,7 +251,7 @@ def run_sql(request, recipe, control=None, *, query_text=None):
     # sqlite3 turns NaN into NULL, so reject instead of claiming identical counts.
     if any(v is not None and (not math.isfinite(v) or abs(v) > 2**53) for v in values):
         raise ProjectError(
-            "SQL eşdeğerliği NaN/inf veya |value|>2^53 için desteklenmiyor; Python profilini kullanın."
+            "SQL eşdeğerliği NaN/inf veya |value|>2^53 için desteklenmiyor; Python profilini kullan."
         )
     with sqlite3.connect(":memory:") as db:
         db.execute("CREATE TABLE input_data(value)")

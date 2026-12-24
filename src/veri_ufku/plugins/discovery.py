@@ -43,7 +43,7 @@ def inspect(path):
     source = code.read_bytes()
     if hashlib.sha256(source).hexdigest() != m["code_sha256"]:
         raise ProjectError(
-            "Plugin kod hash'i manifestle uyuşmuyor; güveni yeniden değerlendirin."
+            "Eklentinin kodu tanıtım dosyasıyla uyuşmuyor. Eklentiye güvenip güvenmediğine yeniden karar ver."
         )
     try:
         source.decode("utf-8")

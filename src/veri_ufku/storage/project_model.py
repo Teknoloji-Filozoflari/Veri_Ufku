@@ -92,7 +92,7 @@ def fingerprint(value):
     if not isinstance(value["sha256"], str) or not re.fullmatch(
         r"[0-9a-f]{64}", value["sha256"]
     ):
-        raise ProjectError("Artifact hash değeri geçersiz.")
+        raise ProjectError("Artifact özet değeri geçersiz.")
     if type(value["size"]) is not int or not 0 <= value["size"] <= MAX_ARTIFACT:
         raise ProjectError("Artifact boyutu sınır dışında.")
 
@@ -200,11 +200,11 @@ def validate_state(state):
                 "entity_resolution",
             }
         ):
-            raise ProjectError("Dataset alanları geçersiz.")
+            raise ProjectError("Veri alanları geçersiz.")
         entity_id(dataset["dataset_id"], "dataset")
         entity_id(dataset["version_id"], "dv")
         if dataset["version_id"] in versions or dataset["source_id"] not in seen:
-            raise ProjectError("Dataset sürümü veya kaynak bağı geçersiz.")
+            raise ProjectError("Veri sürümü veya kaynak bağı geçersiz.")
         if "input_version_ids" in dataset:
             inputs = dataset["input_version_ids"]
             if (
@@ -214,7 +214,7 @@ def validate_state(state):
                 or not dataset.get("operation_id")
             ):
                 raise ProjectError(
-                    "Dataset girdileri önceki değişmez sürümlere bağlı olmalı."
+                    "Veri girdileri önceki değişmez sürümlere bağlı olmalı."
                 )
         versions.add(dataset["version_id"])
         if dataset["snapshot_uri"] is not None:
@@ -291,7 +291,7 @@ def validate_state(state):
                 )
             ):
                 raise ProjectError(
-                    "Metadata parent önceki aynı dataset ve fiziksel snapshot sürümü olmalı."
+                    "Metadata parent önceki aynı veri ve fiziksel kopya sürümü olmalı."
                 )
         if dataset.get("forked_from_version_id"):
             source = previous.get(dataset["forked_from_version_id"])
@@ -312,7 +312,7 @@ def validate_state(state):
                 )
             ):
                 raise ProjectError(
-                    "Kopya dataset kökü değişmez giriş sürümünü tam korumalı."
+                    "Kopya veri kökü değişmez giriş sürümünü tam korumalı."
                 )
         previous[dataset["version_id"]] = dataset
     from veri_ufku.operations.contracts import OperationSpec, validate_workflow
@@ -544,7 +544,7 @@ def validate_state(state):
                 ),
             )
             if list(spec.input_version_ids) != d.get("input_version_ids", []):
-                raise ProjectError("Dataset giriş sürümü ilişkileri uyuşmuyor.")
+                raise ProjectError("Veri giriş sürümü ilişkileri uyuşmuyor.")
             if (
                 list(spec.output_schema) != d["import_metadata"]["columns"]
                 or d["source_id"] != parent["source_id"]
@@ -647,7 +647,7 @@ def _validate_manifest(manifest):
         SCHEMA_VERSION,
     ):
         raise ProjectError(
-            "Bilinmeyen proje şema sürümü. Uyumlu bir Veri_Ufku sürümüyle açın; proje değiştirilmedi."
+            "Bilinmeyen proje şema sürümü. Uyumlu bir Veri_Ufku sürümüyle aç; proje değiştirilmedi."
         )
     fields = {
         "format_version",
@@ -685,7 +685,7 @@ def _validate_manifest(manifest):
         set(d) - {"dataset_id", "version_id", "source_id", "snapshot_uri"}
         for d in state["datasets"]
     ):
-        raise ProjectError("Eski şemada yeni dataset alanları olamaz.")
+        raise ProjectError("Eski şemada yeni veri alanları olamaz.")
     if version < 4 and any(
         set(d) & {"semantic_metadata", "analysis_unit", "parent_version_ids"}
         for d in state["datasets"]
@@ -699,7 +699,7 @@ def _validate_manifest(manifest):
         d.get("lineage_uri") or d.get("forked_from_version_id")
         for d in state["datasets"]
     ):
-        raise ProjectError("Kopya dataset/köken ilişkisi şema6 gerektirir.")
+        raise ProjectError("Kopya veri/köken ilişkisi şema6 gerektirir.")
     if version < 7 and (
         any(d.get("input_version_ids") for d in state["datasets"])
         or any(
@@ -819,7 +819,7 @@ def _validate_manifest(manifest):
         ):
             raise ProjectError("Karantina türü Parquet olmalı.")
         if uri and artifacts[uri]["kind"] != "parquet":
-            raise ProjectError("Dataset snapshot türü Parquet olmalı.")
+            raise ProjectError("Veri kopya türü Parquet olmalı.")
         if (
             dataset.get("lineage_uri")
             and artifacts[dataset["lineage_uri"]]["kind"] != "parquet"
@@ -834,7 +834,7 @@ def _validate_manifest(manifest):
                 or (artifacts[q]["rows"] if q else 0) != m["bad_count"]
             ):
                 raise ProjectError(
-                    "Dataset/karantina kayıt sayıları metadata ile uyuşmuyor."
+                    "Veri/karantina kayıt sayıları metadata ile uyuşmuyor."
                 )
             if dataset.get("forked_from_version_id"):
                 source = next(
@@ -844,7 +844,7 @@ def _validate_manifest(manifest):
                 )
                 if artifacts[uri] != artifacts[source["snapshot_uri"]]:
                     raise ProjectError(
-                        "Kopya dataset snapshotı kaynak sürümle aynı olmalı."
+                        "Kopya veri snapshotı kaynak sürümle aynı olmalı."
                     )
                 continue
             if dataset.get("derived_analysis"):
@@ -860,7 +860,7 @@ def _validate_manifest(manifest):
                     expected_schema[column["name"]] = str(dtype_of(column["type"]))
                 if expected_schema != artifacts[uri]["schema"]:
                     raise ProjectError(
-                        "İşaretli dataset şeması kaynak ve analiz kolonlarıyla uyuşmuyor."
+                        "İşaretli veri şeması kaynak ve analiz kolonlarıyla uyuşmuyor."
                     )
                 continue
             if dataset.get("operation_id"):
@@ -909,13 +909,13 @@ def _validate_manifest(manifest):
             if any(k not in TYPES for k in kinds) or (
                 settings.types and settings.types != kinds
             ):
-                raise ProjectError("Dataset sütun türleri ayarlarla uyuşmuyor.")
+                raise ProjectError("Veri sütun türleri ayarlarla uyuşmuyor.")
             schema = {c["name"]: str(dtype(c["type"], settings)) for c in m["columns"]}
             schema.update(
                 {n: "String" if i < 2 else "Int64" for i, n in enumerate(INTERNAL)}
             )
             if schema != artifacts[uri]["schema"]:
-                raise ProjectError("Dataset sütun şeması metadata ile uyuşmuyor.")
+                raise ProjectError("Veri sütun şeması metadata ile uyuşmuyor.")
     return state
 
 

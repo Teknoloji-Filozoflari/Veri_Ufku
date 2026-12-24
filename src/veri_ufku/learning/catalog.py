@@ -177,7 +177,7 @@ def validate(data):
             or entry["feature"] != "learn.search"
             or entry["feature"] not in data["contexts"]
         ):
-            raise ValueError("Missing implemented feature for learning action")
+            raise ValueError("Missing implemented sütun for learning action")
         text(entry["label"])
     for article in articles.values():
         if any(context not in data["contexts"] for context in article["contexts"]):

@@ -94,7 +94,7 @@ def test_real_plugin_gui(tmp_path, monkeypatch):
         m["api_version"] = 2
         (plugin / "manifest.json").write_text(json.dumps(m))
         item("pluginsInspect").clicked.emit()
-        assert "API" in c.errorText and not c.busy
+        assert "uyumlu değil" in c.errorText and not c.busy
         shutil.rmtree(plugin)
         assert projects.closeProject(True) and projects.open(root)
         assert not c._inspection and c.saved[0]["id"] == rid and not sentinel.exists()

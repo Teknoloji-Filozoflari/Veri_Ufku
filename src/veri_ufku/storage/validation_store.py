@@ -37,7 +37,7 @@ def transaction(store, state, mutate, checkpoint=lambda point: None):
         existing = {r["id"]: r for r in draft["results"]}
         if any(existing.get(r["id"]) != r for r in journal):
             raise ProjectError(
-                "Önceki model/test kullanım defteri silinemez; projeyi yeniden açın."
+                "Önceki model/test kullanım defteri silinemez; projeyi yeniden aç."
             )
         mutate(draft)
         store.state = draft
@@ -121,7 +121,7 @@ def reserve_test(store, state, baseline, run_id):
     from veri_ufku.storage.experiment_store import capture
 
     if baseline["mode"] != "development":
-        raise ProjectError("Final test için kayıtlı geliştirme koşusu seçin.")
+        raise ProjectError("Final test için kayıtlı geliştirme koşusu seç.")
     ident = "result:" + uid()
 
     def add(draft):
@@ -233,7 +233,9 @@ def complete(
                 file_hash(store.path(d["snapshot_uri"]))
                 != result["snapshot_fingerprint"]
             ):
-                raise ProjectError("Baseline kaynak fingerprint değişti.")
+                raise ProjectError(
+                    "Bu başlangıç modeli sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+                )
             if (result["mode"] == "final") != bool(test_use_id):
                 raise ProjectError("Final test kullanım kaydı zorunlu.")
             raw = json.dumps(
@@ -480,7 +482,9 @@ def read_details(store, summary):
     args = (full, summary["details_uri"], summary["details_fingerprint"])
     # Eski projelerin özeti tam model kartı taşır; ikisini de kabul et.
     if summary != summarize(*args) and summary != summarize(*args, slim=False):
-        raise ProjectError("Baseline ayrıntısı kayıt özetiyle uyuşmuyor.")
+        raise ProjectError(
+            "Kayıtlı başlangıç modeli dosyası değişmiş ya da bozuk; açılmadı."
+        )
     return full
 
 

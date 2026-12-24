@@ -39,7 +39,9 @@ def validate_record(record, versions):
     if value["schema"] != "TimeSeriesRun/v1" or not value["details_uri"].startswith(
         "sources/"
     ):
-        raise ProjectError("Zaman serisi artifact bağı geçersiz.")
+        raise ProjectError(
+            "Kayıtlı zaman serisi dosyası değişmiş ya da bozuk; açılmadı."
+        )
 
 
 def load(store, record):
@@ -48,7 +50,9 @@ def load(store, record):
     summary = record["time_series"]
     path = store.path(summary["details_uri"])
     if file_hash(path) != summary["details_fingerprint"]:
-        raise ProjectError("Zaman serisi ayrıntı hash'i değişmiş.")
+        raise ProjectError(
+            "Kayıtlı zaman serisi dosyası değişmiş ya da bozuk; açılmadı."
+        )
     if path.stat().st_size > 64 * 1024**2:
         raise ProjectError("Seri ayrıntısı 64 MiB sınırını aşıyor.")
 
@@ -72,7 +76,9 @@ def load(store, record):
         summarize(value, summary["details_uri"], summary["details_fingerprint"])
         != summary
     ):
-        raise ProjectError("Zaman serisi özet/ayrıntı uyuşmuyor.")
+        raise ProjectError(
+            "Kayıtlı zaman serisi dosyası değişmiş ya da bozuk; açılmadı."
+        )
     dataset = next(
         d
         for d in store.state["datasets"]
@@ -81,7 +87,9 @@ def load(store, record):
     validate_run(value, dataset)
     info = store.manifest["artifacts"][dataset["snapshot_uri"]]
     if value["snapshot_fingerprint"] != {k: info[k] for k in ("sha256", "size")}:
-        raise ProjectError("Zaman serisi kaynak fingerprint bağı değişmiş.")
+        raise ProjectError(
+            "Bu zaman serisi sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+        )
     from itertools import chain
 
     import polars as pl
@@ -251,7 +259,9 @@ def finish(
                 file_hash(store.path(dataset["snapshot_uri"]))
                 != value["snapshot_fingerprint"]
             ):
-                raise ProjectError("Kaynak snapshot değişmiş.")
+                raise ProjectError(
+                    "Verinin kayıtlı kopyası değişmiş; sonuç kaydedilmedi."
+                )
             if (value["mode"] == "final") != bool(test_use_id):
                 raise ProjectError(
                     "Final test açılmadan kullanım defteri kaydedilmeli."

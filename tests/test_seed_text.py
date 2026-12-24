@@ -19,18 +19,18 @@ def test_recorded_seed_is_shown_and_secret_parameter_is_not():
         ],
         [{"id": "result:1", "seed": None}],
     )
-    assert "Proje tohumu: 17" in text
-    assert "sample · tohum 17" in text
-    assert "tohum kayıtlı değil" in text
+    assert "Projenin rastgelelik numarası: 17" in text
+    assert "sample · rastgelelik numarası 17" in text
+    assert "rastgelelik numarası kayıtlı değil" in text
     assert secret not in text
     assert "uydurulmaz" not in text
 
 
 def test_missing_seed_is_not_replaced():
     text = seed_text(None, [{"seed": None, "spec": {"kind": "trim"}}], [])
-    assert "Proje tohumu: kayıtlı değil" in text
-    assert "trim · tohum kayıtlı değil" in text
-    assert "Tohum uydurulmaz" in text
+    assert "Projenin rastgelelik numarası: kayıtlı değil" in text
+    assert "trim · rastgelelik numarası kayıtlı değil" in text
+    assert "rastgelelik numarası yok" in text
     assert "42" not in text
 
 
@@ -38,4 +38,4 @@ def test_non_integer_seed_is_not_copied():
     text = seed_text("bearer gizli-deger", [], [])
     assert "geçersiz" in text
     assert "gizli-deger" not in text
-    assert "Tohum uydurulmaz" in text
+    assert "rastgelelik numarası yok" in text

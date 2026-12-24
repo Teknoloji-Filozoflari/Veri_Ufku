@@ -30,22 +30,28 @@ def publish(store, state, result, checkpoint=lambda point: None):
         if dataset["version_id"] not in {
             d["version_id"] for d in active_datasets(state)
         }:
-            raise ProjectError("Grafik eski sürüme ait; yeniden oluşturun.")
+            raise ProjectError("Grafik eski sürüme ait; yeniden oluştur.")
         spec = ChartSpec.from_dict(result["spec"])
         spec.validate(dataset["import_metadata"]["columns"])
         if spec.kind.startswith("array-") and result["provenance"].get(
             "array_source"
         ) != dataset["import_metadata"]["settings"].get("format_metadata", {}):
-            raise ProjectError("Grafik kaynak kesit metadata bağı uyuşmuyor.")
+            raise ProjectError(
+                "Bu grafik sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+            )
         artifact = store.manifest["artifacts"][dataset["snapshot_uri"]]
         if file_hash(store.path(dataset["snapshot_uri"])) != {
             k: artifact[k] for k in ("size", "sha256")
         }:
-            raise ProjectError("Grafik dataset snapshot değişmiş.")
+            raise ProjectError(
+                "Bu grafik sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+            )
         if result["provenance"]["snapshot_fingerprint"] != {
             k: artifact[k] for k in ("size", "sha256")
         }:
-            raise ProjectError("Grafik snapshot bağı uyuşmuyor.")
+            raise ProjectError(
+                "Bu grafik sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+            )
         tx = store.path("staging") / uid()
         tx.mkdir(mode=0o700)
         uris = {}
@@ -55,7 +61,9 @@ def publish(store, state, result, checkpoint=lambda point: None):
             source = Path(result["paths"][key])
             fp = result["fingerprints"][key]
             if source.is_symlink() or file_hash(source) != fp:
-                raise ProjectError("Grafik artifact değişmiş veya symlink.")
+                raise ProjectError(
+                    "Kayıtlı grafik dosyası değişmiş ya da bozuk; açılmadı."
+                )
             dest = tx / (key + source.suffix)
             with source.open("rb") as inp, dest.open("xb") as out:
                 while chunk := inp.read(1024**2):

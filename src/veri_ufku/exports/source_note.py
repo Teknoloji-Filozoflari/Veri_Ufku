@@ -6,7 +6,7 @@ from veri_ufku.exports.share_privacy import reason
 
 def source_note(sources):
     if not sources:
-        return "Kaynak kaydı yok. Kaynak uydurulmaz."
+        return "Kaynak kaydı yok."
     lines = []
     for source in list(sources)[:20]:
         if not isinstance(source, dict):
@@ -31,9 +31,9 @@ def source_license_text(sources, note):
 def _license(note):
     raw = _clip(note)
     if not raw:
-        return "Lisans notu kayıtlı değil. Lisans uydurulmaz."
+        return "Lisans notu yazılmamış."
     if SECRET_KEY.search(raw) or LOCATION.search(raw) or reason(raw):
-        return "Lisans notu geçersiz. Not uydurulmaz."
+        return "Lisans notu geçersiz."
     return "Lisans notu: " + raw
 
 

@@ -64,7 +64,7 @@ def review(store, state, raw):
     if not ref or not {r["column"] for r in p["rules"]} <= {
         c["id"] for c in ref["columns"]
     }:
-        raise ProjectError("Privacy dataset/ColumnId yok.")
+        raise ProjectError("Privacy veri/ColumnId yok.")
     return append(
         store,
         state,
@@ -114,7 +114,7 @@ def request_for(store, state, parameters):
             None,
         )
         if not event:
-            raise ProjectError("Önce kolon kararlarını insan onayıyla kaydedin.")
+            raise ProjectError("Önce kolon kararlarını insan onayıyla kaydet.")
         req["policy"] = event["payload"]["policy"]
         version = req["policy"]["version"]
         if (
@@ -123,7 +123,7 @@ def request_for(store, state, parameters):
         ):
             raise ProjectError("Privacy review kaynağı değişmiş.")
     if version not in refs:
-        raise ProjectError("Privacy dataset sürümü yok.")
+        raise ProjectError("Privacy veri sürümü yok.")
     req["source"] = refs[version]
     return req
 
@@ -214,9 +214,11 @@ def validate_records(state):
             or e.get("event_hash")
             != digest({k: v for k, v in e.items() if k != "event_hash"})
         ):
-            raise ProjectError("Privacy journal/hash geçersiz.")
+            raise ProjectError(
+                "Kayıtlı gizlilik dosyası değişmiş ya da bozuk; açılmadı."
+            )
         if not set(r["dataset_version_ids"]) <= versions:
-            raise ProjectError("Privacy provenance dataset yok.")
+            raise ProjectError("Privacy provenance veri yok.")
         if e["kind"] == "review":
             p = policy(e["payload"]["policy"])
             if digest(p) != e["payload"]["policy_hash"] or r["dataset_version_ids"] != [

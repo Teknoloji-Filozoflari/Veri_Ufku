@@ -613,5 +613,5 @@ def test_legacy_dataset_without_import_metadata_keeps_graph_not_invented(tmp_pat
         assert p["unavailable_reference_versions"] == [r["version_id"]]
         d = next(n for n in p["lineage"]["nodes"] if n["kind"] == "dataset")
         assert d["metadata"]["schema"] == "not_recorded"
-        with pytest.raises(ProjectError, match="Legacy dataset"):
+        with pytest.raises(ProjectError, match="eski bir sürümle"):
             preview(store, r["version_id"], True)

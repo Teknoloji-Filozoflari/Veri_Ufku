@@ -229,7 +229,7 @@ def test_source_fingerprint_and_final_protocol_cannot_change(tmp_path):
                 settings(r, model="none", horizon=2).data(),
                 work,
             )
-        with pytest.raises(ProjectError, match="snapshot"):
+        with pytest.raises(ProjectError, match="kayıtlı kopyası"):
             calculate(
                 dict(r, fingerprint=dict(size=1, sha256="0" * 64)), s.data(), work
             )

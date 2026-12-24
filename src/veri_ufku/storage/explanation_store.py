@@ -44,7 +44,9 @@ def validate(value, versions, summary=False):
         )
     if summary:
         if value["details_fingerprint"]["size"] > MAX_BYTES:
-            raise ProjectError("Explanation artifact boyutu geçersiz.")
+            raise ProjectError(
+                "Kayıtlı açıklama dosyası değişmiş ya da bozuk; açılmadı."
+            )
         return
     if value["identity"] != "explanation:" + digest(
         {k: v for k, v in value.items() if k != "identity"}
@@ -74,7 +76,7 @@ def validate(value, versions, summary=False):
         if m["column_id"] not in {f["id"] for f in card["features"]} or not set(
             m["dependencies"]
         ) <= {f["id"] for f in card["features"]}:
-            raise ProjectError("Explanation feature mapping ColumnId geçersiz.")
+            raise ProjectError("Explanation sütun mapping ColumnId geçersiz.")
     if s and s.method == "permutation":
         for row in value["permutation"]["values"]:
             import numpy as np
@@ -188,7 +190,7 @@ def publish(store, state, value):
         value, ensure_ascii=False, sort_keys=True, allow_nan=False
     ).encode()
     if len(raw) > MAX_BYTES:
-        raise ProjectError("Explanation JSON16MiB üstünde; sample azaltın.")
+        raise ProjectError("Sonuç çok büyük. Kullanılacak satır sayısını azalt.")
 
     def add(draft):
         stage = store.path("staging") / uid()
@@ -247,11 +249,11 @@ def load(store, record):
     r = record["explanation"]
     path = store.path(r["details_uri"])
     if path.stat().st_size > MAX_BYTES or file_hash(path) != r["details_fingerprint"]:
-        raise ProjectError("Explanation safe artifact hash/boyut uyuşmuyor.")
+        raise ProjectError("Kayıtlı açıklama dosyası değişmiş ya da bozuk; açılmadı.")
     value = json.loads(path.read_bytes())
     validate(value, {d["version_id"]: d for d in store.state["datasets"]})
     if any(
         value[k] != r[k] for k in r if k not in ("details_uri", "details_fingerprint")
     ):
-        raise ProjectError("Explanation summary/artifact uyuşmuyor.")
+        raise ProjectError("Kayıtlı açıklama dosyası değişmiş ya da bozuk; açılmadı.")
     return value

@@ -289,13 +289,15 @@ def plan(store, focus, include_data=False):
     unavailable_versions = sorted(versions - {r["version_id"] for r in refs})
     if include_data and unavailable_versions:
         raise ProjectError(
-            "Legacy dataset snapshot schema/RowId metadata kaydedilmemiş; data inclusion desteklenmiyor. Reference-only lineage kullanın."
+            "Bu veri eski bir sürümle içeri alınmış; dosyaya eklenemiyor. Veriyi eklemeden kaydet."
         )
     if len(refs) > 32:
-        raise ProjectError("Repro32 dataset bütçesi; daha dar focus seçin.")
+        raise ProjectError(
+            "Bu sonuç 32’den fazla veri sürümüne dayanıyor. Daha dar bir sonuç seç."
+        )
     estimated = sum(r["fingerprint"]["size"] for r in refs) if include_data else 0
     if estimated > MAX_TOTAL:
-        raise ProjectError("Repro data128MiB önkontrolü aşıldı.")
+        raise ProjectError("Eklenecek veri 128 MB’ı aşıyor. Veriyi dosyaya ekleme.")
     return dict(
         schema="ReproPlan/v1",
         focus=focus,
@@ -334,7 +336,7 @@ def scan_data(path, control):
     schema = pl.read_parquet_schema(path)
     if any(SECRET_KEY.search(n) for n in schema):
         raise ProjectError(
-            "Secret adlı veri kolonu: raw snapshot bundle dışında bırakılmalı."
+            "Secret adlı veri kolonu: raw kopya bundle dışında bırakılmalı."
         )
     for name, dt in schema.items():
         if (
@@ -342,21 +344,23 @@ def scan_data(path, control):
             and not (name == "__vu_missing_fields" and dt == pl.List(pl.String))
         ) or dt in (pl.Binary, pl.Object):
             raise ProjectError(
-                "Repro data inclusion nested/binary taraması desteklenmiyor; reference-only kullanın."
+                "Repro data inclusion nested/binary taraması desteklenmiyor; reference-only kullan."
             )
     rows = 0
     for batch in pl.scan_parquet(path).collect_batches(chunk_size=512):
         control.check()
         rows += batch.height
         if rows > 10000:
-            raise ProjectError("Repro inclusion10000row sınırı.")
+            raise ProjectError(
+                "Dosyaya en çok 10.000 satır eklenebilir. Veriyi ekleme ya da daralt."
+            )
         for n, dt in schema.items():
             if dt == pl.String and any(
                 v and (SENSITIVE.search(v) or LOCATION.search(v))
                 for v in batch[n].to_list()
             ):
                 raise ProjectError(
-                    "Secret örüntüsü içeren snapshot bundle dışında bırakılmalı; veri düzeltilmedi."
+                    "Secret örüntüsü içeren kopya bundle dışında bırakılmalı; veri düzeltilmedi."
                 )
 
 
@@ -367,7 +371,7 @@ def build(
     p = preview(store, focus, include_data)
     if p["preview_hash"] != expected_preview:
         raise ProjectError(
-            "Repro önizleme/proje değişti; yeniden redaction önizlemesi açın."
+            "Repro önizleme/proje değişti; yeniden redaction önizlemesi aç."
         )
     env = environment()
     from veri_ufku.learning.catalog import Catalog
@@ -402,7 +406,7 @@ def build(
     for r in p["references"]:
         path = store.path(r["uri"])
         if hash_artifact(path, control) != r["fingerprint"]:
-            raise ProjectError("Dataset bytes değişti; bundle güncel sayılmadı.")
+            raise ProjectError("Veri bytes değişti; bundle güncel sayılmadı.")
         if include_data:
             scan_data(path, control)
             d = next(
@@ -412,7 +416,7 @@ def build(
             cleaned, _ = sanitize(original)
             if cleaned != original:
                 raise ProjectError(
-                    "Snapshot metadata redaction re-run anlamını değiştirir; reference-only seçin."
+                    "Kopya metadata redaction re-run anlamını değiştirir; reference-only seç."
                 )
             r["included_semantics"] = cleaned
             name = "data/" + r["version_id"].removeprefix("dv:") + ".parquet"
@@ -587,7 +591,9 @@ def open_bundle(path, control=None):
             for fp in m["members"].values():
                 fingerprint(fp)
             if set(m["members"]) | {"manifest.json"} != {i.filename for i in infos}:
-                raise ProjectError("Bundle member manifest uyuşmuyor.")
+                raise ProjectError(
+                    "Kayıtlı tekrar üretim dosyası değişmiş ya da bozuk; açılmadı."
+                )
             payload = {}
             for i in infos:
                 if i.filename == "manifest.json":
@@ -601,7 +607,7 @@ def open_bundle(path, control=None):
                 if i.file_size != fp["size"]:
                     raise ProjectError("Artifact size değişti.")
                 if not i.filename.startswith("data/") and i.file_size > MAX_METADATA:
-                    raise ProjectError("Metadata8MiB sınırı.")
+                    raise ProjectError("Dosyanın bilgi bölümü 8 MB’ı aşıyor.")
                 sha = hashlib.sha256()
                 buffer = bytearray()
                 with z.open(i) as inp:
@@ -611,7 +617,9 @@ def open_bundle(path, control=None):
                         if not i.filename.startswith("data/"):
                             buffer.extend(chunk)
                 if sha.hexdigest() != fp["sha256"]:
-                    raise ProjectError("Bundle artifact hash bozuk/değişti.")
+                    raise ProjectError(
+                        "Kayıtlı tekrar üretim dosyası değişmiş ya da bozuk; açılmadı."
+                    )
                 if i.filename.endswith(".json") and not i.filename.startswith("data/"):
                     payload[i.filename] = parse(buffer)
             # Configuration is data only. Reopening never loads modules from the archive.

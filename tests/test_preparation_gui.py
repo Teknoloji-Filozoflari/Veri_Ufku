@@ -116,7 +116,7 @@ def test_cancel_stale_and_failed_new_job_do_not_rebind_previous_plan(
         c.create(json.dumps(spec))
         c.cancel()
         spin(app, lambda: not c.busy)
-        assert c.result is old and not c.current and "İptal" in c.message
+        assert c.result is old and not c.current and "Vazgeçildi" in c.message
         c.create(json.dumps(spec))
         c.invalidate()
         spin(app, lambda: not c.busy)

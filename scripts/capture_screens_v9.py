@@ -220,10 +220,10 @@ def main():
         QTest.qWait(300)
         grab("03b-ilk-bakis-kartlar")
         evaluate(item("columnCards"), "chooseColumn(4)")
-        item("inspectScanCard_1").clicked.emit()
+        evaluate(item("inspectScanCard_1"), "choose()")
         QTest.qWait(500)
         grab("03c-sutunu-tanit")
-        item("inspectScanCard_1").clicked.emit()
+        evaluate(item("inspectScanCard_1"), "choose()")
         item("inspectViewSwitch_rows").clicked.emit()
         QTest.qWait(300)
 

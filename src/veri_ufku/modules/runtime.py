@@ -188,7 +188,7 @@ def module_parameters(request, kind, column_ids, parameters, columns):
     if unknown:
         raise ProjectError("Modül işlemi bilinmeyen parametre: " + ", ".join(unknown))
     if not column_ids:
-        raise ProjectError("Modül işlemi için en az bir sütun seçin.")
+        raise ProjectError("Modül işlemi için en az bir sütun seç.")
     resolved: dict = {}
     for name, definition in declared.items():
         if not isinstance(definition, dict):

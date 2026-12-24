@@ -400,15 +400,15 @@ def test_snapshot_tampering_invalid_row_and_row_budget_are_rejected(tmp_path):
             (DashboardWidget("table", r["version_id"]),),
             selection={"dataset_version": r["version_id"], "row_ids": ["unrelated"]},
         )
-        with pytest.raises(ProjectError, match="RowId"):
+        with pytest.raises(ProjectError, match="bu veride yok"):
             evaluate(request(spec, [(store, r)]), work)
         req = request(replace(spec, selection={}), [(store, r)])
         req["datasets"][r["version_id"]]["request"]["row_count"] = 10001
-        with pytest.raises(ProjectError, match="10000"):
+        with pytest.raises(ProjectError, match="10.000"):
             evaluate(req, work)
         req = request(replace(spec, selection={}), [(store, r)])
         req["datasets"][r["version_id"]]["request"]["fingerprint"]["sha256"] = "0" * 64
-        with pytest.raises(ProjectError, match="snapshot"):
+        with pytest.raises(ProjectError, match="değişmiş"):
             evaluate(req, work)
         with pytest.raises(ProjectError):
             compose(

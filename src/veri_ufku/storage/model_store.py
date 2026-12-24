@@ -59,4 +59,6 @@ def validate_links(state, artifacts):
                 or card.get("dataset_version") != run["dataset_version"]
                 or card.get("run_id") != run["run_id"]
             ):
-                raise ProjectError("Model kartı/paket artifact bağı geçersiz.")
+                raise ProjectError(
+                    "Kayıtlı model dosyası değişmiş ya da bozuk; açılmadı."
+                )

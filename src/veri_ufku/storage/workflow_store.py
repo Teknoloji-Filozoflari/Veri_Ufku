@@ -53,7 +53,7 @@ def attach(store, state, data):
                 node.update(
                     status="canceled",
                     value=None,
-                    error="Run iptal edildi; dış eylem yayınlanmadı.",
+                    error="Çalıştırmadan vazgeçildi; dosya yazılmadı.",
                 )
     for node in data["nodes"]:
         if node["status"] != "ready_export":
@@ -115,11 +115,15 @@ def attach(store, state, data):
         for i, (path, fp) in enumerate(data.pop("artifact_paths", {}).items()):
             p = Path(path)
             if p.is_symlink() or file_hash(p) != fp:
-                raise ProjectError("DAG artifact hash değişti; yayın reddedildi.")
+                raise ProjectError(
+                    "Kayıtlı iş akışı dosyası değişmiş ya da bozuk; açılmadı."
+                )
             local = staging / (str(i) + p.suffix)
             shutil.copyfile(p, local)
             if file_hash(local) != fp:
-                raise ProjectError("DAG artifact copy hash değişti.")
+                raise ProjectError(
+                    "Kayıtlı iş akışı dosyası değişmiş ya da bozuk; açılmadı."
+                )
             uri = "sources/" + uid() + p.suffix
             store.pending[uri] = (
                 local,
@@ -153,7 +157,9 @@ def validate_journal(data, versions):
             or d["snapshot_uri"] != r["snapshot_uri"]
             or d["import_metadata"]["source_snapshot_id"] != r["source_snapshot_id"]
         ):
-            raise ProjectError("Workflow root lineage journal geçersiz.")
+            raise ProjectError(
+                "Kayıtlı iş akışı dosyası değişmiş ya da bozuk; açılmadı."
+            )
     for uri, fp in data.get("artifact_uris", {}).items():
         if (
             not uri.startswith("sources/")
@@ -163,4 +169,6 @@ def validate_journal(data, versions):
             or Path(uri).parts[1] in (".", "..")
             or set(fp) != {"size", "sha256"}
         ):
-            raise ProjectError("Workflow artifact reference geçersiz.")
+            raise ProjectError(
+                "Kayıtlı iş akışı dosyası değişmiş ya da bozuk; açılmadı."
+            )

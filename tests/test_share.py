@@ -259,7 +259,7 @@ def test_pii_consent_opaque_hash_and_malicious_members(tmp_path):
         with zipfile.ZipFile(bad, "w") as z:
             for n, data in members.items():
                 z.writestr(n, b"wrong" if n == "projection.json" else data)
-        with pytest.raises(ProjectError, match="hash"):
+        with pytest.raises(ProjectError, match="bozuk"):
             open_bundle(bad)
         with zipfile.ZipFile(tmp_path / "traversal.vushare", "w") as z:
             for n, data in members.items():

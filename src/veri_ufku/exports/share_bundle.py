@@ -51,7 +51,7 @@ def spec(raw):
         or len(raw["keep_numeric"]) > 64
         or len(set(raw["keep_numeric"])) != len(raw["keep_numeric"])
     ):
-        raise ProjectError("Sample sürümü ve açık numeric ColumnId listesi gerekli.")
+        raise ProjectError("Örnek için tabloyu ve açık kalacak sayı sütunlarını seç.")
     terms(raw["sensitive_terms"])
     return copy.deepcopy(raw)
 
@@ -172,7 +172,7 @@ def read_artifact(path, control, sensitive=()):
     path = Path(path)
     control.check()
     if path.stat().st_size > 32 * 1024**2:
-        raise ProjectError("Artifact32MiB sınırı; full copy unavailable.")
+        raise ProjectError("Sonuç dosyası 32 MB’ı aşıyor; tam kopya eklenemez.")
     data = path.read_bytes()
     if data[:4] == b"PAR1" and data[-4:] == b"PAR1":
         import pyarrow.parquet as pq
@@ -244,13 +244,15 @@ def prepare(request, raw_spec, workspace, control=None):
     if s["mode"] == "full-copy":
         findings.extend(scan(state, s["sensitive_terms"]))
         if len(request["artifacts"]) + 3 > MAX_MEMBERS:
-            raise ProjectError("Tam kopya artifact128member sınırı.")
+            raise ProjectError("Projede tam kopyaya sığmayacak kadar çok dosya var.")
         for uri, ref in request["artifacts"].items():
             control.check()
             if file_hash(Path(ref["path"])) != {
                 k: ref["metadata"][k] for k in ("size", "sha256")
             }:
-                raise ProjectError("Paylaşım artifact hash değişmiş.")
+                raise ProjectError(
+                    "Kayıtlı paylaşım dosyası değişmiş ya da bozuk; açılmadı."
+                )
             data, found, kind = read_artifact(
                 ref["path"], control, s["sensitive_terms"]
             )
@@ -274,17 +276,23 @@ def prepare(request, raw_spec, workspace, control=None):
             (d for d in state["datasets"] if d["version_id"] == s["version"]), None
         )
         if not d:
-            raise ProjectError("Sample için projedeki dataset sürümünü seçin.")
+            raise ProjectError("Örnek için projedeki bir tabloyu seç.")
         cols = d.get("import_metadata", {}).get("columns", [])
         if len(cols) > 64 or not set(s["keep_numeric"]) <= {c["id"] for c in cols}:
-            raise ProjectError("Sample kolon sınırı/ColumnId geçersiz.")
+            raise ProjectError(
+                "Örnek en çok 64 sütunluk tablodan alınır ve sütunlar o tabloda olmalı."
+            )
         ref = request["artifacts"][d["snapshot_uri"]]
         if ref["metadata"]["size"] > MAX_TOTAL:
-            raise ProjectError("Sample snapshot64MiB sınırı; metadata-only seçin.")
+            raise ProjectError(
+                "Veri 64 MB’ı aşıyor. “Yalnız defter ve yöntemler (veri dosyası yok)” seç."
+            )
         if file_hash(Path(ref["path"])) != {
             k: ref["metadata"][k] for k in ("size", "sha256")
         }:
-            raise ProjectError("Sample snapshot değişmiş.")
+            raise ProjectError(
+                "Bu örnek sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+            )
         pf = pq.ParquetFile(ref["path"])
         internal = [
             n
@@ -306,7 +314,7 @@ def prepare(request, raw_spec, workspace, control=None):
                 or pa.types.is_boolean(field.type)
             ):
                 raise ProjectError(
-                    "Yalnız açık numeric/bool kolon paylaşılabilir; kategori/metin tamamı maskeli."
+                    "Örnekte yalnız sayı ve evet/hayır sütunları açık kalabilir."
                 )
             alias = "column-" + str(i + 1)
             for row in rows:
@@ -346,7 +354,7 @@ def prepare(request, raw_spec, workspace, control=None):
         if file_hash(Path(ref["path"])) != {
             k: ref["metadata"][k] for k in ("size", "sha256")
         }:
-            raise ProjectError("Sample snapshot okuma sırasında değişti.")
+            raise ProjectError("Sample kopya okuma sırasında değişti.")
         members["sample-reference.json"] = encode(sample)
         inclusion.append(
             dict(
@@ -358,12 +366,12 @@ def prepare(request, raw_spec, workspace, control=None):
         )
     members["projection.json"] = encode(p)
     if len(members["projection.json"]) > 4 * 1024**2:
-        raise ProjectError("Share projection4MiB sınırı; daha dar proje gerekli.")
+        raise ProjectError("Paylaşılacak bilgi 4 MB’ı aşıyor. Daha az sonuç seç.")
     if (
         any(len(v) > MAX_TOTAL for v in members.values())
         or sum(map(len, members.values())) > MAX_TOTAL
     ):
-        raise ProjectError("Share64MiB toplam bütçe sınırı.")
+        raise ProjectError("Paylaşım dosyası 64 MB’ı aşıyor. Daha az sonuç seç.")
     blocked = any(
         f["reason"]
         in (
@@ -395,7 +403,7 @@ def prepare(request, raw_spec, workspace, control=None):
         },
     )
     if len(encode(preview)) > 4 * 1024**2:
-        raise ProjectError("Share preview4MiB sınırı.")
+        raise ProjectError("Ön izleme 4 MB’ı aşıyor. Daha az sonuç seç.")
     preview["preview_hash"] = digest(preview)
     return preview, members
 
@@ -419,7 +427,7 @@ def build(
         )
     if p["pii_found"] and not allow_pii:
         raise ProjectError(
-            "Tam kopyada PII bulgusu; explicit inclusion onayı gerekli veya redacted/metadata seçin."
+            "Tam kopyada kişisel veri bulundu. Paylaşmayı onayla ya da daha dar bir seçenek kullan."
         )
     manifest = dict(
         schema="ReviewShare/v1",
@@ -457,7 +465,9 @@ def open_bundle(path, control=None):
     try:
         path = Path(path)
         if path.is_symlink() or path.stat().st_size > MAX_TOTAL:
-            raise ProjectError("Share dosyası64MiB/symlink sınırı.")
+            raise ProjectError(
+                "Paylaşım dosyası 64 MB’ı aşıyor ya da gerçek bir dosya değil."
+            )
         before = file_hash(path)
         with zipfile.ZipFile(path) as z:
             infos = z.infolist()
@@ -494,7 +504,9 @@ def open_bundle(path, control=None):
                 }
                 or type(m.get("pii_included")) is not bool
             ):
-                raise ProjectError("Share manifest kapalı alanları geçersiz.")
+                raise ProjectError(
+                    "Kayıtlı paylaşım dosyası değişmiş ya da bozuk; açılmadı."
+                )
             from veri_ufku.storage.project_model import (
                 entity_id,
                 fingerprint,
@@ -542,7 +554,9 @@ def open_bundle(path, control=None):
                     )
                     != m["members"][name]
                 ):
-                    raise ProjectError("Share artifact hash bozuk.")
+                    raise ProjectError(
+                        "Kayıtlı paylaşım dosyası değişmiş ya da bozuk; açılmadı."
+                    )
                 payload[name] = data
             p = decode(payload["projection.json"])
             if p["origin"] != m["origin"] or set(p["categories"]) != set(CATEGORIES):
@@ -559,7 +573,7 @@ def open_bundle(path, control=None):
                 if not 1 <= len(cols) <= 64 or len({c["id"] for c in cols}) != len(
                     cols
                 ):
-                    raise ProjectError("Sample ColumnId listesi geçersiz.")
+                    raise ProjectError("Örnekte açık kalacak sütunlar okunamadı.")
                 for i, c in enumerate(cols):
                     entity_id(c["id"], "col")
                     if (
@@ -604,7 +618,7 @@ def open_bundle(path, control=None):
             if m["mode"] == "full-copy":
                 project = decode(payload["project.json"])
                 if set(project) != {"state", "artifacts"}:
-                    raise ProjectError("Full native container kapalı alan hatası.")
+                    raise ProjectError("Paylaşım dosyası bozuk ya da eksik; açılmadı.")
                 # Validate the logical native project without constructing/opening any runtime.
                 from datetime import UTC, datetime
 
@@ -625,12 +639,16 @@ def open_bundle(path, control=None):
                     "projection.json",
                     "project.json",
                 }:
-                    raise ProjectError("Full artifact manifest uyuşmuyor.")
+                    raise ProjectError(
+                        "Kayıtlı paylaşım dosyası değişmiş ya da bozuk; açılmadı."
+                    )
                 for uri, meta in project["artifacts"].items():
                     if {k: meta[k] for k in ("size", "sha256")} != m["members"][
                         "artifacts/" + uri
                     ]:
-                        raise ProjectError("Native manifest hash bozuk.")
+                        raise ProjectError(
+                            "Kayıtlı paylaşım dosyası değişmiş ya da bozuk; açılmadı."
+                        )
                 artifact_findings = []
                 import tempfile
 
@@ -646,7 +664,9 @@ def open_bundle(path, control=None):
                 if any(f["reason"] != "pii-pattern" for f in found) or (
                     found and not m["pii_included"]
                 ):
-                    raise ProjectError("Full share secret/inclusion taraması reddi.")
+                    raise ProjectError(
+                        "Dosyada gizli anahtar ya da onaylanmamış kişisel veri var; açılmadı."
+                    )
             if file_hash(path) != before:
                 raise ProjectError("Share açılırken değişti.")
             return dict(

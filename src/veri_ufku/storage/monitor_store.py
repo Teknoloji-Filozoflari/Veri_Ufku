@@ -41,29 +41,31 @@ def request_for(store, state, parameters):
         dict.fromkeys([s.reference, s.window] + ([s.labels] if s.labels else []))
     )
     if any(v not in refs for v in versions):
-        raise ProjectError("Monitoring dataset sürümü projede yok.")
+        raise ProjectError("Seçilen tablo projede yok. Listeden yeniden seç.")
     from veri_ufku.storage.experiment_store import capture
 
     available = models(state)
     selected = {}
     selected_route = route(state) if s.use_champion_route else None
     if s.use_champion_route and not selected_route:
-        raise ProjectError("Kayıtlı local champion route yok.")
+        raise ProjectError("Hangi modeli kullandığını önce işaretle.")
     champion = selected_route["value"]["record_id"] if selected_route else s.champion
     if champion and champion == s.challenger:
-        raise ProjectError("Shadow champion/challenger aynı kayıt olamaz.")
+        raise ProjectError("Aday model, kullandığın modelden farklı olmalı.")
     for ident in (champion, s.challenger):
         if not ident:
             continue
         if ident not in available:
-            raise ProjectError("Kayıtlı completed güvenli model seçin.")
+            raise ProjectError("Listeden kayıtlı bir model seç.")
         item = copy.deepcopy(available[ident])
         item["card"] = record_card(store, state, ident)
         item["path"] = str(store.path(item["uri"])).replace(
             "/proc/self/", f"/proc/{os.getpid()}/", 1
         )
         if file_hash(Path(item["path"])) != item["fingerprint"]:
-            raise ProjectError("Model artifact hash değişmiş.")
+            raise ProjectError(
+                "Kayıtlı model dosyası beklenenle aynı değil. Modeli yeniden eğit ya da projenin yedeğini aç."
+            )
         selected[ident] = item
     return dict(
         sources={
@@ -94,7 +96,7 @@ def validate_capture(value):
         or c.get("environment_hash") != byte_digest(encode(c["environment"]))
         or c.get("config_hash") != byte_digest(encode(value["spec"]))
     ):
-        raise ProjectError("Monitoring code/config/environment capture hash bozuk.")
+        raise ProjectError("Kayıtlı izleme dosyası değişmiş ya da bozuk; açılmadı.")
 
 
 def validate_value(value, versions):
@@ -107,7 +109,7 @@ def validate_value(value, versions):
         or value["identity"]
         != digest({k: v for k, v in value.items() if k != "identity"})
     ):
-        raise ProjectError("Monitoring result identity/schema/status geçersiz.")
+        raise ProjectError("Kayıtlı izleme dosyası değişmiş ya da bozuk; açılmadı.")
     validate_capture(value)
     p = value["provenance"]
     if (
@@ -117,7 +119,7 @@ def validate_value(value, versions):
         or p["parameters_hash"] != digest(s.data())
         or p["capability_id"] != "model.monitor.batch"
     ):
-        raise ProjectError("Monitoring provenance dataset/config bağı bozuk.")
+        raise ProjectError("Monitoring provenance veri/config bağı bozuk.")
     for side in ("reference", "window"):
         if value[side]["version"] != getattr(s, side):
             raise ProjectError("Monitoring reference/window bağı bozuk.")
@@ -138,7 +140,7 @@ def validate_value(value, versions):
         ):
             raise ProjectError("Labels yokken başarı metriği üretilemez.")
     if len(json.dumps(value, allow_nan=False).encode()) > MAX_BYTES:
-        raise ProjectError("Monitoring16MiB sınırı.")
+        raise ProjectError("İzleme sonucu 16 MB’ı aşıyor. Daha az sütun seç.")
 
 
 def publish(store, state, value, control=None):
@@ -147,26 +149,36 @@ def publish(store, state, value, control=None):
     validate_value(value, {d["version_id"]: d for d in state["datasets"]})
     request = request_for(store, state, value["spec"])
     if value["route_event_id"] != request["route_event_id"]:
-        raise ProjectError("Monitoring route revision değişmiş.")
+        raise ProjectError(
+            "Hesap sürerken veri değişti. Projeyi yeniden açıp tekrar dene."
+        )
     if value["prior_test_use_ids"] != prior_uses(state) or value["model_refs"] != {
         k: {n: v[n] for n in ("fingerprint", "record_id", "run_id")}
         for k, v in request["models"].items()
     }:
-        raise ProjectError("Monitoring model/test geçmişi değişmiş.")
+        raise ProjectError(
+            "Hesap sürerken veri değişti. Projeyi yeniden açıp tekrar dene."
+        )
     if value["source_refs"] != {
         k: dict(
             fingerprint=v["fingerprint"], source_snapshot_id=v["source_snapshot_id"]
         )
         for k, v in request["sources"].items()
     }:
-        raise ProjectError("Monitoring labels/source reference değişmiş.")
+        raise ProjectError(
+            "Hesap sürerken veri değişti. Projeyi yeniden açıp tekrar dene."
+        )
     for r in request["sources"].values():
         if file_hash(Path(r["path"])) != r["fingerprint"]:
-            raise ProjectError("Monitoring snapshot hash değişmiş.")
+            raise ProjectError(
+                "Hesap sürerken veri değişti. Projeyi yeniden açıp tekrar dene."
+            )
     for side in ("reference", "window"):
         r = request["sources"][value[side]["version"]]
         if file_hash(Path(r["path"])) != value[side]["fingerprint"]:
-            raise ProjectError("Monitoring kaynak hash değişmiş.")
+            raise ProjectError(
+                "Hesap sürerken veri değişti. Projeyi yeniden açıp tekrar dene."
+            )
     # Bind reported membership to immutable source identities before accepting worker output.
     import polars as pl
 
@@ -235,14 +247,14 @@ def validate_records(state, versions):
             k not in known or known[k]["fingerprint"] != m["fingerprint"]
             for k, m in v["model_refs"].items()
         ):
-            raise ProjectError("Monitoring frozen model lineage kayıp.")
+            raise ProjectError("Kayıtlı izleme dosyası değişmiş ya da bozuk; açılmadı.")
 
 
 def load(store, record):
     v = record["monitoring"]
     path = store.path(v["details_uri"])
     if file_hash(path) != v["details_fingerprint"]:
-        raise ProjectError("Monitoring artifact hash bozuk.")
+        raise ProjectError("Kayıtlı izleme dosyası değişmiş ya da bozuk; açılmadı.")
     value = json.loads(path.read_bytes())
     validate_value(value, {d["version_id"]: d for d in store.state["datasets"]})
     return value
@@ -268,15 +280,13 @@ def activate(store, state, record_id, reason, rollback=False):
         or reason not in ("manual_selection", "shadow_review", "rollback")
         or rollback != (reason == "rollback")
     ):
-        raise ProjectError("Model route açık selection/review veya rollback gerekli.")
+        raise ProjectError("Modeli listeden seçip yeniden dene.")
     previous = route(state)
     if rollback:
         if not previous or previous["value"]["previous_record_id"] != record_id:
-            raise ProjectError(
-                "Rollback yalnız son route'un gerçek önceki modeline döner."
-            )
+            raise ProjectError("Yalnız bir önce kullandığın modele dönebilirsin.")
     if previous and previous["value"]["record_id"] == record_id:
-        raise ProjectError("Model zaten yerel champion.")
+        raise ProjectError("Bu modeli zaten kullanıyorsun.")
     item = available[record_id]
     value = dict(
         record_id=record_id,

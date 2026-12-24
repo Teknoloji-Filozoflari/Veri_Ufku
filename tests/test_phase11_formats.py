@@ -105,7 +105,7 @@ def test_sqlite_wal_unsafe_source_rejected(tmp_path):
         db.execute("INSERT INTO t VALUES (1)")
         db.commit()
         before = path.read_bytes()
-        with pytest.raises(ProjectError, match="WAL"):
+        with pytest.raises(ProjectError, match="başka bir programda açık"):
             capture(path, work, any_format=True)
         assert path.read_bytes() == before
 

@@ -32,6 +32,7 @@ def run(output, package_root=None, walkthrough=True):
             sys.path.insert(0, str(package_root))
         from PySide6.QtCore import QObject, QPointF, Qt, QUrl, qVersion
         from PySide6.QtGui import QAccessible
+        from PySide6.QtQml import QQmlEngine, QQmlExpression
         from PySide6.QtQuick import QQuickItem
         from PySide6.QtTest import QTest
 
@@ -235,7 +236,10 @@ def run(output, package_root=None, walkthrough=True):
                 click("inspectRowsSwitch_cards")  # İlk bakış tabloyla açılır
                 click("columnCard_0")
                 if not item("columnTechnicalCard").isVisible():
-                    click("inspectScanCard_1")
+                    scan = item("inspectScanCard_1")
+                    QQmlExpression(
+                        QQmlEngine.contextForObject(scan), scan, "choose()"
+                    ).evaluate()
                 # Sütun profili "Teknik ayrıntı" kartının içindedir; kapalı gelir.
                 item("columnTechnicalCard").setProperty("expanded", True)
                 app.processEvents()
@@ -291,7 +295,9 @@ def run(output, package_root=None, walkthrough=True):
                 click("reportLayoutBuild")
                 wait(reports)
                 click("reportLayoutReviewed")
-                write("reportLayoutDestination", str(root / "report.html"))
+                item("reportCatalogPanel").setProperty(
+                    "destination", str(root / "report.html")
+                )
                 click("reportExportHtml")
                 wait(reports)
                 assert (root / "report.html").is_file()

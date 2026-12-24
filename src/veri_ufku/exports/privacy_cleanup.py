@@ -63,7 +63,7 @@ def preview(cache, project_root, days=1, control=None):
             total += sum(p.stat().st_size for p in entries)
             if total > 32 * 1024**2:
                 raise ProjectError(
-                    "Cleanup toplam32MiB sınırı; daha küçük cache için manuel yönetim gerekli."
+                    "Geçici dosyalar 32 MB’ı aşıyor; burada silinemiyor."
                 )
             marker = d / "marker.json"
             if marker.stat().st_size > 1024:

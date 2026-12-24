@@ -12,11 +12,11 @@ from veri_ufku.storage.project_model import ProjectError
 
 def export_list(data, destination, include_ids=False):
     if data.get("schema") != "RecommendationList/v1" or type(include_ids) is not bool:
-        raise ProjectError("Öneri listesi/onay şeması geçersiz.")
+        raise ProjectError("Önce bir öneri listesi hazırla.")
     path = Path(destination)
     if not path.is_absolute() or path.exists() or path.is_symlink():
         raise ProjectError(
-            "Yeni mutlak JSON dosyası seçin; mevcut dosya üzerine yazılmaz."
+            "Yeni bir dosya adı seç; var olan dosyanın üzerine yazılmaz."
         )
     payload = copy.deepcopy(data)
     if not include_ids:
@@ -45,7 +45,7 @@ def export_list(data, destination, include_ids=False):
     )
     raw = json.dumps(payload, ensure_ascii=False, allow_nan=False, indent=2).encode()
     if len(raw) > 2 * 1024**2:
-        raise ProjectError("Öneri export2MiB sınırı.")
+        raise ProjectError("Öneri dosyası 2 MB’ı aşıyor.")
     fd = os.open(
         path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | O_NOFOLLOW | O_BINARY, 0o600
     )

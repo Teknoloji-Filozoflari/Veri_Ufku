@@ -39,7 +39,7 @@ def publish(store, state, result, checkpoint=lambda point: None):
         )
         if value["history"] != expected:
             raise ProjectError(
-                "Model hazırlığı geçmişi değişmiş; risk incelemesini yenileyin."
+                "Model hazırlığı geçmişi değişmiş; risk incelemesini yenile."
             )
         dataset = versions[value["dataset_version"]]
         fp = {
@@ -50,7 +50,9 @@ def publish(store, state, result, checkpoint=lambda point: None):
             value["provenance"]["snapshot_fingerprint"] != fp
             or file_hash(store.path(dataset["snapshot_uri"])) != fp
         ):
-            raise ProjectError("Model hazırlığı snapshot bağı değişmiş.")
+            raise ProjectError(
+                "Bu hazırlık sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+            )
         store.state = copy.deepcopy(state)
         store.state["results"].append(record)
         store.save(checkpoint=checkpoint)

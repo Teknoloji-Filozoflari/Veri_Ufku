@@ -77,7 +77,7 @@ def policy(raw):
         entity_id(r["column"], "col")
         if r["strategy"] == "keep" and r["classification"] != "not-pii":
             raise ProjectError(
-                "PII/uncertain kolon keep olamaz; mask/drop/pseudonym seçin veya yanlış pozitifi gerekçelendirin."
+                "PII/uncertain kolon keep olamaz; mask/drop/pseudonym seç veya yanlış pozitifi gerekçelendirin."
             )
     if all(r["strategy"] == "drop" for r in rules):
         raise ProjectError("Bütün kolonları drop eden export desteklenmiyor.")

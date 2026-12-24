@@ -183,7 +183,7 @@ def test_hash_env_trust_network_and_param_binding(tmp_path):
         with pytest.raises(ProjectError, match="network"):
             calculate(req)
         (root / "plugin.py").write_text('raise RuntimeError("should not run")')
-        with pytest.raises(ProjectError, match="hash"):
+        with pytest.raises(ProjectError, match="bozuk|uyuşmuyor"):
             storage.request_for(store, store.state, p)
 
 

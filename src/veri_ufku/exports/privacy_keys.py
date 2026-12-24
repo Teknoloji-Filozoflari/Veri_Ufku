@@ -24,7 +24,7 @@ def generate(purpose, ref):
         service = "Veri_Ufku.privacy." + purpose
         if vault.get_password(service, ref) is not None:
             raise ProjectError(
-                "Key referansı mevcut; üzerine yazılmaz. Yeni referans seçin."
+                "Key referansı mevcut; üzerine yazılmaz. Yeni referans seç."
             )
         key = Fernet.generate_key().decode("ascii")
         vault.set_password(service, ref, key)

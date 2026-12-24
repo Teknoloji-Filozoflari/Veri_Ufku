@@ -426,7 +426,7 @@ def event(store, state, run_id, kind, value, control=None):
     def add(draft):
         available = {r["run_id"]: r for r in rows(store, draft)}
         if kind != "quota" and run_id not in available:
-            raise ProjectError("Kayıtlı run seçin.")
+            raise ProjectError("Kayıtlı run seç.")
         if kind == "model_status" and not available[run_id].get("model_version"):
             raise ProjectError("Güvenli artifact olmayan koşu model sürümü değildir.")
         if kind == "metric_revision":
@@ -507,12 +507,12 @@ def validate(state):
                     or c.get("code_hash") != digest(encode(c["code_files"]))
                     or c.get("environment_hash") != digest(encode(c["environment"]))
                 ):
-                    raise ProjectError("Run capture code/environment hash bağı bozuk.")
+                    raise ProjectError("Run capture code/environment özet bağı bozuk.")
                 for field in ("config_hash", "code_hash", "environment_hash"):
                     if not isinstance(c.get(field), str) or not re.fullmatch(
                         "[0-9a-f]{64}", c[field]
                     ):
-                        raise ProjectError("Run capture hash geçersiz.")
+                        raise ProjectError("Run capture özet geçersiz.")
     previous = []
     known = {
         r.get(k, {}).get("run_id", r.get(k, {}).get("search_id"))
@@ -559,7 +559,7 @@ def validate(state):
             or e["previous_hash"] != digest(encode(previous))
             or e["hash"] != digest(encode({k: v for k, v in e.items() if k != "hash"}))
         ):
-            raise ProjectError("Experiment immutable revision/hash zinciri bozuk.")
+            raise ProjectError("Kayıtlı koşu dosyası değişmiş ya da bozuk; açılmadı.")
         kind, v = e["kind"], e["value"]
         p = e["provenance"]
         if (
@@ -753,7 +753,7 @@ def compare(store, run_ids, metric="mae", control=None):
         or not 1 <= len(run_ids) <= 32
         or len(set(run_ids)) != len(run_ids)
     ):
-        raise ProjectError("1–32 benzersiz run ve destekli metric seçin.")
+        raise ProjectError("1–32 benzersiz run ve destekli metric seç.")
     available = {r["run_id"]: r for r in rows(store)}
     result = []
     for run_id in run_ids:

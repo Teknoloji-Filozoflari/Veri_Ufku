@@ -319,7 +319,7 @@ def run(args):
             cancel_ms = wait(controller)
             assert (
                 controller.result["result_version"] == previous
-                and "İptal" in controller.message
+                and "Vazgeçildi" in controller.message
             )
             record["cancel_ms"] = cancel_ms
             record["cancel_previous_result_preserved"] = True

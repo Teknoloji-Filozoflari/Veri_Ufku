@@ -176,7 +176,7 @@ def test_funnel_people_repeats_events_and_wrong_cohort(tmp_path):
         .alias("entity")
     )
     store, r, work = prepare(d, f)
-    with closing(store), pytest.raises(ProjectError, match="cohort"):
+    with closing(store), pytest.raises(ProjectError, match="önceki aşamada"):
         calculate(r, ChartSpec.from_dict(options("funnel", r["columns"])), work)
 
 
@@ -277,7 +277,7 @@ def test_alluvial_skip_stage_controlled_sankey_valid(tmp_path):
             r, ChartSpec.from_dict(options("sankey", r["columns"])), work
         )
         assert sankey["details"]["denominator"] == 10
-        with pytest.raises(ProjectError, match="bitişik"):
+        with pytest.raises(ProjectError, match="art arda"):
             calculate(r, ChartSpec.from_dict(options("alluvial", r["columns"])), work)
 
 
@@ -320,7 +320,7 @@ def test_count_missing_y_and_excluded_group_explicit(tmp_path):
 
 def test_calendar_string_and_cross_year_rejected(tmp_path):
     store, r, work = prepare(tmp_path, pl.DataFrame(dict(x=["2024-01-01"], y=[2.0])))
-    with closing(store), pytest.raises(ProjectError, match="fiziksel tür"):
+    with closing(store), pytest.raises(ProjectError, match="tarih sütunu"):
         calculate(r, ChartSpec.from_dict(options("calendar", r["columns"])), work)
     from datetime import date
 
@@ -359,7 +359,7 @@ def test_hierarchy_source_preflight_rejects_before_calculation(tmp_path):
             )
         ),
     )
-    with closing(store), pytest.raises(ProjectError, match="önkontrol"):
+    with closing(store), pytest.raises(ProjectError, match="en çok 200"):
         calculate(r, ChartSpec.from_dict(options("treemap", r["columns"])), work)
 
 

@@ -59,7 +59,7 @@ def validate_value(v, full=True):
         raise ProjectError("Lab run capture bozuk.")
     if full:
         if v["identity"] != digest({k: x for k, x in v.items() if k != "identity"}):
-            raise ProjectError("Lab identity hash bozuk.")
+            raise ProjectError("Kayıtlı deneme dosyası değişmiş ya da bozuk; açılmadı.")
         rows = v["input_records"]
         ids = [r["fixture_row_id"] for r in rows]
         if (
@@ -70,7 +70,7 @@ def validate_value(v, full=True):
                 [{k: x for k, x in r.items() if k != "fixture_row_id"} for r in rows]
             )
         ):
-            raise ProjectError("Lab synthetic input kimliği/hash bozuk.")
+            raise ProjectError("Kayıtlı deneme dosyası değişmiş ya da bozuk; açılmadı.")
         for key, values in v["split_ids"].items():
             if values != [ids[i] for i in v["split"][key]]:
                 raise ProjectError("Lab split kimliği bozuk.")
@@ -80,7 +80,7 @@ def validate_value(v, full=True):
         ):
             raise ProjectError("Lab train/calibration/evaluation örtüşüyor.")
     if len(encode(v)) > MAX_BYTES:
-        raise ProjectError("Lab2MiB artifact sınırı.")
+        raise ProjectError("Deneme sonucu 2 MB’ı aşıyor.")
 
 
 def public_report(value):
@@ -143,11 +143,11 @@ def load(store, record):
     s = record["learning_lab"]
     p = store.path(s["details_uri"])
     if file_hash(p) != s["details_fingerprint"]:
-        raise ProjectError("Lab artifact hash değişmiş.")
+        raise ProjectError("Kayıtlı deneme dosyası değişmiş ya da bozuk; açılmadı.")
     v = json.loads(p.read_bytes())
     validate_value(v)
     if public_report(v) != {
         k: x for k, x in s.items() if k not in ("details_uri", "details_fingerprint")
     }:
-        raise ProjectError("Lab summary/artifact farklı.")
+        raise ProjectError("Kayıtlı deneme dosyası değişmiş ya da bozuk; açılmadı.")
     return v

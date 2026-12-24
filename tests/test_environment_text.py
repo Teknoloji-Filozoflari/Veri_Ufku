@@ -30,7 +30,7 @@ def test_environment_text_lists_packages_and_skips_extra_fields():
 
 
 def test_missing_packages_are_not_invented():
-    assert "uydurulmaz" in environment_text({})
+    assert "okunamadı" in environment_text({})
 
 
 def test_current_environment_matches_this_interpreter():

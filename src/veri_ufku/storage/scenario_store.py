@@ -36,21 +36,23 @@ def request_for(store, state, parameters):
             ident not in available
             or available[ident]["card"]["purpose"] != "regression"
         ):
-            raise ProjectError("Tamamlanmış safe regression modeli seçin.")
+            raise ProjectError("Kayıtlı bir sayı tahmini modeli seç.")
         selected = copy.deepcopy(available[ident])
         selected["card"] = record_card(store, state, ident)
         selected["path"] = str(store.path(selected["uri"])).replace(
             "/proc/self/", f"/proc/{os.getpid()}/", 1
         )
         if file_hash(Path(selected["path"])) != selected["fingerprint"]:
-            raise ProjectError("Model hash değişmiş.")
+            raise ProjectError(
+                "Kayıtlı model dosyası beklenenle aynı değil. Modeli yeniden eğit ya da projenin yedeğini aç."
+            )
         refs = references(store, state)
         version = selected["card"]["dataset_version"]
         if (
             version not in refs
             or refs[version]["fingerprint"] != selected["card"]["snapshot_fingerprint"]
         ):
-            raise ProjectError("Model training snapshot reference/hash eksik.")
+            raise ProjectError("Modelin eğitildiği veri projede bulunamadı.")
         sources[version] = refs[version]
     return dict(
         sources=sources,
@@ -80,11 +82,11 @@ def validate_value(v, versions, full=True):
         or set(p["dataset_versions"]) != set(v["source_refs"])
         or not set(v["source_refs"]) <= set(versions)
     ):
-        raise ProjectError("Scenario schema/config/provenance/capture bağı bozuk.")
+        raise ProjectError("Kayıtlı senaryo dosyası değişmiş ya da bozuk; açılmadı.")
     if full and v["identity"] != digest(
         {k: x for k, x in v.items() if k != "identity"}
     ):
-        raise ProjectError("Scenario artifact identity bozuk.")
+        raise ProjectError("Kayıtlı senaryo dosyası değişmiş ya da bozuk; açılmadı.")
     if s["method"] == "monte-carlo":
         if (
             out["status"] != "completed"
@@ -101,11 +103,11 @@ def validate_value(v, versions, full=True):
         ):
             raise ProjectError("Limit/infeasible/local sonuç optimum sayılamaz.")
     if ("model" in s) != bool(v["model_refs"]) or len(v["model_refs"]) > 1:
-        raise ProjectError("Scenario model lineage eksik.")
+        raise ProjectError("Kayıtlı senaryo dosyası değişmiş ya da bozuk; açılmadı.")
     if "model" in s and set(v["model_refs"]) != {s["model"]["record_id"]}:
         raise ProjectError("Scenario frozen model bağı bozuk.")
     if len(encode(v)) > MAX_BYTES:
-        raise ProjectError("Scenario2MiB artifact sınırı.")
+        raise ProjectError("Senaryo sonucu 2 MB’ı aşıyor.")
 
 
 def publish(store, state, value, control=None):
@@ -133,10 +135,14 @@ def publish(store, state, value, control=None):
         or v["model_refs"] != expected_models
         or v["prior_test_use_ids"] != prior_uses(state)
     ):
-        raise ProjectError("Scenario source/model/test geçmişi değişmiş.")
+        raise ProjectError(
+            "Hesap sürerken veri değişti. Projeyi yeniden açıp tekrar dene."
+        )
     for source in req["sources"].values():
         if file_hash(Path(source["path"])) != source["fingerprint"]:
-            raise ProjectError("Scenario source hash değişmiş.")
+            raise ProjectError(
+                "Hesap sürerken veri değişti. Projeyi yeniden açıp tekrar dene."
+            )
     if req["model"]:
         import polars as pl
 
@@ -199,14 +205,16 @@ def validate_records(state, versions):
             k not in available or available[k]["fingerprint"] != r["fingerprint"]
             for k, r in v["model_refs"].items()
         ):
-            raise ProjectError("Scenario frozen model lineage kayıp.")
+            raise ProjectError(
+                "Kayıtlı senaryo dosyası değişmiş ya da bozuk; açılmadı."
+            )
 
 
 def load(store, record):
     summary = record["scenario"]
     p = store.path(summary["details_uri"])
     if file_hash(p) != summary["details_fingerprint"]:
-        raise ProjectError("Scenario artifact hash değişmiş.")
+        raise ProjectError("Kayıtlı senaryo dosyası değişmiş ya da bozuk; açılmadı.")
     value = json.loads(p.read_bytes())
     validate_value(value, {d["version_id"] for d in store.state["datasets"]})
     from veri_ufku.modeling.scenario_contracts import public_report
@@ -216,5 +224,5 @@ def load(store, record):
         for k, v in summary.items()
         if k not in ("details_uri", "details_fingerprint")
     }:
-        raise ProjectError("Scenario summary/artifact farklı.")
+        raise ProjectError("Kayıtlı senaryo dosyası değişmiş ya da bozuk; açılmadı.")
     return value

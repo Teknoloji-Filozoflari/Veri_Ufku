@@ -90,7 +90,7 @@ def source_fingerprint(path):
         after.st_ctime_ns,
     ):
         raise ProjectError(
-            "Kaynak okuma sırasında değişti. Yazmayı durdurup tekrar seçin."
+            "Kaynak okuma sırasında değişti. Yazmayı durdurup tekrar seç."
         )
     return first
 
@@ -114,12 +114,12 @@ def require_local(path):
     if compat.WINDOWS:
         if fs not in {"ntfs", "refs"}:
             raise ProjectError(
-                f"Bu dosya sisteminde yazma doğrulanmadı ({fs}). Yerel bir NTFS sürücüsünde klasör seçin."
+                f"Bu dosya sisteminde yazma doğrulanmadı ({fs}). Yerel bir NTFS sürücüsünde klasör seç."
             )
         return fs
     if fs not in {"ext4", "btrfs", "tmpfs"}:
         raise ProjectError(
-            f"Bu dosya sisteminde yazma doğrulanmadı ({fs}). Yerel Btrfs/ext4 dizini seçin."
+            f"Bu dosya sisteminde yazma doğrulanmadı ({fs}). Yerel Btrfs/ext4 dizini seç."
         )
     # tmpfs permits tests and temporary projects, with no power-loss durability claim.
     return fs
@@ -129,15 +129,15 @@ def validate_destination(root):
     root = Path(root)
     if root.is_symlink() or root.exists():
         raise ProjectError(
-            "Hedef zaten var. Yeni bir proje dizini seçin; mevcut hedef ezilmedi."
+            "Hedef zaten var. Yeni bir proje dizini seç; mevcut hedef ezilmedi."
         )
     if not root.parent.exists():
         raise ProjectError(
-            "Projenin üst klasörü mevcut değil. Klasör seç düğmesiyle var olan bir konum seçin ve sonuna yeni proje klasörünün adını ekleyin."
+            "Projenin üst klasörü mevcut değil. Klasör seç düğmesiyle var olan bir konum seç ve sonuna yeni proje klasörünün adını ekle."
         )
     if not root.parent.is_dir():
         raise ProjectError(
-            "Projenin üst yolu bir dosya. Klasör seç düğmesiyle bir dizin seçin."
+            "Projenin üst yolu bir dosya. Klasör seç düğmesiyle bir dizin seç."
         )
     require_local(root.parent)
 
@@ -292,7 +292,7 @@ class ProjectStore:
     def _guard(self):
         if self.closed or self.lock_fd is None or self.read_only:
             raise ProjectError(
-                "Proje salt okunur; kayıt için ayrı bir yerel kopya oluşturun."
+                "Proje salt okunur; kayıt için ayrı bir yerel kopya oluştur."
             )
         stat = self.root.stat()
         if (stat.st_dev, stat.st_ino) != self.identity:
@@ -454,7 +454,7 @@ class ProjectStore:
             if isinstance(error, ProjectError):
                 raise
             raise ProjectError(
-                "Proje açılamadı. İzinleri ve kayıt bütünlüğünü kontrol edin. Yarım SQLite işlemi için Önceki kilidi kurtararak aç seçeneğini kullanın; mevcut dosyalar korundu."
+                "Proje açılamadı. İzinleri ve kayıt bütünlüğünü kontrol et. Yarım SQLite işlemi için Önceki kilidi kurtararak aç seçeneğini kullan; mevcut dosyalar korundu."
             ) from error
 
     def _read(self, uri, limit=MAX_MANIFEST):
@@ -617,7 +617,7 @@ class ProjectStore:
                     output.write(chunk)
                     checkpoint("source_chunk_written")
             if file_hash(dest) != fp or source_fingerprint(source) != fp:
-                raise ProjectError("Kaynak kopyalama sırasında değişti. Tekrar seçin.")
+                raise ProjectError("Kaynak kopyalama sırasında değişti. Tekrar seç.")
             uri = f"sources/{uid()}.bin"
             self.pending[uri] = (
                 dest,
@@ -636,7 +636,7 @@ class ProjectStore:
         path = tx / "snapshot.parquet"
         estimate = frame.estimated_size() * 2 + MAX_MANIFEST
         if shutil.disk_usage(self.base).free < estimate + max(1024**3, estimate // 10):
-            raise ProjectError("Parquet snapshot için yeterli disk alanı yok.")
+            raise ProjectError("Parquet kopya için yeterli disk alanı yok.")
         with open(path, "xb") as output:
             frame.write_parquet(CheckedWriter(output, checkpoint))
         loaded = pl.read_parquet(path)
@@ -685,9 +685,7 @@ class ProjectStore:
                 None,
             )
             if not parent:
-                raise ProjectError(
-                    "Önizleme eski veri sürümüne bağlı; yeniden önizleyin."
-                )
+                raise ProjectError("Önizleme eski veri sürümüne bağlı; yeniden önizle.")
             secondary = None
             if result["spec"].get("kind") in ("join", "append", "geo_join") or (
                 result["spec"].get("kind") == "contract_check"
@@ -707,19 +705,21 @@ class ProjectStore:
                     None,
                 )
                 if not secondary:
-                    raise ProjectError(
-                        "İkinci dataset sürümü değişmiş; tekrar önizleyin."
-                    )
+                    raise ProjectError("İkinci veri sürümü değişmiş; tekrar önizle.")
                 artifact = artifact_info(secondary["snapshot_uri"])
                 if file_hash(snapshot(secondary["snapshot_uri"])) != {
                     k: artifact[k] for k in ("sha256", "size")
                 }:
-                    raise ProjectError("İkinci giriş snapshot değişmiş.")
+                    raise ProjectError(
+                        "İkinci verinin kayıtlı kopyası değişmiş; işlem uygulanmadı."
+                    )
             source_artifact = artifact_info(parent["snapshot_uri"])
             if file_hash(snapshot(parent["snapshot_uri"])) != {
                 k: source_artifact[k] for k in ("sha256", "size")
             }:
-                raise ProjectError("Giriş snapshot değişmiş; işlem uygulanmadı.")
+                raise ProjectError(
+                    "Verinin kayıtlı kopyası değişmiş; işlem uygulanmadı."
+                )
             path = Path(result["path"])
             if path.is_symlink() or file_hash(path) != result["fingerprint"]:
                 raise ProjectError("Önizleme çıktısı değişmiş; işlem uygulanmadı.")
@@ -1046,9 +1046,7 @@ class ProjectStore:
                     checkpoint("import_copy_chunk")
             fp = file_hash(dest)
             if expected is not None and fp != expected:
-                raise ProjectError(
-                    "İçe aktarma kopyası değişmiş; dataset yayımlanmadı."
-                )
+                raise ProjectError("İçe aktarma kopyası değişmiş; veri yayımlanmadı.")
             rows, schema = None, None
             if kind == "parquet":
                 schema = {k: str(v) for k, v in pl.read_parquet_schema(dest).items()}
@@ -1072,7 +1070,7 @@ class ProjectStore:
                 result["path"], "parquet", result["artifact_fingerprint"]
             )
             if count != result["accepted"]:
-                raise ProjectError("Dataset kayıt sayısı doğrulanamadı.")
+                raise ProjectError("Veri kayıt sayısı doğrulanamadı.")
             quarantine_uri = None
             if result["quarantine"]:
                 quarantine_uri, count = adopt(
@@ -1225,7 +1223,7 @@ class ProjectStore:
         source = next((s for s in self.state["sources"] if s["id"] == source_id), None)
         if source and source.get("connector"):
             raise ProjectError(
-                "Bağlantı snapshot'ı dosyayla yeniden bağlanmaz; Veri içinden açıkça yeni bağlantı okuması başlatın."
+                "Bağlantı snapshot'ı dosyayla yeniden bağlanmaz; Veri içinden açıkça yeni bağlantı okuması başlat."
             )
         if source is None or fp != source["fingerprint"]:
             raise ProjectError(
@@ -1269,7 +1267,7 @@ class ProjectStore:
         )
         if usage(self) + additional > quota(self.state):
             raise ProjectError(
-                "Artifact disk kotası aşıldı. Otomatik silme yok; quota artırın veya ayrı projeye export edin. Arşivleme disk boşaltmaz."
+                "Artifact disk kotası aşıldı. Otomatik silme yok; quota artır veya ayrı projeye export et. Arşivleme disk boşaltmaz."
             )
         estimate = sum(info["size"] for _, info in self.pending.values()) + MAX_MANIFEST
         if shutil.disk_usage(self.base).free < estimate + max(1024**3, estimate // 10):
@@ -1363,7 +1361,7 @@ class ProjectStore:
             sync_dir(self.base)
         except OSError as error:
             raise ProjectError(
-                "Kayıt işaretçisi değişti, dayanıklılık doğrulanamadı. Yeniden açıp kaydı kontrol edin; iki kayıt da korundu."
+                "Kayıt işaretçisi değişti, dayanıklılık doğrulanamadı. Yeniden açıp kaydı kontrol et; iki kayıt da korundu."
             ) from error
         checkpoint("root_synced")
         if not autosave:
@@ -1407,7 +1405,7 @@ class ProjectStore:
             self._load("AUTOSAVE")
             if expected_commit is not None and self.commit_id != expected_commit:
                 raise ProjectError(
-                    "Kurtarma kaydı önizlemeden sonra değişti; yeniden inceleyin."
+                    "Kurtarma kaydı önizlemeden sonra değişti; yeniden incele."
                 )
             recovered, recovered_manifest = self.state, self.manifest
             if recovered_manifest["parent_commit"] != active:
@@ -1434,7 +1432,7 @@ class ProjectStore:
             or target.exists()
         ):
             raise ProjectError(
-                "Farklı kaydet hedefi aynı proje, sembolik bağlantı veya mevcut hedef olamaz. Yeni bir dizin seçin."
+                "Farklı kaydet hedefi aynı proje, sembolik bağlantı veya mevcut hedef olamaz. Yeni bir dizin seç."
             )
         for source in self.state["sources"]:
             if resolved == Path(source["path"]).resolve():

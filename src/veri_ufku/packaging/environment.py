@@ -210,9 +210,11 @@ def validate_report(value):
         or value["report_hash"]
         != digest({k: v for k, v in value.items() if k != "report_hash"})
     ):
-        raise ProjectError("Environment report schema/hash bozuk.")
+        raise ProjectError(
+            "Kayıtlı ortam raporu dosyası değişmiş ya da bozuk; açılmadı."
+        )
     if len(encode(value)) > 2 * 1024**2:
-        raise ProjectError("Environment report2MiB sınırı.")
+        raise ProjectError("Ortam raporu 2 MB sınırını aşıyor.")
     from veri_ufku.exports.share_privacy import scan as sensitive
 
     if sensitive(value):
@@ -255,7 +257,7 @@ def import_profile(path, approved, control=None):
             "Environment import explicit kullanıcı onayı gerekli; kurulum/kod çalıştırma yapılmaz."
         )
     if p.is_symlink() or not p.is_file() or p.stat().st_size > 2 * 1024**2:
-        raise ProjectError("Environment import gerçek JSON dosyası2MiB sınırı.")
+        raise ProjectError("Seçilen dosya ortam raporu değil ya da 2 MB’tan büyük.")
     control.check()
     value = validate_report(decode(p.read_bytes()))
     current = scan(control=control)
@@ -306,7 +308,7 @@ def update_plan(path, expected_sha256, current_commit, approved, control=None):
             control.check()
             h.update(chunk)
     if h.hexdigest() != expected_sha256:
-        raise ProjectError("Update artifact hash uyuşmuyor; uygulama/proje değişmedi.")
+        raise ProjectError("Güncelleme dosyası bozuk; uygulama ve proje değişmedi.")
     result = dict(
         schema="UpdatePlan/v1",
         artifact_sha256=h.hexdigest(),
@@ -345,7 +347,7 @@ def inspect_cache(path, approved, control=None):
     for p in root.iterdir():
         control.check()
         if len(files) >= 64:
-            raise ProjectError("Model cache64entry sınırı; dar klasör seçin.")
+            raise ProjectError("Model cache64entry sınırı; dar klasör seç.")
         if p.is_symlink() or not p.is_file():
             raise ProjectError(
                 "Cache inspect yalnız flat regular files; symlink/subdirectory yok."
@@ -353,9 +355,7 @@ def inspect_cache(path, approved, control=None):
         size = p.stat().st_size
         total += size
         if total > 64 * 1024**2:
-            raise ProjectError(
-                "Cache inspect64MiB sınırı; büyük model bu inspector ile validated sayılmaz."
-            )
+            raise ProjectError("Model dosyası 64 MB’tan büyük; burada denetlenemiyor.")
         h = hashlib.sha256()
         with p.open("rb") as f:
             while chunk := f.read(1024**2):

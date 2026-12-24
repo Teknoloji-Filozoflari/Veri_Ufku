@@ -26,7 +26,9 @@ def validate_record(record, versions):
         or data["dataset_version"] not in versions
         or data["origin_version"] not in versions
     ):
-        raise ProjectError("Search record source/schema/status geçersiz.")
+        raise ProjectError(
+            "Bu ayar arama sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+        )
     if set(record["dataset_version_ids"]) != {
         data["dataset_version"],
         data["origin_version"],
@@ -51,7 +53,9 @@ def validate_record(record, versions):
             or data["details_fingerprint"]["size"] > 32 * 1024**2
             or data["preparation_spec"]["source_version"] != data["dataset_version"]
         ):
-            raise ProjectError("Search summary artifact/source bağı geçersiz.")
+            raise ProjectError(
+                "Bu ayar arama sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+            )
         search.candidates(data["preparation_spec"]["purpose"], require_backend=False)
         return
     protocol = ValidationSpec.from_dict(data["protocol"])
@@ -153,7 +157,7 @@ def validate_record(record, versions):
     ):
         raise ProjectError("Completed search nested evaluation/recommendation eksik.")
     if len(json.dumps(data, allow_nan=False).encode()) > 32 * 1024**2:
-        raise ProjectError("Search safe JSON32MiB sınırını aşıyor.")
+        raise ProjectError("Ayar arama sonucu 32 MB’ı aşıyor. Deneme sayısını azalt.")
 
 
 def validate_transition(previous, current):
@@ -280,7 +284,9 @@ def validate_source(data, frame, y, groups, times, spec, protocol, scopes):
         if curve["kind"] not in ("learning", "validation") or len(
             curve["folds"]
         ) != len(scopes[-1]["folds"]):
-            raise ProjectError("Search curve schema/fold sayısı geçersiz.")
+            raise ProjectError(
+                "Kayıtlı ayar arama dosyası değişmiş ya da bozuk; açılmadı."
+            )
         for value, (a, b) in zip(curve["folds"], scopes[-1]["folds"]):
             if curve["kind"] == "learning":
                 a = training_subset(a, curve["x"], protocol, search, groups, times)
@@ -341,7 +347,9 @@ def publish(store, state, data):
     validate_record(record, versions)
     d = versions[data["dataset_version"]]
     if file_hash(store.path(d["snapshot_uri"])) != data["snapshot_fingerprint"]:
-        raise ProjectError("Search source fingerprint değişti.")
+        raise ProjectError(
+            "Bu ayar arama sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+        )
     request = dict(
         path=str(store.path(d["snapshot_uri"])),
         fingerprint=data["snapshot_fingerprint"],
@@ -515,7 +523,7 @@ def load_search(store, record):
         )
         != summary
     ):
-        raise ProjectError("Search artifact/özet uyuşmuyor.")
+        raise ProjectError("Kayıtlı ayar arama dosyası değişmiş ya da bozuk; açılmadı.")
     validate_record(
         dict(record, search=data), {d["version_id"]: d for d in store.state["datasets"]}
     )

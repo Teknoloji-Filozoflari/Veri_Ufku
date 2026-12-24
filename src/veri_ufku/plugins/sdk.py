@@ -114,9 +114,7 @@ def manifest(value):
         or type(value["api_version"]) is not int
         or value["api_version"] != 1
     ):
-        raise ProjectError(
-            "Uyumsuz plugin API; yalnız Veri_UfkuPlugin/v1 API1 destekli."
-        )
+        raise ProjectError("Bu eklenti uygulamanın bu sürümüyle uyumlu değil.")
     token(value["id"])
     if not isinstance(value["version"], str) or not re.fullmatch(
         r"\d+\.\d+\.\d+", value["version"]
@@ -173,7 +171,7 @@ def manifest(value):
     ):
         raise ProjectError("Plugin capability method/input/output uyumsuz.")
     if not isinstance(cap["parameters"], dict) or len(cap["parameters"]) > 16:
-        raise ProjectError("Plugin en fazla16parametre.")
+        raise ProjectError("Plugin en fazla 16parametre.")
     for k, p in cap["parameters"].items():
         token(k)
         if (
@@ -220,7 +218,7 @@ def parameter(value, kind):
 def no_secrets(value):
     if isinstance(value, str) and reason(value) == "secret-pattern":
         raise ProjectError(
-            "Plugin metadata/output bilinen secret deseni içeriyor; keyring referansı kullanın."
+            "Plugin metadata/output bilinen secret deseni içeriyor; keyring referansı kullan."
         )
     if isinstance(value, dict):
         for k, v in value.items():

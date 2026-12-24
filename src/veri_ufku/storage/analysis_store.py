@@ -25,7 +25,7 @@ def publish(store, state, result, checkpoint=lambda point: None):
             None,
         )
         if not dataset:
-            raise ProjectError("İstatistik eski veri sürümüne ait; yeniden çalıştırın.")
+            raise ProjectError("İstatistik eski veri sürümüne ait; yeniden çalıştır.")
         spec = AnalysisSpec.from_dict(result["spec"])
         spec.validate(dataset["import_metadata"]["columns"], run=True)
         fingerprint = {
@@ -36,7 +36,9 @@ def publish(store, state, result, checkpoint=lambda point: None):
             result["provenance"]["snapshot_fingerprint"] != fingerprint
             or file_hash(store.path(dataset["snapshot_uri"])) != fingerprint
         ):
-            raise ProjectError("İstatistik veri snapshot bağı/hash uyuşmuyor.")
+            raise ProjectError(
+                "Bu istatistik sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+            )
         if set(result["paths"]) != (
             {"result", "members", "details", "diagnostic_png"}
             if spec.path in ("survival", "dimensions")
@@ -49,14 +51,18 @@ def publish(store, state, result, checkpoint=lambda point: None):
             in ("advanced", "resampling", "experiments", "causal", "survival")
             else {"result", "members"}
         ):
-            raise ProjectError("İstatistik artifact bağları eksik.")
+            raise ProjectError(
+                "Kayıtlı istatistik dosyası değişmiş ya da bozuk; açılmadı."
+            )
         transaction = store.path("staging") / uid()
         transaction.mkdir(mode=0o700)
         uris = {}
         for key, source_name in result["paths"].items():
             source = Path(source_name)
             if source.is_symlink() or file_hash(source) != result["fingerprints"][key]:
-                raise ProjectError("İstatistik artifact hash değişmiş veya symlink.")
+                raise ProjectError(
+                    "Kayıtlı istatistik dosyası değişmiş ya da bozuk; açılmadı."
+                )
             target = transaction / (key + source.suffix)
             with source.open("rb") as inp, target.open("xb") as out:
                 while chunk := inp.read(1024**2):

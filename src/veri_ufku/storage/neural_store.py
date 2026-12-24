@@ -62,7 +62,7 @@ def validate(data):
         "budget_exhausted",
         "failed",
     ):
-        raise ProjectError("Neural kayıt schema/status geçersiz.")
+        raise ProjectError("Kayıtlı model dosyası değişmiş ya da bozuk; açılmadı.")
     spec = NeuralSpec.from_dict(data["spec"], require_backend=False)
     if (
         type(data["epoch"]) is not int
@@ -120,7 +120,9 @@ def validate_journal(state, versions):
                 "source_snapshot_id"
             ]
         ):
-            raise ProjectError("Neural snapshot bağı geçersiz.")
+            raise ProjectError(
+                "Bu model sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+            )
         if data.get("schema") == "GraphRun/v1" and data.get("node_source"):
             ns = data["node_source"]
             nd = versions.get(ns["version_id"])
@@ -152,7 +154,7 @@ def validate_journal(state, versions):
             or previous["elapsed_seconds"] > data["elapsed_seconds"]
             or previous["curves"] != data["curves"][: previous["epoch"]]
         ):
-            raise ProjectError("Neural immutable checkpoint geçmişi değişti.")
+            raise ProjectError("Kayıtlı model dosyası değişmiş ya da bozuk; açılmadı.")
         latest[data["training_id"]] = data
 
 
@@ -160,7 +162,9 @@ def publish(store, state, data):
     validate(data)
     d = next(v for v in state["datasets"] if v["version_id"] == data["dataset_version"])
     if file_hash(store.path(d["snapshot_uri"])) != data["snapshot_fingerprint"]:
-        raise ProjectError("Neural source fingerprint değişti.")
+        raise ProjectError(
+            "Bu model sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+        )
 
     if data.get("schema") == "GraphRun/v1" and data.get("node_source"):
         source = data["node_source"]
@@ -168,7 +172,9 @@ def publish(store, state, data):
             source["version_id"] != data["origin_version"]
             or file_hash(store.path(source["snapshot_uri"])) != source["fingerprint"]
         ):
-            raise ProjectError("Graph node table source fingerprint değişti.")
+            raise ProjectError(
+                "Bu ağ sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+            )
 
     def add(draft):
         nonlocal data
@@ -336,7 +342,7 @@ def load(store, record):
         file_hash(path) != summary["details_fingerprint"]
         or path.stat().st_size > MAX_BYTES
     ):
-        raise ProjectError("Neural checkpoint hash/boyut bozuk.")
+        raise ProjectError("Kayıtlı model dosyası değişmiş ya da bozuk; açılmadı.")
     try:
         data = json.loads(path.read_text())
     except (UnicodeError, ValueError):
@@ -348,7 +354,7 @@ def load(store, record):
         summary.get("state_hash") != digest(data["state"])
         or summary.get("cursor") != data["state"]["cursor"]
     ):
-        raise ProjectError("Stream immutable state hash/cursor uyuşmuyor.")
+        raise ProjectError("Kayıtlı akış dosyası değişmiş ya da bozuk; açılmadı.")
     if data.get("schema") == "RecommendationRun/v1" and (
         summary.get("lineage_hash")
         != digest(dict(rows=data["rows"], plan=data["plan"]))
@@ -356,28 +362,28 @@ def load(store, record):
         or summary.get("fit_row_count") != len(data["tensor_schema"]["fit_row_ids"])
         or summary.get("query_count") != len(data["queries"])
     ):
-        raise ProjectError("Recommendation summary/lineage hash uyuşmuyor.")
+        raise ProjectError("Kayıtlı öneri dosyası değişmiş ya da bozuk; açılmadı.")
     if data.get("schema") == "PatternRun/v1" and (
         summary.get("lineage_hash") != digest(data["rows"])
         or summary.get("analysis_hash") != digest(data["analysis"])
         or summary.get("split_id") != data["plan"]["split_id"]
     ):
-        raise ProjectError("Pattern artifact summary hash uyuşmuyor.")
+        raise ProjectError("Kayıtlı örüntü dosyası değişmiş ya da bozuk; açılmadı.")
     if data.get("schema") == "GraphRun/v1" and (
         summary.get("lineage_hash")
         != digest(dict(nodes=data["nodes"], edges=data["edges"]))
         or summary.get("analysis_hash")
         != digest(dict(analysis=data["analysis"], view=data["view"]))
     ):
-        raise ProjectError("Graph immutable summary/lineage hash uyuşmuyor.")
+        raise ProjectError("Kayıtlı ağ dosyası değişmiş ya da bozuk; açılmadı.")
     if data.get("schema") == "WorkflowRun/v1" and summary.get("nodes_hash") != digest(
         data["nodes"]
     ):
-        raise ProjectError("Workflow immutable node summary hash uyuşmuyor.")
+        raise ProjectError("Kayıtlı iş akışı dosyası değişmiş ya da bozuk; açılmadı.")
     if any(
         digest(data[k]) != digest(v)
         for k, v in summary.items()
         if k in data and not (data.get("schema") == "WorkflowRun/v1" and k == "nodes")
     ):
-        raise ProjectError("Neural checkpoint/immutable summary uyuşmuyor.")
+        raise ProjectError("Kayıtlı model dosyası değişmiş ya da bozuk; açılmadı.")
     return data
