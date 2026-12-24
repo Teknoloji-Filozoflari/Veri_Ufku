@@ -226,6 +226,7 @@ def test_controlled_bad_audio_segments_channel_and_model_unavailable(tmp_path):
     with closing(store):
         with pytest.raises(ProjectError, match="kanal"):
             calculate(r, AudioSpec(channel=1).data(), work)
+        records = []
         with pytest.raises(ProjectError, match="insan"):
             frame = __import__("polars").read_parquet(r["path"])
             modified = [
@@ -240,7 +241,9 @@ def test_controlled_bad_audio_segments_channel_and_model_unavailable(tmp_path):
                 dict(r, path=str(path), fingerprint=hash_artifact(path, Control())),
                 AudioSpec(task="classification").data(),
                 work,
+                checkpoint=records.append,
             )
+        assert not records
 
 
 def test_wer_cer_true_reference_and_no_invented_empty_score():

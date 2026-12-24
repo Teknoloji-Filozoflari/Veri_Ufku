@@ -202,7 +202,7 @@ def context(request, protocol, spec, work, control):
     feature_names = [names[c] for c in prep.features]
     if any(not f[n].dtype.is_numeric() for n in feature_names):
         raise ProjectError(
-            "Sinir ağı yalnız sayısal sütun alır. Kategorileri Temizle adımında sayıya çevir."
+            "Sinir ağı yalnız sayı sütunu alır. Metin ve kategori sütunlarını plandan çıkar ya da başka bir yöntem seç."
         )
     target = f[names[prep.target]]
     mask = target.is_not_null()

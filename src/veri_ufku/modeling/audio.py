@@ -274,6 +274,16 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
         )
     )
 
+    used = set(plan["membership"]["train"]) | set(plan["membership"]["validation"])
+    if spec.task == "classification" and any(
+        r["row_id"] in used and (r["label_status"] != "human" or not r["label"])
+        for r in rows
+    ):
+        # Onaysız etiketle eğitim hiç başlamaz; yarım bir kayıt da bırakmaz.
+        raise ProjectError(
+            "Eğitim için etiketleri insan onayı almış kayıtlar gerekir. Klasör adları yalnız öneri sayılır."
+        )
+
     def emit(status):
         data.update(status=status, elapsed_seconds=time.monotonic() - start)
         validate(data)
@@ -323,13 +333,6 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
                     if r["row_id"] in plan["membership"]["validation"]
                 ]
             )
-            if any(
-                rows[i]["label_status"] != "human" or not rows[i]["label"]
-                for i in np.concatenate([a, b])
-            ):
-                raise ProjectError(
-                    "Eğitim için etiketleri insan onayı almış kayıtlar gerekir. Klasör adları yalnız öneri sayılır."
-                )
             labels = sorted({rows[i]["label"] for i in a})
             if len(labels) < 2 or any(rows[i]["label"] not in labels for i in b):
                 raise ProjectError(

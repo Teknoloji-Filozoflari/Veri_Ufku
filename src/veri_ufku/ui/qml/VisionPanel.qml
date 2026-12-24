@@ -185,7 +185,7 @@ Card {
             }
         }
         StateNotice {
-            visible: detail.length > 0
+            visible: source.text.length > 0 && detail.length > 0
             heading: qsTr("Görüntü aktarma durumu")
             detail: imports.errorText || imports.message
             kind: imports.errorText ? "error" : "info"

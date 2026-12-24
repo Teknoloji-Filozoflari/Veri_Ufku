@@ -446,6 +446,21 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
         )
     )
 
+    if spec.task != "scan":
+        # Onaysız etiketle eğitim hiç başlamaz; yarım bir kayıt da bırakmaz.
+        for i in np.concatenate((a, b)):
+            ann = records[i]["annotation"]
+            if (
+                ann["status"] != "human"
+                or spec.task in ("classification", "transfer")
+                and not ann["label"]
+                or spec.task == "segmentation"
+                and masks[i] is None
+            ):
+                raise ProjectError(
+                    "Model yalnız insan onaylı etiketlerden öğrenir. Önce «Görüntüleri denetle» ile işe başla, sonra «Etiketleri onayla» bölümünde her görüntünün etiketini onayla."
+                )
+
     def emit(status):
         data.update(status=status, elapsed_seconds=time.monotonic() - start)
         validate(data)
@@ -455,18 +470,6 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
     if spec.task == "scan":
         emit("completed")
         return data
-    for i in np.concatenate((a, b)):
-        ann = records[i]["annotation"]
-        if (
-            ann["status"] != "human"
-            or spec.task in ("classification", "transfer")
-            and not ann["label"]
-            or spec.task == "segmentation"
-            and masks[i] is None
-        ):
-            raise ProjectError(
-                "Model yalnız insan onaylı etiketlerden öğrenir. Önce «Görüntüleri denetle» ile işe başla, sonra «Etiketleri onayla» bölümünde her görüntünün etiketini onayla."
-            )
     data["tensor_schema"]["fit_row_ids"] = f[a.tolist()]["__vu_row_id"].to_list()
     try:
         if spec.task in ("classification", "transfer"):

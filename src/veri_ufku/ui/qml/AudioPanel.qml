@@ -44,6 +44,11 @@ Card {
         let i = tasks.indexOf(id)
         return i < 0 ? "" : task.model[i]
     }
+    // Kaydın tamamı tek parçaysa yalnız dosya adı görünür.
+    function partName(id) {
+        return String(id || "").replace(/:whole$/, "")
+    }
+
     function statusName(id) {
         return ({ running: qsTr("sürüyor"), completed: qsTr("tamamlandı"), canceled: qsTr("vazgeçildi"), failed: qsTr("tamamlanamadı") })[id] || String(id || "")
     }
@@ -188,7 +193,7 @@ Card {
             }
         }
         StateNotice {
-            visible: detail.length > 0
+            visible: source.text.length > 0 && detail.length > 0
             heading: qsTr("Ses aktarma durumu")
             detail: imports.errorText || imports.message
             kind: imports.errorText ? "error" : "info"
@@ -349,7 +354,7 @@ Card {
                 Layout.fillWidth: true
                 spacing: Theme.xs
                 UiLabel {
-                    text: Format.fill(qsTr("%1 · %2 sn"), [preview.modelData.segment_id, Format.number(preview.modelData.duration_seconds, 2)])
+                    text: Format.fill(qsTr("%1 · %2 sn"), [panel.partName(preview.modelData.segment_id), Format.number(preview.modelData.duration_seconds, 2)])
                     font.bold: true
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
@@ -361,7 +366,7 @@ Card {
                     Layout.maximumWidth: 640 * Theme.scale
                     Layout.preferredHeight: 120 * Theme.scale
                     Accessible.role: Accessible.Graphic
-                    Accessible.name: qsTr("Dalga biçimi: %1").arg(preview.modelData.segment_id)
+                    Accessible.name: qsTr("Dalga biçimi: %1").arg(panel.partName(preview.modelData.segment_id))
                     property var values: preview.modelData.waveform
                     readonly property color ink: Theme.text
                     onInkChanged: requestPaint()
@@ -388,7 +393,7 @@ Card {
                     Layout.maximumWidth: 640 * Theme.scale
                     Layout.preferredHeight: 180 * Theme.scale
                     Accessible.role: Accessible.Graphic
-                    Accessible.name: qsTr("Frekans haritası: %1").arg(preview.modelData.segment_id)
+                    Accessible.name: qsTr("Frekans haritası: %1").arg(panel.partName(preview.modelData.segment_id))
                     property var values: preview.modelData.spectrogram_db
                     onValuesChanged: requestPaint()
                     onWidthChanged: requestPaint()
@@ -418,7 +423,7 @@ Card {
                 required property var modelData
                 Layout.fillWidth: true
                 spacing: Theme.xs
-                UiLabel { text: speech.modelData.segment_id; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                UiLabel { text: panel.partName(speech.modelData.segment_id); font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 UiLabel { text: speech.modelData.text || qsTr("Konuşma bulunamadı."); Layout.fillWidth: true; wrapMode: Text.Wrap }
                 Note { text: panel.speechMetrics(speech.modelData.metrics) }
             }
@@ -444,7 +449,7 @@ Card {
             objectName: "audioPrediction"
             readonly property var rows: audioAnalysis.predictionReport.predictions || []
             visible: text.length > 0
-            text: rows.length ? Format.fill(qsTr("%1 yeni ses parçası için tahmin (ilk 8):"), [rows.length]) + "\n" + rows.slice(0, 8).map(function(v) { return v.segment_id + " → " + v.label }).join("\n") : ""
+            text: rows.length ? Format.fill(qsTr("%1 yeni ses parçası için tahmin (ilk 8):"), [rows.length]) + "\n" + rows.slice(0, 8).map(function(v) { return panel.partName(v.segment_id) + " → " + v.label }).join("\n") : ""
             Layout.fillWidth: true
             wrapMode: Text.Wrap
         }

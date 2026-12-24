@@ -329,8 +329,10 @@ def test_model_proposals_not_ground_truth_and_frozen_plan(tmp_path):
             v["row_id"]: dict(v["annotation"], status="model", reviewer="")
             for v in scanrun["images"]
         }
+        records = []
         with pytest.raises(ProjectError, match="insan"):
-            calculate(r, VisionSpec(epochs=1).data(), work)
+            calculate(r, VisionSpec(epochs=1).data(), work, checkpoint=records.append)
+        assert not records
         r.pop("annotations")
         r["frozen_plan"] = scanrun["plan"]
         with pytest.raises(ProjectError, match="sınav ayrımı değişti"):

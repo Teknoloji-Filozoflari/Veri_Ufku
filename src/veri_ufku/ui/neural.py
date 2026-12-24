@@ -42,6 +42,7 @@ class NeuralController(PreparationController):
         self.active = None
         self.prediction = {}
         self.stage = None
+        self._ended = "completed"
         self.resume = None
         self._message = ""
         preparation.changed.connect(self.changed)
@@ -243,6 +244,7 @@ class NeuralController(PreparationController):
             self.cancel_time = self.cancel_time or time.monotonic()
 
     def finish(self, status):
+        self._ended = status
         self.release()
         self.projects.dataset_active = True
         self.stage = "complete"
@@ -262,7 +264,7 @@ class NeuralController(PreparationController):
         if (
             self.active
             and self.active["training_id"] == self.request.get("training_id")
-            and self.active["status"] != "completed"
+            and self.active["status"] not in ("completed", status)
         ):
             value = copy.deepcopy(self.active)
             value.update(status=status, run_id=self.request["run_id"])
@@ -311,7 +313,10 @@ class NeuralController(PreparationController):
                         self.result_binding = self.binding
                     self.stage = None
                     self.projects.dataset_active = False
-                    self._message = "Sonuç hazır ve projene kaydedildi."
+                    self._message = {
+                        "completed": "Sonuç hazır ve projene kaydedildi.",
+                        "failed": "",
+                    }.get(self._ended, "Durduruldu. Son tamamlanan tur saklandı.")
             except (ValueError, TypeError, KeyError, OSError) as error:
                 self.fail(error)
                 self.release()
@@ -375,12 +380,12 @@ class NeuralController(PreparationController):
                             "budget_exhausted" if self._timed_out else "canceled"
                         )
                     else:
-                        self.finish("failed")
+                        self.terminal("failed")
             self.projects.changed.emit()
             self.changed.emit()
         elif not self.process.is_alive():
             self._error = "Eğitim beklenmeden durdu. Sonuç kaydedilmedi; yeniden dene."
-            self.finish("failed")
+            self.terminal("failed")
 
     @Slot(str)
     def openRun(self, ident):
