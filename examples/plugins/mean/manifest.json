@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "python": "3.13",
   "entry": "plugin.py:run",
-  "code_sha256": "ae54d85877bfc81e88f34407377c97a6681c87d022fb23c303a647f891d27b02",
+  "code_sha256": "a6a626edcc45fa2c885f783706119549458d6a76e2af2dd71f25515136da8eb7",
   "permissions": [
     "dataset.read",
     "result.emit",
@@ -15,7 +15,7 @@
   "capability": {
     "id": "mean",
     "kind": "stat",
-    "title": "Örnek aritmetik ortalama",
+    "title": "Örnek ortalama",
     "method_version": 1,
     "input_schema": "PluginInput/v1",
     "parameters": {},
@@ -25,7 +25,7 @@
     "id": "example-mean-help",
     "version": 1,
     "title": "Örnek ortalama eklentisi",
-    "summary": "Seçili sayısal kolonun toplamı gözlem sayısına bölünür; null dışlanır.",
-    "limitations": "Ağırlıksız, finite numeric, en fazla10000satır; güven aralığı/hipotez testi değildir. Kod trusted same-user Python, OS sandbox yok."
+    "summary": "Seçtiğin sayı sütununun ortalamasını hesaplar; boş hücreleri atlar.",
+    "limitations": "En çok 10.000 satırla çalışır. Güven aralığı ya da test sonucu vermez."
   }
 }

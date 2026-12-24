@@ -13,7 +13,9 @@ from veri_ufku.exports.share_worker import worker
 from veri_ufku.importers.delimited import Control
 from veri_ufku.storage import review_store as storage
 from veri_ufku.storage.project_model import ProjectError
-from veri_ufku.ui.monitoring import MonitoringController
+from veri_ufku.ui.lifecycle import short_date
+from veri_ufku.ui.monitoring import MonitoringController, table_choices
+from veri_ufku.ui.record_names import names, numbered
 
 
 def dump(v):
@@ -21,9 +23,30 @@ def dump(v):
 
 
 EXTENSION = ".vushare"
+ENTITIES = {"dataset": "Tablo", "operation": "İşlem", "run": "Sonuç"}
+CATEGORY_NAMES = {
+    "schema": "Tablolar ve sütunlar",
+    "operations": "İşlemler",
+    "params": "Ayarlar",
+    "runs_metrics": "Sonuçlar",
+    "learning_notes": "Yorumlar ve notlar",
+}
+CHANGES = {
+    "added": "yalnız ikincide",
+    "removed": "yalnız ilkinde",
+    "changed": "değişmiş",
+}
+DECISIONS = {
+    "comment": "Yalnız yorum",
+    "keep-local": "Benimkini koru",
+    "incoming-as-separate-fork": "Geleni ayrı proje olarak aç",
+    "defer": "Sonra karar ver",
+    "learning-note": "Öğrenme notu",
+}
 # Kullanıcıya gösterilen sade paylaşım kipleri (ayrıntılı panel üç kipi de açar).
 FRIENDLY_MODES = {
     "full-copy": "Tam kopya: veri, defter ve sonuçlar",
+    "redacted-sample": "Defter ve gizlenmiş örnek satırlar",
     "metadata-only": "Yalnız defter ve yöntemler (veri dosyası yok)",
 }
 FINDING_REASONS = {
@@ -43,6 +66,11 @@ def local_path(url):
     if text.startswith("file:"):
         return QUrl(text).toLocalFile()
     return text
+
+
+def change_text(changes):
+    counts = {k: sum(c["change"] == k for c in changes) for k in CHANGES}
+    return ", ".join(f"{n} {CHANGES[k]}" for k, n in counts.items() if n) or "aynı"
 
 
 def human_size(size):
@@ -99,15 +127,14 @@ class SharingController(MonitoringController):
     limitations = Property(str, lambda s: "\n".join(LIMITATIONS), constant=True)
     reviewTargets = Property(
         "QVariantList",
-        lambda s: [
-            dict(id=k, label=v["kind"] + " · " + v["id"])
-            for k, v in s.projection().get("entities", {}).items()
-        ],
+        lambda s: s.review_targets(),
         notify=shareChanged,
     )
     commentsText = Property(
         str, lambda s: dump(s.saved) if s.saved else "", notify=shareChanged
     )
+    comparison = Property("QVariantMap", lambda s: s._comparison(), notify=shareChanged)
+    comments = Property("QVariantList", lambda s: s._comments(), notify=shareChanged)
     errorText = Property(
         str, lambda s: s._error.replace("Monitoring", "Paylaşım"), notify=shareChanged
     )
@@ -237,6 +264,54 @@ class SharingController(MonitoringController):
             return
         self.restoreCopy(self._archive, str(Path(folder) / clean), True)
 
+    def review_targets(self):
+        known = names(self.projects.draft, table_choices(self.projects.draft))
+        return numbered(
+            [
+                dict(
+                    id=k,
+                    label="Projenin tamamı"
+                    if v["kind"] == "project"
+                    else known.get(v["id"], ENTITIES.get(v["kind"], "Kayıt")),
+                )
+                for k, v in self.projection().get("entities", {}).items()
+            ]
+        )
+
+    def _comparison(self):
+        """What differs between the two opened packages, counted by category."""
+        if self.result.get("action") != "diff":
+            return {}
+        rows = [
+            [CATEGORY_NAMES[k], change_text(v)]
+            for k, v in self.result["categories"].items()
+        ]
+        same = not any(self.result["categories"].values())
+        return dict(
+            headline="İki paket aynı."
+            if same
+            else "İki paket arasında fark var; hiçbiri birleştirilmedi.",
+            rows=[] if same else rows,
+            notes=[]
+            if self.result["same_origin"]
+            else [
+                "Paketler iki ayrı projeden; aynı adlı kayıtlar aynı şey olmayabilir."
+            ],
+        )
+
+    def _comments(self):
+        return [
+            dict(
+                who=row["event"]["author"]
+                + " · "
+                + short_date(row["event"]["created_at"]),
+                note=row["event"]["note"],
+                decision=DECISIONS.get(row["event"]["decision"], ""),
+            )
+            for row in self.saved
+            if row["event"].get("kind") == "human-review"
+        ]
+
     def projection(self):
         return self._opened.get("projection") or self._preview.get("projection") or {}
 
@@ -268,7 +343,7 @@ class SharingController(MonitoringController):
     @Slot(str, bool, bool)
     def exportBundle(self, destination, reviewed, allow_pii):
         if not self._preview or self._spec is None:
-            self.fail(ProjectError("Önce inclusion/redaction önizlemesi oluştur."))
+            self.fail(ProjectError("Önce paketi önizle."))
             return
         self.run(
             dump(
@@ -296,7 +371,7 @@ class SharingController(MonitoringController):
         try:
             self.ready()
             if not self.projection():
-                raise ProjectError("Önce hedef paket veya yerel preview aç.")
+                raise ProjectError("Önce bir paket aç ya da kendi paketini önizle.")
             bound = storage.subject(
                 self.projection(), target, self._opened.get("fingerprint")
             )
@@ -323,7 +398,7 @@ class SharingController(MonitoringController):
             self.ready()
             if not reviewed or not self._opened:
                 raise ProjectError(
-                    "Önce paketi özet kontrolüyle açıp inclusion onayı verin."
+                    "Önce paketi aç ve içeriğini kontrol ettiğini işaretle."
                 )
             self.cancel_event = threading.Event()
             self._io = True

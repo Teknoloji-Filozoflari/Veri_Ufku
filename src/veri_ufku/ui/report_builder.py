@@ -22,6 +22,7 @@ from veri_ufku.storage import report_builder_store as storage
 from veri_ufku.storage import report_schedule_store as schedule
 from veri_ufku.storage.project_model import ProjectError
 from veri_ufku.ui.monitoring import MonitoringController
+from veri_ufku.ui.record_names import numbered, record_name
 
 
 def dump(value):
@@ -94,11 +95,13 @@ class ReportBuilderController(MonitoringController):
     preflightText = Property(str, lambda s: s.preflight_text(), notify=builderChanged)
     records = Property(
         "QVariantList",
-        lambda s: [
-            dict(id=r["id"], label=r.get("capability_id", r["id"]))
-            for r in s.projects.draft["results"]
-            if storage.result_value(r)
-        ],
+        lambda s: numbered(
+            [
+                dict(id=r["id"], label=record_name(r))
+                for r in s.projects.draft["results"]
+                if storage.result_value(r)
+            ]
+        ),
         notify=builderChanged,
     )
     kinds = Property(
@@ -488,7 +491,7 @@ class ReportBuilderController(MonitoringController):
             raw["blocks"].append(
                 dict(
                     kind="note",
-                    title="UX bağlam · sürüm ve sınırlamalar",
+                    title="Veri ve not özeti",
                     text=body,
                 )
             )

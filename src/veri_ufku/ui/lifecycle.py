@@ -7,6 +7,7 @@ import os
 import tempfile
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 
 import polars as pl
@@ -58,7 +59,12 @@ def local(value):
 
 
 def short_date(text):
-    return ".".join(reversed(text[:10].split("-"))) + " " + text[11:16]
+    """Kaydın UTC zamanını bilgisayarın saatiyle yazar: "23.12.2026 17:05"."""
+    try:
+        moment = datetime.fromisoformat(text)
+    except ValueError:
+        return ""
+    return moment.astimezone().strftime("%d.%m.%Y %H:%M")
 
 
 def saved_model_name(result):

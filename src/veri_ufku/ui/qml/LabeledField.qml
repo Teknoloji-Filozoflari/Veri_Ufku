@@ -27,6 +27,11 @@ ColumnLayout {
         id: slot
         Layout.fillWidth: true
         spacing: 0
+        // Etiket üstte durduğu için kutu kendi küçük etiketini ayrıca göstermez.
+        onChildrenChanged: {
+            for (let i = 0; i < children.length; i++)
+                if (children[i].labelInside === true) children[i].labelInside = false
+        }
     }
     UiLabel {
         visible: field.hint.length > 0

@@ -30,15 +30,13 @@ def inspect(path):
         or not path.is_file()
         or path.stat().st_size > 65536
     ):
-        raise ProjectError(
-            "Plugin explicit yerel manifest.json, symlink olmayan yol ve64KiB sınırı gerekli."
-        )
+        raise ProjectError("Eklentinin manifest.json dosyasını seç (en çok 64 KB).")
     raw = path.read_bytes()
     m = manifest(decode(raw))
     code = path.parent / "plugin.py"
     if code.is_symlink() or not code.is_file() or code.stat().st_size > 65536:
         raise ProjectError(
-            "Plugin self-contained plugin.py64KiB sınırı; zip/install çalıştırılmaz."
+            "Eklenti klasöründe tek bir plugin.py olmalı (en çok 64 KB)."
         )
     source = code.read_bytes()
     if hashlib.sha256(source).hexdigest() != m["code_sha256"]:
@@ -48,7 +46,7 @@ def inspect(path):
     try:
         source.decode("utf-8")
     except UnicodeError:
-        raise ProjectError("Plugin UTF8 Python kaynak gerekli.") from None
+        raise ProjectError("plugin.py dosyası okunamadı; metni UTF-8 olmalı.") from None
     dependencies = {}
     missing = []
     for name, expected in m["dependencies"].items():
@@ -127,7 +125,7 @@ def register(inspection):
     old = CAPABILITIES.get(ident)
     if old and old != cap:
         raise ProjectError(
-            "Plugin capability identity/version çakışması; bu oturumda üzerine yazılmaz."
+            "Aynı adlı başka bir eklenti bu oturumda açık. Uygulamayı yeniden açıp dene."
         )
     CAPABILITIES[ident] = cap
     return ident

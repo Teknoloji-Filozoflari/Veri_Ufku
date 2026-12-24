@@ -3,7 +3,8 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import "Format.js" as Format
 
-// "Dosya aç" satırı: SaveFileRow'un eşi. Dosya seçilir ya da yolu yazılır, düğme işi başlatır.
+// "Dosya aç" satırı: SaveFileRow'un eşi. Dosya (folder: true ise klasör) seçilir ya da yolu yazılır,
+// düğme işi başlatır.
 ColumnLayout {
     id: row
     property string label: qsTr("Dosya")
@@ -11,6 +12,7 @@ ColumnLayout {
     property string fieldName: ""
     property string buttonName: ""
     property string filter: qsTr("Tüm dosyalar (*)")
+    property bool folder: false
     property bool ready: true
     property alias path: target.text
     signal open(string path)
@@ -24,6 +26,11 @@ ColumnLayout {
         nameFilters: [row.filter]
         onAccepted: target.text = Format.localPath(selectedFile)
     }
+    FolderDialog {
+        id: folderDialog
+        title: row.label
+        onAccepted: target.text = Format.localPath(selectedFolder)
+    }
     RowLayout {
         Layout.fillWidth: true
         spacing: Theme.sm
@@ -31,13 +38,13 @@ ColumnLayout {
             id: target
             objectName: row.fieldName
             label: row.label
-            placeholderText: qsTr("Dosya seç ya da yolunu yaz")
+            placeholderText: row.folder ? qsTr("Klasör seç ya da yolunu yaz") : qsTr("Dosya seç ya da yolunu yaz")
             Layout.fillWidth: true
         }
         UiButton {
-            text: qsTr("Dosya seç")
+            text: row.folder ? qsTr("Klasör seç") : qsTr("Dosya seç")
             leadIcon: "folder-open"
-            onClicked: dialog.open()
+            onClicked: row.folder ? folderDialog.open() : dialog.open()
         }
     }
     UiButton {

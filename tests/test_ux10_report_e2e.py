@@ -52,9 +52,7 @@ def test_append_ux_context_into_recipe_preserves_bindings():
     body = context_note_text(context)
     if len(body) > 2000:
         body = body[:1997] + "..."
-    raw["blocks"].append(
-        dict(kind="note", title="UX bağlam · sürüm ve sınırlamalar", text=body)
-    )
+    raw["blocks"].append(dict(kind="note", title="Veri ve not özeti", text=body))
     validated = recipe(raw)
     assert any(
         b["kind"] == "note" and "ds:v1" in b["text"] for b in validated["blocks"]
@@ -106,7 +104,7 @@ def test_e2e_scenario_pieces_chain(tmp_path):
     raw["blocks"].append(dict(kind="note", title="UX bağlam", text=note[:2000]))
     saved = recipe(raw)
     reopened = recipe(json.loads(json.dumps(saved)))
-    assert reopened["blocks"][-1]["text"].startswith("UX bağlam")
+    assert reopened["blocks"][-1]["text"].startswith("Bu bölüm")
     assert any("yeniden hesaplamaz" in lim.lower() for lim in LIMITATIONS)
 
     # Verilerim silinince kopya gider; kaynak CSV korunur

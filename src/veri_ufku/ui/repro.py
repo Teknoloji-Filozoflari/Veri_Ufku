@@ -13,7 +13,26 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from veri_ufku.exports.repro_worker import worker
 from veri_ufku.jobs.admission import start_controller
 from veri_ufku.storage.project_model import ProjectError, uid
+from veri_ufku.ui import repro_report
+from veri_ufku.ui.monitoring import table_choices
 from veri_ufku.ui.projects import project_error_text
+from veri_ufku.ui.record_names import names, numbered, record_name
+
+BROKEN = "Dosya bir yeniden üretim paketi değil ya da bozuk; açılmadı."
+# Paket okuyucusunun biçim denetimleri; hepsinin kullanıcıya anlamı aynı.
+BROKEN_STARTS = (
+    "Bundle",
+    "Safe JSON",
+    "Duplicate",
+    "Manifest size",
+    "Reference",
+    "Included",
+    "Artifact size",
+    "Data inclusion",
+    "Re-run recipe",
+    "Profile re-run",
+    "Workflow re-run",
+)
 
 
 class ReproController(QObject):
@@ -32,7 +51,7 @@ class ReproController(QObject):
         self.archive = ""
         self.selected = ""
         self._error = ""
-        self._message = "Kaydedilmiş rapor/dataset/run seç. Köken veya bundle açmak analiz çalıştırmaz; re-run ayrı açık eylemdir."
+        self._message = ""
         self._root = None
         self.timer = QTimer(self)
         self.timer.setInterval(25)
@@ -61,26 +80,13 @@ class ReproController(QObject):
     )
     targets = Property(
         "QVariantList",
-        lambda s: (
+        lambda s: numbered(
             [
-                dict(id=d["version_id"], label="dataset · " + d["version_id"][-8:])
-                for d in s.projects.draft["datasets"]
+                dict(id=t["id"], label="Tablo: " + t["name"])
+                for t in table_choices(s.projects.draft)
             ]
             + [
-                dict(
-                    id=r["id"],
-                    label=(
-                        "report"
-                        if "export" in r
-                        else "workflow"
-                        if r.get("neural", {}).get("schema") == "WorkflowRun/v1"
-                        else "profile"
-                        if "profile" in r
-                        else "record"
-                    )
-                    + " · "
-                    + r["id"][-8:],
-                )
+                dict(id=r["id"], label=record_name(r))
                 for r in s.projects.draft["results"]
             ]
         ),
@@ -90,11 +96,36 @@ class ReproController(QObject):
     preview = Property("QVariantMap", lambda s: s.preview_result, notify=changed)
     openedBundle = Property("QVariantMap", lambda s: s.opened, notify=changed)
     report = Property("QVariantMap", lambda s: s.result, notify=changed)
+    steps = Property("QVariantList", lambda s: s.readable_steps(), notify=changed)
+    paths = Property(
+        "QStringList",
+        lambda s: repro_report.edges(s.graph_result, s.readable_steps())[:200],
+        notify=changed,
+    )
+    previewSummary = Property(
+        "QVariantMap",
+        lambda s: repro_report.preview(s.preview_result),
+        notify=changed,
+    )
+    canRerun = Property(
+        bool, lambda s: repro_report.can_rerun(s.opened), notify=changed
+    )
+    openSummary = Property(
+        "QVariantMap", lambda s: repro_report.opened(s.opened), notify=changed
+    )
+    summary = Property(
+        "QVariantMap", lambda s: repro_report.outcome(s.result), notify=changed
+    )
     errorText = Property(str, lambda s: s._error, notify=changed)
     message = Property(str, lambda s: s._message, notify=changed)
 
+    def readable_steps(self):
+        state = self.projects.draft
+        return repro_report.nodes(self.graph_result, names(state, table_choices(state)))
+
     def fail(self, e):
-        self._error = project_error_text(e)
+        text = project_error_text(e)
+        self._error = BROKEN if text.startswith(BROKEN_STARTS) else text
         self.changed.emit()
 
     def start(self, action, request):
@@ -106,7 +137,7 @@ class ReproController(QObject):
                 and self.projects.draft != self.projects.store.state
             ):
                 raise ProjectError(
-                    "Önce projeyi kaydet; lineage yalnız durable commit kayıtlarını okur."
+                    "Önce projeyi kaydet; paket yalnız kaydedilmiş sonuçlardan hazırlanır."
                 )
             self.cache.mkdir(parents=True, exist_ok=True)
             request.update(
@@ -165,7 +196,7 @@ class ReproController(QObject):
     @Slot(str)
     def exportBundle(self, destination):
         if not self.preview_result:
-            self.fail(ProjectError("Önce redaction/data inclusion önizlemesi gerekir."))
+            self.fail(ProjectError("Önce paketi önizle."))
             return
         p = self.preview_result
         self.start(
@@ -187,12 +218,12 @@ class ReproController(QObject):
     @Slot(bool, str, str)
     def rerun(self, use_project, mode, destination):
         if not self.opened:
-            self.fail(ProjectError("Önce bundle açıp özet doğrula."))
+            self.fail(ProjectError("Önce paketi aç."))
             return
         if use_project is not True and not self.opened["manifest"]["include_data"]:
             self.fail(
                 ProjectError(
-                    "Reference-only bundle için açık yerel proje erişimi gerekir."
+                    "Bu pakette veri yok. “Açık projedeki veriyi kullan” kutusunu işaretle."
                 )
             )
             return
@@ -216,7 +247,7 @@ class ReproController(QObject):
             self.result = dict(selected_node=node)
             self.changed.emit()
         except StopIteration:
-            self.fail(ProjectError("Graph düğümü bulunamadı."))
+            self.fail(ProjectError("Bu adım artık yok."))
 
     @Slot()
     def cancel(self):
@@ -249,7 +280,7 @@ class ReproController(QObject):
                 and time.monotonic() - self.cancel_at
                 > self.budget.cancel_grace_ms / 1000
             ):
-                raise ProjectError("Repro iptal/timeout; önceki kayıtlar korundu.")
+                raise ProjectError("İşlem durduruldu. Kayıtların değişmedi.")
             if self.connection.poll():
                 kind, value = self.connection.recv()
                 self.cleanup()
@@ -257,22 +288,22 @@ class ReproController(QObject):
                     raise ProjectError(
                         value
                         if kind == "error"
-                        else self._error or "Repro iptal; başarı sayılmadı."
+                        else self._error or "Vazgeçildi. Kayıtların değişmedi."
                     )
                 self.result = value
                 if self.action == "preview":
                     self.preview_result = value
                     self.graph_result = value["lineage"]
-                    self._message = "Kayıtlı lineage ve redaction önizlemesi hazır; hesap/re-run yapılmadı."
+                    self._message = "Önizleme hazır; hiçbir şey yeniden hesaplanmadı."
                 elif self.action == "open":
                     self.opened = value
                     self.graph_result = value["lineage"]
-                    self._message = "Bundle hashleri doğrulandı. Açmak re-run değildir; ortam uyumu re-run başında ayrıca doğrulanır."
+                    self._message = "Paket açıldı ve sağlam. İstersen sonucu yeniden hesaplayıp karşılaştır."
                 else:
                     self._message = (
-                        "Repro "
-                        + self.action
-                        + " tamamlandı; sonuç kapsamını ve karşılaştırma farklarını incele."
+                        "Paket kaydedildi."
+                        if self.action == "bundle"
+                        else "Yeniden hesaplama bitti; karşılaştırma aşağıda."
                     )
                     if not self.projects.readOnly:
                         refs = (

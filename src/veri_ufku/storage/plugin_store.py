@@ -24,7 +24,7 @@ def request_for(store, state, p):
         "trusted",
         "network_confirmed",
     }:
-        raise ProjectError("PluginRun recipe kapalı şema gerekli.")
+        raise ProjectError("Eklenti ayarları eksik ya da tanınmıyor.")
     inspected, code = inspect(p["manifest_path"])
     if (
         p["trusted"] is not True
@@ -33,18 +33,18 @@ def request_for(store, state, p):
         or not inspected["compatible"]
     ):
         raise ProjectError(
-            "Uyumluluk, bağımlılık ve aynı özet için explicit trust onayı gerekli."
+            "Eklenti bu bilgisayarla uyumlu olmalı ve yazana güvendiğini işaretlemelisin."
         )
     if type(p["seed"]) is not int or not 0 <= p["seed"] <= 2**32 - 1:
         raise ProjectError("Plugin seed uint32 gerekli.")
     parameters(inspected["manifest"], p["params"])
     refs = references(store, state)
     if p["version"] not in refs:
-        raise ProjectError("Plugin veri version yok.")
+        raise ProjectError("Seçilen tablo projede yok.")
     if not isinstance(p["columns"], list) or any(
         not isinstance(c, str) for c in p["columns"]
     ):
-        raise ProjectError("Plugin ColumnId listesi gerekli.")
+        raise ProjectError("En az bir sütun seç.")
     req = copy.deepcopy(p)
     req.pop("manifest_path")
     req.update(
@@ -127,7 +127,7 @@ def publish(store, state, value, control=None):
         or ref["fingerprint"] != value["source_fingerprint"]
         or file_hash(Path(ref["path"])) != ref["fingerprint"]
     ):
-        raise ProjectError("Plugin kaynak yayından önce değişmiş.")
+        raise ProjectError("Eklenti dosyası değişti. Yeniden incele.")
     import pyarrow.parquet as pq
 
     ids = set(pq.read_table(ref["path"], columns=["__vu_row_id"]).column(0).to_pylist())

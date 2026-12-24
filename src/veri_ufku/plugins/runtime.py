@@ -43,7 +43,7 @@ def input_data(request, control):
         )
     columns = {c["id"]: c for c in ref["columns"]}
     if not set(selected) <= columns.keys() or len(selected) != len(set(selected)):
-        raise ProjectError("Plugin ColumnId seçim hatası.")
+        raise ProjectError("Eklentiye verilecek sütunları yeniden seç.")
     records = []
     ids = []
     for batch in pq.ParquetFile(ref["path"]).iter_batches(
@@ -77,7 +77,7 @@ def input_data(request, control):
     )
     input_contract(data, data["kind"])
     if file_hash(Path(ref["path"])) != ref["fingerprint"]:
-        raise ProjectError("Plugin source okuma sırasında değişmiş.")
+        raise ProjectError("Tablo okunurken değişti. Yeniden dene.")
     return data, ids
 
 
@@ -91,9 +91,7 @@ def calculate(request, control=None):
         or request["inspection_hash"] != request["inspection"]["inspection_hash"]
         or not request["inspection"]["compatible"]
     ):
-        raise ProjectError(
-            "Plugin için aynı manifest/env/hash explicit güven onayı gerekli."
-        )
+        raise ProjectError("Eklentiyi incele, sonra yazana güvendiğini işaretle.")
     if "network" in m["permissions"] and request["network_confirmed"] is not True:
         raise ProjectError("Bildirilen network izni ayrı açık kullanıcı onayı gerekli.")
     if hashlib.sha256(source).hexdigest() != m["code_sha256"]:
@@ -110,13 +108,13 @@ def calculate(request, control=None):
     ):
         exec(compile(source, "<trusted-plugin>", "exec"), scope)
         if not callable(scope.get("run")):
-            raise ProjectError("Plugin run(request, context) giriş noktası yok.")
+            raise ProjectError("Eklenti dosyasında run(request, context) işlevi yok.")
         result = output(
             scope["run"](data, ContextV1(control)), m["capability"]["kind"], ids
         )
     control.check()
     if file_hash(Path(request["source"]["path"])) != request["source"]["fingerprint"]:
-        raise ProjectError("Plugin çalışırken kaynak değişmiş; sonuç yayınlanmadı.")
+        raise ProjectError("Eklenti dosyası çalışırken değişti; sonuç kaydedilmedi.")
     now = datetime.now(UTC).isoformat()
     value = dict(
         schema="PluginRun/v1",
@@ -190,9 +188,9 @@ def worker(request, spec, workspace, cancel, sender, budget):
                 "error",
                 resource_error_text(
                     e,
-                    "Plugin çalışmadı ("
+                    "Eklenti bu sütunlarla çalışmadı ("
                     + type(e).__name__
-                    + "); önceki proje/sonuç korundu.",
+                    + "). Başka sütunlar dene; projen değişmedi.",
                 ),
             )
         )

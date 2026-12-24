@@ -336,7 +336,7 @@ def scan_data(path, control):
     schema = pl.read_parquet_schema(path)
     if any(SECRET_KEY.search(n) for n in schema):
         raise ProjectError(
-            "Secret adlı veri kolonu: raw kopya bundle dışında bırakılmalı."
+            "Bir sütunun adı parola ya da anahtar çağrıştırıyor. Paketi veri eklemeden hazırla."
         )
     for name, dt in schema.items():
         if (
@@ -344,7 +344,7 @@ def scan_data(path, control):
             and not (name == "__vu_missing_fields" and dt == pl.List(pl.String))
         ) or dt in (pl.Binary, pl.Object):
             raise ProjectError(
-                "Repro data inclusion nested/binary taraması desteklenmiyor; reference-only kullan."
+                "Tabloda liste ya da dosya içeren sütun var; veri pakete eklenemez."
             )
     rows = 0
     for batch in pl.scan_parquet(path).collect_batches(chunk_size=512):
@@ -360,7 +360,7 @@ def scan_data(path, control):
                 for v in batch[n].to_list()
             ):
                 raise ProjectError(
-                    "Secret örüntüsü içeren kopya bundle dışında bırakılmalı; veri düzeltilmedi."
+                    "Veride parola ya da anahtar benzeri değer var. Paketi veri eklemeden hazırla."
                 )
 
 
@@ -370,9 +370,7 @@ def build(
     control = control or Control()
     p = preview(store, focus, include_data)
     if p["preview_hash"] != expected_preview:
-        raise ProjectError(
-            "Repro önizleme/proje değişti; yeniden redaction önizlemesi aç."
-        )
+        raise ProjectError("Proje önizlemeden sonra değişti. Paketi yeniden önizle.")
     env = environment()
     from veri_ufku.learning.catalog import Catalog
 
@@ -416,7 +414,7 @@ def build(
             cleaned, _ = sanitize(original)
             if cleaned != original:
                 raise ProjectError(
-                    "Kopya metadata redaction re-run anlamını değiştirir; reference-only seç."
+                    "Gizlenen bilgiler olmadan veri eklenemiyor. Paketi veri eklemeden hazırla."
                 )
             r["included_semantics"] = cleaned
             name = "data/" + r["version_id"].removeprefix("dv:") + ".parquet"

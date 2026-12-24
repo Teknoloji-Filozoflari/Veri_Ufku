@@ -131,7 +131,7 @@ def test_profile_reference_bundle_exact_and_reopen_hash(tmp_path):
         assert json.loads((verify / "reference-report.json").read_text()) == json.loads(
             (verify / "actual-report.json").read_text()
         )
-        with pytest.raises(ProjectError, match="erişimi gerekir"):
+        with pytest.raises(ProjectError, match="pakette veri yok"):
             rerun(path, "", "exact", tmp_path / "verify")
         with pytest.raises(ProjectError):
             build(store, ident, False, p["preview_hash"], work, path)
@@ -196,7 +196,7 @@ def test_corruption_schema_and_environment_fail_closed(tmp_path):
         open_bundle(changed)  # data-only integrity is not a backend compatibility claim
         out = tmp_path / "verify"
         out.mkdir()
-        with pytest.raises(ProjectError, match="backend/code/platform"):
+        with pytest.raises(ProjectError, match="sürümü pakettekinden farklı"):
             rerun(changed, str(store.root), "numeric", out)
 
 
@@ -219,7 +219,7 @@ def test_secret_redaction_and_data_rejection(tmp_path, monkeypatch):
             allbytes = b"".join(z.read(n) for n in z.namelist())
         assert secret.encode() not in allbytes and b"/home/person" not in allbytes
         assert b"FAKE_API_TOKEN" not in allbytes and b"/proc/" not in allbytes
-        with pytest.raises(ProjectError, match="Secret adlı"):
+        with pytest.raises(ProjectError, match="sütunun adı"):
             bundle(store, ident, tmp_path, True)
         assert not any(Path(tmp_path).glob("*.pkl"))
 
@@ -369,7 +369,7 @@ def test_malicious_bundle_paths_methods_duplicates_and_budget(tmp_path):
             )
         stale = copy.deepcopy(store.state)
         store.state["results"][-1]["profile"]["provenance"]["created_at"] = "new-time"
-        with pytest.raises(ProjectError, match="önizleme"):
+        with pytest.raises(ProjectError, match="yeniden önizle"):
             build(
                 store, ident, False, p["preview_hash"], work, tmp_path / "stale.vurepro"
             )
@@ -469,7 +469,7 @@ def test_data_pattern_and_external_path_redaction(tmp_path):
     )
     with closing(store):
         ident = saved_profile(store, r, work)
-        with pytest.raises(ProjectError, match="Secret örüntüsü"):
+        with pytest.raises(ProjectError, match="anahtar benzeri"):
             bundle(store, ident, tmp_path, True)
 
 
