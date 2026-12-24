@@ -10,12 +10,25 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from veri_ufku.exports.code_bridge import SCRIPT, SQL, CodeRecipe, bundle
 from veri_ufku.modeling.code_kernel import Kernel
-from veri_ufku.modeling.code_workspace import cell_hash, kernel_environment, record
+from veri_ufku.modeling.code_workspace import cell_hash, record
 from veri_ufku.storage.experiment_store import capture
 from veri_ufku.storage.neural_store import load, publish
 from veri_ufku.storage.project_model import ProjectError, uid
 from veri_ufku.storage.validation_store import prior_uses
+from veri_ufku.ui.lifecycle import short_date
 from veri_ufku.ui.projects import project_error_text
+
+SAMPLE = "# Kısa bir deneme; kendi kodunu buraya yaz.\nprint(sum([3, 5, 8]) / 3)\n"
+STATUS_NAMES = {
+    "draft": "çalıştırılmadı, özeti kaydedildi",
+    "running": "sürüyor",
+    "completed": "tamamlandı",
+    "failed": "hata verdi",
+    "canceled": "durduruldu",
+    "timeout": "süre doldu",
+    "budget_exhausted": "bellek ya da disk sınırına ulaştı",
+    "output_limit": "çıktı sınırını aştı",
+}
 
 
 class CodeController(QObject):
@@ -34,7 +47,7 @@ class CodeController(QObject):
         self.process = self.kernel = self.future = None
         self.workspace = None
         self.stage = None
-        self.source = 'print("Veri_Ufku: explicit local code action")\n'
+        self.source = SAMPLE
         self.revision = 0
         self.previous_hash = None
         self._cell_invalid = False
@@ -42,7 +55,7 @@ class CodeController(QObject):
         self.receipt = {}
         self._output = ""
         self._error = ""
-        self._message = "Kod çalışma alanı kapalı; yeni süreç yalnız açık Çalıştır eyleminde başlar."
+        self._message = ""
         self.timer = QTimer(self)
         self.timer.setInterval(25)
         self.timer.timeout.connect(self.poll)
@@ -91,9 +104,7 @@ class CodeController(QObject):
     sqlPreview = Property(str, lambda self: SQL, constant=True)
     codeHash = Property(str, lambda self: cell_hash(self.source), notify=changed)
     codeRevision = Property(int, lambda self: self.revision, notify=changed)
-    environmentInfo = Property(
-        "QVariantMap", lambda self: kernel_environment(), constant=True
-    )
+    sampleCode = Property(str, lambda self: SAMPLE, constant=True)
     report = Property("QVariantMap", lambda self: self.active or {}, notify=changed)
     exportReceipt = Property("QVariantMap", lambda self: self.receipt, notify=changed)
     savedRuns = Property(
@@ -101,15 +112,20 @@ class CodeController(QObject):
         lambda self: [
             dict(
                 id=r["id"],
-                label=r["neural"]["status"]
+                status=r["neural"]["status"],
+                label=short_date(r["neural"].get("created_at") or "")
                 + " · "
-                + r["neural"]["code_recipe"]["cell_hash"][:12],
+                + STATUS_NAMES.get(r["neural"]["status"], r["neural"]["status"]),
             )
             for r in self.projects.draft["results"]
             if r.get("neural", {}).get("schema") == "CodeRun/v1"
         ],
         notify=changed,
     )
+
+    @Slot(str, result=str)
+    def statusName(self, status):
+        return STATUS_NAMES.get(status, status)
 
     def fail(self, error):
         self._error = project_error_text(error)
@@ -155,7 +171,7 @@ class CodeController(QObject):
     def create_record(self, timeout, action):
         if self._cell_invalid:
             raise ProjectError(
-                "Geçersiz editor hücresi; eski geçerli hücre sessiz çalıştırılmaz."
+                "Yazdığın kod çok uzun ya da okunamayan bir karakter içeriyor; en fazla 16 KB olabilir."
             )
         request = self.exports.request()
         request.update(
@@ -193,10 +209,12 @@ class CodeController(QObject):
             self.ready()
             if consent is not True:
                 raise ProjectError(
-                    "Arbitrary code aynı kullanıcı haklarıyla çalışır; ayrı süreç güvenli sandbox değildir. Açık etkinleştirme gerekli."
+                    "Yazdığın kod senin yetkinle çalışır. Önce “Kendi Python kodumu yazmak istiyorum” kutusunu işaretle."
                 )
             if not 0 < timeout <= min(600, self.budget.max_wall_seconds):
-                raise ProjectError("Kernel timeout bütçe dışında.")
+                raise ProjectError(
+                    f"Süre 0 ile {min(600, int(self.budget.max_wall_seconds))} saniye arasında olmalı."
+                )
             self._error = ""
             self._output = ""
             self._cancel_before_launch = False
@@ -222,13 +240,13 @@ class CodeController(QObject):
                 or p["numeric"]["suppressed"]
             ):
                 raise ProjectError(
-                    "Önce seçili veri için numeric measurement sütun profilini hesapla. View/filter veya diğer GUI analizleri kod köprüsünde desteklenmez."
+                    "Önce İlk bakış adımında sayısal bir ölçü sütunu seç ve filtre kullanmadan özetini hesapla."
                 )
             if p["column_id"] != self.data.column_id or (
                 p["scope"] == "sample" and p["used_n"] > 10000
             ):
                 raise ProjectError(
-                    "Seçili kolonun güncel profili gerekir; code export sample üst sınırı10000. Sessiz kısaltma yapılmaz."
+                    "Seçili sütunun özeti güncel değil ya da 10.000 satırdan büyük bir örnekle hesaplandı. Özeti yeniden hesapla."
                 )
             r = CodeRecipe(
                 p["column_id"],
@@ -267,7 +285,9 @@ class CodeController(QObject):
             self.active = load(self.projects.store, r)
             self._output = ""
             self._error = ""
-            self._message = "Hash-only kayıt açıldı; hücre kaynak/çıktısı yüklenmedi, kod çalıştırılmadı."
+            self._message = (
+                "Kayıt açıldı. Kodun kendisi ve çıktısı saklanmadığı için görünmez."
+            )
             self.changed.emit()
         except (ValueError, KeyError, OSError, StopIteration) as e:
             self.fail(e)
@@ -300,7 +320,7 @@ class CodeController(QObject):
                     self.receipt = value
                     self.cleanup()
                     self.projects.dataset_active = False
-                    self._message = "Referans ve lock içeren kod paketi oluşturuldu; veri/secret/hücre çıktısı gömülmedi."
+                    self._message = "Kod paketi kaydedildi. Nasıl çalıştırılacağı paketteki README dosyasında yazar."
                 else:
                     self.projects.draft = value
                     self.projects.saved = copy.deepcopy(value)
@@ -314,9 +334,7 @@ class CodeController(QObject):
                         self.process = self.kernel.process
                         self.active["kernel_pid"] = self.process.pid
                         self.stage = "running"
-                        self._message = (
-                            "Ayrı yerel süreç çalışıyor; güvenli OS sandbox değildir."
-                        )
+                        self._message = "Kodun çalışıyor."
                     elif self.stage == "launch":
                         self.active["status"] = "canceled"
                         self.publish_record(self.active, "terminal")
@@ -324,7 +342,7 @@ class CodeController(QObject):
                     else:
                         self.projects.dataset_active = False
                         self.stage = None
-                        self._message = "Hash-only code kaydı hazır; kaynak/çıktı yalnız bu oturumda."
+                        self._message = "Çalıştırma kaydedildi. Kod ve çıktısı yalnız uygulama açıkken durur."
                 self.projects.changed.emit()
                 self.changed.emit()
             except (ValueError, TypeError, KeyError, OSError) as e:

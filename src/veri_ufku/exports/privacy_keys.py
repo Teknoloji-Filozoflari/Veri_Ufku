@@ -24,12 +24,12 @@ def generate(purpose, ref):
         service = "Veri_Ufku.privacy." + purpose
         if vault.get_password(service, ref) is not None:
             raise ProjectError(
-                "Key referansı mevcut; üzerine yazılmaz. Yeni referans seç."
+                "Bu adda bir anahtar zaten var; üzerine yazılmadı. Başka bir ad yaz."
             )
         key = Fernet.generate_key().decode("ascii")
         vault.set_password(service, ref, key)
         if vault.get_password(service, ref) != key:
-            raise ProjectError("Keyring kayıt doğrulaması başarısız.")
+            raise ProjectError("Anahtar parola kasasına kaydedilemedi.")
         return dict(
             purpose=purpose,
             key_ref=ref,
@@ -37,13 +37,13 @@ def generate(purpose, ref):
         )
     except ImportError:
         raise ProjectError(
-            "Optional privacy extra cryptography/keyring gerekli; plaintext fallback yok."
+            "Anahtar oluşturmak için gizlilik eklentisi kurulu olmalı; anahtar açık bir dosyaya yazılmadı."
         ) from None
     except ProjectError:
         raise
     except Exception:
         raise ProjectError(
-            "Secret Service key oluşturulamadı; dosya/env fallback yapılmadı."
+            "Bilgisayarın parola kasasına ulaşılamadı; anahtar oluşturulmadı."
         ) from None
 
 
@@ -60,7 +60,7 @@ def load(purpose, ref):
         return key.encode("ascii")
     except Exception:
         raise ProjectError(
-            "Secret Service key bulunamadı/kilitli/uyumsuz; işlem yapılmadı. Key kaybı için otomatik recovery yok."
+            "Bu adda bir anahtar bulunamadı ya da bilgisayarın parola kasası (Secret Service) kilitli. Anahtar kaybolduysa geri getirilemez."
         ) from None
 
 
@@ -97,5 +97,5 @@ def decrypt(payload, key):
         return Fernet(key).decrypt(payload[len(MAGIC) :])
     except (InvalidToken, ValueError, TypeError):
         raise ProjectError(
-            "Şifreli export doğrulanamadı; yanlış/kayıp key veya bozuk dosya. Plaintext çıkışı yapılmadı."
+            "Şifreli paket açılamadı: anahtar yanlış ya da dosya bozuk."
         ) from None

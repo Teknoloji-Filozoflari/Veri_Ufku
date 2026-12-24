@@ -1,53 +1,197 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 
+// Kişisel veri kartı: tabloyu tara, her sütun için karar ver, önizle, gizlenmiş dosyayı kaydet.
 Card {
-    id:root
-    objectName:"privacyPanel"
+    id: root
+    objectName: "privacyPanel"
     title: qsTr("Kişisel veriyi koru")
     icon: "lock"
     collapsible: true
     expanded: false
     toggleName: "privacyExpanded"
-    signal helpRequested(var origin,string context)
+    signal helpRequested(var origin, string context)
+
+    // {sütun kimliği: karar}. Yazılmamış sütunun kararı "mask" sayılır.
+    property var choices: ({})
+    readonly property var columns: privacy.scannedColumns
+    readonly property bool scanned: columns.length > 0
+    readonly property bool aliases: Object.keys(choices).some(function(id) { return choices[id] === "pseudonym" })
+    readonly property bool sealedFile: format.currentValue === "sealed"
+
+    function choose(id, strategy) {
+        let next = Object.assign({}, choices)
+        next[id] = strategy
+        choices = next
+        human.checked = false
+    }
+    function keepClean() {
+        let next = Object.assign({}, choices)
+        for (let c of columns)
+            if (!c.candidate)
+                next[c.id] = "keep"
+        choices = next
+        human.checked = false
+    }
+    function strategyIndex(id) {
+        return ["mask", "drop", "pseudonym", "keep"].indexOf(choices[id] || "mask")
+    }
+
     ColumnLayout {
-        Layout.fillWidth:true
-        UiLabel { text:"Tarama yalnızca kişisel veri adayı bulur; her sütun için kararı sen verirsin. Karma ve takma ad yöntemleri tam gizlilik sağlamaz: nadir birleşimler ve dış veriyle kişi yine tanınabilir. Kaynak veri, geçmiş sürümler, model ve rapor değişmez.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
-        UiButton { visible: false; objectName:"privacyHelp";text:"Bu ne işe yarar?";helpContext:"privacy.scan";onClicked:helpRequested(this,"privacy.scan") }
-        UiCombo { id:dataset;objectName:"privacyDataset";accessibleLabel:"Hangi tablo taransın?";model:privacy.datasets;textRole:"label";valueRole:"id";Layout.fillWidth:true }
-        UiButton { objectName:"privacyScan";text:"Kişisel verileri tara";enabled:!privacy.busy && !!dataset.currentValue;onClicked:privacy.scan(dataset.currentValue) }
-        UiLabel { text:"Her sütun için karar yaz. Karar: pii (kişisel), not-pii (değil) ya da uncertain (emin değilim). Ne yapılsın: mask (gizle), drop (çıkar), pseudonym (takma ad) ya da keep (bırak). Listede olmayan sütun dosyaya yazılmaz.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
-        UiButton { text:"Taslağı taramadan doldur";onClicked:{policy.text=privacy.template();human.checked=false} }
-        UiTextArea { id:policy;objectName:"privacyPolicy";Accessible.name:"Sütun kimliği ve kişisel veri kararları (JSON)";property string helpContext:"privacy.review";textFormat:TextEdit.PlainText;wrapMode:Text.WrapAnywhere;Layout.fillWidth:true;Layout.preferredHeight:210 }
-        UiCheckBox { id:human;objectName:"privacyHuman";text:"Sütun kararlarını kontrol ettim" }
-        UiButton { objectName:"privacySave";text:"Kararları kaydet";enabled:!privacy.busy && human.checked;onClicked:privacy.savePolicy(policy.text,human.checked) }
-        UiCombo { id:review;objectName:"privacyReview";accessibleLabel:"Kayıtlı kararlar";model:privacy.saved;textRole:"label";valueRole:"id";Layout.fillWidth:true }
-        UiButton { objectName:"privacyPreview";text:"Gizlenmiş veriyi önizle";enabled:!privacy.busy && !!review.currentValue;onClicked:{approved.checked=false;privacy.preview(review.currentValue)} }
-        ScrollView { id:pv;Layout.fillWidth:true;Layout.preferredHeight:220;contentWidth:availableWidth
-            UiLabel { width:pv.availableWidth;text:privacy.previewText;textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere }
+        Layout.fillWidth: true
+        spacing: Theme.md
+
+        HintText { text: qsTr("Tablodaki kişisel veri adaylarını bulur ve gizlenmiş bir kopyasını dosyaya yazar. Projendeki tablo değişmez. En çok 10.000 satır.") }
+
+        SectionLabel { text: qsTr("1. Tabloyu tara") }
+        LabeledField {
+            label: qsTr("Tablo")
+            ChoiceCombo { id: dataset; objectName: "privacyDataset"; label: qsTr("Tablo"); model: privacy.datasets }
         }
-        UiCheckBox { id:approved;objectName:"privacyApproved";text:"Önizlemeyi ve yeniden tanınma riskini inceledim" }
-        UiCombo { id:format;objectName:"privacyFormat";accessibleLabel:"Dosya türü";model: [{id: "zip", name: qsTr("Açık paket (ZIP)")}, {id: "sealed", name: qsTr("Şifreli paket")}]; textRole: "name"; valueRole: "id";Layout.fillWidth:true }
-        UiTextField { id:destination;objectName:"privacyDestination";Accessible.name:"Kaydedilecek dosya";placeholderText:"/ev/gizli-veri.zip";Layout.fillWidth:true }
-        UiTextField { id:keyref;objectName:"privacyKeyRef";Accessible.name:"Anahtarın adı (anahtarın kendisini yazma)";placeholderText:"Anahtarın adı";Layout.fillWidth:true }
-        UiCombo { id:purpose;accessibleLabel:"Yeni anahtar ne için?";model: [{id: "hmac", name: qsTr("Değerleri kodlamak için")}, {id: "fernet", name: qsTr("Paketi şifrelemek için")}]; textRole: "name"; valueRole: "id";Layout.fillWidth:true }
-        UiButton { objectName:"privacyGenerateKey";text:"Yeni anahtar oluştur";enabled:!privacy.busy;onClicked:privacy.generateKey(purpose.currentValue,keyref.text) }
-        UiButton { objectName:"privacyExport";text:"Gizlenmiş veriyi kaydet";enabled:!privacy.busy && approved.checked;onClicked:privacy.exportData(review.currentValue,destination.text,format.currentValue,keyref.text,approved.checked) }
-        UiTextField { id:sealed;objectName:"privacySealed";Accessible.name:"Açılacak şifreli paket";placeholderText:"/tam/yol/paket.vupseal";Layout.fillWidth:true }
-        UiButton { objectName:"privacyInspect";text:"Şifreli paketi kontrol et";enabled:!privacy.busy;onClicked:privacy.inspectSealed(sealed.text,keyref.text) }
-        UiLabel { text:"Şifreleme yalnız dışa aktarılan küçük paketi korur; projenin kendisi şifrelenmez. Anahtarı kaybedersen paketi kimse açamaz.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
-        UiTextField { id:days;objectName:"privacyDays";Accessible.name:"Kaç gün saklansın? (1–3.650)";text:"30";Layout.fillWidth:true }
-        UiButton { objectName:"privacyRetention";text:"Saklama süresini kaydet";enabled:!privacy.busy;onClicked:privacy.retention(Number(days.text)) }
-        UiButton { objectName:"privacyCleanupPreview";text:"Silinecek geçici dosyaları göster";enabled:!privacy.busy;onClicked:{clean.checked=false;privacy.cleanupPreview(Number(days.text))} }
-        UiCheckBox { id:clean;objectName:"privacyCleanupConfirmed";text:"Listeyi kontrol ettim, bu dosyalar silinsin" }
-        UiButton { objectName:"privacyCleanup";text:"Geçici dosyaları sil";enabled:!privacy.busy && clean.checked;onClicked:privacy.cleanup(clean.checked) }
-        UiButton { objectName:"privacyCancel";text:"Vazgeç";enabled:privacy.busy;onClicked:privacy.cancel() }
-        ScrollView { id:out;Layout.fillWidth:true;Layout.preferredHeight:320;contentWidth:availableWidth
-            UiLabel { objectName:"privacyOutput";width:out.availableWidth;text:privacy.outputText+"\n\nKişisel veri kaynakları\n"+privacy.dependenciesText;textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere }
+        UiButton {
+            objectName: "privacyScan"
+            text: qsTr("Kişisel verileri tara")
+            primary: !root.scanned
+            enabled: !privacy.busy && !!dataset.currentValue
+            onClicked: { root.choices = ({}); human.checked = false; privacy.scan(dataset.currentValue) }
         }
-        UiLabel { text:privacy.limitations;wrapMode:Text.WordWrap;Layout.fillWidth:true }
-        UiLabel { text:"Güven sınırları: veri içe aktarma güvenli ayrıştırıcı, özet ve bütçeyle yapılır; kod yalnız açık çalıştırmada ve ayrı bir süreçte çalışır (işletim sistemi korumalı alanı değildir); eklenti kodu kendiliğinden yüklenmez; ağı siz başlatırsınız. Bu panel sızma testi ya da üçüncü taraf kodu için güvenlik garantisi değildir. Diferansiyel gizlilik kullanılamaz: duyarlılık ve hesap defteri yoktur.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
-        UiLabel { objectName:"privacyError";text:privacy.errorText;color:Theme.warning;wrapMode:Text.WordWrap;Layout.fillWidth:true }
+
+        SectionLabel { visible: root.scanned; text: qsTr("2. Her sütun için karar ver") }
+        HintText { visible: root.scanned; text: qsTr("Başta bütün sütunlar gizlenir. Kişisel olmayanları olduğu gibi bırakabilirsin.") }
+        Repeater {
+            model: root.columns
+            GridLayout {
+                id: line
+                required property var modelData
+                Layout.fillWidth: true
+                columns: width > 620 * Theme.scale ? 2 : 1
+                columnSpacing: Theme.md
+                rowSpacing: Theme.xs
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    spacing: 2
+                    UiLabel { text: line.modelData.name; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.fillWidth: true }
+                    UiLabel { text: line.modelData.finding; color: line.modelData.candidate ? Theme.warning : Theme.secondary; font.pixelSize: Theme.small; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                }
+                ChoiceCombo {
+                    Layout.preferredWidth: 1
+                    label: line.modelData.name + " " + qsTr("sütunu için karar")
+                    model: privacy.strategies
+                    currentIndex: root.strategyIndex(line.modelData.id)
+                    onActivated: root.choose(line.modelData.id, currentValue)
+                }
+            }
+        }
+        UiButton { visible: root.scanned; objectName: "privacyKeepClean"; text: qsTr("Bulgu çıkmayanları olduğu gibi bırak"); quiet: true; onClicked: root.keepClean() }
+        LabeledField {
+            visible: root.scanned
+            label: qsTr("Not (isteğe bağlı)")
+            UiTextField { id: note; objectName: "privacyNote"; Accessible.name: qsTr("Not (isteğe bağlı)"); maximumLength: 1000; Layout.fillWidth: true }
+        }
+        LabeledField {
+            visible: root.aliases || root.sealedFile || others.checked
+            label: qsTr("Anahtarın adı")
+            hint: qsTr("Takma ad ve şifreli paket için gerekir. Yalnız adını yaz; anahtar bilgisayarının parola kasasında durur.")
+            UiTextField { id: keyref; objectName: "privacyKeyRef"; Accessible.name: qsTr("Anahtarın adı"); Layout.fillWidth: true }
+        }
+        Flow {
+            visible: root.aliases || root.sealedFile || others.checked
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            UiButton { objectName: "privacyGenerateKey"; text: qsTr("Takma ad anahtarı oluştur"); enabled: !privacy.busy && keyref.text.length > 0; onClicked: privacy.generateKey("hmac", keyref.text) }
+            UiButton { objectName: "privacyGenerateSealKey"; text: qsTr("Şifreleme anahtarı oluştur"); enabled: !privacy.busy && keyref.text.length > 0; onClicked: privacy.generateKey("fernet", keyref.text) }
+        }
+        UiCheckBox { id: human; visible: root.scanned; objectName: "privacyHuman"; text: qsTr("Sütun kararlarını kontrol ettim") }
+        UiButton {
+            visible: root.scanned
+            objectName: "privacySave"
+            text: qsTr("Kararları kaydet")
+            primary: true
+            enabled: !privacy.busy && human.checked
+            onClicked: privacy.saveDecisions(root.choices, note.text, keyref.text, human.checked)
+        }
+
+        SectionLabel { visible: privacy.saved.length > 0; text: qsTr("3. Önizle ve kaydet") }
+        LabeledField {
+            visible: privacy.saved.length > 0
+            label: qsTr("Kayıtlı kararlar")
+            ChoiceCombo { id: review; objectName: "privacyReview"; label: qsTr("Kayıtlı kararlar"); model: privacy.saved; onCountChanged: currentIndex = count - 1 }
+        }
+        UiButton {
+            visible: privacy.saved.length > 0
+            objectName: "privacyPreview"
+            text: qsTr("Dosyada ne olacağını göster")
+            enabled: !privacy.busy && !!review.currentValue
+            onClicked: { approved.checked = false; privacy.preview(review.currentValue) }
+        }
+        SmallTable {
+            objectName: "privacyPreviewTable"
+            visible: privacy.previewReady
+            headers: [qsTr("Sütun"), qsTr("Dosyadaki adı"), qsTr("Ne olacak?")]
+            rows: privacy.previewRows
+            leftColumns: 3
+        }
+        UiCheckBox { id: approved; visible: privacy.previewReady; objectName: "privacyApproved"; text: qsTr("Önizlemeyi inceledim; kişilerin yine de tanınabileceğini biliyorum"); Layout.fillWidth: true }
+        LabeledField {
+            visible: privacy.previewReady
+            label: qsTr("Dosya türü")
+            ChoiceCombo { id: format; objectName: "privacyFormat"; label: qsTr("Dosya türü"); model: [{ id: "zip", name: qsTr("ZIP paketi (CSV ve Parquet)") }, { id: "sealed", name: qsTr("Şifreli paket") }] }
+        }
+        SaveFileRow {
+            visible: privacy.previewReady
+            label: qsTr("Gizlenmiş veri dosyası")
+            buttonText: qsTr("Gizlenmiş veriyi kaydet")
+            fieldName: "privacyDestination"
+            buttonName: "privacyExport"
+            suggestedName: root.sealedFile ? "gizlenmis-veri.vupseal" : "gizlenmis-veri.zip"
+            filter: root.sealedFile ? qsTr("Şifreli paket (*.vupseal)") : qsTr("ZIP paketi (*.zip)")
+            ready: !privacy.busy && approved.checked
+            onSave: function(path) { privacy.exportData(review.currentValue, path, format.currentValue, keyref.text, approved.checked) }
+        }
+
+        UiButton { objectName: "privacyCancel"; text: qsTr("Vazgeç"); visible: privacy.busy; onClicked: privacy.cancel() }
+        StateNotice { objectName: "privacyError"; visible: detail.length > 0; kind: "error"; heading: qsTr("İşlem tamamlanamadı"); detail: privacy.errorText; Layout.fillWidth: true }
+        ResultSummary {
+            objectName: "privacyOutput"
+            visible: !!report.headline
+            report: privacy.summary
+            record: privacy.report
+        }
+        UiLabel { visible: text.length > 0; text: privacy.dependencyNote; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        HintText { text: privacy.limitations }
+
+        UiCheckBox { id: others; objectName: "privacyOthers"; text: qsTr("Şifreli paket ve geçici dosya araçlarını göster"); Layout.fillWidth: true }
+        ColumnLayout {
+            visible: others.checked
+            Layout.fillWidth: true
+            spacing: Theme.md
+            SectionLabel { text: qsTr("Şifreli paketi kontrol et") }
+            OpenFileRow {
+                label: qsTr("Şifreli paket")
+                buttonText: qsTr("Paketi kontrol et")
+                fieldName: "privacySealed"
+                buttonName: "privacyInspect"
+                filter: qsTr("Şifreli paket (*.vupseal)")
+                ready: !privacy.busy
+                onOpen: function(path) { privacy.inspectSealed(path, keyref.text) }
+            }
+            HintText { text: qsTr("Paketin sağlam olduğuna ve anahtarın doğruluğuna bakar. Şifreleme yalnız kaydettiğin paketi korur; projenin kendisi şifrelenmez.") }
+            SectionLabel { text: qsTr("Geçici dosyaları sil") }
+            LabeledField {
+                label: qsTr("Kaç günden eski olanlar?")
+                hint: qsTr("1 ile 3.650 arasında")
+                UiTextField { id: days; objectName: "privacyDays"; Accessible.name: qsTr("Kaç günden eski olanlar?"); text: "30"; Layout.fillWidth: true }
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.sm
+                UiButton { objectName: "privacyCleanupPreview"; text: qsTr("Silinecekleri göster"); enabled: !privacy.busy; onClicked: { clean.checked = false; privacy.cleanupPreview(Number(days.text)) } }
+                UiButton { objectName: "privacyRetention"; text: qsTr("Bu süreyi projeye kaydet"); quiet: true; enabled: !privacy.busy; onClicked: privacy.retention(Number(days.text)) }
+            }
+            UiCheckBox { id: clean; objectName: "privacyCleanupConfirmed"; text: qsTr("Listeyi kontrol ettim, bu dosyalar silinsin") }
+            UiButton { objectName: "privacyCleanup"; text: qsTr("Geçici dosyaları sil"); enabled: !privacy.busy && clean.checked; onClicked: privacy.cleanup(clean.checked) }
+        }
+        UiButton { visible: false; objectName: "privacyHelp"; text: qsTr("Bu ne işe yarar?"); helpContext: "privacy.scan"; onClicked: root.helpRequested(this, "privacy.scan") }
     }
 }

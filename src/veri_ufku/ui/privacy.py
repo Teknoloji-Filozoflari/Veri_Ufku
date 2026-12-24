@@ -8,11 +8,11 @@ import time
 from PySide6.QtCore import Property, Signal, Slot
 
 from veri_ufku.domain.json import parse
-from veri_ufku.exports.privacy_contracts import LIMITATIONS
 from veri_ufku.exports.privacy_worker import worker
 from veri_ufku.importers.delimited import Control
 from veri_ufku.storage import privacy_store as storage
 from veri_ufku.storage.project_model import ProjectError
+from veri_ufku.ui import privacy_report
 from veri_ufku.ui.monitoring import MonitoringController
 
 
@@ -35,23 +35,59 @@ class PrivacyController(MonitoringController):
         super().__init__(*args)
         self.changed.connect(self.privacyChanged.emit)
 
-    models = Property("QVariantList", lambda s: [], notify=privacyChanged)
+    def model_choices(self):
+        return []
+
+    models = Property("QVariantList", model_choices, notify=privacyChanged)
     currentRoute = Property("QVariantMap", lambda s: {}, notify=privacyChanged)
     saved = Property(
         "QVariantList",
-        lambda s: [
-            dict(id=r["id"], label=r["id"], event=r["privacy_event"])
-            for r in s.projects.draft["results"]
-            if r.get("privacy_event", {}).get("kind") == "review"
-        ],
+        lambda s: privacy_report.saved(
+            s.projects.draft["results"], {d["id"]: d["name"] for d in s.datasets}
+        ),
         notify=privacyChanged,
     )
     outputText = Property(str, lambda s: dump(s.result), notify=privacyChanged)
-    previewText = Property(str, lambda s: dump(s._preview), notify=privacyChanged)
-    limitations = Property(str, lambda s: "\n".join(LIMITATIONS), constant=True)
-    dependenciesText = Property(
+    summary = Property(
+        "QVariantMap",
+        lambda s: privacy_report.summary(s.result),
+        notify=privacyChanged,
+    )
+    strategies = Property(
+        "QVariantList",
+        lambda s: [dict(id=k, name=v) for k, v in privacy_report.STRATEGIES],
+        constant=True,
+    )
+    scannedVersion = Property(
+        str, lambda s: s._scan.get("version", ""), notify=privacyChanged
+    )
+    scannedColumns = Property(
+        "QVariantList",
+        lambda s: [
+            dict(
+                id=c["id"],
+                name=c["name"],
+                candidate=c["candidate"],
+                finding=privacy_report.finding(c),
+            )
+            for c in s._scan.get("columns", [])
+        ],
+        notify=privacyChanged,
+    )
+    previewReady = Property(bool, lambda s: bool(s._preview), notify=privacyChanged)
+    previewRows = Property(
+        "QVariantList",
+        lambda s: privacy_report.outcome(s._preview, s.readable()[0]),
+        notify=privacyChanged,
+    )
+    limitations = Property(
+        str, lambda s: "\n".join(privacy_report.NOTES), constant=True
+    )
+    dependencyNote = Property(
         str,
-        lambda s: dump(storage.dependencies(s.projects.draft)),
+        lambda s: privacy_report.dependency_note(
+            storage.dependencies(s.projects.draft)
+        ),
         notify=privacyChanged,
     )
 
@@ -69,9 +105,39 @@ class PrivacyController(MonitoringController):
                     for c in self._scan.get("columns", [])[:16]
                 ],
                 reviewer="Yerel inceleyen",
-                rationale="Kolonlar ve linkage riski incelendi",
+                rationale="Sütunlar ve yeniden tanınma riski incelendi",
                 key_ref="",
             )
+        )
+
+    @Slot("QVariantMap", str, str, bool)
+    def saveDecisions(self, choices, note, keyref, confirmed):
+        """Stores the choice made for each scanned column as one reviewed decision."""
+        written, chosen = privacy_report.rules(self._scan.get("columns", []), choices)
+        try:
+            if not chosen:
+                raise ProjectError("Önce tabloyu tara.")
+            if len(written) > 16:
+                raise ProjectError(
+                    f"Dosyaya en çok 16 sütun yazılabilir; şimdi {len(written)} sütun seçili. Kalanları “Dosyaya yazma” yap."
+                )
+        except ProjectError as e:
+            self.fail(e)
+            return
+        self.savePolicy(
+            dump(
+                dict(
+                    version=self._scan["version"],
+                    rules=chosen,
+                    reviewer="Yerel inceleyen",
+                    rationale=note.strip()
+                    or "Sütunlar ve yeniden tanınma riski incelendi",
+                    key_ref=keyref.strip()
+                    if any(r["strategy"] == "pseudonym" for r in chosen)
+                    else "",
+                )
+            ),
+            confirmed,
         )
 
     @Slot(str, bool)
@@ -79,7 +145,9 @@ class PrivacyController(MonitoringController):
         try:
             self.ready()
             if confirmed is not True:
-                raise ProjectError("Kolon kararları için açık insan onayı gerekli.")
+                raise ProjectError(
+                    "Kaydetmeden önce sütun kararlarını kontrol ettiğini işaretle."
+                )
             self.future = self.projects.executor.submit(
                 storage.review,
                 self.projects.store,
@@ -169,7 +237,7 @@ class PrivacyController(MonitoringController):
     def cleanup(self, confirmed):
         try:
             if not self._cleanup:
-                raise ProjectError("Önce cleanup scope önizlemesi gerekli.")
+                raise ProjectError("Önce silinecek dosyaları göster.")
             self.io(
                 storage.cleanup,
                 self.projects.store,

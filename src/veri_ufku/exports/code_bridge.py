@@ -335,9 +335,17 @@ def bundle(request, recipe, fmt, workspace, destination, project_root, control=N
         "run.py": SCRIPT,
         "query.sql": SQL,
     }
-    files[
-        "README.txt"
-    ] = """Veri_Ufku reference-only export. No raw data, notebook outputs or credentials included.
+    files["README.txt"] = """NASIL ÇALIŞTIRILIR
+1. Veri_Ufku'nun kurulu olduğu Python ortamını aç (Python ve paket sürümleri environment.lock.json içinde).
+2. Bu klasörde şunu yaz, iki yolu kendi yollarınla değiştir:
+   python run.py --project PROJE_KLASORU --output sonuc.json
+   SQL ile hesaplamak için sonuna --sql ekle.
+3. Sonuç, --output ile verdiğin yeni dosyaya yazılır; var olan bir dosyanın üstüne yazılmaz.
+Not defterinde analysis.ipynb içindeki PROJECT_PATH ve OUTPUT_PATH satırlarını doldurup hücreleri sırayla çalıştır.
+Verin bu pakette yoktur; kod onu proje klasöründen okur. Sonuçtaki özetleri paylaşmadan önce gözden geçir.
+
+TEKNİK AYRINTILAR
+Veri_Ufku reference-only export. No raw data, notebook outputs or credentials included.
 Use the same local Veri_Ufku wheel/build and CPython version in environment.lock.json.
 requirements.lock pins the installed runtime closure; it is NOT a wheelhouse or offline installer.
 Obtain trusted compatible wheels yourself; no install/network action is performed here.
@@ -367,7 +375,7 @@ No OS sandbox. Running arbitrary code has your user filesystem/network permissio
                 cell_type="markdown",
                 id="scope",
                 metadata={},
-                source="Reference-only numeric GUI profile. Explicit local paths; restart/run-all; no guaranteed reverse conversion. See README.txt.",
+                source="# Sütun özeti\nPROJECT_PATH ve OUTPUT_PATH satırlarını doldur, sonra hücreleri sırayla çalıştır. Ayrıntılar README.txt dosyasında.",
             ),
             *[
                 dict(

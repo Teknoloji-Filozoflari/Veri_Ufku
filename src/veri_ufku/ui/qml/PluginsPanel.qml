@@ -20,7 +20,7 @@ Card {
         ScrollView { id:inspection;Layout.fillWidth:true;Layout.preferredHeight:260;contentWidth:availableWidth
             UiLabel { width:inspection.availableWidth;text:plugins.inspectionText;textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere }
         }
-        UiCombo { id:dataset;objectName:"pluginsDataset";accessibleLabel:"Eklentiye verilen dataset sürümü";model:plugins.datasets;textRole:"label";valueRole:"id";Layout.fillWidth:true }
+        UiCombo { id:dataset;objectName:"pluginsDataset";accessibleLabel:"Eklentiye verilen dataset sürümü";model:plugins.datasets;textRole:"name";valueRole:"id";Layout.fillWidth:true }
         UiButton { objectName:"pluginsTemplate";text:"Manifestten parametre / kolon tarifi";onClicked:recipe.text=plugins.template(dataset.currentValue || "") }
         UiTextArea { id:recipe;objectName:"pluginsRecipe";Accessible.name:"Eklenti girdisi: sürüm, sütun kimlikleri, parametre ve rastgelelik numarası (JSON)";property string helpContext:"plugin.sdk";textFormat:TextEdit.PlainText;wrapMode:Text.WrapAnywhere;Layout.fillWidth:true;Layout.preferredHeight:150 }
         UiCheckBox { id:trusted;objectName:"pluginsTrusted";text:"Bu kodun özetine ve bildirilen izinlere güveniyorum; aynı kullanıcı haklarıyla çalıştırmayı seçiyorum";Layout.fillWidth:true }

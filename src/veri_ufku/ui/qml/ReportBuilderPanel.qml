@@ -48,8 +48,8 @@ Card {
             }
             UiButton { visible: false; objectName: "reportBuilderHelp"; text: "Bu ne işe yarar?"; helpContext: "report.builder"; onClicked: helpRequested(this,"report.builder") }
         }
-        UiCombo { id: dataset; objectName: "reportBuilderDataset"; accessibleLabel: "Hangi tablo?"; model: reportBuilder.datasets; textRole: "label"; valueRole: "id"; Layout.fillWidth: true }
-        UiLabel { text: dataset.currentIndex>=0 && reportBuilder.datasets[dataset.currentIndex] ? JSON.stringify(reportBuilder.datasets[dataset.currentIndex].columns) : "Veri yok"; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
+        UiCombo { id: dataset; objectName: "reportBuilderDataset"; accessibleLabel: "Hangi tablo?"; model: reportBuilder.datasets; textRole: "name"; valueRole: "id"; Layout.fillWidth: true }
+        UiLabel { text: dataset.currentIndex>=0 && reportBuilder.datasets[dataset.currentIndex] ? qsTr("Sütunlar: ") + reportBuilder.datasets[dataset.currentIndex].columns.map(function(c) { return c.name }).join(", ") : qsTr("Veri yok"); textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
         UiCombo { id: record; objectName: "reportBuilderRecord"; accessibleLabel: "Hangi kayıtlı sonuç?"; model: reportBuilder.records; textRole: "label"; valueRole: "id"; Layout.fillWidth: true }
         UiCombo { id: kind; objectName: "reportBuilderKind"; accessibleLabel: "Bölüm türü"; model: reportBuilder.kinds; textRole: "name"; valueRole: "id"; Layout.fillWidth: true }
         UiButton { objectName: "reportBuilderAppend"; text: "Bölümü ekle"; onClicked: recipe.text=reportBuilder.appendBlock(recipe.text,kind.currentValue,dataset.currentValue||"",record.currentValue||"") }

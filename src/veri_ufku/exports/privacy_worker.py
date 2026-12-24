@@ -65,9 +65,7 @@ def worker(request, spec, workspace, cancel, sender, budget):
                 "error",
                 resource_error_text(
                     e,
-                    "Privacy işlemi tamamlanamadı ("
-                    + type(e).__name__
-                    + "); önceki proje korundu.",
+                    "İşlem tamamlanamadı (" + type(e).__name__ + "). Projen değişmedi.",
                 ),
             )
         )
