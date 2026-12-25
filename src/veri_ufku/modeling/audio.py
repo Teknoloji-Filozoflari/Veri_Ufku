@@ -81,6 +81,9 @@ def samples(request, spec, control):
             r.update(
                 row_id=row["__vu_row_id"], source_record_id=row["__vu_source_record_id"]
             )
+            approved = request.get("annotations", {}).get(r["row_id"])
+            if approved:
+                r.update(label=approved["label"], label_status=approved["status"])
             estimate = int(
                 np.ceil(
                     len(segment)
@@ -204,12 +207,14 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
     frame, rows, signals = samples(request, spec, control)
     protocol, plan = plan_for(request, spec, frame, rows)
     now = datetime.now(UTC).isoformat()
+    annotations = copy.deepcopy(request.get("annotations", {}))
     compat = digest(
         dict(
             source=request["fingerprint"],
             bundle=request["audio_fingerprint"],
             spec=spec.data(),
             plan=plan,
+            **(dict(annotations=annotations) if annotations else {}),
         )
     )
     data = dict(
@@ -234,6 +239,7 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
         data_accessed_at=now,
         prior_test_use_ids=request.get("prior_test_use_ids", []),
         segments=rows,
+        annotations=annotations,
         metrics={},
         previews=[],
         features=[],
@@ -281,7 +287,7 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
     ):
         # Onaysız etiketle eğitim hiç başlamaz; yarım bir kayıt da bırakmaz.
         raise ProjectError(
-            "Eğitim için etiketleri insan onayı almış kayıtlar gerekir. Klasör adları yalnız öneri sayılır."
+            "Model yalnız insan onaylı etiketlerden öğrenir. Önce «Kayıtları incele» ile işe başla, sonra «Etiketleri onayla» bölümünde klasör adlarını onayla."
         )
 
     def emit(status):

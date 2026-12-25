@@ -195,3 +195,51 @@ def test_real_audio_gui_missing_speech_model_and_cancel(tmp_path, monkeypatch):
             CAPTURE(app, window, projects, audio, "cancel")
     finally:
         teardown(app, window)
+
+
+def test_folder_labels_approved_on_screen_then_model_trains(tmp_path, monkeypatch):
+    source = tmp_path / "flat"
+    recordings(source, n=8)
+    (source / "audio.json").unlink()
+    folder = tmp_path / "folders"
+    for path in sorted(source.iterdir()):
+        kind = folder / ("pes" if path.suffix == ".wav" else "tiz")
+        kind.mkdir(parents=True, exist_ok=True)
+        path.rename(kind / path.name)
+    app, window, _, projects, imports = setup(tmp_path, monkeypatch)
+    engine = app._veri_ufku_resources[0]
+    audio = engine._audio_resources
+    try:
+        window.setProperty("selectedSection", 5)
+        engine._workspace_resources.activate("model.audio.features")
+        imports.choose(str(folder))
+        spin(app, lambda: not imports.busy)
+        assert imports.ready, imports.errorText
+        imports.importData()
+        spin(app, lambda: not imports.busy)
+        spin(app, lambda: not audio.data.busy)
+        audio.data.selectDataset(projects.draft["datasets"][-1]["dataset_id"])
+        spin(app, lambda: not audio.data.busy)
+        window.findChild(QObject, "audioRun").clicked.emit()
+        spin(app, lambda: not audio.busy, timeout=90000)
+        assert not audio.errorText, audio.errorText
+        text = window.findChild(QObject, "audioWaitingLabels").property("text")
+        assert text == "Onay bekleyen 8 ses parçası var: pes (4), tiz (4)."
+        button = window.findChild(QObject, "audioApproveFolders")
+        assert not button.property("enabled")
+        window.findChild(QObject, "audioReviewer").setProperty("text", "İnceleyen")
+        window.findChild(QObject, "audioFolderConsent").setProperty("checked", True)
+        assert button.property("enabled")
+        if CAPTURE:
+            CAPTURE(app, window, projects, audio, "labels")
+        button.clicked.emit()
+        spin(app, lambda: not audio.busy)
+        assert not audio.errorText, audio.errorText
+        assert audio.waitingLabels == []
+        window.findChild(QObject, "audioTask").setProperty("currentIndex", 1)
+        window.findChild(QObject, "audioRun").clicked.emit()
+        spin(app, lambda: not audio.busy, timeout=90000)
+        assert not audio.errorText, audio.errorText
+        assert audio.active["metrics"]["labels"] == ["pes", "tiz"]
+    finally:
+        teardown(app, window)

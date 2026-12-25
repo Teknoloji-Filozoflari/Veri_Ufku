@@ -433,7 +433,27 @@ Card {
             text: qsTr("Yazılar modelin tahminidir; önemli yerleri kaydı dinleyerek kontrol et.")
         }
 
-        // --- 4. Yeni kayıtlar ---
+        // --- 4. Etiket onayı ---
+        ColumnLayout {
+            objectName: "audioLabels"
+            visible: audioAnalysis.waitingLabels.length > 0
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            UiLabel { text: qsTr("Etiketleri onayla"); font.bold: true; Layout.fillWidth: true }
+            Note {
+                text: qsTr("Klasör adından gelen etiket bir öneridir. Model yalnız senin onayladığın kayıtlardan öğrenir. Yanlış klasörde duran bir kayıt varsa önce onu taşı ve klasörü yeniden aktar.")
+            }
+            FolderLabelApproval {
+                prefix: "audio"
+                unit: qsTr("ses parçası")
+                waiting: audioAnalysis.waitingLabels
+                busy: audioAnalysis.busy
+                onApproved: function(name) { audioAnalysis.approveFolderLabels(name) }
+                Layout.fillWidth: true
+            }
+        }
+
+        // --- 5. Yeni kayıtlar ---
         UiButton {
             objectName: "audioPredict"
             visible: !!panel.result.model_kind

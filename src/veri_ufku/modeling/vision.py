@@ -458,7 +458,7 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
                 and masks[i] is None
             ):
                 raise ProjectError(
-                    "Model yalnız insan onaylı etiketlerden öğrenir. Önce «Görüntüleri denetle» ile işe başla, sonra «Etiketleri onayla» bölümünde her görüntünün etiketini onayla."
+                    "Model yalnız insan onaylı etiketlerden öğrenir. Önce «Görüntüleri denetle» ile işe başla, sonra «Etiketleri onayla» bölümünde klasör adlarını topluca ya da görüntüleri tek tek onayla."
                 )
 
     def emit(status):

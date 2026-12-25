@@ -16,9 +16,10 @@ from veri_ufku.storage.project_model import ProjectError, uid
 from veri_ufku.storage.validation_store import prior_uses
 
 
-def review(store, state, data, row_id, value, reviewer):
+def check_review(state, data, schema, reviewer):
+    """Onay yalnız adı yazılmış bir kişiyle ve verinin en yeni kaydı üzerinde yapılır."""
     if (
-        data["schema"] != "VisionRun/v1"
+        data["schema"] != schema
         or not isinstance(reviewer, str)
         or not reviewer.strip()
         or len(reviewer) > 200
@@ -28,13 +29,76 @@ def review(store, state, data, row_id, value, reviewer):
         (
             r["neural"]
             for r in reversed(state["results"])
-            if r.get("neural", {}).get("schema") == "VisionRun/v1"
+            if r.get("neural", {}).get("schema") == schema
             and r["neural"]["dataset_version"] == data["dataset_version"]
         ),
         None,
     )
     if not current or current["run_id"] != data["run_id"]:
         raise ProjectError("Bu kayıt eski; onay için listeden en yeni kaydı aç.")
+
+
+def revise(state, data, result, compat):
+    """Etiketi değişen kopyayı yeni bir kayda çevirir; eski modelin sonuçları taşınmaz."""
+    result.update(
+        run_id="run:" + uid(),
+        training_id="run:" + uid(),
+        annotation_parent=data["run_id"],
+        status="completed",
+        mode="annotation_revision",
+        epoch=0,
+        curves=[],
+        metrics={},
+        predictions=[],
+        model_weights=None,
+        runtime=None,
+        elapsed_seconds=0,
+        prior_test_use_ids=prior_uses(state),
+    )
+    result["tensor_schema"]["fit_row_ids"] = []
+    result.pop("model_kind", None)
+    result.pop("model_labels", None)
+    result["compat_id"] = digest(compat)
+    result["created_at"] = datetime.now(UTC).isoformat()
+    result["provenance"].update(
+        provenance_id="provenance:" + result["compat_id"],
+        parameters_hash=digest(result["annotations"]),
+        created_at=result["created_at"],
+        scope="Human annotation revision; frozen source/split, fit invalidated",
+    )
+    result["experiment_capture"] = capture(
+        dict(
+            annotation_parent=data["run_id"],
+            annotations=result["annotations"],
+            inherited_source=result["dataset_version"],
+        )
+    )
+    return result
+
+
+def publish_images(store, state, data, result):
+    result["transform"]["preview"] = []
+    result["transform"]["excluded_boxes"] = []
+    revise(
+        state,
+        data,
+        result,
+        dict(
+            source=result["snapshot_fingerprint"],
+            bundle=result["image_fingerprint"],
+            spec=result["vision_spec"],
+            annotations=result["annotations"],
+            plan=result["plan"],
+        ),
+    )
+    result["warnings"].append(
+        "Human annotation revision invalidates previous metrics/model; refit required; original model remains archived."
+    )
+    return publish(store, state, result), result
+
+
+def review(store, state, data, row_id, value, reviewer):
+    check_review(state, data, "VisionRun/v1", reviewer)
     result = copy.deepcopy(data)
     image = next((r for r in result["images"] if r["row_id"] == row_id), None)
     if image is None:
@@ -63,53 +127,33 @@ def review(store, state, data, row_id, value, reviewer):
             decode_mask(bundle.read(a["mask"]), image["size"], result["mask_labels"])
     image["annotation"] = a
     result["annotations"][row_id] = a
-    result.update(
-        run_id="run:" + uid(),
-        training_id="run:" + uid(),
-        annotation_parent=data["run_id"],
-        status="completed",
-        mode="annotation_revision",
-        epoch=0,
-        curves=[],
-        metrics={},
-        predictions=[],
-        model_weights=None,
-        runtime=None,
-        elapsed_seconds=0,
-        prior_test_use_ids=prior_uses(state),
-    )
-    result["tensor_schema"]["fit_row_ids"] = []
-    result["transform"]["preview"] = []
-    result["transform"]["excluded_boxes"] = []
-    result.pop("model_kind", None)
-    result.pop("model_labels", None)
-    result["compat_id"] = digest(
-        dict(
-            source=result["snapshot_fingerprint"],
-            bundle=result["image_fingerprint"],
-            spec=result["vision_spec"],
-            annotations=result["annotations"],
-            plan=result["plan"],
+    return publish_images(store, state, data, result)
+
+
+def approve_folder_labels(store, state, data, reviewer):
+    """Klasör adından gelen bütün önerileri tek kayıtta onaylar; başka etikete dokunmaz."""
+    check_review(state, data, "VisionRun/v1", reviewer)
+    result = copy.deepcopy(data)
+    now = datetime.now(UTC).isoformat()
+    waiting = [
+        r
+        for r in result["images"]
+        if r["annotation"]["status"] == "proposed" and r["annotation"]["label"]
+    ]
+    if not waiting:
+        raise ProjectError("Onay bekleyen klasör etiketi yok.")
+    for image in waiting:
+        a = annotation(
+            dict(
+                image["annotation"], status="human", reviewer=reviewer, reviewed_at=now
+            ),
+            image["size"],
+            result["classes"],
+            result["mask_labels"],
         )
-    )
-    result["created_at"] = datetime.now(UTC).isoformat()
-    result["provenance"].update(
-        provenance_id="provenance:" + result["compat_id"],
-        parameters_hash=digest(result["annotations"]),
-        created_at=result["created_at"],
-        scope="Human annotation revision; frozen source/split, fit invalidated",
-    )
-    result["experiment_capture"] = capture(
-        dict(
-            annotation_parent=data["run_id"],
-            annotations=result["annotations"],
-            inherited_source=result["dataset_version"],
-        )
-    )
-    result["warnings"].append(
-        "Human annotation revision invalidates previous metrics/model; refit required; original model remains archived."
-    )
-    return publish(store, state, result), result
+        image["annotation"] = a
+        result["annotations"][image["row_id"]] = a
+    return publish_images(store, state, data, result)
 
 
 def export_annotations(data, target):

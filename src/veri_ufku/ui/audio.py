@@ -12,10 +12,11 @@ from PySide6.QtCore import Property, Signal, Slot
 from veri_ufku.jobs.admission import start_controller
 from veri_ufku.modeling.audio_contracts import AudioSpec
 from veri_ufku.modeling.worker import audio_entry
+from veri_ufku.storage.audio_store import approve_folder_labels
 from veri_ufku.storage.experiment_store import capture
 from veri_ufku.storage.project_model import ProjectError, uid
 from veri_ufku.storage.validation_store import choice, prior_uses
-from veri_ufku.ui.neural import STATUS_NAMES, NeuralController
+from veri_ufku.ui.neural import STATUS_NAMES, NeuralController, waiting_labels
 
 TASK_NAMES = {
     "features": "İnceleme",
@@ -55,13 +56,26 @@ class AudioController(NeuralController):
         notify=audioChanged,
     )
 
+    waitingLabels = Property(
+        "QVariantList",
+        lambda self: waiting_labels(
+            (r["label"], r["label_status"])
+            for r in (self.active or {}).get("segments", [])
+        ),
+        notify=audioChanged,
+    )
+
     def saved(self):
         return [
             dict(
                 id=r["id"],
                 label=TASK_NAMES[r["neural"]["audio_spec"]["task"]]
                 + " · "
-                + STATUS_NAMES.get(r["neural"]["status"], r["neural"]["status"]),
+                + (
+                    "etiket onayı"
+                    if r["neural"].get("mode") == "annotation_revision"
+                    else STATUS_NAMES.get(r["neural"]["status"], r["neural"]["status"])
+                ),
             )
             for r in self.projects.draft["results"]
             if r.get("neural", {}).get("schema") == "AudioRun/v1"
@@ -111,10 +125,15 @@ class AudioController(NeuralController):
                 self.active
                 and self.active["schema"] == "AudioRun/v1"
                 and self.active["dataset_version"] == d["version_id"]
-                and self.active["audio_spec"]["task"] == "classification"
-                and spec.task == "classification"
             ):
-                self.request["frozen_plan"] = self.active["plan"]
+                self.request["annotations"] = copy.deepcopy(
+                    self.active.get("annotations", {})
+                )
+                if (
+                    self.active["audio_spec"]["task"] == "classification"
+                    and spec.task == "classification"
+                ):
+                    self.request["frozen_plan"] = self.active["plan"]
             self.request["training_id"] = self.request["run_id"]
             self.parameters = spec.data()
             self.parameters["wall_seconds"] = self.budget.max_wall_seconds
@@ -169,6 +188,41 @@ class AudioController(NeuralController):
         sender.close()
         self.stage = "prediction" if prediction else "running"
         self.projects.dataset_active = True
+        self.changed.emit()
+
+    def poll(self):
+        if self.future and self.stage == "audio_review":
+            if not self.future.done():
+                return
+            future, self.future = self.future, None
+            try:
+                state, self.active = future.result()
+                self.projects.draft = state
+                self.projects.saved = copy.deepcopy(state)
+                self._message = "Etiketler onaylandı. Şimdi modeli eğitebilirsin."
+            except (ValueError, KeyError, TypeError, OSError) as e:
+                self.fail(e)
+            self.stage = None
+            self.projects.dataset_active = False
+            self.projects.changed.emit()
+            self.changed.emit()
+            return
+        super().poll()
+
+    @Slot(str)
+    def approveFolderLabels(self, reviewer):
+        if self.busy or self.projects.busy or not self.active:
+            return
+        self.stage = "audio_review"
+        self.future = self.projects.executor.submit(
+            approve_folder_labels,
+            self.projects.store,
+            copy.deepcopy(self.projects.draft),
+            copy.deepcopy(self.active),
+            reviewer,
+        )
+        self.projects.dataset_active = True
+        self._error = ""
         self.changed.emit()
 
     @Slot()
