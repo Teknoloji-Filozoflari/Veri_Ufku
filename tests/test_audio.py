@@ -343,3 +343,70 @@ def test_single_wav_offline_snapshot_reopen_and_tamper(tmp_path, monkeypatch):
         artifact.write_bytes(b"{}")
         with pytest.raises(ProjectError, match="bozuk"):
             load(store, record)
+
+
+def test_folder_names_approved_once_then_training_starts(tmp_path):
+    from veri_ufku.storage.audio_store import approve_folder_labels
+
+    source = tmp_path / "flat"
+    recordings(source, n=8)
+    (source / "audio.json").unlink()
+    folder = tmp_path / "folders"
+    for i, path in enumerate(sorted(source.iterdir())):
+        kind = folder / ("pes" if path.suffix == ".wav" else "tiz")
+        kind.mkdir(parents=True, exist_ok=True)
+        path.rename(kind / path.name)
+    work = tmp_path / "work"
+    work.mkdir()
+    c = Control()
+    result = get_adapter("audio_dataset").import_data(
+        unpack(capture_source(folder, work, c), work, c),
+        StructuredSettings(adapter_id="audio_dataset"),
+        work,
+        c,
+    )
+    with closing(ProjectStore.create(tmp_path / "project")) as store:
+        store.publish_import(result)
+        d = store.state["datasets"][-1]
+        s = store.state["sources"][-1]
+        request = dict(
+            path=str(store.path(d["snapshot_uri"])),
+            fingerprint=hash_artifact(store.path(d["snapshot_uri"]), c),
+            columns=d["import_metadata"]["columns"],
+            row_count=8,
+            version_id=d["version_id"],
+            origin_version=d["version_id"],
+            source_snapshot_id=d["import_metadata"]["source_snapshot_id"],
+            snapshot_uri=d["snapshot_uri"],
+            config_revision=0,
+            run_id="run:folders",
+            prior_test_use_ids=[],
+            audio_bundle=str(store.path(s["copy_uri"])),
+            audio_fingerprint=s["fingerprint"],
+            audio_column=next(
+                x["id"]
+                for x in d["import_metadata"]["columns"]
+                if x["name"] == "member"
+            ),
+        )
+        training = AudioSpec(task="classification").data()
+        with pytest.raises(ProjectError, match="Etiketleri onayla"):
+            calculate(request, training, work)
+        first = calculate(request, AudioSpec().data(), work)
+        state = publish(store, store.state, first)
+        state, approved = approve_folder_labels(store, state, first, "İnceleyen")
+        assert approved["annotation_parent"] == first["run_id"]
+        saved = load(store, state["results"][-1])
+        assert saved["segments"] == approved["segments"]
+        assert saved["annotations"] == approved["annotations"]
+        assert {r["label_status"] for r in approved["segments"]} == {"human"}
+        with pytest.raises(ProjectError, match="eski"):
+            approve_folder_labels(store, state, first, "İnceleyen")
+        trained = calculate(
+            dict(request, run_id="run:after", annotations=approved["annotations"]),
+            training,
+            work,
+        )
+        assert trained["status"] == "completed"
+        assert trained["metrics"]["labels"] == ["pes", "tiz"]
+        assert trained["annotations"] == approved["annotations"]

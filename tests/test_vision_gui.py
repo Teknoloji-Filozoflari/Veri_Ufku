@@ -173,3 +173,54 @@ def test_real_gui_review_export_and_cancel(tmp_path, monkeypatch):
             CAPTURE(app, window, projects, vision, "review-export-cancel")
     finally:
         teardown(app, window)
+
+
+def test_real_gui_folder_names_are_approved_together(tmp_path, monkeypatch):
+    folder = tmp_path / "flat"
+    images(folder)
+    classes = tmp_path / "classes"
+    for i in range(12):
+        target = classes / ("kırmızı" if i % 2 == 0 else "mavi")
+        target.mkdir(parents=True, exist_ok=True)
+        (folder / f"image-{i}.png").rename(target / f"image-{i}.png")
+    app, window, _, projects, imports = setup(tmp_path, monkeypatch)
+    engine = app._veri_ufku_resources[0]
+    vision = engine._vision_resources
+    try:
+        window.setProperty("selectedSection", 5)
+        engine._workspace_resources.activate("model.vision.scan")
+        window.findChild(QObject, "visionSource").setProperty("text", str(classes))
+        window.findChild(QObject, "visionChoose").clicked.emit()
+        spin(app, lambda: not imports.busy)
+        assert imports.ready, imports.errorText
+        window.findChild(QObject, "visionImport").clicked.emit()
+        spin(app, lambda: not imports.busy)
+        assert not imports.errorText, imports.errorText
+        vision.data.selectDataset(projects.draft["datasets"][-1]["dataset_id"])
+        spin(app, lambda: not vision.data.busy)
+        window.findChild(QObject, "visionRun").clicked.emit()
+        spin(app, lambda: not vision.busy, timeout=90000)
+        assert not vision.errorText, vision.errorText
+        scan = vision.active["run_id"]
+        waiting = window.findChild(QObject, "visionWaitingLabels")
+        assert waiting.property("visible")
+        assert "12 görüntü" in waiting.property("text")
+        assert "kırmızı (6)" in waiting.property("text")
+        button = window.findChild(QObject, "visionApproveFolders")
+        assert not button.property("enabled")
+        window.findChild(QObject, "visionReviewer").setProperty("text", "İnceleyen")
+        assert not button.property("enabled")
+        window.findChild(QObject, "visionFolderConsent").setProperty("checked", True)
+        assert button.property("enabled")
+        if CAPTURE:
+            CAPTURE(app, window, projects, vision, "folder-labels")
+        button.clicked.emit()
+        spin(app, lambda: not vision.busy)
+        assert not vision.errorText, vision.errorText
+        assert vision.active["annotation_parent"] == scan
+        labels = [v["annotation"] for v in vision.active["images"]]
+        assert {a["status"] for a in labels} == {"human"}
+        assert sorted(a["label"] for a in labels) == ["kırmızı"] * 6 + ["mavi"] * 6
+        assert not waiting.property("visible") and not button.property("visible")
+    finally:
+        teardown(app, window)

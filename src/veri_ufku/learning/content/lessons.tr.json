@@ -834,6 +834,7 @@
     "operation.geo-reproject": "cleaning",
     "operation.join": "cleaning",
     "operation.map-categories": "cleaning",
+    "operation.encode-categories": "cleaning",
     "operation.missing-columns": "cleaning",
     "operation.missing-rows": "cleaning",
     "operation.ordered-fill": "cleaning",

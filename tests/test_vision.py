@@ -4,6 +4,7 @@ import json
 from contextlib import closing
 
 import numpy as np
+import polars as pl
 import pytest
 from PIL import Image
 
@@ -22,7 +23,12 @@ from veri_ufku.modeling.vision_metrics import (
 from veri_ufku.storage.neural_store import load, publish
 from veri_ufku.storage.project_model import ProjectError
 from veri_ufku.storage.project_store import ProjectStore
-from veri_ufku.storage.vision_store import export_annotations, export_weights, review
+from veri_ufku.storage.vision_store import (
+    approve_folder_labels,
+    export_annotations,
+    export_weights,
+    review,
+)
 
 
 def images(folder, seed=57, n=40, prefix="bankA", human=True):
@@ -319,6 +325,44 @@ def test_human_review_version_and_masked_export(tmp_path):
         assert exported["images"][0]["annotation"]["status"] == "human"
         with pytest.raises(ProjectError, match="eski"):
             review(store, state, original, row["row_id"], dict(label="red"), "someone")
+
+
+def test_folder_labels_approved_in_one_step_keep_other_labels(tmp_path):
+    from veri_ufku.modeling.vision import catalog_arrays, plan_for
+
+    store, r, work, _ = fixture(tmp_path)
+    with closing(store):
+        ids = pl.read_parquet(r["path"])["__vu_row_id"].to_list()
+        human = calculate(r, VisionSpec(task="scan").data(), work)
+        r["annotations"] = {
+            v["row_id"]: dict(
+                v["annotation"],
+                status="model" if v["row_id"] == ids[0] else "proposed",
+                reviewer="",
+                reviewed_at="",
+            )
+            for v in human["images"]
+        }
+        scan = calculate(r, VisionSpec(task="scan").data(), work)
+        state = publish(store, store.state, scan)
+        with pytest.raises(ProjectError, match="adını yaz"):
+            approve_folder_labels(store, state, scan, " ")
+        state, rev = approve_folder_labels(store, state, scan, "İnceleyen")
+        status = {v["row_id"]: v["annotation"]["status"] for v in rev["images"]}
+        # Modelin tahmini klasör adı değildir; toplu onay ona dokunmaz.
+        assert status.pop(ids[0]) == "model"
+        assert set(status.values()) == {"human"}
+        assert rev["annotation_parent"] == scan["run_id"]
+        assert {v["row_id"]: v["annotation"]["label"] for v in rev["images"]} == {
+            v["row_id"]: v["annotation"]["label"] for v in scan["images"]
+        }
+        with pytest.raises(ProjectError, match="Onay bekleyen"):
+            approve_folder_labels(store, state, rev, "İnceleyen")
+        # Onaydan sonra eğitim aynı ayrımla başlayabilir.
+        spec = VisionSpec(task="classification")
+        request = dict(r, annotations=rev["annotations"], frozen_plan=rev["plan"])
+        frame, records, *_ = catalog_arrays(request, spec, Control())
+        assert plan_for(request, spec, frame, records)[1] == scan["plan"]
 
 
 def test_model_proposals_not_ground_truth_and_frozen_plan(tmp_path):

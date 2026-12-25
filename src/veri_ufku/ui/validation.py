@@ -6,8 +6,9 @@ import multiprocessing as mp
 import os
 import tempfile
 import time
+from pathlib import Path
 
-from PySide6.QtCore import Property, Signal, Slot
+from PySide6.QtCore import Property, QUrl, Signal, Slot
 
 from veri_ufku.jobs.admission import drained, start_controller
 from veri_ufku.modeling.validation import ValidationSpec
@@ -21,6 +22,7 @@ from veri_ufku.storage.validation_store import (
     reserve_test,
 )
 from veri_ufku.ui.preparation import PreparationController
+from veri_ufku.ui.projects import project_error_text
 
 UNCERTAINTY_NAMES = {
     "sigmoid": "Olasılıkları düzelt · sigmoid",
@@ -62,6 +64,7 @@ class ValidationController(PreparationController):
         self.pending_result = None
         self._invalid = []
         self._message = ""
+        self._model_python = None, ""
 
     comparisonCard = Property(
         "QVariantMap", lambda self: self.comparison_card(), notify=validationChanged
@@ -77,6 +80,58 @@ class ValidationController(PreparationController):
         lambda self: (self.result or {}).get("tree_view") or {},
         notify=validationChanged,
     )
+
+    def model_python(self):
+        """Runnable scikit-learn script for the result on screen, or nothing."""
+        from veri_ufku.exports.model_python import model_python
+
+        run = self.result
+        if not run or not self.projects.store:
+            return ""
+        root = Path(self.projects.store.root)
+        key = (str(root), run.get("run_id"), run.get("mode"))
+        if self._model_python[0] != key:
+            try:
+                version = next(
+                    v
+                    for v in self.projects.draft["datasets"]
+                    if v["version_id"] == run["dataset_version"]
+                )
+                text = model_python(
+                    run,
+                    version["import_metadata"]["columns"],
+                    root / version["snapshot_uri"],
+                )
+            except StopIteration:
+                text = ""
+            except (OSError, KeyError, TypeError, ValueError) as error:
+                text = "# Kod hazırlanamadı: " + " ".join(
+                    project_error_text(error).split()
+                )
+            self._model_python = key, text
+        return self._model_python[1]
+
+    modelPython = Property(
+        str, lambda self: self.model_python(), notify=validationChanged
+    )
+
+    @Slot(str, result=bool)
+    def saveModelPython(self, path):
+        from veri_ufku.exports.files import publish_text
+
+        try:
+            text = self.model_python()
+            if not text:
+                raise ProjectError("Önce bir model eğit.")
+            target = QUrl(path).toLocalFile() if path.startswith("file:") else path
+            saved = publish_text(text, target, self.projects.store.root, ".py")
+            self._error = ""
+            self._message = f"Kod kaydedildi: {saved}"
+            self.changed.emit()
+            return True
+        except (OSError, TypeError, ValueError) as error:
+            self.fail(error)
+            return False
 
     summaryReport = Property(
         "QVariantMap", lambda self: self.ui_report(), notify=validationChanged

@@ -90,6 +90,10 @@ def test_real_temporal_gui(tmp_path, monkeypatch, method):
             assert not control(window, "timeSeriesRun").property("enabled")
             add_column(app, window, "temporalKnown", "temporalKnownAdd", "x")
             write(app, window, "temporalAvailability", "Takvimde önceden belli")
+            assert control(window, "timeSeriesRun").property("enabled")
+            write(app, window, "temporalAhead_0", "1,5; 2")
+            assert not control(window, "timeSeriesRun").property("enabled")
+            write(app, window, "temporalAhead_0", "1,5; 2; -1")
         if method == "var":
             add_column(app, window, "temporalVar", "temporalVarAdd", "z")
             write(app, window, "temporalVarReason", "Sabit düzeyde üretilmiş seri")
@@ -108,6 +112,14 @@ def test_real_temporal_gui(tmp_path, monkeypatch, method):
             assert method in {
                 x["method"] for x in c.result["groups"][0]["comparisons"]
             }, c.result["groups"][0]["invalid_models"]
+            for g in c.result["groups"]:
+                assert not g["future_reason"] and len(g["future_forecast"]) == 3
+                assert all(p["lower"] < p["upper"] for p in g["future_forecast"])
+        if method == "sarimax":
+            (values,) = c.result["advanced"]["spec"]["future_values"].values()
+            assert values == [1.5, 2, -1]
+        if method == "reconciliation":
+            assert c.result["advanced"]["future_totals"][0]["points"]
         if method in ("classification", "clustering"):
             assert c.result["advanced"]["series_task"]["task"] == method
         assert source.read_bytes() == before

@@ -135,6 +135,71 @@ def test_all_missing_fractional_fill_mode_ties_and_zero_variance(tmp_path):
         assert f["all"].to_list() == [8] * 5
 
 
+@pytest.mark.parametrize(
+    "values,dtype,params,expected",
+    [
+        ([0.1, 0.2, 0.4, None], pl.Float64, {"method": "mean"}, 0.7 / 3),
+        ([0.1, 0.2, None], pl.Float64, {"method": "median"}, 0.15),
+        ([0.1, 0.3, 0.7, None], pl.Float32, {"method": "mean"}, 1.1 / 3),
+        ([16777216.0, 16777218.0, None], pl.Float32, {"method": "mean"}, 16777216.0),
+        ([1.5, None], pl.Float64, {"value": "0.1"}, 0.1),
+        (["1.00", "1.01", "1.05", None], pl.Decimal(8, 2), {"method": "mean"}, "1.02"),
+        (["1.01", "1.02", None], pl.Decimal(8, 2), {"method": "median"}, "1.02"),
+        (["1.02", "1.03", None], pl.Decimal(8, 2), {"method": "mean"}, "1.02"),
+    ],
+)
+def test_fill_rounds_a_learned_value_to_the_column(
+    tmp_path, values, dtype, params, expected
+):
+    if isinstance(dtype, pl.Decimal):
+        values = [None if v is None else Decimal(v) for v in values]
+        expected = Decimal(expected)
+    frame = pl.DataFrame({"v": pl.Series(values, dtype=dtype)})
+    store, _, work = prepare(tmp_path, frame)
+    with closing(store):
+        _, _, old, new = run(store, work, "v", "fill", params)
+        assert new["v"].dtype == dtype
+        assert new["v"][:-1].to_list() == old["v"][:-1].to_list()
+        filled = new["v"][-1]
+        if dtype.is_float():
+            tolerance = 1e-15 if dtype == pl.Float64 else 1e-7
+            assert filled == pytest.approx(expected, rel=tolerance)
+        else:
+            assert filled == expected
+
+
+def test_fill_accepts_a_typed_tie_and_still_refuses_what_does_not_fit(tmp_path):
+    frame = pl.DataFrame(
+        {
+            "tie": [0.1, 0.1, 0.3, 0.3, None],
+            "whole": pl.Series([1, 2, None, None, None], dtype=pl.Int64),
+            "money": pl.Series(
+                [Decimal("1.00"), None, None, None, None], dtype=pl.Decimal(8, 2)
+            ),
+        }
+    )
+    store, _, work = prepare(tmp_path, frame)
+    with closing(store):
+        before = copy.deepcopy(store.state)
+        with pytest.raises(ProjectError, match="türünü ondalık sayıya çevir"):
+            run(store, work, "whole", "fill", {"method": "mean"})
+        for name, value in [
+            ("money", "1.234"),
+            ("whole", "1.5"),
+            ("tie", "9007199254740993"),
+            ("tie", "1e-400"),
+            ("tie", "1e400"),
+            ("tie", "nan"),
+            ("tie", "elma"),
+        ]:
+            with pytest.raises(ProjectError):
+                run(store, work, name, "fill", {"value": value})
+        assert store.state == before
+        choice = {"method": "mode", "tie_policy": "choose", "value": "0.3"}
+        _, _, _, new = run(store, work, "tie", "fill", choice)
+        assert new["tie"][-1] == 0.3
+
+
 def test_text_trim_safe_exact_mapping_and_copy_dataset(tmp_path):
     store, req, work = prepare(
         tmp_path,
@@ -762,3 +827,72 @@ def test_history_labels_read_like_actions():
 
     spec = {"kind": "module.type_modules.text_normalize"}
     assert operation_label(spec) == "Metin sadeleştirme"
+
+
+def test_encode_categories_writes_numbers_and_keeps_the_source(tmp_path):
+    store, _, work = prepare(
+        tmp_path,
+        pl.DataFrame(
+            {
+                "beden": ["S", "L", None, "M", "S"],
+                "beden_L": [1, 2, 3, 4, 5],
+                "şehir": ["Çorum", "Zonguldak", "Ankara", "İzmir", "Ankara"],
+                "evet": [True, False, True, None, True],
+            }
+        ),
+    )
+    with closing(store):
+        result, d, _, after = run(store, work, "beden", "encode_categories")
+        names = [n for n in after.columns if not n.startswith("__vu_")]
+        assert names[-3:] == ["beden_L_2", "beden_M", "beden_S"]
+        assert after["beden_S"].to_list() == [1, 0, None, 0, 1]
+        assert after["beden_L_2"].to_list() == [0, 1, None, 0, 0]
+        assert after["beden"].to_list() == ["S", "L", None, "M", "S"]
+        assert result["impact"]["added_columns"] == 3
+        assert any("1 boş hücre" in w for w in result["diagnostics"]["warnings"])
+        store.save()
+        move(store.state, d["dataset_id"], "undo")
+        _, d, _, after = run(
+            store,
+            work,
+            "beden",
+            "encode_categories",
+            dict(method="codes", order=["S", "M", "L"], source="drop"),
+        )
+        assert after["beden_sıra"].to_list() == [0, 2, None, 1, 0]
+        assert "beden" not in after.columns
+        _, _, _, after = run(
+            store, work, ["şehir", "evet"], "encode_categories", dict(method="codes")
+        )
+        assert after["şehir_sıra"].to_list() == [1, 3, 0, 2, 0]
+        assert after["evet_sıra"].to_list() == [1, 0, 1, None, 1]
+
+
+def test_encode_categories_explains_what_to_do_when_it_cannot_run(tmp_path):
+    store, _, work = prepare(
+        tmp_path,
+        pl.DataFrame(
+            {
+                "kod": [f"k{i}" for i in range(60)],
+                "oran": [i / 7 for i in range(60)],
+                "boş": pl.Series([None] * 60, dtype=pl.String),
+            }
+        ),
+    )
+    with closing(store):
+        for name, params, message in (
+            ("kod", {}, "50 kategoriden fazlası"),
+            ("oran", {}, "Yalnız metin"),
+            ("boş", {}, "dolu hücre yok"),
+            ("kod", dict(method="codes", order=["k1"]), "Sıra listende olmayan"),
+        ):
+            with pytest.raises(ProjectError, match=message):
+                run(store, work, name, "encode_categories", params)
+        _, _, _, after = run(
+            store,
+            work,
+            "kod",
+            "encode_categories",
+            dict(method="codes", order=["k1", "k0"], unlisted="null"),
+        )
+        assert after["kod_sıra"].to_list()[:3] == [1, 0, None]

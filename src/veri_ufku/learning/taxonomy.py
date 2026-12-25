@@ -132,7 +132,7 @@ STAGES = (
             (
                 "clean",
                 "Temizleme",
-                "cleaning-clean clean-missing-rows clean-missing-columns clean-fill-constant clean-fill-mean clean-fill-median clean-fill-mode clean-dedup clean-trim clean-map-categories clean-convert clean-ordered-fill-forward clean-ordered-fill-backward clean-outlier operation-preview operation-history data-placeholder-missing",
+                "cleaning-clean clean-missing-rows clean-missing-columns clean-fill-constant clean-fill-mean clean-fill-median clean-fill-mode clean-dedup clean-trim clean-map-categories clean-encode-categories clean-convert clean-ordered-fill-forward clean-ordered-fill-backward clean-outlier operation-preview operation-history data-placeholder-missing",
             ),
             (
                 "merge",

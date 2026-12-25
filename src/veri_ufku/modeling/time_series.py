@@ -12,6 +12,7 @@ import polars as pl
 from veri_ufku.addons.lazy import lazy
 from veri_ufku.analytics.dataset import checked, measured
 from veri_ufku.importers.delimited import Control
+from veri_ufku.modeling import forecast_interval as band
 from veri_ufku.modeling.contracts import identifier
 from veri_ufku.modeling.time_series_contracts import TimeSeriesSpec
 from veri_ufku.storage.project_model import ProjectError, uid
@@ -52,16 +53,23 @@ def metrics(actual, predicted):
 
 
 def forecast(history, steps, method, period, control):
+    return forecast_with_spread(history, steps, method, period, control)[0]
+
+
+def forecast_with_spread(history, steps, method, period, control):
+    """Predictions and their sd by lead time (None when the past never varied)."""
     control.check()
     y = np.asarray(history, float).copy()
     if method == "naive":
         result = np.repeat(y[-1], steps)
+        sd = band.naive_sd(y, steps)
     elif method == "seasonal-naive":
         if period < 2 or len(y) < 2 * period:
             raise ProjectError(
                 "Geçen mevsimi tekrarlamak için en az iki tam mevsim gerekli."
             )
         result = np.resize(y[-period:], steps)
+        sd = band.naive_sd(y, steps, period)
     else:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
@@ -78,10 +86,16 @@ def forecast(history, steps, method, period, control):
             "converg" in str(w.message).lower() for w in caught
         ) or not fit.mle_retvals.get("success", True):
             raise ProjectError("Üstel düzleştirme kararlı bir sonuca ulaşamadı.")
+        sd = band.smoothing_sd(
+            fit,
+            steps,
+            method in ("trend", "seasonal"),
+            period if method == "seasonal" else 0,
+        )
     if not np.isfinite(result).all():
         raise ProjectError("Yöntem geçerli bir tahmin üretemedi.")
     control.check()
-    return result.tolist()
+    return result.tolist(), sd
 
 
 def normalize(frame, columns, spec, semantics=None):
@@ -282,9 +296,10 @@ def calculate(request, parameters, workspace, control=None):
         if mode == "development":
             for method in methods:
                 actuals, predictions, method_folds = [], [], []
+                covered = 0
                 try:
                     for origin in range(first_origin, cutoff, spec.horizon):
-                        pred = forecast(
+                        pred, sd = forecast_with_spread(
                             y[:origin],
                             spec.horizon,
                             method,
@@ -293,6 +308,10 @@ def calculate(request, parameters, workspace, control=None):
                         )
                         actual = y[origin : origin + spec.horizon].tolist()
                         actuals.extend(actual)
+                        if sd is None:
+                            covered = None
+                        elif covered is not None:
+                            covered += band.inside(actual, pred, sd, spec.alpha)
                         predictions.extend(pred)
                         method_folds.append(
                             dict(
@@ -314,7 +333,13 @@ def calculate(request, parameters, workspace, control=None):
                             )
                         )
                     comparisons.append(
-                        dict(method=method, **metrics(actuals, predictions))
+                        dict(
+                            method=method,
+                            **metrics(actuals, predictions),
+                            coverage=None
+                            if covered is None
+                            else covered / len(actuals),
+                        )
                     )
                     folds.extend(method_folds)
                 except ProjectError as error:
@@ -338,33 +363,46 @@ def calculate(request, parameters, workspace, control=None):
             chosen = saved["chosen"]
             comparisons, failed = saved["comparisons"], saved["invalid_models"]
         steps = spec.horizon if mode == "development" else spec.test_periods
-        full_predictions = forecast(
+        full_predictions, spread = forecast_with_spread(
             y, spec.test_periods + spec.horizon, chosen, spec.seasonal_period, control
         )
-        predictions = full_predictions[:steps]
+        future, future_sd = full_predictions[spec.test_periods :], spread
+        if future_sd:
+            future_sd = future_sd[spec.test_periods :]
+        if mode == "final":
+            # The held-out periods are open now, so the way forward starts from the last one.
+            future, future_sd = forecast_with_spread(
+                s.to_numpy(), spec.horizon, chosen, spec.seasonal_period, control
+            )
         future_dates = pd.date_range(
             s.index[-1], periods=spec.horizon + 1, freq=spec.frequency
         )[1:]
-        future_points = [
-            dict(date=t.isoformat(), predicted=p, actual=None)
-            for t, p in zip(future_dates, full_predictions[spec.test_periods :])
-        ]
-        points = [
-            dict(
-                date=s.index[cutoff + i].isoformat(),
-                predicted=p,
-                actual=float(s.iloc[cutoff + i]) if mode == "final" else None,
-            )
-            for i, p in enumerate(predictions)
-        ]
+        future_points = band.points(future_dates, future, future_sd, spec.alpha)
+        points = band.points(
+            s.index[cutoff : cutoff + steps],
+            full_predictions[:steps],
+            spread,
+            spec.alpha,
+            s.iloc[cutoff:].to_list() if mode == "final" else None,
+        )
         final = []
         if mode == "final":
             actual = s.iloc[cutoff:].to_list()
             for method in list(
                 dict.fromkeys([*methods[: 1 + bool(spec.seasonal_period)], chosen])
             ):
-                pred = forecast(y, steps, method, spec.seasonal_period, control)
-                final.append(dict(method=method, **metrics(actual, pred)))
+                pred, sd = forecast_with_spread(
+                    y, steps, method, spec.seasonal_period, control
+                )
+                final.append(
+                    dict(
+                        method=method,
+                        **metrics(actual, pred),
+                        coverage=band.inside(actual, pred, sd, spec.alpha) / steps
+                        if sd
+                        else None,
+                    )
+                )
         features = historical_features(y, spec.window)
         tail = [
             dict(date=s.index[i].isoformat(), actual=float(y[i]), **features[i])
@@ -414,10 +452,10 @@ def calculate(request, parameters, workspace, control=None):
         mode=mode,
         development_run_id=previous["run_id"] if mode == "final" else None,
         groups=groups,
-        interval=None,
+        interval=dict(alpha=spec.alpha, basis="training one-step errors, normal"),
         feature_policy="shift(1), trailing only; no future fill",
         scope="Her grupta son dönem final test; geliştirme yalnız önceki kayıtlar. Rastgele bölme yok.",
-        warning="Mevsim profili betimseldir; trend kalıcılığı kanıtı değildir. Tahmin aralığı desteklenmiyor. MAE/RMSE ölçüm biriminde; MAPE sıfırda tanımsız.",
+        warning="Mevsim profili betimseldir; trend kalıcılığı kanıtı değildir. Tahmin aralığı, geçmişteki yanılmanın gelecekte de aynı kalacağını varsayar. MAE/RMSE ölçüm biriminde; MAPE sıfırda tanımsız.",
     )
 
 
@@ -436,7 +474,7 @@ def validate_run(value, dataset):
     if (
         value["schema"] != "TimeSeriesRun/v1"
         or value["dataset_version"] != dataset["version_id"]
-        or value["interval"] is not None
+        or (value["interval"] or {}).get("alpha", spec.alpha) != spec.alpha
         or value["mode"] not in ("development", "final")
     ):
         raise ProjectError("Zaman serisi kayıt kapsamı geçersiz.")
@@ -457,6 +495,7 @@ def validate_run(value, dataset):
             or g["missing_periods"] != 0
         ):
             raise ProjectError("Geçmişten geleceğe tarih ayrımı geçersiz.")
+        band.check(g["future_forecast"], g["test_end"], spec.horizon)
         if g["chosen"] not in {
             c["method"] for c in g["comparisons"]
         } or "naive" not in {c["method"] for c in g["comparisons"]}:

@@ -1,6 +1,8 @@
 """Real QML action, spawned estimators, plots and separate durable final result."""
 
 import os
+import subprocess
+import sys
 
 from PySide6.QtCore import QObject
 from test_import_gui import spin, teardown
@@ -47,6 +49,28 @@ def test_qml_regression_comparison_plots_final_and_retuning(tmp_path, monkeypatc
         assert len(card["rows"]) == 4 and card["verdict"]
         assert visual_find(window.contentItem(), "modelComparison")
         assert visual_find(window.contentItem(), "modelComparisonVerdict")
+        # Eğitim kodu istenince görünür, kaydedilir ve uygulama olmadan çalışır.
+        code = window.findChild(QObject, "regressionPythonCode")
+        assert not code.property("text")
+        window.findChild(QObject, "regressionPythonShow").setProperty("checked", True)
+        app.processEvents()
+        assert "def eğit(" in code.property("text")
+        window.findChild(QObject, "regressionPythonPath").setProperty(
+            "text", str(tmp_path / "model.py")
+        )
+        app.processEvents()
+        window.findChild(QObject, "regressionPythonSave").clicked.emit()
+        assert not c.errorText, c.errorText
+        assert (tmp_path / "model.py").read_text("utf-8") == c.modelPython
+        ran = subprocess.run(
+            [sys.executable, str(tmp_path / "model.py")],
+            capture_output=True,
+            text=True,
+            cwd=tmp_path,
+        )
+        assert ran.returncode == 0, ran.stderr
+        assert "Doğrulama kısmı:" in ran.stdout
+        assert not c.saveModelPython(str(tmp_path / "model.py")) and c.errorText
         record = next(r for r in projects.draft["results"] if "baseline" in r)
         consent = window.findChild(QObject, "validationTestConsent")
         consent.setProperty("checked", True)

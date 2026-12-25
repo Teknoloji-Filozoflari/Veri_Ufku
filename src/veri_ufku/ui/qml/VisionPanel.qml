@@ -447,9 +447,24 @@ Card {
             visible: !!panel.result.status
             Layout.fillWidth: true
             spacing: Theme.sm
-            UiLabel { text: qsTr("Etiketleri onayla"); font.bold: true; Layout.fillWidth: true }
+            UiLabel { objectName: "visionReviewTitle"; text: qsTr("Etiketleri onayla"); font.bold: true; Layout.fillWidth: true }
             UiLabel {
                 text: qsTr("Klasör adından gelen etiket bir öneridir. Model yalnız senin onayladığın görüntülerden öğrenir. Onay yeni bir kayıt açar; önceki model saklanır ama yeniden eğitmen gerekir.")
+                color: Theme.secondary
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+            }
+            FolderLabelApproval {
+                id: folderApproval
+                prefix: "vision"
+                unit: qsTr("görüntü")
+                waiting: visionAnalysis.waitingLabels
+                busy: visionAnalysis.busy
+                onApproved: function(name) { visionAnalysis.approveFolderLabels(name) }
+                Layout.fillWidth: true
+            }
+            UiLabel {
+                text: qsTr("Yanlış klasörde duran bir görüntü varsa etiketini burada tek tek düzelt.")
                 color: Theme.secondary
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
@@ -475,13 +490,6 @@ Card {
                     accessibleLabel: qsTr("Doğru sınıf")
                     model: panel.result.classes || []
                     currentIndex: Math.max(0, (panel.result.classes || []).indexOf(((panel.reviewImage || {}).annotation || {}).label || ""))
-                    Layout.fillWidth: true
-                }
-                UiTextField {
-                    id: reviewer
-                    objectName: "visionReviewer"
-                    label: qsTr("Onaylayan kişi")
-                    placeholderText: qsTr("Adın")
                     Layout.fillWidth: true
                 }
             }
@@ -511,7 +519,7 @@ Card {
                 text: qsTr("Etiketi onayla")
                 enabled: !visionAnalysis.busy && consent.checked && row.currentIndex >= 0
                 onClicked: {
-                    visionAnalysis.reviewAnnotation(row.currentValue, panel.reviewValue(), reviewer.text)
+                    visionAnalysis.reviewAnnotation(row.currentValue, panel.reviewValue(), folderApproval.reviewer)
                     consent.checked = false
                 }
             }

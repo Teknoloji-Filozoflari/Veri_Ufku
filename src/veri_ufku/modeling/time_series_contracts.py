@@ -30,6 +30,7 @@ class TimeSeriesSpec:
     window: int = 3
     model: str = "level"
     advanced: dict | None = None
+    alpha: float = 0.2
 
     @classmethod
     def from_dict(cls, value):
@@ -50,6 +51,9 @@ class TimeSeriesSpec:
         data = asdict(self)
         if self.advanced is None:
             data.pop("advanced")
+        # Saved specs older than the band setting stay equal to today's default.
+        if self.alpha == 0.2:
+            data.pop("alpha")
         return data
 
     def validate(self, columns=None):
@@ -95,6 +99,8 @@ class TimeSeriesSpec:
                 raise ProjectError(
                     f"{LABELS[key]} {low} ile {high} arasında tam sayı olmalı."
                 )
+        if type(self.alpha) not in (int, float) or not 0.05 <= self.alpha <= 0.5:
+            raise ProjectError("Tahmin aralığının güveni %50 ile %95 arasında olmalı.")
         if self.seasonal_period == 1 or self.test_periods < self.horizon:
             raise ProjectError(
                 "Mevsim uzunluğu 0 ya da en az 2 olmalı. Son sınav, tahmin edilecek dönemden kısa olamaz."

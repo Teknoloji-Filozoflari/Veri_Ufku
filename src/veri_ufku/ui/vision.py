@@ -20,8 +20,13 @@ from veri_ufku.modeling.worker import vision_entry
 from veri_ufku.storage.experiment_store import capture
 from veri_ufku.storage.project_model import ProjectError, uid
 from veri_ufku.storage.validation_store import choice, prior_uses
-from veri_ufku.storage.vision_store import export_annotations, export_weights, review
-from veri_ufku.ui.neural import STATUS_NAMES, NeuralController
+from veri_ufku.storage.vision_store import (
+    approve_folder_labels,
+    export_annotations,
+    export_weights,
+    review,
+)
+from veri_ufku.ui.neural import STATUS_NAMES, NeuralController, waiting_labels
 
 # Kayıt listelerinde görünen adlar; kayıtlı değerler değişmez.
 TASK_NAMES = {
@@ -86,6 +91,15 @@ class VisionController(NeuralController):
             )
             for r in (self.active or {}).get("images", [])
         ],
+        notify=visionChanged,
+    )
+
+    waitingLabels = Property(
+        "QVariantList",
+        lambda self: waiting_labels(
+            (r["annotation"]["label"], r["annotation"]["status"])
+            for r in (self.active or {}).get("images", [])
+        ),
         notify=visionChanged,
     )
 
@@ -225,6 +239,7 @@ class VisionController(NeuralController):
                     state, self.active = value
                     self.projects.draft = state
                     self.projects.saved = copy.deepcopy(state)
+                    self._message = "Etiketler onaylandı. Şimdi modeli eğitebilirsin."
                 elif self.stage == "vision_download":
                     self._message = "Model indirildi: " + str(value)
                 else:
@@ -263,6 +278,22 @@ class VisionController(NeuralController):
         except (ValueError, TypeError) as e:
             self.stage = None
             self.fail(e)
+
+    @Slot(str)
+    def approveFolderLabels(self, reviewer):
+        if self.busy or self.projects.busy or not self.active:
+            return
+        self.stage = "vision_review"
+        self.future = self.projects.executor.submit(
+            approve_folder_labels,
+            self.projects.store,
+            copy.deepcopy(self.projects.draft),
+            copy.deepcopy(self.active),
+            reviewer,
+        )
+        self.projects.dataset_active = True
+        self._error = ""
+        self.changed.emit()
 
     @Slot()
     def predictData(self):

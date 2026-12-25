@@ -271,6 +271,7 @@ for action in (
     "convert",
     "ordered_fill",
     "outlier",
+    "encode_categories",
 ):
     CAPABILITIES["operation." + action.replace("_", "-")] = Capability(
         "operation." + action.replace("_", "-"),

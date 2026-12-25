@@ -23,6 +23,8 @@ Card {
         || checks.includes("decomposition") || checks.includes("stl")
     property var checks: ["decomposition", "acf"]
     property var known: []
+    // Etkenin verinin bittiği tarihten sonraki değerleri: sütun kimliği → yazılan metin.
+    property var knownAhead: ({})
     property var past: []
     property var together: []
     property var validationSeries: []
@@ -48,6 +50,10 @@ Card {
         return !signalMode && !!column && /^Datetime/.test(column.physical_type || "")
     }
 
+    function columnName(id) { return (allColumns.find(function(c) { return c.id === id }) || {name: id}).name }
+    function aheadValues(id) { return Format.toNumbers(knownAhead[id] || "") }
+    readonly property bool hasAhead: method === "sarimax" && known.length > 0
+        && known.some(function(id) { return String(knownAhead[id] || "").trim().length > 0 })
     function touched() { timeSeries.invalidate() }
     function toggled(list, id, on) {
         const rest = list.filter(function(x) { return x !== id })
@@ -80,11 +86,13 @@ Card {
 
     function advanced() {
         const task = goal
-        const notes = {}
+        const notes = {}, ahead = {}
+        if (hasAhead)
+            known.forEach(function(id) { ahead[id] = aheadValues(id) })
         if (method === "sarimax")
             known.concat(past).forEach(function(id) { notes[id] = reason.text })
         const chosen = task === "classification" ? validationSeries : []
-        return {
+        const result = {
             task: task,
             method: task === "forecast" ? method : "naive",
             diagnostics: task === "diagnostics" ? checks : [],
@@ -107,6 +115,9 @@ Card {
             alpha: Math.round((100 - confidence.value)) / 100,
             croston_alpha: .1, change_penalty: 3
         }
+        if (hasAhead)
+            result.future_values = ahead
+        return result
     }
 
     function spec() {
@@ -124,6 +135,8 @@ Card {
             result.advanced = signalOptions.config(result.measurement)
         else if (!simple)
             result.advanced = advanced()
+        else
+            result.alpha = Math.round(100 - confidence.value) / 100
         return result
     }
 
@@ -143,8 +156,10 @@ Card {
         season.value = s.seasonal_period
         windowSize.value = s.window
         savedHierarchy = []
+        knownAhead = {}
         if (!a) {
             methodChoice.select(s.model)
+            confidence.value = Math.round(100 - (s.alpha || .2) * 100)
         } else if (a.family === "signal") {
             signalOptions.restore(a)
         } else {
@@ -157,6 +172,11 @@ Card {
             lags.value = a.lags
             difference.checked = a.difference === 1
             known = a.known_future
+            const written = {}
+            Object.keys(a.future_values || {}).forEach(function(id) {
+                written[id] = a.future_values[id].map(function(v) { return Format.plain(v) }).join("; ")
+            })
+            knownAhead = written
             past = a.past_covariates
             reason.text = Object.keys(a.availability).length ? a.availability[Object.keys(a.availability)[0]] : ""
             together = a.var_columns
@@ -188,6 +208,14 @@ Card {
             return qsTr("Dış etken olarak en az bir sütun ekle.")
         if (method === "sarimax" && reason.text.trim().length < 3)
             return qsTr("Dış etkenin değerini tahmin anında nereden bildiğini yaz.")
+        if (hasAhead) {
+            const short = known.find(function(id) {
+                const values = aheadValues(id)
+                return values.length !== horizon.value || !values.every(isFinite)
+            })
+            if (short)
+                return Format.fill(qsTr("%1 için %2 gelecek değer yaz; araya noktalı virgül koy."), [columnName(short), Format.integer(horizon.value)])
+        }
         if (method === "var" && !together.length)
             return qsTr("Birlikte tahmin edilecek en az bir sütun ekle.")
         if (method === "var" && varReason.text.trim().length < 5)
@@ -407,6 +435,28 @@ Card {
                 maximum: 4
                 onEdited: function(values) { panel.known = values; panel.touched() }
             }
+            Repeater {
+                model: panel.known
+                UiTextField {
+                    required property string modelData
+                    required property int index
+                    objectName: "temporalAhead_" + index
+                    label: Format.fill(qsTr("%1: sonraki %2 dönemin değerleri"), [panel.columnName(modelData), Format.integer(horizon.value)])
+                    text: panel.knownAhead[modelData] || ""
+                    maximumLength: 2000
+                    Layout.fillWidth: true
+                    onTextEdited: {
+                        const next = Object.assign({}, panel.knownAhead)
+                        next[modelData] = text
+                        panel.knownAhead = next
+                        panel.touched()
+                    }
+                }
+            }
+            HintText {
+                visible: panel.known.length > 0
+                text: qsTr("Verinin bittiği tarihten sonrası için sırayla yaz. Örnek: 1,5; 2; 2. Boş bırakırsan yöntem yalnız geçmişte sınanır.")
+            }
             ColumnPicker {
                 fieldName: "temporalPast"
                 buttonName: "temporalPastAdd"
@@ -561,7 +611,7 @@ Card {
             }
             NumberBox {
                 id: confidence
-                visible: panel.goal === "forecast" && !panel.simple
+                visible: panel.goal === "forecast"
                 name: "temporalConfidence"
                 label: qsTr("Tahmin aralığının güveni (%)")
                 from: 50; to: 95; value: 80; stepSize: 5

@@ -327,4 +327,7 @@ def test_each_supported_ets_candidate_has_real_baseline_comparison(tmp_path, mod
         }
         best = min(g["comparisons"], key=lambda c: c["mae"])
         assert g["chosen"] == best["method"]
-        assert result["interval"] is None
+        assert result["interval"]["alpha"] == 0.2
+        assert all(
+            p["lower"] < p["predicted"] < p["upper"] for p in g["future_forecast"]
+        )

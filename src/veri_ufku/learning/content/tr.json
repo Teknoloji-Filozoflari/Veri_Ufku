@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "content_version": 102,
+  "content_version": 103,
   "locale": "tr",
   "articles": [
     {
@@ -2290,6 +2290,46 @@
           "title": "Veri_Ufku hesap ve işlem sözleşmesi",
           "reference": "docs/CORE_CONTRACTS.md",
           "reviewed": "2026-10-07"
+        }
+      ],
+      "try_action": null
+    },
+    {
+      "id": "clean-encode-categories",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Kategoriyi sayıya çevirme",
+      "category": "Uygulama",
+      "summary": "Kategori sütunundan sayı sütunları üretir.",
+      "purpose": "Çoğu model yalnız sayı okur. Bu işlem her kategoriye bir 0/1 sütunu açar ya da kategorileri sırayla numaralar.",
+      "when": "Veriyi başka bir araca sayı olarak vereceksen ya da kategorilerin doğal bir sırası varsa (düşük, orta, yüksek).",
+      "when_not": "Modeli Veri_Ufku içinde eğiteceksen şart değildir; Model adımı çevirmeyi yalnız eğitim kısmından öğrenerek yapar.",
+      "example": {
+        "before": "Beden: [S, L, M]",
+        "after": "0/1 sütunları: Beden_L=[0,1,0], Beden_M=[0,0,1], Beden_S=[1,0,0]. Sıra numarası (S, M, L): [0,2,1]."
+      },
+      "interpretation": "0/1 sütununda 1, satırın o kategoride olduğunu söyler. Sıra numarasında büyük sayı, listede sonra gelen kategoridir. Boş hücre yeni sütunlarda da boş kalır.",
+      "common_mistake": "Sırası olmayan kategorileri (şehir gibi) numaralamak. Model 2 numaralı şehri 1 numaralıdan büyük sanır; o durumda 0/1 sütunlarını seç.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Temizle → Temizlik araçları → “Kategoriyi sayıya çevir” → sütun ve çevirme biçimi → Önizle → Uygula. Eski sütun, sen çıkarmadıkça durur."
+        }
+      ],
+      "critical": "Kategori listesi verinin tamamından çıkarılır. 0/1 biçiminde bir sütunda en çok 50 kategori olabilir.",
+      "related": [
+        "clean-map-categories",
+        "operation-history",
+        "leakage"
+      ],
+      "contexts": [
+        "clean.encode-categories"
+      ],
+      "sources": [
+        {
+          "title": "Veri_Ufku hesap ve işlem sözleşmesi",
+          "reference": "docs/CORE_CONTRACTS.md",
+          "reviewed": "2026-12-25"
         }
       ],
       "try_action": null
@@ -16935,7 +16975,7 @@
         {
           "kind": "paragraph",
           "heading": "Yerel yetenek sınırı",
-          "text": "Regular aligned panel4000rows/8 series/1000 periods/200 fits. Order bounds açık; failing/convergence model ayrı invalid. Safe JSON sonuç/RowId/ortam hash saklanır, fitted model/user code yüklenmez. Out-of-source future exog/model persistence kapalı. VAR primary outcome ve diğer jointly modeled variable kimlikleri kayıtlıdır; differenced VAR interval bu dilimde kapalı."
+          "text": "Regular aligned panel4000rows/8 series/1000 periods/200 fits. Order bounds açık; failing/convergence model ayrı invalid. Safe JSON sonuç/RowId/ortam hash saklanır, fitted model/user code yüklenmez. Etkenin verinin bittiği tarihten sonraki değerleri elle yazılır; eğitilmiş model saklanmaz. VAR primary outcome ve diğer jointly modeled variable kimlikleri kayıtlıdır; fark alınan VAR aralığı, dönemden döneme biriken hatayı hesaba katar."
         }
       ],
       "related": [
@@ -17004,7 +17044,7 @@
         {
           "kind": "paragraph",
           "heading": "Yerel yetenek sınırı",
-          "text": "Regular aligned panel4000rows/8 series/1000 periods/200 fits. Order bounds açık; failing/convergence model ayrı invalid. Safe JSON sonuç/RowId/ortam hash saklanır, fitted model/user code yüklenmez. Out-of-source future exog/model persistence kapalı. VAR primary outcome ve diğer jointly modeled variable kimlikleri kayıtlıdır; differenced VAR interval bu dilimde kapalı."
+          "text": "Regular aligned panel4000rows/8 series/1000 periods/200 fits. Order bounds açık; failing/convergence model ayrı invalid. Safe JSON sonuç/RowId/ortam hash saklanır, fitted model/user code yüklenmez. Etkenin verinin bittiği tarihten sonraki değerleri elle yazılır; eğitilmiş model saklanmaz. VAR primary outcome ve diğer jointly modeled variable kimlikleri kayıtlıdır; fark alınan VAR aralığı, dönemden döneme biriken hatayı hesaba katar."
         }
       ],
       "related": [
@@ -17054,7 +17094,7 @@
         {
           "kind": "paragraph",
           "heading": "Yerel yetenek sınırı",
-          "text": "Regular aligned panel4000rows/8 series/1000 periods/200 fits. Order bounds açık; failing/convergence model ayrı invalid. Safe JSON sonuç/RowId/ortam hash saklanır, fitted model/user code yüklenmez. Out-of-source future exog/model persistence kapalı. VAR primary outcome ve diğer jointly modeled variable kimlikleri kayıtlıdır; differenced VAR interval bu dilimde kapalı."
+          "text": "Regular aligned panel4000rows/8 series/1000 periods/200 fits. Order bounds açık; failing/convergence model ayrı invalid. Safe JSON sonuç/RowId/ortam hash saklanır, fitted model/user code yüklenmez. Etkenin verinin bittiği tarihten sonraki değerleri elle yazılır; eğitilmiş model saklanmaz. VAR primary outcome ve diğer jointly modeled variable kimlikleri kayıtlıdır; fark alınan VAR aralığı, dönemden döneme biriken hatayı hesaba katar."
         }
       ],
       "related": [
@@ -17093,18 +17133,18 @@
         "before": "Origin t; horizon 3, gap2. t+1..t+5 realized covariate biliniyor varsayılmış.",
         "after": "Fit≤t; evaluate t+3..t+5. Yalnız gerçekten önceden bilinen future covariate veya yeterli laglı past covariate kullanılır."
       },
-      "interpretation": "Bottom-up forecasts aynı tarihli yaprakların toplamıdır. Parent aggregate veriyi yapraklarla birlikte kullanmak double counting üretir. Cycle/multiple parent ve eksik yapraklar reddedilir. Aggregate interval için ortak covariance modeli gerekir; alt interval uçları gelişigüzel toplanmaz. Bu yol MinT değildir. Croston nonnegative intermittent demand point forecastıdır; biased olabilir, otomatik predictive distribution değildir.",
+      "interpretation": "Bottom-up forecasts aynı tarihli yaprakların toplamıdır. Parent aggregate veriyi yapraklarla birlikte kullanmak double counting üretir. Cycle/multiple parent ve eksik yapraklar reddedilir. Toplamın ileri tarih aralığı, bütün serilerin aynı yönde yanıldığı en geniş durumu gösterir; ortak covariance modeli kurulmaz. Bu yol MinT değildir. Croston nonnegative intermittent demand point forecastıdır; biased olabilir. Aralığı geçmişteki tek dönemlik hatalardan gelir; talebin dağılımını modellemez.",
       "common_mistake": "Gelecek bilgiyi geçmişte biliniyormuş gibi kullanmak veya farklı ufuk/protokolleri aynı başarı saymak.",
       "guide": [
         {
           "kind": "paragraph",
           "heading": "Hierarchy ve intermittent demand",
-          "text": "Bottom-up forecasts aynı tarihli yaprakların toplamıdır. Parent aggregate veriyi yapraklarla birlikte kullanmak double counting üretir. Cycle/multiple parent ve eksik yapraklar reddedilir. Aggregate interval için ortak covariance modeli gerekir; alt interval uçları gelişigüzel toplanmaz. Bu yol MinT değildir. Croston nonnegative intermittent demand point forecastıdır; biased olabilir, otomatik predictive distribution değildir."
+          "text": "Bottom-up forecasts aynı tarihli yaprakların toplamıdır. Parent aggregate veriyi yapraklarla birlikte kullanmak double counting üretir. Cycle/multiple parent ve eksik yapraklar reddedilir. Toplamın ileri tarih aralığı, bütün serilerin aynı yönde yanıldığı en geniş durumu gösterir; ortak covariance modeli kurulmaz. Bu yol MinT değildir. Croston nonnegative intermittent demand point forecastıdır; biased olabilir. Aralığı geçmişteki tek dönemlik hatalardan gelir; talebin dağılımını modellemez."
         },
         {
           "kind": "paragraph",
           "heading": "Yerel yetenek sınırı",
-          "text": "Regular aligned panel4000rows/8 series/1000 periods/200 fits. Order bounds açık; failing/convergence model ayrı invalid. Safe JSON sonuç/RowId/ortam hash saklanır, fitted model/user code yüklenmez. Out-of-source future exog/model persistence kapalı. VAR primary outcome ve diğer jointly modeled variable kimlikleri kayıtlıdır; differenced VAR interval bu dilimde kapalı."
+          "text": "Regular aligned panel4000rows/8 series/1000 periods/200 fits. Order bounds açık; failing/convergence model ayrı invalid. Safe JSON sonuç/RowId/ortam hash saklanır, fitted model/user code yüklenmez. Etkenin verinin bittiği tarihten sonraki değerleri elle yazılır; eğitilmiş model saklanmaz. VAR primary outcome ve diğer jointly modeled variable kimlikleri kayıtlıdır; fark alınan VAR aralığı, dönemden döneme biriken hatayı hesaba katar."
         }
       ],
       "related": [
@@ -17154,7 +17194,7 @@
         {
           "kind": "paragraph",
           "heading": "Yerel yetenek sınırı",
-          "text": "Regular aligned panel4000rows/8 series/1000 periods/200 fits. Order bounds açık; failing/convergence model ayrı invalid. Safe JSON sonuç/RowId/ortam hash saklanır, fitted model/user code yüklenmez. Out-of-source future exog/model persistence kapalı. VAR primary outcome ve diğer jointly modeled variable kimlikleri kayıtlıdır; differenced VAR interval bu dilimde kapalı."
+          "text": "Regular aligned panel4000rows/8 series/1000 periods/200 fits. Order bounds açık; failing/convergence model ayrı invalid. Safe JSON sonuç/RowId/ortam hash saklanır, fitted model/user code yüklenmez. Etkenin verinin bittiği tarihten sonraki değerleri elle yazılır; eğitilmiş model saklanmaz. VAR primary outcome ve diğer jointly modeled variable kimlikleri kayıtlıdır; fark alınan VAR aralığı, dönemden döneme biriken hatayı hesaba katar."
         }
       ],
       "related": [
@@ -23631,6 +23671,7 @@
     "clean.dedup": "clean-dedup",
     "clean.trim": "clean-trim",
     "clean.map-categories": "clean-map-categories",
+    "clean.encode-categories": "clean-encode-categories",
     "clean.convert": "clean-convert",
     "clean.ordered-fill.forward": "clean-ordered-fill-forward",
     "clean.ordered-fill.backward": "clean-ordered-fill-backward",
@@ -23643,6 +23684,7 @@
     "operation.dedup": "clean-dedup",
     "operation.trim": "clean-trim",
     "operation.map-categories": "clean-map-categories",
+    "operation.encode-categories": "clean-encode-categories",
     "operation.convert": "clean-convert",
     "operation.ordered-fill": "clean-ordered-fill-forward",
     "operation.outlier": "clean-outlier",

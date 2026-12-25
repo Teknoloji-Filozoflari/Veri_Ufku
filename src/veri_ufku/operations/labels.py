@@ -13,6 +13,7 @@ KIND_NAMES = {
     "trim": "metin kırpma",
     "map_categories": "kategori eşleme",
     "convert": "tür dönüştürme",
+    "encode_categories": "kategoriyi sayıya çevirme",
     "rename": "sütun adlandırma",
     "drop": "sütun çıkarma",
     "filter": "satır süzme",
@@ -67,6 +68,10 @@ def operation_label(spec):
     elif kind == "ordered_fill":
         detail = {"forward": "ileri", "backward": "geri"}.get(
             parameters.get("direction") or "", ""
+        )
+    elif kind == "encode_categories":
+        detail = {"indicators": "0/1 sütunları", "codes": "sıra numarası"}.get(
+            parameters.get("method") or "", ""
         )
     text = name[:1].upper() + name[1:]
     return f"{text} ({detail})" if detail else text

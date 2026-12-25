@@ -6,6 +6,8 @@ Veri → İçe aktar: yerel dosyayı seçin, parser ve tip önizlemesini kontrol
 
 Temizlik bölümünde sütunu ve işlemi seçin, önce önizlemeyi inceleyin, sonra uygulayın. Grafik bölümünde veri/sütun/grafik türünü seçip gerçek hesap sonucunu üretin. Rapor bölümünde HTML veya PDF hedefini seçin. Her capability için Bilgi/Yardım açıklamalarını ve sınırlamaları okuyun; istatistik/ML deneysel kapsamdır.
 
+Model bölümündeki “Kayıtlı modeli yeni veriye uygula” kartı tahminleri Excel, CSV veya Parquet dosyasına kaydeder. Excel ve CSV'de sütun adları Türkçedir ve verinin kendi sütunları olduğu gibi durur. Temizlik adımlarının ve eğitilen modelin Python kodu kendi ekranlarında gösterilir; kodu .py dosyasına kaydedip uygulama dışında çalıştırabilirsiniz.
+
 Flatpak varsayılan olarak Belgeler klasörüne yazabilir, İndirilenler klasörünü okuyabilir. Diğer dosyalar yerel dosya portalıyla seçilir; proje klasörü özel klasör tarayıcısıyla seçilir ve izinli konumda olmalıdır. Taşınabilir bir proje klasörü bütün içeriğiyle kopyalanmalıdır; tek manifest yeterli değildir. İptal edilen işin sonucu uygulanmaz. Ağ, hesap, telemetri veya model indirme gerekmez.
 
 Örnekler uygulamanın içindeki iki CC0 sentetik veri kümesidir; gerçek kullanıcı verisi değildir.

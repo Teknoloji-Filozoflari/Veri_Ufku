@@ -30,6 +30,11 @@ Card {
 
     function invalid() { return policy.currentValue }
 
+    // Elle yazılan yolda bilinen bir uzantı varsa o geçerlidir; yoksa seçili türün uzantısı eklenir.
+    function outputPath(path) {
+        return /\.(xlsx|csv|parquet)$/i.test(path) ? path : path + "." + outputType.currentValue
+    }
+
     FileDialog {
         id: openDialog
         title: qsTr("Model dosyası aç")
@@ -206,16 +211,38 @@ Card {
             visible: panel.ready && lifecycle.card.probability_supported === true
             text: qsTr("Dosyada her kategori için bir olasılık sütunu da olur.")
         }
+        ChoiceCombo {
+            id: outputType
+            objectName: "lifecycleOutputType"
+            visible: panel.ready
+            label: qsTr("Dosya türü")
+            Layout.maximumWidth: 360 * Theme.scale
+            model: [
+                {id: "xlsx", name: qsTr("Excel (.xlsx)")},
+                {id: "csv", name: qsTr("CSV (.csv)")},
+                {id: "parquet", name: qsTr("Parquet (.parquet)")}
+            ]
+            onActivated: output.path = output.path.replace(/\.(xlsx|csv|parquet)$/i, "." + currentValue)
+        }
+        HintText {
+            visible: panel.ready
+            text: outputType.currentValue === "xlsx"
+                ? qsTr("Verinin yanına Türkçe adlı tahmin sütunları eklenir. En çok 100.000 satır yazılabilir.")
+                : outputType.currentValue === "csv"
+                ? qsTr("Verinin yanına Türkçe adlı tahmin sütunları eklenir. Değerler virgülle ayrılır; Excel'de açacaksan Excel türünü seç.")
+                : qsTr("Başka programlarla çalışmak için. Sütun türleri korunur; tahmin sütunlarının adı vu_ ile başlar.")
+        }
         SaveFileRow {
+            id: output
             visible: panel.ready
             label: qsTr("Tahmin dosyası")
             buttonText: qsTr("Tahminleri kaydet")
             fieldName: "lifecycleOutputPath"
             buttonName: "lifecyclePredict"
-            suggestedName: "tahminler.parquet"
-            filter: qsTr("Parquet (*.parquet)")
+            suggestedName: "tahminler." + outputType.currentValue
+            filter: outputType.currentText.replace("(", "(*")
             ready: panel.ready && !panel.busy
-            onSave: function(path) { lifecycle.predictData(path, panel.invalid(), batch.value) }
+            onSave: function(path) { lifecycle.predictData(panel.outputPath(path), panel.invalid(), batch.value) }
         }
     }
     HintText {

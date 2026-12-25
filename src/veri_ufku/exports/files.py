@@ -34,3 +34,21 @@ def publish(source, destination, project_root, control=None):
         return dict(path=str(path), size=size, sha256=digest.hexdigest())
 
     return publish_exclusive(path.parent, path.name, write)
+
+
+def publish_text(text, destination, project_root, suffix):
+    """Write shown code to a new file; an existing file is never replaced."""
+    path = Path(destination)
+    if not path.is_absolute():
+        raise ProjectError("Kayıt yeri eksik. Konum seç düğmesiyle bir klasör seç.")
+    if path.suffix != suffix:
+        path = path.with_name(path.name + suffix)
+    path = path.parent.resolve() / path.name
+    if path.is_relative_to(Path(project_root).resolve()):
+        raise ProjectError("Proje klasörünün içine kaydedilemez. Başka bir klasör seç.")
+    if path.exists() or path.is_symlink():
+        raise ProjectError("Bu adda bir dosya var. Başka bir ad yaz.")
+    if not path.parent.is_dir():
+        raise ProjectError("Klasör bulunamadı. Başka bir klasör seç.")
+    publish_exclusive(path.parent, path.name, lambda out: out.write(text.encode()))
+    return path

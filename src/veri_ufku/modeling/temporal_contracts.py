@@ -1,6 +1,7 @@
 """Phase53 bounded data-only extensions of TimeSeriesSpec, no second registry."""
 
 from dataclasses import asdict, dataclass, field
+from math import isfinite
 
 from veri_ufku.storage.project_model import ProjectError
 
@@ -51,9 +52,14 @@ class TemporalSpec:
     alpha: float = 0.2
     croston_alpha: float = 0.1
     change_penalty: float = 3.0
+    # Known factors after the end of the data: column id -> one number per period.
+    future_values: dict[str, list[float]] = field(default_factory=dict)
 
     def data(self):
-        return asdict(self)
+        data = asdict(self)
+        if not self.future_values:
+            data.pop("future_values")
+        return data
 
     @classmethod
     def from_dict(cls, data, base=None, columns=None):
@@ -145,6 +151,20 @@ class TemporalSpec:
         ):
             raise ProjectError(
                 "Dış etkenin değerini tahmin anında nereden bildiğini yaz (3–500 harf)."
+            )
+        if not isinstance(self.future_values, dict) or any(
+            not isinstance(v, list)
+            or any(type(n) not in (int, float) or not isfinite(n) for n in v)
+            for v in self.future_values.values()
+        ):
+            raise ProjectError("Etkenin gelecek değerleri sayı olmalı.")
+        if self.future_values and (
+            set(self.future_values) != set(self.known_future)
+            or base
+            and any(len(v) != base.horizon for v in self.future_values.values())
+        ):
+            raise ProjectError(
+                "Her etken için, tahmin edilecek dönem sayısı kadar gelecek değer yaz."
             )
         if self.method != "sarimax" and (self.known_future or self.past_covariates):
             raise ProjectError(

@@ -7,9 +7,12 @@ ColumnLayout {
     id: plot
     property var points: []
     property var future: []
+    // Saklı dönem çizilmediyse geçmişle tahmin arasında boşluk kalır.
+    property bool hidden: false
     readonly property color ink: Theme.text
     readonly property bool averaged: points.some(function(p) { return p.rolling !== null && p.rolling !== undefined })
     readonly property bool hasFuture: future.length > 0
+    readonly property bool hasBand: future.some(function(p) { return Format.valid(p.lower) })
     spacing: Theme.sm
     onInkChanged: canvas.requestPaint()
     onPointsChanged: canvas.requestPaint()
@@ -17,7 +20,8 @@ ColumnLayout {
 
     HintText {
         text: qsTr("Düz çizgi gerçek değerler.") + (plot.averaged ? qsTr(" İnce çizgi geçmişin hareketli ortalaması.") : "")
-              + (plot.hasFuture ? qsTr(" Kesik çizgi tahmin.") : "")
+              + (plot.hasFuture ? qsTr(" Kesik çizgi tahmin.") : "") + (plot.hasBand ? qsTr(" Renkli alan tahmin aralığı.") : "")
+              + (plot.hasFuture && plot.hidden ? qsTr(" Aradaki boşluk son sınav için saklanan dönem.") : "")
     }
     Canvas {
         id: canvas
@@ -38,7 +42,7 @@ ColumnLayout {
                 return
             const valid = function(v) { return v !== null && v !== undefined && isFinite(Number(v)) }
             const all = past.map(function(p) { return p.actual }).concat(past.map(function(p) { return p.rolling }),
-                next.map(function(p) { return p.predicted })).filter(valid).map(Number)
+                next.map(function(p) { return p.predicted }), next.map(function(p) { return p.lower }), next.map(function(p) { return p.upper })).filter(valid).map(Number)
             if (!all.length)
                 return
             let low = Math.min(...all), high = Math.max(...all)
@@ -71,9 +75,29 @@ ColumnLayout {
                 })
                 c.stroke()
             }
+            // Aralık çizgilerin altında kalsın diye önce boyanır.
+            // Son sınavdaki tahmin ile verinin sonundan yapılan tahmin ayrı hesaplardır; birleştirilmez.
+            const lastDay = Date.parse(past[past.length - 1].date)
+            const parts = [next.filter(function(p) { return Date.parse(p.date) <= lastDay }),
+                           next.filter(function(p) { return Date.parse(p.date) > lastDay })]
+            parts.forEach(function(part) {
+                const banded = part.filter(function(p) { return valid(p.lower) && valid(p.upper) })
+                if (!banded.length)
+                    return
+                const half = banded.length > 1 ? 0 : 3
+                c.globalAlpha = .18
+                c.fillStyle = Theme.dataTone
+                c.beginPath()
+                banded.forEach(function(p, i) { if (i) c.lineTo(x(p), y(p.upper)); else c.moveTo(x(p) - half, y(p.upper)) })
+                banded.slice().reverse().forEach(function(p) { c.lineTo(x(p) + half, y(p.lower)) })
+                if (half) { c.lineTo(x(banded[0]) - half, y(banded[0].lower)) }
+                c.closePath()
+                c.fill()
+                c.globalAlpha = 1
+            })
             line(past, "rolling", Theme.warning, 1, [])
             line(past, "actual", Theme.dataTone, 2, [])
-            line(next, "predicted", Theme.dataTone, 2, [4, 3])
+            parts.forEach(function(part) { line(part, "predicted", Theme.dataTone, 2, [4, 3]) })
         }
     }
 }
