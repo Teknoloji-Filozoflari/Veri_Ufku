@@ -174,6 +174,32 @@ def exact_value(value, dtype, *, date_format="", dst_policy="reject"):
         ) from error
 
 
+def fill_value(value, dtype, *, typed=False):
+    """Value written into empty cells: the column's nearest one for a mean or median.
+
+    A number typed for a float column is stored as every float is, so 0.1 is accepted.
+    Other typed values and whole numbers keep the exact rules.
+    """
+    if value is None or not (dtype.is_float() or isinstance(dtype, pl.Decimal)):
+        return exact_value(value, dtype)
+    try:
+        number = Decimal(str(value))
+        if number.is_finite():
+            if dtype.is_float() and number != number.to_integral_value():
+                nearest = pl.Series([float(number)], dtype=dtype, strict=True)[0]
+                # A number too small for the column stays as it is and is refused.
+                value = nearest or number
+            elif isinstance(dtype, pl.Decimal) and not typed:
+                with localcontext() as ctx:
+                    ctx.prec = 80
+                    value = number.quantize(Decimal(1).scaleb(-dtype.scale))
+            elif dtype.is_float() and not typed:
+                value = float(pl.Series([float(number)], dtype=dtype)[0])
+    except (InvalidOperation, OverflowError, pl.exceptions.PolarsError):
+        pass  # exact_value explains the refusal.
+    return exact_value(value, dtype)
+
+
 def statistic(request, name, dtype, method, params, workspace, control):
     """Exact frequencies/quantile ranks on disk, with Decimal80 arithmetic."""
     path = Path(workspace) / (uid() + ".sqlite")
@@ -267,7 +293,7 @@ def statistic(request, name, dtype, method, params, workspace, control):
                     raise ProjectError(
                         f"En sık değer tek değil: {tie_n} değer aynı sıklıkta. İlk adaylar: {examples}. Birini yaz ya da başka yöntem seç."
                     )
-                selected = exact_value(params["value"], dtype)
+                selected = fill_value(params["value"], dtype, typed=True)
                 chosen = encode(key(selected)).decode()
                 match = db.execute("SELECT n FROM v WHERE k=?", (chosen,)).fetchone()
                 if not match or match[0] != frequency:
@@ -526,17 +552,19 @@ def execute(request, spec, workspace, control):
     elif k == "fill":
         for n in names:
             if p["method"] == "constant":
-                value = exact_value(p["value"], schema[n])
+                value = fill_value(p["value"], schema[n], typed=True)
                 detail = {}
             else:
                 value, detail = statistic(
                     request, n, schema[n], p["method"], p, workspace, control
                 )
-                value = (
-                    exact_value(value, schema[n])
-                    if p["method"] in ("mean", "median")
-                    else value
-                )
+                if p["method"] in ("mean", "median"):
+                    if schema[n].is_integer() and value != value.to_integral_value():
+                        label = "Ortalama" if p["method"] == "mean" else "Ortanca"
+                        raise ProjectError(
+                            f"{label} kesirli çıktı ama “{n}” sütunu tam sayı tutuyor. Önce sütunun türünü ondalık sayıya çevir ya da başka yöntem seç. Veri değişmedi."
+                        )
+                    value = fill_value(value, schema[n])
             values[n] = value
             diagnostics["learned_values"][n] = dict(value=str(value), **detail)
         if p["method"] != "constant":

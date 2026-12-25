@@ -135,6 +135,71 @@ def test_all_missing_fractional_fill_mode_ties_and_zero_variance(tmp_path):
         assert f["all"].to_list() == [8] * 5
 
 
+@pytest.mark.parametrize(
+    "values,dtype,params,expected",
+    [
+        ([0.1, 0.2, 0.4, None], pl.Float64, {"method": "mean"}, 0.7 / 3),
+        ([0.1, 0.2, None], pl.Float64, {"method": "median"}, 0.15),
+        ([0.1, 0.3, 0.7, None], pl.Float32, {"method": "mean"}, 1.1 / 3),
+        ([16777216.0, 16777218.0, None], pl.Float32, {"method": "mean"}, 16777216.0),
+        ([1.5, None], pl.Float64, {"value": "0.1"}, 0.1),
+        (["1.00", "1.01", "1.05", None], pl.Decimal(8, 2), {"method": "mean"}, "1.02"),
+        (["1.01", "1.02", None], pl.Decimal(8, 2), {"method": "median"}, "1.02"),
+        (["1.02", "1.03", None], pl.Decimal(8, 2), {"method": "mean"}, "1.02"),
+    ],
+)
+def test_fill_rounds_a_learned_value_to_the_column(
+    tmp_path, values, dtype, params, expected
+):
+    if isinstance(dtype, pl.Decimal):
+        values = [None if v is None else Decimal(v) for v in values]
+        expected = Decimal(expected)
+    frame = pl.DataFrame({"v": pl.Series(values, dtype=dtype)})
+    store, _, work = prepare(tmp_path, frame)
+    with closing(store):
+        _, _, old, new = run(store, work, "v", "fill", params)
+        assert new["v"].dtype == dtype
+        assert new["v"][:-1].to_list() == old["v"][:-1].to_list()
+        filled = new["v"][-1]
+        if dtype.is_float():
+            tolerance = 1e-15 if dtype == pl.Float64 else 1e-7
+            assert filled == pytest.approx(expected, rel=tolerance)
+        else:
+            assert filled == expected
+
+
+def test_fill_accepts_a_typed_tie_and_still_refuses_what_does_not_fit(tmp_path):
+    frame = pl.DataFrame(
+        {
+            "tie": [0.1, 0.1, 0.3, 0.3, None],
+            "whole": pl.Series([1, 2, None, None, None], dtype=pl.Int64),
+            "money": pl.Series(
+                [Decimal("1.00"), None, None, None, None], dtype=pl.Decimal(8, 2)
+            ),
+        }
+    )
+    store, _, work = prepare(tmp_path, frame)
+    with closing(store):
+        before = copy.deepcopy(store.state)
+        with pytest.raises(ProjectError, match="türünü ondalık sayıya çevir"):
+            run(store, work, "whole", "fill", {"method": "mean"})
+        for name, value in [
+            ("money", "1.234"),
+            ("whole", "1.5"),
+            ("tie", "9007199254740993"),
+            ("tie", "1e-400"),
+            ("tie", "1e400"),
+            ("tie", "nan"),
+            ("tie", "elma"),
+        ]:
+            with pytest.raises(ProjectError):
+                run(store, work, name, "fill", {"value": value})
+        assert store.state == before
+        choice = {"method": "mode", "tie_policy": "choose", "value": "0.3"}
+        _, _, _, new = run(store, work, "tie", "fill", choice)
+        assert new["tie"][-1] == 0.3
+
+
 def test_text_trim_safe_exact_mapping_and_copy_dataset(tmp_path):
     store, req, work = prepare(
         tmp_path,

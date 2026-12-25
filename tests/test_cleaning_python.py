@@ -96,6 +96,7 @@ CLEANING = [
     ("şehir", "fill", {"value": 'boş "x"', "missing": "null_nan_blank"}),
     ("gün", "fill", {"value": "2024-05-06"}),
     ("fiyat", "fill", {"value": "4.20"}),
+    ("tutar", "fill", {"value": "0.1", "missing": "null_nan"}),
     ("tutar", "fill", {"method": "median", "missing": "null_nan"}),
     ("adet", "fill", {"method": "median"}),
     ("adet", "fill", {"method": "mode"}),
@@ -149,6 +150,28 @@ def test_cleaning_steps_match_the_app(project, tmp_path, name, kind, params):
         params["group_columns"] = [column(request, group)]
     run(store, work, name, kind, params)
     same(store, tmp_path)
+
+
+@pytest.mark.parametrize("method", ["mean", "median"])
+@pytest.mark.parametrize(
+    "values,dtype",
+    [
+        ([0.1, 0.2, 0.4, 0.7, None, float("nan")], pl.Float64),
+        ([0.1, 0.2, 0.4, None], pl.Float32),
+        (["1.01", "1.02", None], pl.Decimal(10, 2)),
+        (["1.02", "1.03", None], pl.Decimal(10, 2)),
+        (["-1.10", "2.25", "3.00", "0.50", "9.99", None], pl.Decimal(10, 2)),
+    ],
+)
+def test_filled_mean_and_median_match_the_app(tmp_path, values, dtype, method):
+    if isinstance(dtype, pl.Decimal):
+        values = [None if v is None else Decimal(v) for v in values]
+    frame = pl.DataFrame({"tutar": pl.Series(values, dtype=dtype)})
+    store, _, work = prepare(tmp_path, frame)
+    with closing(store):
+        params = {"method": method, "missing": "null_nan"}
+        run(store, work, "tutar", "fill", params)
+        same(store, tmp_path)
 
 
 def publish(store, work, kind, names, parameters, other=None):

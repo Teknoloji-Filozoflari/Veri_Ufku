@@ -84,6 +84,25 @@ def doğru_yanlış(değer):
         raise ValueError(f"Doğru/yanlış değeri değil: {değer}")
     return metin in ("true", "evet")
 """,
+    "kesin_özet": '''
+def kesin_özet(işlem, basamak):
+    """Kesin ondalık sütunun ortalamasını ya da ortancasını verilen basamağa yuvarlar."""
+
+    def hesapla(sütun):
+        hesap = Context(prec=80)
+        sayılar = sorted(sütun.drop_nulls())
+        if işlem == "ortanca":
+            orta = len(sayılar) // 2
+            sayılar = sayılar[orta - 1 + len(sayılar) % 2 : orta + 1]
+        toplam = Decimal(0)
+        for sayı in sayılar:
+            toplam = hesap.add(toplam, sayı)
+        sonuç = hesap.divide(toplam, len(sayılar))
+        sonuç = sonuç.quantize(Decimal(1).scaleb(-basamak), context=hesap)
+        return pl.Series([sonuç], dtype=sütun.dtype)
+
+    return hesapla
+''',
     "tarih": """
 def tarih(biçim=""):
     def çevir(değer):
@@ -366,7 +385,16 @@ def step_fill(t, var, spec, p, diagnostics):
             if dtype == pl.String:
                 value = f"pl.lit({value})"
         elif method in ("mean", "median"):
-            value = back_to(f"{numbers(t, i)}.{method}()", dtype)
+            if isinstance(dtype, pl.Decimal):
+                title = "ortalama" if method == "mean" else "ortanca"
+                value = (
+                    f"{col}.map_batches(\n"
+                    f'    kesin_özet("{title}", {dtype.scale}),\n'
+                    f"    return_dtype={dtype_code(dtype)},\n"
+                    "    returns_scalar=True,\n)"
+                )
+            else:
+                value = back_to(f"{numbers(t, i)}.{method}()", dtype)
             if used is not None:
                 lines.append(f"# {plain(name)}: uygulama {plain(used)} yazdı.")
         else:

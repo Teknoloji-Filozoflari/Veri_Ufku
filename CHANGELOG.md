@@ -12,6 +12,8 @@ Son incelemede çıkan altı eksik tamamlandı:
 - Zaman serisinde bütün yöntemler ileri tarihleri alt ve üst sınırlarıyla tahmin eder.
 - Kayıtlı modelin tahminleri Excel ve CSV dosyasına Türkçe sütun adlarıyla kaydedilir. Parquet dosyası eskisi gibidir.
 
+Düzeltme: ondalık sütunda boşlukları ortalama ya da ortancayla doldurmak çoğu veride "Yazdığın değer bu sütunun türüne uymuyor" hatasıyla duruyordu; elle yazılan 0.1 gibi değerler de kabul edilmiyordu. Hesaplanan değer artık sütunun tutabildiği en yakın sayıya yuvarlanır; ne yazıldığını adımın Python kodu gösterir. Tam sayı sütununda kesirli ortalama hâlâ yazılmaz, ama hata ne yapacağını söyler.
+
 ## Eklentiler (önizleme)
 
 Ağır ve sürekli kullanılmayan paketler çekirdek kurulumdan ayrıldı; Modüller ekranından sonradan indirilir: Sinir ağı (PyTorch), Harita ve mekânsal, Bayes analizi, Veri bağlayıcıları, İleri istatistik, Ek modeller (LightGBM, XGBoost, CatBoost). Arşivler CI'da platform başına üretilir (scripts/build_addons.py), SHA-256 ile doğrulanır, kullanıcı veri dizinine açılır ve çevrimdışı çalışır. Eksik eklenti gereken ekranda adıyla ve boyutuyla bildirilir. Ek modeller kurulunca Model aileleri, hızlı tarama ve Sıralama öğren kartı uygulama yeniden açılmadan bu modelleri sunar.
