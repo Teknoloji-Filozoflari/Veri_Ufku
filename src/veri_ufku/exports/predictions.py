@@ -135,10 +135,13 @@ def write_predictions(result, source_columns, card, path, control=None):
         try:
             widths = [min(max(len(h) + 3, 12), 40) for h in headers]
             write_xlsx(rows(), headers, path, control, len(frame), widths)
-        except ProjectError:
-            raise ProjectError(
-                "Bu tablo Excel dosyasına sığmıyor; içinde çok uzun ya da Excel'in kabul etmediği bir metin var. Dosya türü olarak CSV seç."
-            ) from None
+        except ProjectError as error:
+            reason = (
+                "Bir hücrede çok uzun ya da Excel'in kabul etmediği bir metin var."
+                if "hücresi" in str(error)
+                else "Bu tablo Excel dosyası için çok büyük."
+            )
+            raise ProjectError(reason + " Dosya türü olarak CSV seç.") from None
     else:
         with path.open("w", encoding="utf-8-sig", newline="") as out:
             writer = csv.writer(out)

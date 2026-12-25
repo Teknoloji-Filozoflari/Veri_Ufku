@@ -227,9 +227,12 @@ def test_values_dates_clashes_and_formulas(tmp_path):
 
 def test_limits_explain_what_to_choose(tmp_path, monkeypatch):
     path = tmp_path / "a.xlsx"
-    with pytest.raises(ProjectError, match="Excel dosyasına sığmıyor.*CSV"):
+    with pytest.raises(ProjectError, match="çok uzun.*CSV"):
         write_predictions(tiny(a=["x" * 40000]), ["a"], CARD, path)
     write_predictions(tiny(a=["x" * 40000]), ["a"], CARD, path.with_suffix(".csv"))
+    many = tiny(a=["y" * 32000] * 2200)
+    with pytest.raises(ProjectError, match="çok büyük.*CSV"):
+        write_predictions(many, ["a"], CARD, path)
     with pytest.raises(ProjectError, match="“a” sütunu.*Parquet"):
         write_predictions(tiny(a=[[1, 2]]), ["a"], CARD, path)
     monkeypatch.setattr(predictions, "MAX_ROWS", 2)
