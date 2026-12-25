@@ -34,9 +34,7 @@ TEMPLATE_NAMES = {"mlp": "Çok katmanlı ağ (ANN)", "cnn": "Evrişimli ağ (CNN
 
 def waiting_labels(pairs):
     """Onay bekleyen klasör etiketleri ve kaç kayıtta geçtikleri."""
-    counts = Counter(
-        label for label, status in pairs if label and status == "proposed"
-    )
+    counts = Counter(label for label, status in pairs if label and status == "proposed")
     return [dict(label=k, count=v) for k, v in sorted(counts.items())]
 
 

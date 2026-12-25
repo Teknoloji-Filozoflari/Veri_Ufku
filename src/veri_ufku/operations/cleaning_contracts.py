@@ -18,7 +18,11 @@ KINDS = {
     "convert",
     "ordered_fill",
     "outlier",
+    "encode_categories",
 }
+# Bir sütundan en çok bu kadar 0/1 sütunu ya da sıra numarası çıkar.
+MAX_INDICATORS = 50
+MAX_CODES = 1000
 LEARNED = {"missing_rows", "missing_columns", "dedup", "ordered_fill", "outlier"}
 EQUALITY = (
     "v1:null_equal;nan_equal;zero_equal;decimal_numeric;timezone_instant;text_exact"
@@ -67,6 +71,85 @@ def order(params, available):
         raise ProjectError(
             "Sıralama sütununu seç; boş değeri olan sütun sıralamada kullanılamaz."
         )
+
+
+def _encoded_columns(column_ids, params, output):
+    """Seçilen kategori sütunlarından doğan sayı sütunlarını şemaya ekler."""
+    require(params, ["method", "order", "unlisted", "source"], ["resolved"])
+    listed = params["order"]
+    if (
+        params["method"] not in ("indicators", "codes")
+        or params["unlisted"] not in ("reject", "null")
+        or params["source"] not in ("keep", "drop")
+        or not isinstance(listed, list)
+        or len(listed) > MAX_CODES
+    ):
+        raise ProjectError("Kategorilerin sayıya nasıl çevrileceğini seç.")
+    for value in listed:
+        text(value)
+    if len(set(listed)) != len(listed):
+        raise ProjectError("Sıra listesinde aynı kategori iki kez var. Birini çıkar.")
+    if listed and (params["method"] != "codes" or len(column_ids) != 1):
+        raise ProjectError(
+            "Sıra listesi tek sütunda çalışır. Tek sütun seç ya da listeyi boşalt."
+        )
+    chosen = [c for c in output if c["id"] in column_ids]
+    if any(
+        c["type"] not in ("String", "Boolean")
+        and not c["type"].startswith(("Int", "UInt"))
+        for c in chosen
+    ):
+        raise ProjectError(
+            "Yalnız metin, tam sayı ve doğru/yanlış sütunları sayıya çevrilir. Başka sütun seç."
+        )
+    if "resolved" not in params:
+        return output
+    resolved = params["resolved"]
+    if not isinstance(resolved, list) or not resolved:
+        raise ProjectError("Çevrilecek kategori bulunamadı. Önizlemeyi yenile.")
+    names = {c["name"] for c in output}
+    used = {c["id"] for c in output}
+    added = []
+    for item in resolved:
+        if (
+            not isinstance(item, dict)
+            or set(item) != {"column_id", "values", "id", "name"}
+            or item["column_id"] not in column_ids
+            or not isinstance(item["values"], list)
+            or not 1 <= len(item["values"]) <= MAX_CODES
+            or params["method"] == "indicators"
+            and len(item["values"]) != 1
+        ):
+            raise ProjectError("Kategori listesi bozuk. Önizlemeyi yenile.")
+        for value in item["values"]:
+            text(value)
+        text(item["name"], 300)
+        entity_id(item["id"], "col")
+        if (
+            not item["name"].strip()
+            or item["name"].startswith("__vu_")
+            or "\x00" in item["name"]
+            or item["name"] in names
+            or item["id"] in used
+        ):
+            raise ProjectError(
+                "Yeni sütun adlarından biri bu veride zaten var. Önizlemeyi yenile."
+            )
+        names.add(item["name"])
+        used.add(item["id"])
+        added.append(
+            dict(
+                id=item["id"],
+                name=item["name"],
+                original_name=item["name"],
+                type="Int64",
+            )
+        )
+    if {i["column_id"] for i in resolved} != set(column_ids):
+        raise ProjectError("Kategori listesi eksik. Önizlemeyi yenile.")
+    if params["source"] == "drop":
+        output = [c for c in output if c["id"] not in column_ids]
+    return output + added
 
 
 def validate_parameters(kind, column_ids, params, columns):
@@ -244,6 +327,8 @@ def validate_parameters(kind, column_ids, params, columns):
                     type="Boolean",
                 )
             )
+    elif kind == "encode_categories":
+        output = _encoded_columns(column_ids, params, output)
     else:
         raise ProjectError("Temizlik yöntemi bilinmiyor.")
     if len(output) > 256:
@@ -286,4 +371,6 @@ def defaults(kind):
             flag_name="Aykırı_adayı",
             flag_column_id="col:" + uid(),
         )
+    if kind == "encode_categories":
+        return dict(method="indicators", order=[], unlisted="reject", source="keep")
     raise ProjectError("Temizlik yöntemi bilinmiyor.")

@@ -297,7 +297,155 @@ def statistic(request, name, dtype, method, params, workspace, control):
         path.unlink(missing_ok=True)
 
 
+TURKISH = {c: i for i, c in enumerate("abcçdefgğhıijklmnoöpqrsştuüvwxyz")}
+
+
+def alphabetical(value):
+    """Türkçe alfabe sırası; harf olmayanlar kod sırasıyla başta kalır."""
+    folded = value.replace("I", "ı").replace("İ", "i").lower()
+    return [(1, TURKISH[c]) if c in TURKISH else (0, ord(c)) for c in folded], value
+
+
+def encode_categories(request, spec, workspace, control):
+    """Kategorileri 0/1 sütunlarına ya da tek sıra numarası sütununa yazar."""
+    from dataclasses import replace
+
+    from veri_ufku.operations.cleaning_contracts import MAX_CODES, MAX_INDICATORS
+    from veri_ufku.operations.contracts import build
+
+    p = spec.parameters
+    columns = {c["id"]: c for c in request["columns"]}
+    query = pl.scan_parquet(request["path"])
+    known = {
+        (i["column_id"], tuple(i["values"])): i["id"] for i in p.get("resolved", [])
+    }
+    used = {c["name"] for c in request["columns"]}
+    limit = MAX_INDICATORS if p["method"] == "indicators" else MAX_CODES
+    resolved, learned, warnings, empty, unlisted = [], {}, [], 0, 0
+
+    def fresh(name):
+        name = " ".join(name.replace("\x00", " ").split())[:200]
+        candidate, number = name, 2
+        while candidate in used:
+            candidate, number = f"{name}_{number}", number + 1
+        used.add(candidate)
+        return candidate
+
+    for ident in spec.column_ids:
+        control.check()
+        name = columns[ident]["name"]
+        cell = pl.col(name).cast(pl.String)
+        counts = (
+            query.select(cell.alias("v"))
+            .group_by("v")
+            .len()
+            .head(limit + 2)
+            .collect(engine="streaming")
+        )
+        found = [v for v in counts["v"].to_list() if v is not None]
+        if len(found) > limit:
+            raise ProjectError(
+                f"“{name}” sütununda {limit} kategoriden fazlası var. Önce az görülenleri “Kategorileri birleştir” ile topla ya da başka sütun seç."
+            )
+        if not found:
+            raise ProjectError(
+                f"“{name}” sütununda dolu hücre yok, bu yüzden çevrilecek kategori de yok. Başka sütun seç."
+            )
+        if columns[ident]["type"].startswith(("Int", "UInt")):
+            values = sorted(found, key=int)
+        else:
+            values = sorted(found, key=alphabetical)
+        if p["order"]:
+            outside = [v for v in values if v not in p["order"]]
+            if outside and p["unlisted"] == "reject":
+                raise ProjectError(
+                    f"Sıra listende olmayan {len(outside)} kategori var, ilki “{outside[0][:80]}”. Listeye ekle ya da “O hücreyi boş bırak”ı seç."
+                )
+            if len(outside) == len(values):
+                raise ProjectError(
+                    "Listendeki adların hiçbiri bu sütunda yok. Adları verideki gibi yaz."
+                )
+            values = list(p["order"])
+            unlisted += int(counts.filter(pl.col("v").is_in(outside))["len"].sum() or 0)
+        elif p["method"] == "codes":
+            warnings.append(
+                f"“{name}” kategorileri "
+                + (
+                    "küçükten büyüğe"
+                    if columns[ident]["type"] != "String"
+                    else "alfabe sırasıyla"
+                )
+                + " numaralandı. Bu sıranın bir anlamı yoksa 0/1 sütunlarını seç."
+            )
+        empty += int(counts.filter(pl.col("v").is_null())["len"].sum() or 0)
+        learned[name] = {"value": ", ".join(values)[:200], "valid_n": len(values)}
+        groups = [[v] for v in values] if p["method"] == "indicators" else [values]
+        for group in groups:
+            label = (
+                f"{name}_{group[0].strip()[:60] or 'boş metin'}"
+                if p["method"] == "indicators"
+                else f"{name}_sıra"
+            )
+            resolved.append(
+                dict(
+                    column_id=ident,
+                    values=group,
+                    id=known.get((ident, tuple(group)), "col:" + uid()),
+                    name=fresh(label),
+                )
+            )
+    parameters = dict(p, resolved=resolved)
+    rebuilt = build(request, spec.kind, spec.column_ids, parameters)
+    spec = replace(spec, parameters=parameters, output_schema=rebuilt.output_schema)
+    additions = []
+    for item in resolved:
+        cell = pl.col(columns[item["column_id"]]["name"]).cast(pl.String)
+        additions.append(
+            (
+                (cell == item["values"][0]).cast(pl.Int64)
+                if p["method"] == "indicators"
+                else cell.replace_strict(
+                    {v: i for i, v in enumerate(item["values"])},
+                    default=None,
+                    return_dtype=pl.Int64,
+                )
+            ).alias(item["name"])
+        )
+    query = query.with_columns(additions)
+    if p["source"] == "drop":
+        query = query.drop([columns[c]["name"] for c in spec.column_ids])
+    if empty:
+        warnings.append(
+            f"{empty} boş hücrenin karşılığı yeni sütunlarda da boş kaldı. Model kurmadan önce boşluklara karar ver."
+        )
+    output = Path(workspace) / (uid() + ".parquet")
+    query.sink_parquet(output, maintain_order=True, engine="streaming")
+    control.disk(workspace)
+    return (
+        spec,
+        output,
+        dict(
+            changed_cells=0,
+            modified_rows=0,
+            new_nulls=unlisted,
+            parse_errors=0,
+            null_before=empty,
+            nan_before=0,
+            outlier_candidates=0,
+            unfilled=0,
+            examples=[],
+            learned_values=learned,
+            warnings=warnings,
+            changed_columns=len(resolved)
+            + (len(spec.column_ids) if p["source"] == "drop" else 0),
+        ),
+        None,
+    )
+
+
 def execute(request, spec, workspace, control):
+    if spec.kind == "encode_categories":
+        return encode_categories(request, spec, workspace, control)
     p = spec.parameters
     schema = pl.read_parquet_schema(request["path"])
     by_id = {c["id"]: c["name"] for c in request["columns"]}

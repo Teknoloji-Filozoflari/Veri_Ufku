@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "content_version": 102,
+  "content_version": 103,
   "locale": "tr",
   "articles": [
     {
@@ -2290,6 +2290,46 @@
           "title": "Veri_Ufku hesap ve işlem sözleşmesi",
           "reference": "docs/CORE_CONTRACTS.md",
           "reviewed": "2026-10-07"
+        }
+      ],
+      "try_action": null
+    },
+    {
+      "id": "clean-encode-categories",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "Kategoriyi sayıya çevirme",
+      "category": "Uygulama",
+      "summary": "Kategori sütunundan sayı sütunları üretir.",
+      "purpose": "Çoğu model yalnız sayı okur. Bu işlem her kategoriye bir 0/1 sütunu açar ya da kategorileri sırayla numaralar.",
+      "when": "Veriyi başka bir araca sayı olarak vereceksen ya da kategorilerin doğal bir sırası varsa (düşük, orta, yüksek).",
+      "when_not": "Modeli Veri_Ufku içinde eğiteceksen şart değildir; Model adımı çevirmeyi yalnız eğitim kısmından öğrenerek yapar.",
+      "example": {
+        "before": "Beden: [S, L, M]",
+        "after": "0/1 sütunları: Beden_L=[0,1,0], Beden_M=[0,0,1], Beden_S=[1,0,0]. Sıra numarası (S, M, L): [0,2,1]."
+      },
+      "interpretation": "0/1 sütununda 1, satırın o kategoride olduğunu söyler. Sıra numarasında büyük sayı, listede sonra gelen kategoridir. Boş hücre yeni sütunlarda da boş kalır.",
+      "common_mistake": "Sırası olmayan kategorileri (şehir gibi) numaralamak. Model 2 numaralı şehri 1 numaralıdan büyük sanır; o durumda 0/1 sütunlarını seç.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "text": "Temizle → Temizlik araçları → “Kategoriyi sayıya çevir” → sütun ve çevirme biçimi → Önizle → Uygula. Eski sütun, sen çıkarmadıkça durur."
+        }
+      ],
+      "critical": "Kategori listesi verinin tamamından çıkarılır. 0/1 biçiminde bir sütunda en çok 50 kategori olabilir.",
+      "related": [
+        "clean-map-categories",
+        "operation-history",
+        "leakage"
+      ],
+      "contexts": [
+        "clean.encode-categories"
+      ],
+      "sources": [
+        {
+          "title": "Veri_Ufku hesap ve işlem sözleşmesi",
+          "reference": "docs/CORE_CONTRACTS.md",
+          "reviewed": "2026-12-25"
         }
       ],
       "try_action": null
@@ -23631,6 +23671,7 @@
     "clean.dedup": "clean-dedup",
     "clean.trim": "clean-trim",
     "clean.map-categories": "clean-map-categories",
+    "clean.encode-categories": "clean-encode-categories",
     "clean.convert": "clean-convert",
     "clean.ordered-fill.forward": "clean-ordered-fill-forward",
     "clean.ordered-fill.backward": "clean-ordered-fill-backward",
@@ -23643,6 +23684,7 @@
     "operation.dedup": "clean-dedup",
     "operation.trim": "clean-trim",
     "operation.map-categories": "clean-map-categories",
+    "operation.encode-categories": "clean-encode-categories",
     "operation.convert": "clean-convert",
     "operation.ordered-fill": "clean-ordered-fill-forward",
     "operation.outlier": "clean-outlier",

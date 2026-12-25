@@ -102,7 +102,7 @@ Card {
             return 4
         if (k === "missing_rows" || k === "missing_columns" || k === "fill")
             return 1
-        if (k === "trim" || k === "convert" || k === "map_categories")
+        if (k === "trim" || k === "convert" || k === "map_categories" || k === "encode_categories")
             return 3
         if (k === "ordered_fill")
             return 8

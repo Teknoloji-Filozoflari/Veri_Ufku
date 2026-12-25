@@ -403,9 +403,7 @@ def test_folder_names_approved_once_then_training_starts(tmp_path):
         with pytest.raises(ProjectError, match="eski"):
             approve_folder_labels(store, state, first, "İnceleyen")
         trained = calculate(
-            dict(
-                request, run_id="run:after", annotations=approved["annotations"]
-            ),
+            dict(request, run_id="run:after", annotations=approved["annotations"]),
             training,
             work,
         )

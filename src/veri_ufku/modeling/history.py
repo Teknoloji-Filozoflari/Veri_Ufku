@@ -56,6 +56,7 @@ def audit(state, origin, source, action):
             "pivot",
             "ordered_fill",
             "map_categories",
+            "encode_categories",
         ):
             reason = "Seçim/özellik/özet kararı kayıtlı; hedef veya tüm veri incelendikten sonra alınmış olup olmadığı yalnız geçmişten kesin bilinemez."
             risk = "decision_review"

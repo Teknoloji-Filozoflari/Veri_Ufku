@@ -762,3 +762,72 @@ def test_history_labels_read_like_actions():
 
     spec = {"kind": "module.type_modules.text_normalize"}
     assert operation_label(spec) == "Metin sadeleştirme"
+
+
+def test_encode_categories_writes_numbers_and_keeps_the_source(tmp_path):
+    store, _, work = prepare(
+        tmp_path,
+        pl.DataFrame(
+            {
+                "beden": ["S", "L", None, "M", "S"],
+                "beden_L": [1, 2, 3, 4, 5],
+                "şehir": ["Çorum", "Zonguldak", "Ankara", "İzmir", "Ankara"],
+                "evet": [True, False, True, None, True],
+            }
+        ),
+    )
+    with closing(store):
+        result, d, _, after = run(store, work, "beden", "encode_categories")
+        names = [n for n in after.columns if not n.startswith("__vu_")]
+        assert names[-3:] == ["beden_L_2", "beden_M", "beden_S"]
+        assert after["beden_S"].to_list() == [1, 0, None, 0, 1]
+        assert after["beden_L_2"].to_list() == [0, 1, None, 0, 0]
+        assert after["beden"].to_list() == ["S", "L", None, "M", "S"]
+        assert result["impact"]["added_columns"] == 3
+        assert any("1 boş hücre" in w for w in result["diagnostics"]["warnings"])
+        store.save()
+        move(store.state, d["dataset_id"], "undo")
+        _, d, _, after = run(
+            store,
+            work,
+            "beden",
+            "encode_categories",
+            dict(method="codes", order=["S", "M", "L"], source="drop"),
+        )
+        assert after["beden_sıra"].to_list() == [0, 2, None, 1, 0]
+        assert "beden" not in after.columns
+        _, _, _, after = run(
+            store, work, ["şehir", "evet"], "encode_categories", dict(method="codes")
+        )
+        assert after["şehir_sıra"].to_list() == [1, 3, 0, 2, 0]
+        assert after["evet_sıra"].to_list() == [1, 0, 1, None, 1]
+
+
+def test_encode_categories_explains_what_to_do_when_it_cannot_run(tmp_path):
+    store, _, work = prepare(
+        tmp_path,
+        pl.DataFrame(
+            {
+                "kod": [f"k{i}" for i in range(60)],
+                "oran": [i / 7 for i in range(60)],
+                "boş": pl.Series([None] * 60, dtype=pl.String),
+            }
+        ),
+    )
+    with closing(store):
+        for name, params, message in (
+            ("kod", {}, "50 kategoriden fazlası"),
+            ("oran", {}, "Yalnız metin"),
+            ("boş", {}, "dolu hücre yok"),
+            ("kod", dict(method="codes", order=["k1"]), "Sıra listende olmayan"),
+        ):
+            with pytest.raises(ProjectError, match=message):
+                run(store, work, name, "encode_categories", params)
+        _, _, _, after = run(
+            store,
+            work,
+            "kod",
+            "encode_categories",
+            dict(method="codes", order=["k1", "k0"], unlisted="null"),
+        )
+        assert after["kod_sıra"].to_list()[:3] == [1, 0, None]

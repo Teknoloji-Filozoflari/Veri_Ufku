@@ -7,13 +7,14 @@ ColumnLayout {
     id: root
     objectName: "cleaningOptions"
     signal helpRequested(var origin, string context)
-    property var kinds: ["fill", "missing_rows", "missing_columns", "dedup", "trim", "map_categories", "convert", "ordered_fill", "outlier"]
+    property var kinds: ["fill", "missing_rows", "missing_columns", "dedup", "trim", "map_categories", "convert", "ordered_fill", "outlier", "encode_categories"]
     property string kind: kinds[method.currentIndex]
     readonly property int fillMethodIndex: fillMethod.currentIndex
     readonly property string columnId: column.currentValue || ""
     property var selected: []
     property var groups: []
     property var mapping: []
+    property var categoryOrder: []
     readonly property var choices: [{id: "", name: qsTr("Seçin")}].concat(dataView.datasetColumns || [])
     readonly property bool usesBlank: uses(["fill", "missing_rows", "missing_columns", "ordered_fill"])
     readonly property bool usesOrder: uses(["dedup", "ordered_fill"])
@@ -43,9 +44,10 @@ ColumnLayout {
         map_categories: "Farklı yazılmış aynı kategorileri tek ada toplar (“ist”, “İstanbul”). İki adı aynı yeni ada bağlarsan aralarındaki fark kaybolur.",
         convert: "Sütunun türünü değiştirir. Çevrilemeyen değer çıkarsa işlem durur ya da o hücre boş kalır; sen seçersin.",
         ordered_fill: "Boş hücreye aynı gruptaki önceki ya da sonraki değeri yazar. Sonraki değer gelecekten bilgi taşır; model eğiteceksen öncekini seç.",
-        outlier: "Çoğunluktan uzak değerleri bulur (çeyrekler arası genişlik kuralı). Uzak değer hatalı demek değildir; önce işaretleyip bak."
+        outlier: "Çoğunluktan uzak değerleri bulur (çeyrekler arası genişlik kuralı). Uzak değer hatalı demek değildir; önce işaretleyip bak.",
+        encode_categories: "Kategorileri modelin okuyabileceği sayılara çevirir. Her kategoriye ayrı 0/1 sütunu açabilir ya da kategorileri sırayla numaralayabilir. Model eğiteceksen Model adımı bunu kendisi de yapabilir."
     })
-    property string helpContext: kind === "fill" ? ["clean.fill.constant", "clean.fill.mean", "clean.fill.median", "clean.fill.mode"][fillMethod.currentIndex] : kind === "ordered_fill" ? ["clean.ordered-fill.forward", "clean.ordered-fill.backward"][direction.currentIndex] : ({fill: "clean.fill", missing_rows: "clean.missing-rows", missing_columns: "clean.missing-columns", dedup: "clean.dedup", trim: "clean.trim", map_categories: "clean.map-categories", convert: "clean.convert", ordered_fill: "clean.ordered-fill", outlier: "clean.outlier"})[kind]
+    property string helpContext: kind === "fill" ? ["clean.fill.constant", "clean.fill.mean", "clean.fill.median", "clean.fill.mode"][fillMethod.currentIndex] : kind === "ordered_fill" ? ["clean.ordered-fill.forward", "clean.ordered-fill.backward"][direction.currentIndex] : ({fill: "clean.fill", missing_rows: "clean.missing-rows", missing_columns: "clean.missing-columns", dedup: "clean.dedup", trim: "clean.trim", map_categories: "clean.map-categories", convert: "clean.convert", ordered_fill: "clean.ordered-fill", outlier: "clean.outlier", encode_categories: "clean.encode-categories"})[kind]
     spacing: Theme.md
     function uses(names) { return names.indexOf(kind) >= 0 }
     function invalidate() { operations.discardPreview() }
@@ -62,7 +64,8 @@ ColumnLayout {
         allColumns.checked = false
         multi.checked = false
         // Uzak değer yalnız sayılarda, metin temizliği yalnız metinde yapılır; uymayan sütun seçili kalmasın.
-        let fits = root.kind === "outlier" ? /^(u?int|float|decimal)/i : root.uses(["trim", "map_categories"]) ? /^(text|string)/i : null
+        root.categoryOrder = []
+        let fits = root.kind === "encode_categories" ? /^(text|string|bool|u?int)/i : root.kind === "outlier" ? /^(u?int|float|decimal)/i : root.uses(["trim", "map_categories"]) ? /^(text|string)/i : null
         let cols = dataView.datasetColumns || []
         if (fits && !fits.test((cols[column.currentIndex] || {}).type || "")) {
             let first = cols.findIndex(c => fits.test(c.type || ""))
@@ -177,6 +180,11 @@ ColumnLayout {
                 unmapped.currentIndex = 1
             else if (params.unmapped === "keep")
                 unmapped.currentIndex = 0
+        } else if (draft.kind === "encode_categories") {
+            encodeMethod.currentIndex = params.method === "codes" ? 1 : 0
+            encodeSource.currentIndex = params.source === "drop" ? 1 : 0
+            encodeUnlisted.currentIndex = params.unlisted === "null" ? 1 : 0
+            root.categoryOrder = (params.order || []).slice()
         } else if (draft.kind === "convert") {
             let targets = ["String", "Int64", "UInt64", "Float64", "Boolean", "Decimal", "Date", "Datetime"]
             let target = (params.target && params.target.kind) || params.target_kind || ""
@@ -214,6 +222,8 @@ ColumnLayout {
         } else if (kind === "outlier") {
             p = {action: outlierAction.currentIndex === 0 ? "mark" : "filter", multiplier: multiplier.text.trim().replace(",", "."), flag_name: flagName.text, flag_column_id: operations.newColumnId()}
         }
+        else if (kind === "encode_categories")
+            p = {method: encodeMethod.currentIndex === 0 ? "indicators" : "codes", order: orderList.visible ? categoryOrder : [], unlisted: encodeUnlisted.currentIndex === 0 ? "reject" : "null", source: encodeSource.currentIndex === 0 ? "keep" : "drop"}
         if (operations.hasInspectDraft && operations.inspectDraft.origin)
             p.inspect_origin = operations.inspectDraft.origin
         operations.previewCleaning(kind, JSON.stringify(ids), JSON.stringify(p), destination.currentIndex === 0 ? "chain" : "copy")
@@ -224,7 +234,7 @@ ColumnLayout {
             objectName: "cleaningMethod"
             accessibleLabel: qsTr("Ne yapmak istiyorsun?")
             Layout.fillWidth: true
-            model: [qsTr("Boş hücreleri doldur"), qsTr("Boş hücreli satırları çıkar"), qsTr("Boş hücreli sütunları çıkar"), qsTr("Tekrar eden satırları çıkar"), qsTr("Metindeki boşlukları temizle"), qsTr("Kategorileri birleştir"), qsTr("Sütunun türünü değiştir"), qsTr("Önceki ya da sonraki değerle doldur"), qsTr("Uzak değerleri işaretle ya da çıkar")]
+            model: [qsTr("Boş hücreleri doldur"), qsTr("Boş hücreli satırları çıkar"), qsTr("Boş hücreli sütunları çıkar"), qsTr("Tekrar eden satırları çıkar"), qsTr("Metindeki boşlukları temizle"), qsTr("Kategorileri birleştir"), qsTr("Sütunun türünü değiştir"), qsTr("Önceki ya da sonraki değerle doldur"), qsTr("Uzak değerleri işaretle ya da çıkar"), qsTr("Kategoriyi sayıya çevir")]
             enabled: !operations.busy
             onActivated: root.reset()
         }
@@ -335,6 +345,35 @@ ColumnLayout {
             accessibleLabel: qsTr("Listede olmayan kategoriler")
             Layout.fillWidth: true
             model: [qsTr("Olduğu gibi kalsın"), qsTr("Varsa işlemi durdur")]
+            onActivated: root.invalidate()
+        }
+
+        // Kategoriyi sayıya çevir
+        UiCombo {
+            id: encodeMethod
+            objectName: "cleaningEncodeMethod"
+            visible: root.kind === "encode_categories"
+            accessibleLabel: qsTr("Nasıl çevrilsin?")
+            Layout.fillWidth: true
+            model: [qsTr("Her kategoriye 0/1 sütunu"), qsTr("Sıra numarası (0, 1, 2…)")]
+            onActivated: root.invalidate()
+        }
+        UiCombo {
+            id: encodeSource
+            objectName: "cleaningEncodeSource"
+            visible: root.kind === "encode_categories"
+            accessibleLabel: qsTr("Eski sütun")
+            Layout.fillWidth: true
+            model: [qsTr("Kalsın"), qsTr("Çıkarılsın")]
+            onActivated: root.invalidate()
+        }
+        UiCombo {
+            id: encodeUnlisted
+            objectName: "cleaningEncodeUnlisted"
+            visible: orderList.visible && root.categoryOrder.length > 0
+            accessibleLabel: qsTr("Listede olmayan kategoriler")
+            Layout.fillWidth: true
+            model: [qsTr("Varsa işlemi durdur"), qsTr("O hücreyi boş bırak")]
             onActivated: root.invalidate()
         }
 
@@ -501,6 +540,53 @@ ColumnLayout {
         onEdited: function(values) { root.groups = values; root.invalidate() }
     }
 
+    // --- Kategorilerin sırası ---
+    ColumnLayout {
+        id: orderList
+        objectName: "cleaningOrderList"
+        visible: root.kind === "encode_categories" && encodeMethod.currentIndex === 1 && !root.usesMany
+        Layout.fillWidth: true
+        spacing: Theme.sm
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            UiTextField { id: orderValue; objectName: "cleaningOrderValue"; label: qsTr("Sıradaki kategori"); placeholderText: qsTr("Örnek: düşük"); Layout.fillWidth: true; onAccepted: orderAdd.clicked() }
+            UiButton {
+                id: orderAdd
+                objectName: "cleaningOrderAdd"
+                text: qsTr("Listeye ekle")
+                leadIcon: "plus"
+                enabled: orderValue.text.length > 0
+                onClicked: {
+                    if (orderValue.text.length === 0)
+                        return
+                    root.categoryOrder = root.categoryOrder.filter(v => v !== orderValue.text).concat([orderValue.text])
+                    orderValue.text = ""
+                    root.invalidate()
+                }
+            }
+        }
+        HintText {
+            text: root.categoryOrder.length === 0 ? qsTr("Kategorilerin doğal bir sırası varsa (düşük, orta, yüksek) küçükten büyüğe ekle. Boş bırakırsan alfabe sırası kullanılır.") : qsTr("Çıkarmak istediğin kategoriye bas.")
+        }
+        Flow {
+            visible: root.categoryOrder.length > 0
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            Repeater {
+                model: root.categoryOrder
+                UiButton {
+                    required property string modelData
+                    required property int index
+                    text: qsTr("%1: %2").arg(index).arg(modelData)
+                    trailIcon: "x"
+                    Accessible.name: qsTr("%1 kategorisini listeden çıkar").arg(modelData)
+                    onClicked: { root.categoryOrder = root.categoryOrder.filter((v, i) => i !== index); root.invalidate() }
+                }
+            }
+        }
+    }
+
     // --- Kategori eşleştirme listesi ---
     ColumnLayout {
         visible: root.kind === "map_categories"
@@ -548,6 +634,7 @@ ColumnLayout {
         text: root.kind === "fill" && fillMethod.currentIndex === 1 ? qsTr("Tam sayı sütununda ortalama kesirli çıkabilir; o zaman önce türü ondalık sayıya çevir.")
             : root.kind === "dedup" ? qsTr("Metinler birebir aynıysa eşit sayılır, iki boş hücre de eşittir. Yazım farkı varsa önce “Metindeki boşlukları temizle” ya da “Kategorileri birleştir” aracını kullan.")
             : root.kind === "convert" && targetType.currentIndex === 3 ? qsTr("Kuruşu kuruşuna doğru kalması gereken sayılarda “Kesin ondalık” seç.")
+            : root.kind === "encode_categories" && encodeMethod.currentIndex === 0 ? qsTr("Bir sütunda en çok 50 kategori olabilir. Daha çoksa önce az görülenleri “Kategorileri birleştir” ile topla.")
             : dateFormat.visible ? qsTr("%d gün, %m ay, %Y yıl, %H saat, %M dakika demektir. 31-12-2026 için %d-%m-%Y yaz.")
             : ""
     }

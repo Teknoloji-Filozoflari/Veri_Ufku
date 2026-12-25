@@ -53,12 +53,12 @@ def test_cleaning_qml_methods_copy_leakage_and_atomic_errors(tmp_path, monkeypat
         cols = {
             c["name"]: c["id"] for c in data.dataset()["import_metadata"]["columns"]
         }
-        for index in range(9):
+        for index in range(10):
             field("cleaningMethod", "currentIndex", index)
             field(
                 "cleaningColumn",
                 "currentIndex",
-                1 if index in (3, 4, 5) else 4 if index == 2 else 0,
+                1 if index in (3, 4, 5, 9) else 4 if index == 2 else 0,
             )
             field("cleaningValue", "text", "2")
             field("cleaningOrder", "currentIndex", 2)
@@ -68,6 +68,11 @@ def test_cleaning_qml_methods_copy_leakage_and_atomic_errors(tmp_path, monkeypat
                 window.findChild(QObject, "cleaningAddMapping").clicked.emit()
             if index == 7:
                 field("cleaningOptions", "groups", [cols["group"]])
+            if index == 9:
+                field("cleaningEncodeMethod", "currentIndex", 1)
+                for name in ("B", "A", " A "):
+                    field("cleaningOrderValue", "text", name)
+                    window.findChild(QObject, "cleaningOrderAdd").clicked.emit()
             spin(
                 app,
                 lambda: window.findChild(QObject, "operationPreview").property(
@@ -82,6 +87,8 @@ def test_cleaning_qml_methods_copy_leakage_and_atomic_errors(tmp_path, monkeypat
             spin(app, lambda: not ops.busy and not projects.busy)
             assert not ops.errorText, ops.errorText
             applied = snapshot()
+            if index == 9:
+                assert applied["text_sıra"].to_list() == [2, 1, 0, 0]
             ops.historyAction("undo")
             spin(app, lambda: not ops.busy and not projects.busy)
             assert snapshot().equals(initial)
