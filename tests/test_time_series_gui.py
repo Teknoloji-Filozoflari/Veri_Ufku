@@ -38,12 +38,14 @@ def test_separate_qml_path_spawn_final_help_reopen(tmp_path, monkeypatch):
         choose(app, window, "timeSeriesDate", "day")
         choose(app, window, "timeSeriesMeasurement", "value")
         choose(app, window, "timeSeriesModel", "Yalnız basit yöntemler")
+        write(app, window, "temporalConfidence", 90)
         window.findChild(QObject, "timeSeriesRun").clicked.emit()
         spin(app, lambda: not c.busy)
         assert not c.errorText, c.errorText
         assert c.current and c.result["worker_pid"] != os.getpid()
         assert c.result["mode"] == "development"
         assert c.report["groups"][0]["forecast"][0]["actual"] is None
+        assert c.report["interval"]["alpha"] == 0.1
         assert "train_row_ids" not in c.report["groups"][0]
         assert not c.report["groups"][0]["final_metrics"]
         dev_id = c.record_id

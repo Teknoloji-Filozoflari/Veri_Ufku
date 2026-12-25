@@ -10,6 +10,9 @@ ColumnLayout {
     readonly property var advanced: report.advanced || ({})
     readonly property string task: (advanced.spec || {}).task || "forecast"
     readonly property var groups: report.groups || []
+    // Eski kayıtlarda aralık yoktur.
+    readonly property int confidence: report.interval ? Math.round(100 - report.interval.alpha * 100) : 0
+    readonly property var futureTotals: (advanced.future_totals || []).filter(function(t) { return t.points.length > 0 })
     readonly property var seriesTask: advanced.series_task || ({})
     spacing: Theme.md
     Layout.fillWidth: true
@@ -26,6 +29,35 @@ ColumnLayout {
     // '["str","g0"]' → g0
     function seriesName(token) {
         try { return JSON.parse(token)[1] } catch (error) { return token }
+    }
+    function bounded(points) { return points.some(function(p) { return Format.valid(p.lower) }) }
+    function futureHeaders(points) {
+        return bounded(points) ? [qsTr("Tarih"), qsTr("Tahmin"), qsTr("Alt sınır"), qsTr("Üst sınır")] : [qsTr("Tarih"), qsTr("Tahmin")]
+    }
+    function futureRows(points) {
+        const wide = bounded(points)
+        return points.map(function(p) {
+            const row = [day(p.date), Format.number(p.predicted, 2)]
+            return wide ? row.concat([Format.number(p.lower, 2), Format.number(p.upper, 2)]) : row
+        })
+    }
+    function futureHint(points) {
+        const source = report.mode === "final"
+            ? qsTr("Tahmin bütün veriyle hesaplandı.")
+            : qsTr("Tahmin saklı dönem görülmeden hesaplandı; son sınavdan sonra bütün veriyle yenilenir.")
+        if (!confidence)
+            return source
+        return source + " " + (bounded(points)
+            ? Format.fill(qsTr("Gerçek değerin yaklaşık %1 olasılıkla iki sınırın arasına düşmesi beklenir. Bunun için gelecekteki yanılmanın geçmiştekine benzemesi gerekir."), [Format.percent(confidence / 100, 0)])
+            : qsTr("Yöntem geçmişte hiç yanılmadığı için aralık hesaplanamadı."))
+    }
+    // Geçmiş sınavlarda gerçek değerin aralığa düşme oranı; iki hesap türü bunu ayrı yerde tutar.
+    function coverage(m) {
+        let value = m.coverage
+        const steps = (m.per_horizon || []).filter(function(h) { return h.probabilistic })
+        if (steps.length)
+            value = steps.reduce(function(sum, h) { return sum + h.probabilistic.coverage * h.n }, 0) / steps.reduce(function(sum, h) { return sum + h.n }, 0)
+        return Format.valid(value) ? Format.percent(value, 0) : "—"
     }
     function score(list, method) { return (list || []).find(function(m) { return m.method === method }) }
 
@@ -146,6 +178,7 @@ ColumnLayout {
             TimeSeriesPlot {
                 // Son sınav açıldıysa saklanan dönemin gerçeği ve tahmini de çizilir.
                 points: (group.modelData.history || []).concat(group.kept.filter(function(p) { return p.actual !== null && p.actual !== undefined }))
+                hidden: panel.report.mode === "development" && !group.kept.length
                 future: group.kept.concat(group.modelData.future_forecast || [])
                 Layout.fillWidth: true
                 Layout.preferredHeight: 260 * Theme.scale
@@ -157,9 +190,15 @@ ColumnLayout {
                 UiLabel { text: qsTr("Yöntemlerin yanılması"); font.weight: Font.DemiBold }
                 SmallTable {
                     headers: [qsTr("Yöntem"), qsTr("Ortalama sapma (MAE)"), qsTr("Büyük hatayı öne çıkaran (RMSE)")]
-                    rows: group.measured.map(function(m) { return [panel.methodName(m.method), Format.number(m.mae, 3), Format.number(m.rmse, 3)] })
+                        .concat(panel.confidence ? [qsTr("Aralığa düşen gerçek değer")] : [])
+                    rows: group.measured.map(function(m) {
+                        return [panel.methodName(m.method), Format.number(m.mae, 3), Format.number(m.rmse, 3)].concat(panel.confidence ? [panel.coverage(m)] : [])
+                    })
                 }
-                HintText { text: qsTr("İki sayı da ölçüm sütununun birimindedir; küçük olması iyi.") }
+                HintText {
+                    text: qsTr("İki sapma da ölçüm sütununun birimindedir; küçük olması iyi.")
+                          + (panel.confidence ? " " + Format.fill(qsTr("Aralığa düşen oranın %1 dolayında olması beklenir; az denemede çok oynar."), [Format.percent(panel.confidence / 100, 0)]) : "")
+                }
             }
             ColumnLayout {
                 readonly property var best: panel.score(group.measured, group.modelData.chosen)
@@ -188,17 +227,19 @@ ColumnLayout {
                 visible: (group.modelData.future_forecast || []).length > 0
                 Layout.fillWidth: true
                 spacing: Theme.sm
-                UiLabel { text: qsTr("Verinin bittiği tarihten sonrası"); font.weight: Font.DemiBold }
+                UiLabel { text: Format.fill(qsTr("Verinin bittiği tarihten sonrası: %1"), [panel.methodName(group.modelData.chosen)]); font.weight: Font.DemiBold }
                 SmallTable {
                     objectName: "timeSeriesFuture"
-                    headers: [qsTr("Tarih"), qsTr("Tahmin")]
-                    rows: (group.modelData.future_forecast || []).slice(0, 60).map(function(p) { return [panel.day(p.date), Format.number(p.predicted, 2)] })
+                    headers: panel.futureHeaders(group.modelData.future_forecast || [])
+                    rows: panel.futureRows((group.modelData.future_forecast || []).slice(0, 60))
                 }
-                HintText { text: qsTr("Model saklı dönemi görmeden bu tarihlere uzanır; belirsizlik aralığı vermez.") }
+                HintText { text: panel.futureHint(group.modelData.future_forecast || []) }
             }
             HintText {
                 visible: panel.task === "forecast" && !(group.modelData.future_forecast || []).length
-                text: qsTr("Bu yöntem şimdilik yalnız geçmişte sınanıyor; verinin bittiği tarihten sonrası için sayı vermiyor.")
+                objectName: "timeSeriesFutureMissing"
+                text: Format.fill(qsTr("Verinin bittiği tarihten sonrası için tahmin yok. %1"),
+                    [group.modelData.future_reason || qsTr("Bu kayıt eski; görmek için yeniden hesapla.")])
             }
             ColumnLayout {
                 visible: (group.modelData.seasonal_profile || []).length > 0 && group.modelData.seasonal_profile.length <= 31
@@ -250,5 +291,24 @@ ColumnLayout {
             rows: (panel.advanced.reconciliation || []).map(function(r) { return [r.parent, panel.methodName(r.method), Format.number(r.metrics.mae, 3)] })
         }
         HintText { text: qsTr("Toplam, serilerin tahminleri toplanarak bulunur.") }
+    }
+    Repeater {
+        model: panel.futureTotals
+        ColumnLayout {
+            id: total
+            required property var modelData
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            UiLabel { text: Format.fill(qsTr("Verinin bittiği tarihten sonrası: %1"), [total.modelData.parent]); font.weight: Font.DemiBold }
+            SmallTable {
+                objectName: "timeSeriesFutureTotal"
+                headers: panel.futureHeaders(total.modelData.points)
+                rows: panel.futureRows(total.modelData.points)
+            }
+            HintText {
+                visible: panel.bounded(total.modelData.points)
+                text: qsTr("Aralık en geniş durumu gösterir: bütün serilerin aynı yönde yanıldığı varsayılır.")
+            }
+        }
     }
 }

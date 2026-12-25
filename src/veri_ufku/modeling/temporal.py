@@ -18,6 +18,7 @@ from veri_ufku.addons.lazy import require
 from veri_ufku.analytics.dataset import checked
 from veri_ufku.domain.contracts import Provenance
 from veri_ufku.importers.delimited import Control
+from veri_ufku.modeling import forecast_interval as band
 from veri_ufku.modeling.temporal_contracts import TemporalSpec
 from veri_ufku.storage.project_model import ProjectError, digest, encode, uid
 
@@ -219,7 +220,8 @@ def diagnostics(y, base, extra, control):
     return output
 
 
-def croston(y, alpha):
+def croston(y, alpha, errors=None):
+    """Demand per period; `errors` collects the one-step misses along the way."""
     y = np.asarray(y, float)
     if np.any(y < 0):
         raise ProjectError("Seyrek talep yöntemi eksi değerle çalışmaz.")
@@ -231,6 +233,8 @@ def croston(y, alpha):
     interval = float(first + 1)
     elapsed = 1
     for value in y[first + 1 :]:
+        if errors is not None:
+            errors.append(value - size / interval)
         if value > 0:
             size = alpha * value + (1 - alpha) * size
             interval = alpha * elapsed + (1 - alpha) * interval
@@ -240,7 +244,8 @@ def croston(y, alpha):
     return size / interval
 
 
-def covariates(frame, group, base, extra, origin, steps, columns):
+def covariates(frame, group, base, extra, origin, steps, columns, ahead=None):
+    """Factor values for fit and forecast; `ahead` holds known ones after the data."""
     names = {c["id"]: c["name"] for c in columns}
     rows = {rid: i for i, rid in enumerate(frame["__vu_row_id"].to_list())}
     pos = [rows[m[0]] for m in group["members"]]
@@ -249,6 +254,8 @@ def covariates(frame, group, base, extra, origin, steps, columns):
     read_ids = []
     for cid in extra.known_future + extra.past_covariates:
         raw = frame[names[cid]][pos].cast(pl.Float64).to_numpy()
+        if ahead and cid in ahead:
+            raw = np.r_[raw, ahead[cid]]
         if cid in extra.known_future:
             a = raw[extra.lags if extra.past_covariates else 0 : origin]
             b = raw[origin : origin + steps]
@@ -277,13 +284,18 @@ def predict(method, history, steps, base, extra, control, exog=None, var=None):
     distribution = None
     metadata = dict(method=method, fit_n=len(y), warnings=[])
     if method in ("naive", "seasonal-naive"):
-        from veri_ufku.modeling.time_series import forecast
+        from veri_ufku.modeling.time_series import forecast_with_spread
 
-        p = np.asarray(forecast(y, steps, method, base.seasonal_period, control))
+        p, sd = forecast_with_spread(y, steps, method, base.seasonal_period, control)
+        p = np.asarray(p)
+        distribution = dict(sd=sd) if sd else None
     elif method == "croston":
-        p = np.repeat(croston(y, extra.croston_alpha), steps)
+        errors = []
+        p = np.repeat(croston(y, extra.croston_alpha, errors), steps)
+        sd = band.spread(band.root_mean_square(errors), np.zeros(steps - 1))
+        distribution = dict(sd=sd) if sd else None
         metadata["warning"] = (
-            "Croston point forecast; positive demand intervals, biased estimator; no predictive distribution fabricated."
+            "Croston point forecast; positive demand intervals, biased estimator; band from past one-step misses, not a demand distribution."
         )
     elif method == "var":
         _mod = require("statsmodels.tsa.api")
@@ -316,10 +328,15 @@ def predict(method, history, steps, base, extra, control, exog=None, var=None):
             difference=extra.difference,
             assumption=extra.var_assumption,
         )
-        # Integrated VAR interval covariance requires cumulative cross-step terms, not simple summation.
-        if not extra.difference:
-            sd = np.sqrt(fit.forecast_cov(steps)[:, 0, 0])
-            distribution = dict(sd=sd.tolist())
+        if extra.difference:
+            # A level is a sum of changes, so shocks accumulate over the steps.
+            carried = np.cumsum(fit.ma_rep(steps - 1), axis=0)
+            cov = np.cumsum(
+                [m @ np.asarray(fit.sigma_u) @ m.T for m in carried], axis=0
+            )
+        else:
+            cov = fit.forecast_cov(steps)
+        distribution = dict(sd=np.sqrt(cov[:, 0, 0]).tolist())
     else:
         if exog and extra.past_covariates:
             y = y[extra.lags :]
@@ -411,6 +428,11 @@ def global_predict(groups, origin, steps, extra, control):
     model = make_pipeline(StandardScaler(), Ridge(alpha=1.0))
     model.fit(np.asarray(x), np.asarray(y))
     predictions = []
+    spreads = []
+    residual = (np.asarray(y) - model.predict(np.asarray(x))).reshape(gcount, -1)
+    freedom = len(y) / max(1, len(y) - extra.lags - gcount)
+    # Weights in measurement units, nearest lag first.
+    slopes = (model[-1].coef_ / model[0].scale_)[: extra.lags][::-1]
     for gi, g in enumerate(groups):
         history = g["series"].iloc[:origin].to_list()
         out = []
@@ -424,17 +446,23 @@ def global_predict(groups, origin, steps, extra, control):
             out.append(v)
             history.append(v)
         predictions.append(np.asarray(out))
-    return predictions, dict(
-        method="global-ridge",
-        lag=extra.lags,
-        fit_n=len(y),
-        fit_groups=[token(g) for g in groups],
-        fit_row_ids=list(
-            chain.from_iterable(
-                chain.from_iterable(g["members"][:origin]) for g in groups
-            )
+        one_step = band.root_mean_square(residual[gi]) * math.sqrt(freedom)
+        spreads.append(band.recursive_sd(one_step, slopes, steps))
+    return (
+        predictions,
+        spreads,
+        dict(
+            method="global-ridge",
+            lag=extra.lags,
+            fit_n=len(y),
+            fit_groups=[token(g) for g in groups],
+            fit_row_ids=list(
+                chain.from_iterable(
+                    chain.from_iterable(g["members"][:origin]) for g in groups
+                )
+            ),
+            scaling="fit on pooled past training lag windows only; entity onehot; Ridge alpha1; recursive forecast",
         ),
-        scaling="fit on pooled past training lag windows only; entity onehot; Ridge alpha1; recursive forecast",
     )
 
 
@@ -563,6 +591,28 @@ def series_task(groups, frame, columns, base, extra):
     )
 
 
+def total_points(series):
+    """Sum of the series; the band assumes they all miss in the same direction,
+    which is the widest the total can be."""
+    if not all(series):
+        return []
+
+    def add(items, key):
+        values = [p[key] for p in items]
+        return None if None in values else float(sum(values))
+
+    return [
+        dict(
+            date=items[0]["date"],
+            predicted=add(items, "predicted"),
+            actual=None,
+            lower=add(items, "lower"),
+            upper=add(items, "upper"),
+        )
+        for items in zip(*series, strict=True)
+    ]
+
+
 def aggregate_folds(folds, method, horizon):
     selected = [f for f in folds if f["method"] == method]
     summary = []
@@ -601,6 +651,52 @@ def aggregate_folds(folds, method, horizon):
                 for i, q in enumerate((0.1, 0.5, 0.9))
             ]
     return summary
+
+
+def ahead(method, groups, gi, variables, frame, columns, base, extra, mode, control):
+    """Forecast after the last date. Before the final test the held-out periods stay
+    unseen; after it they are open and the method is fitted on the whole series."""
+    g = groups[gi]
+    s = g["series"]
+    n = len(s)
+    origin = n if mode == "final" else n - base.test_periods
+    steps = n - origin + base.horizon
+    exog = None
+    if method == "global-ridge":
+        p, spreads, _ = global_predict(groups, origin, steps, extra, control)
+        p, sd = p[gi], spreads[gi]
+    else:
+        if method == "sarimax":
+            if extra.known_future and not extra.future_values:
+                raise ProjectError(
+                    "Bu tarihler için etkenin gelecek değerleri gerekli. Ayarlarda yaz ve yeniden hesapla."
+                )
+            if extra.past_covariates and steps > extra.lags:
+                raise ProjectError(
+                    "Etken yalnız geçmişte biliniyor; bu tahmin son sınavdan sonra hesaplanır."
+                )
+            exog = covariates(
+                frame, g, base, extra, origin, steps, columns, extra.future_values
+            )[:2]
+        p, dist, _ = predict(
+            method,
+            s.iloc[:origin].to_numpy(),
+            steps,
+            base,
+            extra,
+            control,
+            exog,
+            variables[:origin],
+        )
+        sd = dist["sd"] if dist else None
+    dates = pd.date_range(s.index[-1], periods=base.horizon + 1, freq=base.frequency)
+    return band.points(
+        dates[1:],
+        p[n - origin :],
+        sd[n - origin :] if sd else None,
+        extra.alpha,
+        nonnegative=method == "croston",
+    )
 
 
 def calculate(request, base, workspace, control=None):
@@ -744,8 +840,9 @@ def calculate(request, base, workspace, control=None):
                                 groups, origin, steps, extra, control
                             )
                         p = global_cache[origin][0][gi]
-                        dist = None
-                        meta = global_cache[origin][1]
+                        sd = global_cache[origin][1][gi]
+                        dist = dict(sd=sd) if sd else None
+                        meta = global_cache[origin][2]
                     else:
                         if method == "sarimax":
                             a, b, cov_ids = covariates(
@@ -870,11 +967,29 @@ def calculate(request, base, workspace, control=None):
         forecast_points = []
         if mode == "final":
             forecast_points = [
-                dict(date=p["date"], predicted=p["predicted"], actual=p["actual"])
+                {k: p[k] for k in ("date", "predicted", "actual", "lower", "upper")}
                 for f in folds
                 if f["method"] == chosen
                 for p in f["points"]
             ]
+        future_points, future_reason = [], ""
+        if comparisons:
+            try:
+                future_points = ahead(
+                    chosen,
+                    groups,
+                    gi,
+                    variables,
+                    frame,
+                    columns,
+                    base,
+                    extra,
+                    mode,
+                    control,
+                )
+            except ProjectError as error:
+                control.check()
+                future_reason = str(error)
         out.append(
             dict(
                 group=g["group"],
@@ -903,15 +1018,27 @@ def calculate(request, base, workspace, control=None):
                     for i in range(max(0, cutoff - 120), cutoff)
                 ],
                 forecast=forecast_points,
-                future_forecast=[],
+                future_forecast=future_points,
+                future_reason=future_reason,
                 final_metrics=comparisons if mode == "final" else [],
                 trend_per_period=float(np.polyfit(np.arange(cutoff), y[:cutoff], 1)[0]),
                 seasonal_profile=[],
             )
         )
     reconciled = []
+    totals = []
     if extra.hierarchy:
         lookup = {token(g): i for i, g in enumerate(groups)}
+        totals = [
+            dict(
+                parent=parent,
+                leaf_ids=leaves,
+                points=total_points(
+                    [out[lookup[t]]["future_forecast"] for t in leaves]
+                ),
+            )
+            for parent, leaves in descendants.items()
+        ]
         for parent, leaves in descendants.items():
             common = set.intersection(
                 *[{f["method"] for f in out[lookup[t]]["folds"]} for t in leaves]
@@ -1005,7 +1132,9 @@ def calculate(request, base, workspace, control=None):
         mode=mode,
         development_run_id=previous["run_id"] if previous and mode == "final" else None,
         groups=out,
-        interval=None,
+        interval=dict(alpha=extra.alpha, basis="model spread, normal")
+        if extra.task == "forecast"
+        else None,
         feature_policy="chronological pooled or local fit; known_future explicitly declared, past x fixed lag; no whole-data fit",
         scope="Aligned regular panel; rolling-origin gap+embargo excluded from fit; held final targets not used during development",
         warning="Diagnostic tests do not prove stationarity or predictive success. Coverage not guaranteed after regime/parameter/covariate change.",
@@ -1017,6 +1146,7 @@ def calculate(request, base, workspace, control=None):
             compute_budget=asdict(control.budget),
             series_task=series_output,
             reconciliation=reconciled,
+            future_totals=totals,
         ),
         experiment_capture=capture_data,
         plan=dict(
@@ -1098,6 +1228,7 @@ def validate(value, dataset):
             raise ProjectError("Temporal archive train/test overlap.")
         if value["mode"] == "development" and g["final_metrics"]:
             raise ProjectError("Temporal development reveals final metric.")
+        band.check(g["future_forecast"], g["test_end"], base.horizon)
         for f in g["folds"]:
             permitted = set(train + test) if value["mode"] == "final" else set(train)
             if (
@@ -1136,6 +1267,10 @@ def validate(value, dataset):
         raise ProjectError("Panel source identity duplicated.")
     if extra.hierarchy:
         hierarchy_leaves(extra.hierarchy, [token(g) for g in value["groups"]])
+    future = {token(g): g["future_forecast"] for g in value["groups"]}
+    for total in value["advanced"].get("future_totals", []):
+        if total["points"] != total_points([future[t] for t in total["leaf_ids"]]):
+            raise ProjectError("Bottom-up leaf total mismatch.")
 
 
 def validate_source(value, frame, columns):
