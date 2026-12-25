@@ -186,8 +186,10 @@ def shown(value):
 
 
 class ModelScript:
-    def __init__(self, run, columns, path):
-        self.run, self.path = run, path
+    def __init__(self, run, columns, path="", source=""):
+        self.run = run
+        # Tek başına betik dosyayı okur; bütün projenin betiğinde tablo zaten hazırdır.
+        self.source = source or f"pl.read_parquet({quote(path)})"
         self.names = {c["id"]: c["name"] for c in columns}
         self.types = {c["id"]: dtype_of(c["type"]) for c in columns}
         self.prep = run["preparation_spec"]
@@ -608,7 +610,7 @@ class ModelScript:
             keep.append(f"{cell}.is_finite()")
         lines = [
             "# 1. Veri: modelin eğitildiği tablo",
-            f"tablo = pl.read_parquet({quote(self.path)})",
+            f"tablo = {self.source}",
             "# Hedefi boş olan satırlar eğitime girmez.",
             "tablo = tablo.filter(" + ", ".join(keep) + ")",
             "",
@@ -1122,7 +1124,8 @@ class ModelScript:
             ]
         return "\n".join(lines)
 
-    def script(self):
+    def parts(self):
+        """(comments, helper text or "", [data, splits, training, scores, results])."""
         self.text = (
             TextSpec.from_dict(self.prep["text"]) if self.prep.get("text") else None
         )
@@ -1133,79 +1136,94 @@ class ModelScript:
             else []
         )
         parts = [
-            *self.data(features),
-            *self.splits(),
-            *self.training(features),
-            *self.scores(),
-            *self.results(),
+            self.data(features),
+            self.splits(),
+            self.training(features),
+            self.scores(),
+            self.results(),
         ]
+        notes = []
+        if self.joint and self.joint["parameters"]["strategy"] == "knn":
+            notes.append(
+                "# Bir boşluğun eşit uzaklıkta birçok komşusu varsa sonuç biraz değişebilir."
+            )
         if (
             features
             and self.model not in ENSEMBLES
             and self.reordered(features, self.grouped(features))
         ):
-            parts.insert(
-                0,
-                "# Sütunlar modele uygulamadakinden farklı sırayla girer; sonuç biraz değişebilir.",
+            notes.append(
+                "# Sütunlar modele uygulamadakinden farklı sırayla girer; sonuç biraz değişebilir."
             )
-        if self.joint and self.joint["parameters"]["strategy"] == "knn":
-            parts.insert(
-                0,
-                "# Bir boşluğun eşit uzaklıkta birçok komşusu varsa sonuç biraz değişebilir.",
-            )
-        body = "\n".join(parts)
+        return notes, self.text_helper() if self.text else "", parts
+
+    def seed(self):
+        return f"TOHUM = {self.split['seed']}  # rastgelelik numarası: sonuç her çalıştırmada aynı çıkar"
+
+    def script(self):
+        notes, words, parts = self.parts()
+        body = "\n".join([*notes, *(line for part in parts for line in part)])
         code = bare(body)
         used = [text.strip("\n") for name, text in HELPERS.items() if has(code, name)]
-        if self.text:
-            used.insert(0, self.text_helper())
+        if words:
+            used.insert(0, words)
         helpers = "\n\n\n".join(used)
-        head = self.head(bare(helpers) + "\n" + code)
-        return "\n".join(head) + "\n\n\n" + helpers + "\n\n\n" + body
-
-    def head(self, code):
-        first = [f"import {m}" for m in ("unicodedata",) if has(code, m)]
-        if has(code, "Counter"):
-            first.append("from collections import Counter")
-        third = ["import numpy as np", "import pandas as pd", "import polars as pl"]
-        packages = ["polars", "pandas", "scikit-learn"]
-        for module, prefix in (
-            ("catboost", "CatBoost"),
-            ("lightgbm", "LGBM"),
-            ("xgboost", "XGB"),
-        ):
-            if self.model == module:
-                kind = "Classifier" if self.classification else "Regressor"
-                third.append(f"from {module} import {prefix}{kind}")
-                packages.append(module)
-        if has(code, "csr_matrix"):
-            third.append("from scipy.sparse import csr_matrix")
-        base = [n for n in ("BaseEstimator", "TransformerMixin") if has(code, n)]
-        if base:
-            third.append("from sklearn.base import " + ", ".join(base))
-        if has(code, "IterativeImputer"):
-            third.append(
-                "from sklearn.experimental import enable_iterative_imputer  # noqa: F401"
-            )
-        for module, wanted in SKLEARN.items():
-            found = [n for n in wanted if has(code, n)]
-            if found:
-                line = f"from sklearn.{module} import " + ", ".join(found)
-                if len(line) > 88:
-                    line = (
-                        f"from sklearn.{module} import (\n"
-                        + "".join(f"    {n},\n" for n in found)
-                        + ")"
-                    )
-                third.append(line)
-        return [
+        first, third, packages = model_imports(bare(helpers) + "\n" + code)
+        head = [
             "# Veri_Ufku'da eğitilen modelin Python karşılığı.",
             "# Gerekli paketler: pip install " + " ".join(packages),
             *first,
             *([""] if first else []),
+            "import numpy as np",
+            "import pandas as pd",
+            "import polars as pl",
             *third,
             "",
-            f"TOHUM = {self.split['seed']}  # rastgelelik numarası: sonuç her çalıştırmada aynı çıkar",
+            self.seed(),
         ]
+        return "\n".join(head) + "\n\n\n" + helpers + "\n\n\n" + body
+
+
+def model_imports(code):
+    """(standard library lines, other lines, packages) this model code needs."""
+    first = [f"import {m}" for m in ("unicodedata",) if has(code, m)]
+    if has(code, "Counter"):
+        first.append("from collections import Counter")
+    third, packages = [], ["polars", "pandas", "scikit-learn"]
+    for module, prefix in (
+        ("catboost", "CatBoost"),
+        ("lightgbm", "LGBM"),
+        ("xgboost", "XGB"),
+    ):
+        found = [
+            prefix + kind
+            for kind in ("Classifier", "Regressor")
+            if has(code, prefix + kind)
+        ]
+        if found:
+            third.append(f"from {module} import " + ", ".join(found))
+            packages.append(module)
+    if has(code, "csr_matrix"):
+        third.append("from scipy.sparse import csr_matrix")
+    base = [n for n in ("BaseEstimator", "TransformerMixin") if has(code, n)]
+    if base:
+        third.append("from sklearn.base import " + ", ".join(base))
+    if has(code, "IterativeImputer"):
+        third.append(
+            "from sklearn.experimental import enable_iterative_imputer  # noqa: F401"
+        )
+    for module, wanted in SKLEARN.items():
+        found = [n for n in wanted if has(code, n)]
+        if found:
+            line = f"from sklearn.{module} import " + ", ".join(found)
+            if len(line) > 88:
+                line = (
+                    f"from sklearn.{module} import (\n"
+                    + "".join(f"    {n},\n" for n in found)
+                    + ")"
+                )
+            third.append(line)
+    return first, third, packages
 
 
 def block(items):

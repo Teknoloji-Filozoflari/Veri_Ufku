@@ -18654,25 +18654,25 @@
       "id": "code-equivalence",
       "content_version": 1,
       "locale": "tr",
-      "title": "GUI ve kod eşdeğerliği",
+      "title": "Projeyi kod olarak kaydetmek",
       "category": "Kod ve yeniden üretim",
-      "summary": "Kod köprüsü yalnız belgelenmiş GUI tariflerini çevirebilir.",
-      "purpose": "Kod köprüsü yalnız belgelenmiş GUI tariflerini çevirebilir.",
-      "when": "Desteklenen GUI tarifini kodda yeniden çalıştırırken.",
-      "when_not": "Desteklenmeyen yöntemi eşdeğer sanarken veya kaynağı/ortamı bilmiyorken.",
+      "summary": "Kod olarak dışa aktar kartı bütün projeyi tek Python dosyası ya da Jupyter not defteri olarak kaydeder.",
+      "purpose": "Kod olarak dışa aktar kartı bütün projeyi tek Python dosyası ya da Jupyter not defteri olarak kaydeder.",
+      "when": "Yaptığın işi uygulama dışında yeniden çalıştırmak, bir arkadaşına göstermek ya da kodunu incelemek istediğinde.",
+      "when_not": "Gruplama, zaman serisi ve derin öğrenme gibi kodu hazır olmayan sonuçları yeniden üretmek istediğinde; bunların adı dosyanın başında yazar.",
       "example": {
-        "before": "Numeric dataset profilini aynı sürüm, ColumnId ve hash ile çalıştırmak aynı Python analitik sonucunu verir.",
-        "after": "Filtreli görünüm veya farklı model desteklenmiyorsa export reddedilir. Rastgele Python kodunu GUI tarifine kayıpsız geri çeviremeyiz."
+        "before": "Bir tabloda boş satırları çıkardın, histogram çizdin ve bir model eğittin.",
+        "after": "Dosyada önce boş satırları çıkaran adım, sonra histogram, sonra model yer alır. Her bölümde uygulamadaki sonuç da yazar; kodu çalıştırınca ikisini karşılaştırabilirsin."
       },
-      "interpretation": "Filtreli görünüm veya farklı model desteklenmiyorsa export reddedilir. Rastgele Python kodunu GUI tarifine kayıpsız geri çeviremeyiz.",
-      "common_mistake": "Kod düzenlemek hesap anlamını değiştirebilir; cell/config hash ve ortamı yeni sürümle ilişkilendirin.",
+      "interpretation": "Dosyada önce boş satırları çıkaran adım, sonra histogram, sonra model yer alır. Her bölümde uygulamadaki sonuç da yazar; kodu çalıştırınca ikisini karşılaştırabilirsin.",
+      "common_mistake": "Kodu başka paket sürümleriyle çalıştırmak ya da verinin yerini değiştirmek. Sonuçlar son basamaklarda değişebilir; dosya bulunamazsa koddaki yolu düzelt.",
       "guide": [
         {
           "kind": "paragraph",
-          "text": "Filtreli görünüm veya farklı model desteklenmiyorsa export reddedilir. Rastgele Python kodunu GUI tarifine kayıpsız geri çeviremeyiz."
+          "text": "Dosyada önce boş satırları çıkaran adım, sonra histogram, sonra model yer alır. Her bölümde uygulamadaki sonuç da yazar; kodu çalıştırınca ikisini karşılaştırabilirsin."
         }
       ],
-      "critical": "Kod düzenlemek hesap anlamını değiştirebilir; cell/config hash ve ortamı yeni sürümle ilişkilendirin.",
+      "critical": "Kodu başka paket sürümleriyle çalıştırmak ya da verinin yerini değiştirmek. Sonuçlar son basamaklarda değişebilir; dosya bulunamazsa koddaki yolu düzelt.",
       "related": [
         "code-notebook-state",
         "code-sql-query"

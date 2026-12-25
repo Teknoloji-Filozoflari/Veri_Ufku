@@ -60,6 +60,7 @@ def test_gui_profile_export(tmp_path, monkeypatch, fmt):
             == "code-equivalence"
         )
         window.setProperty("infoOpen", False)
+        window.findChild(QObject, "codeSummaryToggle").setProperty("checked", True)
         dest = tmp_path / (fmt + ".zip")
         window.findChild(QObject, "codeFormat").setProperty(
             "currentIndex", ["python", "sql", "notebook"].index(fmt)
@@ -119,6 +120,58 @@ def test_gui_profile_export(tmp_path, monkeypatch, fmt):
         ]
         if CAPTURE:
             CAPTURE(app, window, projects, c, "export-" + fmt)
+    finally:
+        teardown(app, window)
+
+
+@pytest.mark.parametrize("kind", ["python", "notebook"])
+def test_gui_whole_project_export(tmp_path, monkeypatch, kind):
+    app, window, projects, c, _ = imported(tmp_path, monkeypatch)
+    suffix = {"python": ".py", "notebook": ".ipynb"}[kind]
+    folder = tmp_path / "dışarı"
+    folder.mkdir()
+    dest = folder / ("proje" + suffix)
+
+    def find(name):
+        return window.findChild(QObject, name)
+
+    try:
+        c.data.column_id = c.data.dataset()["import_metadata"]["columns"][0]["id"]
+        c.data.computeProfile(False, "dataset", 1)
+        spin(app, lambda: not c.data.busy and not projects.busy, timeout=60000)
+        c.data.saveProfile()
+        spin(app, lambda: c.canExport and not projects.busy)
+        find("projectCodeKind").setProperty(
+            "currentIndex", ["python", "notebook"].index(kind)
+        )
+        find("projectCodeShow").setProperty("checked", True)
+        spin(app, lambda: "Özet 1" in find("projectCode").property("text"))
+        if CAPTURE:
+            CAPTURE(app, window, projects, c, "project-" + kind)
+        find("projectCodePath").setProperty("text", str(dest))
+        find("projectCodeSave").clicked.emit()
+        assert not c.errorText and str(dest) in c.message
+        text = dest.read_text(encoding="utf-8")
+        if kind == "notebook":
+            cells = [x for x in json.loads(text)["cells"] if x["cell_type"] == "code"]
+            text = "\n\n".join("".join(x["source"]) for x in cells)
+        else:
+            assert text == c.projectPython
+        assert "veri_ufku" not in text
+        script = folder / "koş.py"
+        script.write_text(text, encoding="utf-8")
+        done = subprocess.run(
+            [sys.executable, "-I", str(script)],
+            cwd=folder,
+            env={"MPLBACKEND": "Agg", "PATH": "", "HOME": str(folder)},
+            capture_output=True,
+            timeout=120,
+        )
+        assert done.returncode == 0, done.stderr.decode()
+        assert "2.5" in done.stdout.decode()
+        # A second save never writes over the first file.
+        find("projectCodeSave").clicked.emit()
+        assert c.errorText and not c.message
     finally:
         teardown(app, window)
 

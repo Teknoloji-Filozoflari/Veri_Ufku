@@ -1,8 +1,10 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
 
-// Kod kartı: seçili sayısal sütunun özetini çalıştırılabilir kod paketi olarak kaydeder.
+// Kod kartı: bütün projeyi tek Python dosyası ya da not defteri olarak kaydeder.
+// Tek sütunluk özet paketi (Python, SQL, not defteri) ikinci seçenektir.
 // Serbest Python alanı isteğe bağlıdır ve kapalı gelir.
 Card {
     id: panel
@@ -39,46 +41,114 @@ Card {
         Layout.fillWidth: true
         spacing: Theme.md
 
-        HintText { text: qsTr("Seçili sayısal sütunun özetini (sayı, ortalama, en küçük, en büyük) kod olarak kaydeder. Önce İlk bakış adımında o sütunun özetini hesapla. Filtreler, grafikler ve modeller bu karttan koda çevrilmez.") }
+        HintText { text: qsTr("Projedeki hazırlık adımlarını, kayıtlı grafikleri, testleri, sütun özetlerini ve modelleri sırasıyla tek dosyada toplar. Python karşılığı olmayan adım ve sonuçların adı dosyanın başında yazar.") }
 
         LabeledField {
-            label: qsTr("Kod türü")
+            label: qsTr("Dosya türü")
             ChoiceCombo {
-                id: format
-                objectName: "codeFormat"
-                label: qsTr("Kod türü")
-                model: panel.formats
+                id: whole
+                objectName: "projectCodeKind"
+                label: qsTr("Dosya türü")
+                model: [
+                    { id: "python", name: qsTr("Python dosyası (.py)") },
+                    { id: "notebook", name: qsTr("Jupyter not defteri (.ipynb)") }
+                ]
             }
         }
         SaveFileRow {
-            label: qsTr("Kod paketi")
-            buttonText: qsTr("Kod paketini kaydet")
-            fieldName: "codeDestination"
-            buttonName: "codeExport"
-            suggestedName: "ozet-kodu.zip"
-            filter: qsTr("ZIP paketi (*.zip)")
-            ready: codeBridge.canAct
-            onSave: function(path) { codeBridge.exportCode(format.currentValue, path) }
+            label: qsTr("Projenin kodu")
+            buttonText: qsTr("Projeyi kod olarak kaydet")
+            fieldName: "projectCodePath"
+            buttonName: "projectCodeSave"
+            suggestedName: whole.currentValue === "notebook" ? "proje.ipynb" : "proje.py"
+            filter: whole.currentValue === "notebook" ? qsTr("Jupyter not defteri (*.ipynb)") : qsTr("Python dosyası (*.py)")
+            ready: codeBridge.canExport
+            onSave: function(path) { codeBridge.saveProject(whole.currentValue, path) }
         }
-        HintText { text: qsTr("Paket kodu, nasıl çalıştırılacağını ve gereken paket sürümlerini içerir; verin pakete girmez. Kod, Veri_Ufku'nun kurulu olduğu bir Python ortamında ve bu proje klasörüyle çalışır.") }
+        HintText { text: qsTr("Kod, Veri_Ufku kurulu olmadan da çalışır; gereken paketler dosyanın başında yazar. Verin dosyaya girmez, bilgisayarındaki yerinden okunur. Temizlikte ve süzgeçte yazdığın değerler ise kodda görünür; dosyayı paylaşmadan önce gözden geçir.") }
+        UiCheckBox {
+            id: wholeShow
+            objectName: "projectCodeShow"
+            text: qsTr("Projenin kodunu göster")
+            enabled: codeBridge.canExport
+            Layout.fillWidth: true
+        }
+        ScrollView {
+            visible: wholeShow.checked && codeBridge.canExport
+            Layout.fillWidth: true
+            Layout.preferredHeight: 320 * Theme.scale
+            UiTextArea {
+                id: wholeBody
+                objectName: "projectCode"
+                Accessible.name: qsTr("Projenin kodu")
+                readOnly: true
+                text: wholeShow.checked && codeBridge.canExport ? codeBridge.projectPython : ""
+                textFormat: TextEdit.PlainText
+                wrapMode: TextEdit.NoWrap
+                selectByMouse: true
+                color: Theme.text
+                font.family: Theme.monoFont
+            }
+        }
+        UiButton {
+            objectName: "projectCodeCopy"
+            visible: wholeShow.checked && codeBridge.canExport
+            text: qsTr("Kodu kopyala")
+            onClicked: { wholeBody.selectAll(); wholeBody.copy(); wholeBody.deselect() }
+        }
 
         UiCheckBox {
-            id: preview
-            objectName: "codePreviewToggle"
-            text: qsTr("Pakete girecek kodu göster")
+            id: single
+            objectName: "codeSummaryToggle"
+            text: qsTr("Yalnız bir sütunun özetini kod paketi olarak kaydetmek istiyorum")
             Layout.fillWidth: true
         }
-        UiTextArea {
-            objectName: "codeGeneratedPreview"
-            Accessible.name: qsTr("Pakete girecek kod")
-            visible: preview.checked
-            readOnly: true
-            text: format.currentValue === "sql" ? codeBridge.sqlPreview : codeBridge.pythonPreview
-            textFormat: TextEdit.PlainText
-            wrapMode: TextEdit.Wrap
-            font.family: Theme.monoFont
+        ColumnLayout {
+            visible: single.checked
             Layout.fillWidth: true
-            Layout.preferredHeight: 220
+            spacing: Theme.md
+
+            HintText { text: qsTr("Seçili sayısal sütunun özetini (sayı, ortalama, en küçük, en büyük) kod olarak kaydeder. Önce İlk bakış adımında o sütunun özetini hesapla.") }
+
+            LabeledField {
+                label: qsTr("Kod türü")
+                ChoiceCombo {
+                    id: format
+                    objectName: "codeFormat"
+                    label: qsTr("Kod türü")
+                    model: panel.formats
+                }
+            }
+            SaveFileRow {
+                label: qsTr("Kod paketi")
+                buttonText: qsTr("Kod paketini kaydet")
+                fieldName: "codeDestination"
+                buttonName: "codeExport"
+                suggestedName: "ozet-kodu.zip"
+                filter: qsTr("ZIP paketi (*.zip)")
+                ready: codeBridge.canAct
+                onSave: function(path) { codeBridge.exportCode(format.currentValue, path) }
+            }
+            HintText { text: qsTr("Paket kodu, nasıl çalıştırılacağını ve gereken paket sürümlerini içerir; verin pakete girmez. Kod, Veri_Ufku'nun kurulu olduğu bir Python ortamında ve bu proje klasörüyle çalışır.") }
+
+            UiCheckBox {
+                id: preview
+                objectName: "codePreviewToggle"
+                text: qsTr("Pakete girecek kodu göster")
+                Layout.fillWidth: true
+            }
+            UiTextArea {
+                objectName: "codeGeneratedPreview"
+                Accessible.name: qsTr("Pakete girecek kod")
+                visible: preview.checked
+                readOnly: true
+                text: format.currentValue === "sql" ? codeBridge.sqlPreview : codeBridge.pythonPreview
+                textFormat: TextEdit.PlainText
+                wrapMode: TextEdit.Wrap
+                font.family: Theme.monoFont
+                Layout.fillWidth: true
+                Layout.preferredHeight: 220
+            }
         }
 
         UiCheckBox {

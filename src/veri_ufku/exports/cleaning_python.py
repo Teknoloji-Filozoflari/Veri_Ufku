@@ -582,11 +582,11 @@ def step_outlier(t, var, spec, p, _):
     col, dtype = t.col(ident), t.types[ident]
     value = f"{col}.cast(pl.Float64)" if isinstance(dtype, pl.Decimal) else col
     source = numbers(t, ident)
-    test = "((sayı < alt) | (sayı > üst))"
+    test = "((ölçü < alt) | (ölçü > üst))"
     if dtype.is_float():
-        test = "(sayı.is_finite() & ((sayı < alt) | (sayı > üst)))"
+        test = "(ölçü.is_finite() & ((ölçü < alt) | (ölçü > üst)))"
     lines = [
-        f"sayı = {value}",
+        f"ölçü = {value}",
         f"değerler = {var}.select({source}.drop_nulls()).to_series()",
         'q1 = değerler.quantile(0.25, "linear")',
         'q3 = değerler.quantile(0.75, "linear")',
@@ -1096,14 +1096,23 @@ def read_source(state, version, path_of, var):
 # --- whole script ------------------------------------------------------------
 
 
+def parent_of(versions, version):
+    """The version this one was made from; a copied table continues the original's steps."""
+    for ident in (
+        next(iter(version.get("parent_version_ids") or []), None),
+        version.get("forked_from_version_id"),
+    ):
+        if ident in versions:
+            return versions[ident]
+    return None
+
+
 def chain_of(state, version):
     versions = {v["version_id"]: v for v in state["datasets"]}
     chain = [version]
-    while True:
-        parent = next(iter(chain[0].get("parent_version_ids") or []), None)
-        if parent not in versions:
-            return chain
-        chain.insert(0, versions[parent])
+    while parent := parent_of(versions, chain[0]):
+        chain.insert(0, parent)
+    return chain
 
 
 class Script:
@@ -1125,14 +1134,32 @@ class Script:
             lines += self.step(parent, child, var)
         return lines
 
+    def unchanged(self, parent, child):
+        """No table work between the two versions (a copy, a setting or a role change)."""
+        spec = (self.made.get(child["version_id"]) or {}).get("spec") or {}
+        if spec.get("kind") and spec["kind"] not in UNCHANGED:
+            return False
+        before, after = Table(parent), Table(child)
+        return before.order() == after.order() and before.rows == after.rows
+
+    def second(self, other):
+        """The other table of a two-table step: (lines that prepare it, its variable)."""
+        var, number = f"tablo_{self.tables + 1}", self.number
+        lines = self.table(other, var)
+        return [
+            "# Önce ikinci tablo hazırlanıyor.",
+            *lines,
+            "",
+            f"# {number}. adımın devamı: iki tablo bir araya geliyor.",
+        ], var
+
     def step(self, parent, child, var):
+        if self.unchanged(parent, child):
+            return []
         record = self.made.get(child["version_id"]) or {}
         spec = record.get("spec") or {}
         before, after = Table(parent), Table(child)
         kind = spec.get("kind")
-        if not kind or kind in UNCHANGED:
-            if before.order() == after.order() and before.rows == after.rows:
-                return []
         self.number += 1
         number = self.number
         title = plain(operation_label(spec) if kind else "Veri ayarı değişikliği")
@@ -1152,14 +1179,9 @@ class Script:
         kind, p = spec["kind"], spec.get("parameters") or {}
         if kind in TWO_TABLES:
             other = self.versions[p["secondary_version_id"]]
-            other_var = f"tablo_{self.tables + 1}"
-            number = self.number
-            lines = self.table(other, other_var)
+            lines, other_var = self.second(other)
             return [
-                "# Önce ikinci tablo hazırlanıyor.",
                 *lines,
-                "",
-                f"# {number}. adımın devamı: iki tablo bir araya geliyor.",
                 *TWO_TABLES[kind](
                     before,
                     var,
