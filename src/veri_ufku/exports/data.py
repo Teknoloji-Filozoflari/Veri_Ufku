@@ -106,12 +106,18 @@ def name_of(index):
     return out
 
 
-def write_xlsx(rows, columns, path, control, row_count):
+def write_xlsx(rows, columns, path, control, row_count, widths=()):
     sheet = Path(path).with_suffix(".xml")
     with sheet.open("w", encoding="utf-8") as out:
         out.write(
-            f'<worksheet xmlns="{NS}"><dimension ref="A1:{name_of(len(columns))}{row_count + 1}"/><sheetData>'
+            f'<worksheet xmlns="{NS}"><dimension ref="A1:{name_of(len(columns))}{row_count + 1}"/>'
         )
+        if widths:
+            out.write("<cols>")
+            for i, width in enumerate(widths, 1):
+                out.write(f'<col min="{i}" max="{i}" width="{width}" customWidth="1"/>')
+            out.write("</cols>")
+        out.write("<sheetData>")
         count = 0
         for row in [columns]:
             write_row(out, row, 1)

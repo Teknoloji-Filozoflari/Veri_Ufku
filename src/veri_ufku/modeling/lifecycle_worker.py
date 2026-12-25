@@ -65,6 +65,8 @@ def calculate(request, action, workspace, control):
             output=publish_file(path, request["destination"], control),
         )
 
+    from veri_ufku.exports.predictions import READABLE, write_predictions
+
     # Validate and use the same bounded bytes, including when exporting a package.
     # An external file can change after the dialog/open or while it is read.
     with open(request["package"], "rb") as source_package:
@@ -156,8 +158,15 @@ def calculate(request, action, workspace, control):
         request["batch_size"],
         control,
     )
-    path = Path(workspace) / "prediction.parquet"
-    result.write_parquet(path)
+    suffix = Path(request["destination"]).suffix.lower()
+    if suffix in READABLE:
+        path = Path(workspace) / ("prediction" + suffix)
+        write_predictions(
+            result, [c["name"] for c in source["columns"]], card, path, control
+        )
+    else:
+        path = Path(workspace) / "prediction.parquet"
+        result.write_parquet(path)
     checked(source, control)
     if file_hash(Path(request["package"])) != fingerprint:
         raise ProjectError("Hesap sürerken model dosyası değişti. Yeniden dene.")

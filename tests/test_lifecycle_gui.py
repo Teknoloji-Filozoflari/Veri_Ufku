@@ -4,6 +4,7 @@ import os
 
 import polars as pl
 from PySide6.QtCore import QObject, QUrl
+from qml_controls import choose
 from test_import_gui import spin, teardown
 from test_learning_gui import visual_item
 from test_validation_gui import imported
@@ -99,6 +100,28 @@ def test_qml_pipeline_package_roundtrip_new_data_no_overwrite_help(
         ):
             engine._learning_resources.openContext(context)
             assert engine._learning_resources.article["id"].startswith("model-")
+        # The screen offers Excel first; a name without an extension gets the chosen one.
+        for kind, label, name in (
+            ("xlsx", "Excel (.xlsx)", "tahminler"),
+            ("csv", "CSV (.csv)", "tahminler.xlsx"),
+        ):
+            item(window, "lifecyclePreview").clicked.emit()
+            spin(app, lambda: not lifecycle.busy)
+            field = item(window, "lifecycleOutputPath")
+            field.setProperty("text", str(tmp_path / name))
+            choose(app, window, "lifecycleOutputType", label)
+            item(window, "lifecyclePredict").clicked.emit()
+            spin(app, lambda: not lifecycle.busy)
+            assert not lifecycle.errorText, lifecycle.errorText
+            saved = tmp_path / ("tahminler." + kind)
+            assert saved.is_file() and str(saved) in lifecycle.outputText
+        table = pl.read_csv(tmp_path / "tahminler.csv")
+        assert table.columns == [
+            *(n for n in snapshot.columns if not n.startswith("__vu_")),
+            "Tahmin",
+            "Tahmin durumu",
+        ]
+        assert table["Tahmin"].to_list() == result["vu_prediction"].to_list()
         lifecycle.previewData("reject", 2)
         spin(app, lambda: not lifecycle.busy)
         lifecycle.predictData(QUrl.fromLocalFile(str(output)).toString(), "reject", 2)
