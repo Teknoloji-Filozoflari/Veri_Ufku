@@ -2,6 +2,8 @@
 
 import copy
 import json
+import subprocess
+import sys
 
 import polars as pl
 from PySide6.QtCore import QObject
@@ -206,5 +208,70 @@ def test_cleaning_qml_methods_copy_leakage_and_atomic_errors(tmp_path, monkeypat
         assert projects.closeProject() and projects.open(str(tmp_path / "project"))
         assert data.dataset()["version_id"] == version and ops.leakageHistory
         assert source.read_bytes() == original
+    finally:
+        teardown(app, window)
+
+
+def test_cleaning_code_is_shown_saved_and_runs_without_the_app(tmp_path, monkeypatch):
+    app, window, _, projects, imports = setup(tmp_path, monkeypatch)
+    source = tmp_path / "ham.csv"
+    source.write_text(
+        "yaş,şehir,puan\n1, Ankara ,5\n,İzmir,6\n3,İzmir,7\n2,Van,8\n", encoding="utf-8"
+    )
+    try:
+        imports.choose(str(source))
+        spin(app, lambda: not imports.busy)
+        imports.importData()
+        spin(app, lambda: not imports.busy)
+        assert not imports.errorText
+        engine = app._veri_ufku_resources[0]
+        data, ops = engine._dataset_resources, engine._operations_resources
+        cols = {
+            c["name"]: c["id"] for c in data.dataset()["import_metadata"]["columns"]
+        }
+        window.setProperty("selectedSection", 2)
+        spin(app, lambda: window.findChild(QObject, "operationKind") is not None)
+        open_prepare_tool(app, window)
+        assert list(cols) == ["yaş", "şehir", "puan"]
+        for method, column, options in (
+            ("fill", "yaş", dict(method="median")),
+            ("trim", "şehir", {}),
+        ):
+            p = defaults(method)
+            p.update(options)
+            ops.previewCleaning(
+                method, json.dumps([cols[column]]), json.dumps(p), "chain"
+            )
+            spin(app, lambda: not ops.busy and not projects.busy)
+            assert ops.canApply, ops.errorText
+            ops.apply()
+            spin(app, lambda: not ops.busy and not projects.busy)
+        code = window.findChild(QObject, "cleaningPythonCode")
+        assert not code.property("text")
+        window.findChild(QObject, "cleaningPythonShow").setProperty("checked", True)
+        app.processEvents()
+        assert "read_csv" in code.property("text")
+        window.findChild(QObject, "cleaningPythonPath").setProperty(
+            "text", str(tmp_path / "temizlik.py")
+        )
+        app.processEvents()
+        window.findChild(QObject, "cleaningPythonSave").clicked.emit()
+        assert not ops.errorText, ops.errorText
+        script = (tmp_path / "temizlik.py").read_text("utf-8")
+        assert script == code.property("text")
+        ran = subprocess.run(
+            [sys.executable, "-c", script + "\ntablo.write_parquet('sonuç.parquet')"],
+            capture_output=True,
+            text=True,
+            cwd=tmp_path,
+        )
+        assert ran.returncode == 0, ran.stderr
+        app_table = pl.read_parquet(projects.store.path(data.dataset()["snapshot_uri"]))
+        table = pl.read_parquet(tmp_path / "sonuç.parquet")
+        assert table["yaş"].to_list() == app_table["yaş"].to_list() == [1, 2, 3, 2]
+        assert table["şehir"].to_list() == app_table["şehir"].to_list()
+        # Var olan dosyanın üstüne yazılmaz.
+        window.findChild(QObject, "cleaningPythonSave").clicked.emit()
+        assert ops.errorText
     finally:
         teardown(app, window)

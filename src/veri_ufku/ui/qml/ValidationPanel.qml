@@ -111,6 +111,7 @@ Card {
         }
     }
     UiCheckBox { id: folds; visible: (panel.report.cv_summary || []).length > 0; text: qsTr("Her parçanın sonucunu göster"); Layout.fillWidth: true }
+    ModelPythonCode { name: "modelPython" }
 
     UiLabel { text: qsTr("Son test"); font.weight: Font.DemiBold; Layout.topMargin: Theme.sm; Layout.fillWidth: true }
     UiLabel {

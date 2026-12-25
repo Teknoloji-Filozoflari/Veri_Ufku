@@ -298,6 +298,7 @@ class OperationsController(QObject):
         self._error = ""
         self._state = "idle"
         self._inspect_draft = {}
+        self._cleaning_python = None, ""
         self._prepare_scope_mode = "mod1"
         self._pending_message = ""
         self.cancel_time = None
@@ -991,6 +992,47 @@ class OperationsController(QObject):
             for i, v in enumerate(self.projects.draft["datasets"])
             if v["dataset_id"] == d["dataset_id"]
         ]
+
+    def cleaning_python(self):
+        """Runnable Polars script for the steps of the selected version."""
+        from veri_ufku.exports.cleaning_python import cleaning_python
+
+        d = self.data.dataset()
+        if not d or not self.projects.store:
+            return ""
+        root = Path(self.projects.store.root)
+        key = (str(root), d["version_id"])
+        if self._cleaning_python[0] != key:
+            try:
+                text = cleaning_python(self.projects.draft, d, lambda uri: root / uri)
+            except (OSError, KeyError, TypeError, ValueError) as error:
+                text = "# Kod hazırlanamadı: " + " ".join(
+                    project_error_text(error).split()
+                )
+            self._cleaning_python = key, text
+        return self._cleaning_python[1]
+
+    cleaningPython = Property(str, lambda self: self.cleaning_python(), notify=changed)
+
+    @Slot(str, result=bool)
+    def saveCleaningPython(self, path):
+        from PySide6.QtCore import QUrl
+
+        from veri_ufku.exports.files import publish_text
+
+        try:
+            text = self.cleaning_python()
+            if not text:
+                raise ProjectError("Veri seç.")
+            target = QUrl(path).toLocalFile() if path.startswith("file:") else path
+            saved = publish_text(text, target, self.projects.store.root, ".py")
+            self._error = ""
+            self._message = f"Kod kaydedildi: {saved}"
+            self.changed.emit()
+            return True
+        except (OSError, TypeError, ValueError) as error:
+            self.fail(error)
+            return False
 
     def fail(self, error):
         self._error = project_error_text(error)

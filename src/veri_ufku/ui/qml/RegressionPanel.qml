@@ -129,5 +129,6 @@ Card {
                 }
             }
         }
+        ModelPythonCode { name: "regressionPython" }
     }
 }

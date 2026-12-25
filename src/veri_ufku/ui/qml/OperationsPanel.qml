@@ -345,5 +345,14 @@ ColumnLayout {
             visible: operations.leakageHistory.length > 0
             text: qsTr("Bütün veriye bakan işlemler: %1. Model kuracaksan sonuç olduğundan iyi görünebilir; Model sayfası bunu hatırlatır.").arg(operations.leakageHistory.map(o => o.label).join(", "))
         }
+        PythonCode {
+            id: cleaningCode
+            name: "cleaningPython"
+            title: qsTr("Temizliğin Python kodu")
+            hint: qsTr("Seçili sürüme kadar yaptığın adımları uygulama olmadan yeniden çalıştırır. Kod, dosya yolunu ve doldurduğun değerleri içerir; paylaşmadan önce gözden geçir.")
+            code: open ? operations.cleaningPython : ""
+            suggestedName: "temizlik.py"
+            onSave: function(path) { operations.saveCleaningPython(path) }
+        }
     }
 }

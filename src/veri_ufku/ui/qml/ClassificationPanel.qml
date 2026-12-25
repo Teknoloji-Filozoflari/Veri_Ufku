@@ -186,6 +186,7 @@ Card {
                 }
             }
         }
+        ModelPythonCode { name: "classificationPython" }
     }
     ColumnLayout {
         visible: validation.choiceHistory.length > 0
