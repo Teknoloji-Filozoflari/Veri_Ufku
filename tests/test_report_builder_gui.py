@@ -62,7 +62,7 @@ def test_real_report_builder_gui(tmp_path, monkeypatch):
         assert (
             projects.store.commit_id == before
             and c.result == prior
-            and "iptal" in c.errorText
+            and "azgeç" in c.errorText
         )
         assert projects.closeProject(True) and projects.open(target)
         c.openReport(ident)

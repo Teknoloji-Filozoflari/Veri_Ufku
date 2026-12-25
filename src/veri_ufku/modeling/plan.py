@@ -74,7 +74,7 @@ def blueprint(spec, columns, semantics, history, mod2_plans=()):
                 [ident],
                 outputs,
                 True,
-                "Token vocab ve IDF yalnız eğitim fold'unda öğrenilecek; inceleme vocab'ı kullanılmaz.",
+                "Kelime listesi yalnız eğitim satırlarından öğrenilir.",
                 options=spec.text,
             )
         elif dtype.is_temporal():
@@ -103,7 +103,7 @@ def blueprint(spec, columns, semantics, history, mod2_plans=()):
                 [ident],
                 outputs,
                 False,
-                "Kimlik ölçüm değildir; Float64 kaybı gelecekte açık politika ile denetlenir.",
+                "Kimlik sütunu ölçüm değildir; modele verilmez.",
                 precision=spec.precision,
                 nonfinite=spec.invalid_numeric,
             )
@@ -128,7 +128,7 @@ def blueprint(spec, columns, semantics, history, mod2_plans=()):
                 order = semantics.get(ident, {}).get("ordinal_order", [])
                 if role != "ordinal" or not order:
                     raise ProjectError(
-                        "Ordinal encoding için Veri ekranında açık semantik sıra tanımlayın; nominal alanlara sıra uydurulmaz."
+                        "Ordinal encoding için Veri ekranında açık semantik sıra tanımla; nominal alanlara sıra uydurulmaz."
                     )
                 outputs = [prefix + "__ordinal"]
                 step(
@@ -174,7 +174,7 @@ def blueprint(spec, columns, semantics, history, mod2_plans=()):
                     [ident],
                     outputs,
                     True,
-                    "Seçilen doldurma değeri yalnız eğitim katında öğrenilir; test/validation ortalaması kullanılmaz.",
+                    "Doldurma değeri yalnız eğitim satırlarından öğrenilir.",
                     strategy=spec.numeric_imputation,
                     all_missing="error",
                 )
@@ -194,7 +194,7 @@ def blueprint(spec, columns, semantics, history, mod2_plans=()):
                 [ident],
                 outputs,
                 scaling,
-                "Değerler yalnız eğitim katının en küçük/en büyük değerine göre 0–1 aralığına çekilir (min-max); test/validation değerleri bu aralığın dışına taşabilir."
+                "Değerler eğitim satırlarının en küçüğü ve en büyüğüne göre 0–1 arasına çekilir; yeni değerler bu aralığı aşabilir."
                 if minmax
                 else "Uzaklıklar ve düzenlileştirilmiş doğrusal modeller ölçüm ölçeğine duyarlıdır; eğitim katında standardizasyon planlandı."
                 if scaling
@@ -228,7 +228,7 @@ def blueprint(spec, columns, semantics, history, mod2_plans=()):
             key = (f["kind"], ident)
             if key in moved_columns:
                 raise ProjectError(
-                    "Aynı alandaki birden fazla geçmiş adım otomatik birleştirilemez; temiz kaynak yolunu seçip açık plan kurun."
+                    "Aynı alandaki birden fazla geçmiş adım otomatik birleştirilemez; temiz kaynak yolunu seçip açık plan kur."
                 )
             moved_columns.add(key)
         if f["kind"] == "fill":
@@ -247,7 +247,7 @@ def blueprint(spec, columns, semantics, history, mod2_plans=()):
                     )
                     if categorical and f["method"] != "mode":
                         raise ProjectError(
-                            "Geçmiş sayısal doldurma kategorik encoding önüne otomatik taşınamaz; temiz kaynak planını seçin."
+                            "Geçmiş sayısal doldurma kategorik encoding önüne otomatik taşınamaz; temiz kaynak planını seç."
                         )
                     kind = "impute_category" if categorical else "impute_numeric"
                     step(
@@ -325,8 +325,8 @@ def blueprint(spec, columns, semantics, history, mod2_plans=()):
                 column = next((c for c in columns if c["id"] == ident), None)
                 if column is None or ident not in spec.features:
                     mod2_notes.append(
-                        f"{ident}: Mod 2 planı seçili olmayan bir kolonu hedefliyor; "
-                        "plan bu koşuda uygulanmayacak."
+                        f"{column['name'] if column else 'Silinmiş bir sütun'}: bu sütunun doldurma planı var ama sütun modele "
+                        "seçilmedi; plan bu eğitimde uygulanmayacak."
                     )
                     continue
                 if any(
@@ -334,8 +334,8 @@ def blueprint(spec, columns, semantics, history, mod2_plans=()):
                     for s in steps
                 ):
                     mod2_notes.append(
-                        f"{column['name']}: kolon zaten spec'te dolduruluyor; "
-                        "Mod 2 adımı eklenmedi"
+                        f"{column['name']}: boşlukları model ayarında zaten dolduruluyor; "
+                        "Temizle adımındaki plan eklenmedi"
                     )
                     continue
                 role = semantics.get(ident, {}).get("role", "")
@@ -391,7 +391,7 @@ def blueprint(spec, columns, semantics, history, mod2_plans=()):
             for f in history["findings"]
         ):
             raise ProjectError(
-                "Eski doldurma adımı KNN/iterative ile sessizce yeniden yorumlanmaz; temiz kaynak ve açık yeni plan seçin."
+                "Eski doldurma adımı KNN/iterative ile sessizce yeniden yorumlanmaz; temiz kaynak ve açık yeni plan seç."
             )
         if not numeric_ids or spec.text is not None:
             raise ProjectError(
@@ -408,7 +408,7 @@ def blueprint(spec, columns, semantics, history, mod2_plans=()):
             numeric_ids,
             [],
             True,
-            "Çok değişkenli tek doldurma yalnız eğitim katında fit edilir; MI değildir. KNN ham birim uzaklıkları kullanır, birimleri inceleyin.",
+            "Boş değerler öteki sütunlara bakılarak doldurulur ve yalnız eğitim satırlarından öğrenilir. Sütunların birimleri çok farklıysa sonuç değişir.",
             strategy=spec.numeric_imputation,
             neighbors=spec.imputation_neighbors,
             iterations=spec.imputation_iterations,
@@ -422,7 +422,7 @@ def blueprint(spec, columns, semantics, history, mod2_plans=()):
             list(spec.features),
             [],
             False,
-            "Eksik göstergesi özgün satırdan üretilir; validation eksikleri de işaretlenir, doldurma öncesi değer korunur.",
+            "Hangi hücrenin boş olduğu ayrı bir sütunda tutulur.",
         )
         for line in lineage:
             line["output_names"].append(

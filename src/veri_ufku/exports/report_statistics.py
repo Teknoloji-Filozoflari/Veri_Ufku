@@ -42,11 +42,10 @@ def statistics_report_text(analyses):
     findings, skipped = split_report_analyses(analyses)
     parts = [finding_text(item) for item in findings]
     if not findings:
-        parts.insert(0, "Kaydedilmiş istatistiksel analiz yok. Sonuç uydurulmaz.")
+        parts.insert(0, "Kaydedilmiş istatistiksel analiz yok.")
     if skipped:
         parts.append(
-            f"Model kaydı {skipped} adet istatistik bölümüne yazılmadı. "
-            "Model metriği uydurulmaz."
+            f"Model kaydı {skipped} adet; istatistik bölümüne değil, model bölümüne yazılır."
         )
     return "\n".join(parts)
 

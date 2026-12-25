@@ -138,7 +138,7 @@ def test_secret_column_keep_forbidden_and_preview_binding(tmp_path):
             review_id="local-review",
             project_root=str(store.root),
         )
-        with pytest.raises(ProjectError, match="Secret"):
+        with pytest.raises(ProjectError, match="Parola ya da anahtar"):
             core.project_policy(req, p, None, Control())
         p["rules"][0].update(strategy="mask", classification="pii")
         req["policy"] = p

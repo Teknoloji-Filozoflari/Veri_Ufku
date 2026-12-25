@@ -91,7 +91,7 @@ def opened(path, adapter, control):
         dataset = xr.open_dataset(path, engine=engine, cache=False, **options)
     try:
         if len(dataset.variables) > 256:
-            raise ProjectError("Array değişken sayısı256 sınırını aştı.")
+            raise ProjectError("Dosyada 256’dan fazla değişken var.")
         yield dataset
     finally:
         dataset.close()
@@ -105,9 +105,11 @@ def check_hdf_storage(file):
         if any(
             plist.get_filter(i)[0] not in (1, 2, 3) for i in range(plist.get_nfilters())
         ):
-            raise ProjectError("HDF5 özel filtre/plugin desteklenmez.")
+            raise ProjectError(
+                "HDF5 dosyası okunamayan özel bir sıkıştırma kullanıyor."
+            )
         if obj.chunks and math.prod(obj.chunks) * obj.dtype.itemsize > MAX_CHUNK:
-            raise ProjectError("Array tek chunk16MiB sınırını aştı.")
+            raise ProjectError("Dosyanın bir parçası 16 MB’ı aşıyor; okunamıyor.")
 
     file.visititems(check)
 
@@ -120,7 +122,7 @@ def check_zarr_storage(path):
         if metadata.name not in (".zarray", ".zattrs", ".zgroup", "zarr.json"):
             continue
         if metadata.stat().st_size > 262144:
-            raise ProjectError("Zarr metadata256KiB sınırını aştı.")
+            raise ProjectError("Zarr dosyasının bilgi bölümü çok büyük.")
         item = json.loads(metadata.read_text())
         codecs = item.get("codecs", []) + (item.get("filters") or [])
         if item.get("compressor"):
@@ -135,7 +137,9 @@ def check_zarr_storage(path):
             or any(type(n) is not int or n < 1 for n in chunks)
             or math.prod(chunks) * 8 > MAX_CHUNK
         ):
-            raise ProjectError("Zarr chunk16MiB veya8 boyut sınırını aştı.")
+            raise ProjectError(
+                "Zarr dosyasının bir parçası çok büyük ya da 8’den fazla boyutu var."
+            )
 
 
 def hdf_variables(file):
@@ -154,16 +158,18 @@ def description(file, adapter, variable):
     if adapter == "hdf5_array":
         var = hdf_variables(file).get(variable)
         if var is None:
-            raise ProjectError("Array değişkenini açıkça seçin.")
+            raise ProjectError("Array değişkenini açıkça seç.")
         dims, coordinates = [], {}
         for i, dim in enumerate(var.dims):
             scales = list(dim.values())
             if len(scales) != 1:
-                raise ProjectError("HDF5 her eksende tek açık dimension scale ister.")
+                raise ProjectError(
+                    "HDF5 dosyasında her eksenin tek bir etiketi olmalı."
+                )
             scale = scales[0]
             name = dim.label or scale.name.rsplit("/", 1)[-1]
             if scale.ndim != 1 or len(scale) != var.shape[i] or name in dims:
-                raise ProjectError("HDF5 dimension scale uzunluğu/adı geçersiz.")
+                raise ProjectError("HDF5 dosyasında bir eksenin etiketi hatalı.")
             dims.append(name)
             coordinates[name] = scale
         metadata = dict(root_attributes=attrs(file.attrs))
@@ -174,11 +180,13 @@ def description(file, adapter, variable):
                 plist.get_filter(i)[0] not in (1, 2, 3)
                 for i in range(plist.get_nfilters())
             ):
-                raise ProjectError("HDF5 özel filtre/plugin desteklenmez.")
+                raise ProjectError(
+                    "HDF5 dosyası okunamayan özel bir sıkıştırma kullanıyor."
+                )
         coord_dims = {name: (name,) for name in coordinates}
     else:
         if variable not in file.data_vars:
-            raise ProjectError("Array ölçüm değişkenini açıkça seçin.")
+            raise ProjectError("Array ölçüm değişkenini açıkça seç.")
         var = file[variable]
         dims = list(var.dims)
         # decode_cf=False intentionally leaves auxiliary coordinates as variables.
@@ -195,7 +203,7 @@ def description(file, adapter, variable):
         raise ProjectError("Array1–8 açık boyut ister; ayrılmış ad kullanılamaz.")
     dtype_for(var.dtype)
     if chunks and math.prod(chunks) * var.dtype.itemsize > MAX_CHUNK:
-        raise ProjectError("Array tek chunk16MiB sınırını aştı.")
+        raise ProjectError("Dosyanın bir parçası 16 MB’ı aşıyor; okunamıyor.")
     for name, obj in coordinates.items():
         dtype_for(obj.dtype)
         if name.startswith("__vu_"):
@@ -331,7 +339,7 @@ def decoded(values, attributes, settings):
     if not settings.array_decode and not settings.array_unit:
         return values
     if settings.array_unit and not settings.array_decode:
-        raise ProjectError("Birim dönüşümü için fill/scale çözümünü açıkça açın.")
+        raise ProjectError("Birim dönüşümü için fill/scale çözümünü açıkça aç.")
     values = np.asarray(values, dtype=float)
     for name in ("_FillValue", "missing_value"):
         for fill in np.atleast_1d(attributes.get(name, [])):
@@ -351,7 +359,7 @@ def batches(path, settings, control):
         )
         if meta["cost"]["blocked"]:
             raise ProjectError(
-                "Array tablo boyutu bütçeyi aşıyor; daha küçük kesit seçin."
+                "Array tablo boyutu bütçeyi aşıyor; daha küçük kesit seç."
             )
         # Read only a bounded contiguous segment of the last dimension. No
         # .values/.load on an unsliced DataArray, including preview.

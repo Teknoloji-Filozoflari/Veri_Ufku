@@ -43,19 +43,27 @@ def test_real_privacy_gui(tmp_path, monkeypatch):
         item("privacyScan").clicked.emit()
         wait()
         assert c._scan["rows_scanned"] == 2
+        assert [x["name"] for x in c.scannedColumns] == ["mail", "age"]
+        assert c.scannedColumns[0]["finding"].startswith("2 değer e-posta gibi")
+        assert item("privacyDataset").property("displayText")
         p = json.loads(c.template())
-        item("privacyPolicy").setProperty("text", json.dumps(p))
         # Missing explicit consent does not save a policy.
         c.savePolicy(json.dumps(p), False)
         assert c.errorText and not c.saved
+        item("privacyKeepClean").clicked.emit()
         item("privacyHuman").setProperty("checked", True)
         item("privacySave").clicked.emit()
         wait()
-        assert len(c.saved) == 1
+        assert len(c.saved) == 1 and "dv:" not in c.saved[0]["name"]
         rid = c.saved[0]["id"]
         item("privacyPreview").clicked.emit()
         wait()
         assert c._preview["review_id"] == rid
+        assert [row[0] for row in c.previewRows] == ["mail", "age"]
+        assert [row[2] for row in c.previewRows] == [
+            "değerler gizlenir",
+            "olduğu gibi yazılır",
+        ]
         out = tmp_path / "redacted.zip"
         item("privacyDestination").setProperty("text", str(out))
         item("privacyApproved").setProperty("checked", True)

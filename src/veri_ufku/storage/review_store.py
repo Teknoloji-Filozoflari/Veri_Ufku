@@ -100,7 +100,7 @@ def publish(store, state, value, control=None):
     # Preview, open, diff and file export do not alter the current project.
     store._guard()
     if state != store.state:
-        raise ProjectError("Proje değişmiş; incelemeyi yenileyin.")
+        raise ProjectError("Proje değişmiş; incelemeyi yenile.")
     return copy.deepcopy(state)
 
 
@@ -209,9 +209,11 @@ def validate_records(state):
             or v["event_hash"]
             != digest({k: x for k, x in v.items() if k != "event_hash"})
         ):
-            raise ProjectError("Review immutable context/hash bozuk.")
+            raise ProjectError(
+                "Kayıtlı inceleme dosyası değişmiş ya da bozuk; açılmadı."
+            )
         if r["dataset_version_ids"]:
-            raise ProjectError("Review dış kökeni yerel dataset diye iliştiremez.")
+            raise ProjectError("Review dış kökeni yerel veri diye iliştiremez.")
         if v["kind"] == "human-review":
             if set(v["checklist"]) != set(CHECKS) or v["decision"] not in DECISIONS:
                 raise ProjectError("Review checklist/karar geçersiz.")
@@ -269,7 +271,7 @@ def restore(archive, destination, expected_fingerprint, control=None):
         or opened["manifest"]["mode"] != "full-copy"
     ):
         raise ProjectError(
-            "Restore yalnız incelenen tam kopya; fingerprint/mode uyuşmuyor."
+            "Bu inceleme sonucunun dayandığı veri değişmiş; sonuç açılmadı."
         )
     target = Path(destination).absolute()
     validate_destination(target)
@@ -289,7 +291,9 @@ def restore(archive, destination, expected_fingerprint, control=None):
                 p.write_bytes(opened["payload"]["artifacts/" + uri])
                 control.disk(project_dir, force=True)
                 if file_hash(p) != {k: meta[k] for k in ("size", "sha256")}:
-                    raise ProjectError("Restore artifact değişmiş.")
+                    raise ProjectError(
+                        "Kayıtlı inceleme dosyası değişmiş ya da bozuk; açılmadı."
+                    )
                 store.pending[uri] = (p, copy.deepcopy(meta))
             event = dict(
                 schema="ReviewEvent/v1",

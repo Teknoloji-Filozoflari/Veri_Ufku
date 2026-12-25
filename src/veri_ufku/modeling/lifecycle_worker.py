@@ -21,9 +21,9 @@ def publish_file(source, destination, control):
     """No overwrite even in a race. Temporary sibling and link are on same filesystem."""
     destination = Path(destination)
     if destination.exists() or destination.is_symlink():
-        raise ProjectError("Çıktı zaten var; üzerine yazılmaz. Yeni isim seçin.")
+        raise ProjectError("Bu adda bir dosya zaten var. Başka bir ad yaz.")
     if not destination.parent.is_dir():
-        raise ProjectError("Çıktı klasörü mevcut olmalı.")
+        raise ProjectError("Seçilen klasör bulunamadı.")
     with tempfile.TemporaryDirectory(
         prefix=".vu-model-", dir=destination.parent
     ) as tmp:
@@ -70,18 +70,18 @@ def calculate(request, action, workspace, control):
     with open(request["package"], "rb") as source_package:
         raw = source_package.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
-        raise ProjectError("Model paketi 128MiB sınırını aşıyor.")
+        raise ProjectError("Model dosyası en çok 128 MB olabilir.")
     fingerprint = dict(size=len(raw), sha256=sha(raw))
     if (
         request.get("package_fingerprint")
         and fingerprint != request["package_fingerprint"]
     ):
-        raise ProjectError("Model paketi değişmiş; yeniden açın.")
+        raise ProjectError("Model dosyası değişmiş. Modeli yeniden seç.")
     package_snapshot = Path(workspace) / "input.vumodel"
     package_snapshot.write_bytes(raw)
     model, card = load_package(package_snapshot)
     if request.get("expected_card") is not None and request["expected_card"] != card:
-        raise ProjectError("Kayıtlı model kartı paket kartıyla uyuşmuyor.")
+        raise ProjectError("Model dosyası projedeki kayıtla uyuşmuyor; açılmadı.")
     if action == "open":
         return dict(card=card, package_fingerprint=fingerprint)
     if action == "save":
@@ -98,9 +98,7 @@ def calculate(request, action, workspace, control):
             source["row_count"] > 5000
             or background.get("row_count", source["row_count"]) > 5000
         ):
-            raise ProjectError(
-                "Explanation source preflight5000rows; açık dataset daraltması gerekli."
-            )
+            raise ProjectError("Açıklama en çok 5.000 satırlık veriyle çalışır.")
         checked(source, control)
         checked(background, control)
         result = explain(
@@ -117,7 +115,7 @@ def calculate(request, action, workspace, control):
         checked(source, control)
         checked(background, control)
         if file_hash(Path(request["package"])) != fingerprint:
-            raise ProjectError("Açıklama sırasında model paketi değişti.")
+            raise ProjectError("Hesap sürerken model dosyası değişti. Yeniden dene.")
         return dict(card=card, explanation=result, package_fingerprint=fingerprint)
     source = request["source"]
     checked(source, control)
@@ -146,9 +144,7 @@ def calculate(request, action, workspace, control):
     if action == "preview":
         return dict(card=card, preview=report, token=token)
     if action != "predict" or token != request.get("preview_token"):
-        raise ProjectError(
-            "Güncel önizleme gerekli; veri/model/eşleme/politika değişmiş."
-        )
+        raise ProjectError("Veri ya da ayarlar değişti. “Ön kontrol yap”a yeniden bas.")
     result, details = predict(
         model,
         card,
@@ -164,7 +160,7 @@ def calculate(request, action, workspace, control):
     result.write_parquet(path)
     checked(source, control)
     if file_hash(Path(request["package"])) != fingerprint:
-        raise ProjectError("Tahmin sırasında paket değişti; çıktı yayımlanmadı.")
+        raise ProjectError("Hesap sürerken model dosyası değişti. Yeniden dene.")
     control.disk(Path(workspace))
     output = publish_file(path, request["destination"], control)
     return dict(
@@ -202,7 +198,7 @@ def process_entry(request, action, workspace, cancel, connection, budget):
                 "error",
                 resource_error_text(
                     error,
-                    f"Model paketi/tahmin tamamlanamadı ({type(error).__name__}); kaynak korundu.",
+                    f"Hesap tamamlanamadı ({type(error).__name__}). Verin değişmedi.",
                 ),
             )
         )

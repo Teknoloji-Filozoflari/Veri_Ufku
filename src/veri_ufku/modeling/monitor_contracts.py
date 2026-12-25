@@ -20,14 +20,18 @@ LIMITATIONS = [
 
 def instant(value):
     if not isinstance(value, str) or len(value) > 40:
-        raise ProjectError("UTC offset içeren ISO timestamp gerekli.")
+        raise ProjectError(
+            "Tarihleri saat dilimiyle yaz, örneğin 2026-03-31T00:00:00Z."
+        )
     try:
         dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
         if dt.tzinfo is None or dt.utcoffset() is None:
             raise ValueError()
         return dt.timestamp()
     except (ValueError, OverflowError):
-        raise ProjectError("Timezone içeren geçerli ISO timestamp gerekli.") from None
+        raise ProjectError(
+            "Tarihleri saat dilimiyle yaz, örneğin 2026-03-31T00:00:00Z."
+        ) from None
 
 
 @dataclass(frozen=True)
@@ -72,7 +76,9 @@ class MonitorSpec:
                 raise TypeError()
             s = cls(**value)
         except (TypeError, ValueError):
-            raise ProjectError("Monitoring recipe şeması geçersiz.") from None
+            raise ProjectError(
+                "Tarif metninde tanınmayan ya da eksik bir alan var."
+            ) from None
         for name in (
             "reference",
             "window",
@@ -94,7 +100,7 @@ class MonitorSpec:
                 or any(c in v for c in ("/", "\\", "\n", "\r"))
             ):
                 raise ProjectError(
-                    "Recipe kimliği/namespace geçersiz; URL/path/secret kabul edilmez."
+                    "Tarifteki kimliklerden biri geçersiz. Adres ya da dosya yolu yazılamaz."
                 )
         if (
             not s.reference
@@ -102,9 +108,9 @@ class MonitorSpec:
             or s.reference == s.window
             or type(s.independent) is not bool
         ):
-            raise ProjectError("Ayrı referans ve pencere dataset sürümü gerekli.")
+            raise ProjectError("Eski ve yeni veri için iki ayrı tablo seç.")
         if not isinstance(s.features, list) or not 1 <= len(s.features) <= 32:
-            raise ProjectError("1..32 açık feature eşlemesi gerekli.")
+            raise ProjectError("1 ile 32 arasında sütun karşılaştırılabilir.")
         for f in s.features:
             if (
                 not isinstance(f, dict)
@@ -115,10 +121,12 @@ class MonitorSpec:
                     isinstance(f[k], str) and f[k] for k in ("reference", "window")
                 )
             ):
-                raise ProjectError("Feature ColumnId/kind/continuous şeması geçersiz.")
+                raise ProjectError(
+                    "Tarifte bir sütunun reference, window, kind ya da continuous alanı hatalı."
+                )
         for side in ("reference", "window"):
             if len({f[side] for f in s.features}) != len(s.features):
-                raise ProjectError("Tekrarlı feature eşlemesi reddedildi.")
+                raise ProjectError("Aynı sütun iki kez eşlenmiş.")
         for m in (s.reference_mapping, s.window_mapping):
             if (
                 not isinstance(m, dict)
@@ -127,19 +135,21 @@ class MonitorSpec:
                     isinstance(k, str) and isinstance(v, str) for k, v in m.items()
                 )
             ):
-                raise ProjectError("Model ColumnId eşlemesi geçersiz.")
+                raise ProjectError(
+                    "Modelin sütun eşlemesi hatalı. Tarifi formdan yeniden oluştur."
+                )
         if (
             type(s.use_champion_route) is not bool
             or s.use_champion_route
             and s.champion
         ):
             raise ProjectError(
-                "Route seçimi bool ve explicit champion ile ayrı olmalı."
+                "“use_champion_route” ile “champion” birlikte kullanılamaz."
             )
         if s.challenger and (
             not (s.champion or s.use_champion_route) or s.challenger == s.champion
         ):
-            raise ProjectError("Shadow için farklı champion/challenger gerekli.")
+            raise ProjectError("Aday model, kullandığın modelden farklı olmalı.")
         if s.labels and (
             not (s.champion or s.use_champion_route)
             or not all(
@@ -153,17 +163,17 @@ class MonitorSpec:
             )
         ):
             raise ProjectError(
-                "Labels için model, açık namespace/key/value/arrival gerekli."
+                "Gerçek sonuçları kullanmak için model, anahtar, değer ve geliş zamanı alanlarını doldur."
             )
         if not s.labels and any((s.label_key, s.label_value, s.label_arrived)):
-            raise ProjectError("Labels dataset seçilmedi.")
+            raise ProjectError("Gerçek sonuçların tablosu seçilmedi (“labels”).")
         if (
             type(s.bins) is not int
             or not 2 <= s.bins <= 20
             or type(s.min_n) is not int
             or not 2 <= s.min_n <= 10000
         ):
-            raise ProjectError("Bin2..20 ve min_n2..10000 gerekli.")
+            raise ProjectError("“bins” 2 ile 20, “min_n” 2 ile 10.000 arasında olmalı.")
         for name in (
             "psi_threshold",
             "ks_effect_threshold",
@@ -177,14 +187,16 @@ class MonitorSpec:
         ):
             v = getattr(s, name)
             if type(v) not in (float, int) or not math.isfinite(v) or v <= 0:
-                raise ProjectError("Pozitif sonlu monitoring threshold gerekli.")
+                raise ProjectError("Sınır değerleri sıfırdan büyük olmalı.")
         if not 0 < s.alpha < 1 or any(
             getattr(s, n) > 1
             for n in ("ks_effect_threshold", "js_threshold", "missing_threshold")
         ):
-            raise ProjectError("Oran threshold [0,1] dışında.")
+            raise ProjectError("Oran sınırları 0 ile 1 arasında olmalı.")
         if not instant(s.window_start) < instant(s.window_end) <= instant(s.as_of):
-            raise ProjectError("Pencere [start,end) ve end≤as_of gerekli.")
+            raise ProjectError(
+                "Başlangıç bitişten önce, bitiş de karşılaştırma anından (as_of) önce olmalı."
+            )
         return s
 
     def data(self):

@@ -60,7 +60,7 @@ def safe_keys(query, names, schema):
             .item()
         ):
             raise ProjectError(
-                "Join/grup anahtarında NaN/inf var; null'dan ayrı tutulur. Önce açık temizleme seçin."
+                "Eşleştirme ya da grup sütununda sonsuz veya sayı olmayan değer var. Önce onları temizle."
             )
 
 
@@ -178,7 +178,7 @@ def bounded_sum_value(number, dt, diagnostics):
         value = float(number)
         if not math.isfinite(value) or value == 0 and number != 0:
             raise ProjectError(
-                "Float toplulaştırma taşma/underflow üretiyor; işlem uygulanmadı."
+                "Özetin sonucu hesaplanamayacak kadar büyük ya da küçük çıktı. Veri değişmedi."
             )
         diagnostics["rounded_values"] += Decimal.from_float(value) != number
         return value
@@ -247,7 +247,7 @@ def grouped(request, spec, workspace, control, diagnostics):
             .item()
         ):
             raise ProjectError(
-                "Pivot başlığı null olamaz; önce açık eşleme/doldurma seçin."
+                "Sütun başlığı olacak değerlerin bir kısmı boş. Önce onları doldur."
             )
         categories = (
             query.select(header)
@@ -258,17 +258,19 @@ def grouped(request, spec, workspace, control, diagnostics):
         )
         if len(categories) > 256 - len(groups):
             raise ProjectError(
-                "Pivot256 sütun sınırını aşıyor; kategori kapsamını azaltın."
+                "Çapraz tablo 256 sütunu aşıyor. Daha az kategorisi olan bir sütun seç."
             )
         if not categories:
-            raise ProjectError("Boş veride pivot başlıkları yok.")
+            raise ProjectError(
+                "Tabloda satır yok, bu yüzden başlık olacak değer de yok."
+            )
         resolved = []
         used = set(groups)
         for value in categories:
             name = "Pivot_" + str(value)
             if name in used:
                 raise ProjectError(
-                    "Pivot başlık adı grup sütunuyla çakışıyor; grup adını değiştirin."
+                    "Başlık olacak değerlerden biri grup sütunuyla aynı adı taşıyor. Önce grup sütununun adını değiştir."
                 )
             used.add(name)
             resolved.append(
@@ -347,7 +349,7 @@ def grouped(request, spec, workspace, control, diagnostics):
                         group_count += 1
                         if group_count > p["max_output_rows"]:
                             raise ProjectError(
-                                "Toplulaştırma çıktı satır bütçesini aşıyor."
+                                "Sonuç, seçtiğin satır sınırını aşıyor. Sınırı yükselt ya da daha az grup sütunu seç."
                             )
                     column_out = None
                     for m in metrics:
@@ -362,7 +364,7 @@ def grouped(request, spec, workspace, control, diagnostics):
                             collisions += 1
                             if p["aggregation"] == "reject":
                                 raise ProjectError(
-                                    "Pivot hücresinde birden çok kayıt var; sum/mean/min/max/count agregasyonunu açıkça seçin."
+                                    "Aynı hücreye birden çok satır düşüyor. Toplamı mı, ortalaması mı, başka bir özeti mi yazılsın, seç."
                                 )
                         n = cols.get(m["column_id"])
                         value = (
@@ -374,7 +376,7 @@ def grouped(request, spec, workspace, control, diagnostics):
                         )
                         if isinstance(value, float) and not math.isfinite(value):
                             raise ProjectError(
-                                "Toplulaştırma NaN/inf ölçümünü sessiz null saymaz; önce açık temizleme seçin."
+                                "Özetlenecek sütunda sonsuz ya da sayı olmayan değer var. Önce onları temizle."
                             )
                         metric_update(accumulator, value, m["method"])
                         column_out = mi if spec.kind == "pivot" else None
@@ -488,7 +490,7 @@ def grouped(request, spec, workspace, control, diagnostics):
         )
         if any(restore(m["target"]).is_float() for m in metrics):
             diagnostics["warnings"].append(
-                "Float64 toplulaştırma yaklaşık binary aritmetik çıktısıdır; yuvarlanan sonuç sayısı raporlanır. Kesin ondalık için Decimal seçin."
+                "Sonuçlar ondalık sayı olarak saklanır; en son basamakta küçük yuvarlama farkı olabilir. Para gibi kesin değerler için “Kesin ondalık”ı seç."
             )
         return spec, output, relation
     finally:
@@ -505,7 +507,7 @@ def execute(request, spec, workspace, control):
         for c in r["columns"]
     ):
         raise ProjectError(
-            "Girdi geçici işlem ad alanıyla çakışıyor; önce sütunu yeniden adlandırın."
+            "Bir sütunun adı “__” ile başlıyor ve hesapla karışıyor. Önce adını değiştir."
         )
     p = spec.parameters
     cols = {c["id"]: c["name"] for c in request["columns"]}
@@ -530,7 +532,7 @@ def execute(request, spec, workspace, control):
             query, stats = join_plan(request, spec)
             d.update(stats)
             d["warnings"].append(
-                f"Join {stats['relationship']}: tam anahtar sayımlarından {stats['predicted_rows']} çıktı; sol eşleşmeyen {stats['left_unmatched']}, sağ eşleşmeyen {stats['right_unmatched']}. İki kaynağa bağlı yeni satırlar; tek SourceRecordId yok."
+                f"Birleşince {stats['predicted_rows']} satır oluyor. Karşılığı bulunmayan: bu veride {stats['left_unmatched']}, ikinci veride {stats['right_unmatched']} satır."
             )
         elif spec.kind == "append":
             queries = []
@@ -557,7 +559,7 @@ def execute(request, spec, workspace, control):
                 r["row_count"] for r in [request, request["secondary"]]
             )
             d["warnings"].append(
-                "Append açık eşlemeyle sol kayıtlar ardından sağ kayıtları ekler. Eksik taraf yalnız seçilen null alanlarla tamamlanır; tür dönüşümü veya sütun düşürme yok."
+                "Önce bu verinin, ardından ikinci verinin satırları gelir. Karşılığı olmayan hücreler boş kalır."
             )
         elif spec.kind == "unpivot":
             idx = [cols[i] for i in p["index_columns"]]
@@ -606,7 +608,7 @@ def execute(request, spec, workspace, control):
                 ]
             )
             d["warnings"].append(
-                "Tarih parçaları seçili timezone'da hesaplanır; naive zaman UTC sayılmaz. ISO hafta günü Pazartesi1–Pazar7. Kaynak an/tür değişmez."
+                "Haftanın günü pazartesi 1, pazar 7 olarak yazılır. Asıl tarih sütunu değişmez."
             )
         elif spec.kind == "window":
             value = pl.col(cols[spec.column_ids[0]])
@@ -638,22 +640,22 @@ def execute(request, spec, workspace, control):
             else:
                 query = query.with_columns(expr.alias(name))
             d["warnings"].append(
-                "Sonuç satır sırasına bağlıdır; "
+                "Sonuç satırların sırasına bağlı: "
                 + (
-                    "seçilen sıralama sütununa göre hesaplanır, tablo sırası değişmez. "
+                    "seçtiğin sıralama sütununa göre hesaplanır, tablonun sırası değişmez. "
                     if p["order"] == "column"
-                    else "mevcut satır sırası kullanılır. "
+                    else "tablodaki sıra kullanılır. "
                 )
-                + "İlk satırlar geçmiş olmadığı için boş (null) kalır; boş değer yayılır."
+                + "İlk satırların öncesi olmadığı için sonuçları boş kalır."
             )
         if spec.kind in ("join", "append", "unpivot"):
             if d["predicted_rows"] > p["max_output_rows"]:
                 raise ProjectError(
-                    f"Tam çıktı tahmini {d['predicted_rows']} satır; seçilen {p['max_output_rows']} sınırını aşıyor. Yayın yok."
+                    f"Sonuç {d['predicted_rows']} satır olur ve seçtiğin {p['max_output_rows']} satır sınırını aşar. Veri değişmedi. Sınırı yükselt ya da ayarları daralt."
                 )
             if d["predicted_rows"] > request["row_count"]:
                 d["warnings"].append(
-                    "Satır sayısı artıyor; bu etki örneklemden tahmin edilmedi, tam veri anahtar/alan sayımıdır."
+                    "Satır sayısı artıyor. Bu sayı verinin tamamından hesaplandı."
                 )
         parts = []
         edges = []
@@ -879,9 +881,9 @@ def execute(request, spec, workspace, control):
         unmatched = d.pop("unmatched_countries")
         top = sorted(unmatched.items(), key=lambda kv: -kv[1])[:10]
         d["warnings"].append(
-            f"{len(unmatched)} ülke adı ISO3'e eşlenemedi (boş bırakıldı): "
+            f"{len(unmatched)} ülke adının kodu bulunamadı, boş bırakıldı: "
             + ", ".join(f"{n} ({c})" for n, c in top)
-            + ". Kategori eşle ile yazımı düzeltip işlemi yeniden çalıştırın."
+            + ". Yazımlarını “Kategorileri birleştir” ile düzeltip yeniden dene."
         )
     source_ids = {c["id"] for c in request["columns"]}
     output_ids = {c["id"] for c in spec.output_schema}
@@ -891,7 +893,7 @@ def execute(request, spec, workspace, control):
     d["new_row_ids"] = spec.kind in GROUPED | MULTI | {"unpivot"}
     if spec.kind == "computed":
         d["warnings"].append(
-            "Formül izinli AST ile yorumlanır; null yayılır, coalesce/ifelse açık istisnadır. Bölme reject/null politikasındadır. Exact hedefe uymayan kesir/Decimal/Float64 reddedilir; round() açık half-even seçimi ve sayımıdır."
+            "Formüldeki bir hücre boşsa sonuç da boş kalır. Boş yerine başka değer istersen coalesce kullan: coalesce([sütun], 0)"
         )
     control.disk(workspace)
     return spec, output, d, relation

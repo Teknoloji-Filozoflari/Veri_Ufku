@@ -37,7 +37,7 @@ def metadata_valid(value):
 
 def discover(spec, secret, control):
     if not spec.terms_acknowledged:
-        raise ProjectError("Bağlantı ve servis kullanım koşullarını açıkça onaylayın.")
+        raise ProjectError("Bağlantı ve servis kullanım koşullarını açıkça onayla.")
     from veri_ufku.importers.database_connectors import session
 
     if spec.kind not in ("postgresql", "mysql", "mariadb", "duckdb"):
@@ -49,9 +49,7 @@ def discover(spec, secret, control):
 
 def capture(spec, secret, workspace, control):
     if not spec.terms_acknowledged:
-        raise ProjectError(
-            "Ağ/bağlantı eylemi ve servis koşulları açık onay gerektirir."
-        )
+        raise ProjectError("Bağlanmadan önce iki onay kutusunu da işaretle.")
     control.check()
     workspace = Path(workspace)
     started = datetime.now(UTC).isoformat()
@@ -60,9 +58,7 @@ def capture(spec, secret, workspace, control):
 
     def identity(value):
         if type(value) not in (str, int) or len(str(value)) > 4096:
-            raise ProjectError(
-                "Kaynak kayıt kimliği null olmayan String/Integer olmalı."
-            )
+            raise ProjectError("Kimlik sütununda boş değer olmamalı.")
         try:
             seen.execute("INSERT INTO seen VALUES (?)", (canonical(value),))
         except sqlite3.IntegrityError:
@@ -97,7 +93,7 @@ def capture(spec, secret, workspace, control):
                         if frame.estimated_size() > min(
                             64 * 1024**2, control.budget.ram_bytes // 4
                         ):
-                            raise ProjectError("Veritabanı batch bellek sınırı aşıldı.")
+                            raise ProjectError("Veritabanı parti bellek sınırı aşıldı.")
                         for value in frame[spec.key_column]:
                             identity(value)
                         arrow = frame.to_arrow()
@@ -115,14 +111,14 @@ def capture(spec, secret, workspace, control):
                         if count > spec.max_rows:
                             raise ProjectError("Veritabanı satır sınırı aşıldı.")
                         control.disk(workspace)
-                        control.progress("Salt okunur sorgu snapshot'ı", count, None)
+                        control.progress("Sorgudan indirilen kopya", count, None)
                     details["rows"] = count
                     details["duplicate_check"] = "unique non-null source keys"
             finally:
                 if writer:
                     writer.close()
             if not count:
-                raise ProjectError("Sorgu boş; yeni dataset yayımlanmadı.")
+                raise ProjectError("Sorgu hiç satır getirmedi.")
         control.check()
         fingerprint = hash_artifact(source, control)
         package = {
@@ -178,7 +174,7 @@ class ConnectorAdapter:
 
     def validate_source(self, request, control=None):
         if not request.path.is_file():
-            raise ProjectError("Connector yerel snapshot'ı yok.")
+            raise ProjectError("İndirilen kopya bulunamadı. Bağlantıyı yeniden oku.")
 
     def delegate(self, snapshot, settings):
         from veri_ufku.importers.registry import get_adapter

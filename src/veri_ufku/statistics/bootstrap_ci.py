@@ -30,7 +30,7 @@ def bootstrap_effect(path, method, groups, arrays, confidence, resamples, seed):
             status="unavailable",
             reason=(
                 f"Yeterli geçerli önyükleme örneği yok ({len(values)}/{resamples}). "
-                "Güven aralığı üretilmedi; uydurulmadı."
+                "Güven aralığı hesaplanamadı."
             ),
             method="percentile bootstrap",
             resamples=int(resamples),

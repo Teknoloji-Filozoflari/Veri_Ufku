@@ -39,9 +39,7 @@ def pointer_parts(path):
     if not path.startswith("/") or any(
         "~" in p.replace("~0", "").replace("~1", "") for p in path.split("/")[1:]
     ):
-        raise ProjectError(
-            "Kayıt/liste yolu JSON Pointer olmalı: /veri/kayitlar; ~1 slash, ~0 tilde."
-        )
+        raise ProjectError("Kayıtların yolu / ile başlamalı. Örnek: /veri/kayitlar")
     return [p.replace("~1", "/").replace("~0", "~") for p in path.split("/")[1:]]
 
 
@@ -57,9 +55,7 @@ def select(root, path):
         elif isinstance(value, list) and key.isdecimal() and int(key) < len(value):
             value = value[int(key)]
         else:
-            raise ProjectError(
-                "JSON kayıt/liste yolu bulunamadı; önizlemedeki yolları kontrol edin."
-            )
+            raise ProjectError("Bu yol dosyada yok. Önizlemedeki yollardan birini seç.")
     return value
 
 
@@ -69,16 +65,16 @@ def parse_json(text):
         for key, value in items:
             if key in result:
                 raise ProjectError(
-                    "JSON nesnesinde tekrar eden alan adı; sessiz üstüne yazma yapılmadı."
+                    "Bir kayıtta aynı alan adı iki kez geçiyor. Dosyada birini yeniden adlandır."
                 )
             if len(key) > 4096:
-                raise ProjectError("JSON alan adı4096 karakter sınırını aşıyor.")
+                raise ProjectError("Bir alan adı 4.096 karakterden uzun.")
             result[key] = value
         return result
 
     def constant(value):
         raise ProjectError(
-            "JSON NaN/Infinity standart JSON değildir; değer değiştirilmedi."
+            "Dosyada JSON’da olmayan NaN ya da Infinity değeri var. Bunları boş (null) olarak kaydedip yeniden dene."
         )
 
     try:
@@ -87,23 +83,27 @@ def parse_json(text):
         )
     except json.JSONDecodeError as error:
         raise ProjectError(
-            f"JSON yapısı bozuk: satır {error.lineno}, sütun {error.colno}."
+            f"JSON dosyası bozuk: satır {error.lineno}, sütun {error.colno}."
         ) from error
     except (RecursionError, ValueError) as error:
         if isinstance(error, ProjectError):
             raise
-        raise ProjectError("JSON sayı/derinlik destek sınırı dışında.") from error
+        raise ProjectError(
+            "Dosyadaki bir sayı ya da iç içe yapı okunamayacak kadar büyük."
+        ) from error
 
 
 def bounded_shape(value, control, depth=0):
     control.check()
     if depth > 16:
-        raise ProjectError("JSON nested derinliği16 sınırını aşıyor.")
+        raise ProjectError(
+            "İç içe geçen yapı 16 düzeyi aşıyor. Daha derindeki kayıtların yolunu seç."
+        )
     if isinstance(value, dict):
         if any(len(k) > 4096 for k in value):
-            raise ProjectError("JSON alan adı 4096 karakter sınırını aşıyor.")
+            raise ProjectError("Bir alan adı 4.096 karakterden uzun.")
         if len(value) > 256:
-            raise ProjectError("JSON nesnesi256 alan sınırını aşıyor.")
+            raise ProjectError("Bir kayıtta 256’dan fazla alan var.")
         for v in value.values():
             bounded_shape(v, control, depth + 1)
     elif isinstance(value, list):
@@ -114,14 +114,16 @@ def bounded_shape(value, control, depth=0):
 def json_document(snapshot, control):
     if snapshot["fingerprint"]["size"] > MAX_JSON:
         raise ProjectError(
-            "JSON belge sınırı64 MiB; büyük kayıtlar için JSONL/NDJSON kullanın."
+            "JSON dosyası 64 MB’tan büyük. Her satırda bir kayıt olan JSONL biçiminde kaydet."
         )
     control.check()
     try:
         with open(snapshot["path"], encoding="utf-8-sig", errors="strict") as stream:
             value = parse_json(stream.read(MAX_JSON + 1))
     except UnicodeDecodeError as error:
-        raise ProjectError("JSON UTF-8 olarak okunamadı.") from error
+        raise ProjectError(
+            "Dosya UTF-8 karakter kodlamasıyla okunamadı. UTF-8 olarak kaydedip yeniden dene."
+        ) from error
     bounded_shape(value, control)
     return value
 
@@ -154,13 +156,13 @@ def json_records(snapshot, settings, control):
         records = select(document, settings.record_path)
         if not isinstance(records, list):
             raise ProjectError(
-                "Seçilen JSON yolu kayıt listesi değil. Kayıt yolu seçin; kök liste için boş bırakın."
+                "Bu yolda kayıt listesi yok. Önizlemeden bir yol seç; dosya doğrudan listeyse boş bırak."
             )
         for i, value in enumerate(records):
             control.check()
             raw = canonical(value)
             if len(raw.encode()) > MAX_RECORD:
-                raise ProjectError("JSON kaydı1 MiB sınırını aşıyor.")
+                raise ProjectError("Bir kayıt 1 MB’tan büyük.")
             yield dict(
                 ordinal=i + 1,
                 start=0,
@@ -212,7 +214,7 @@ def flatten(value, path=""):
         else:
             result[field] = child
     if len(result) > 256:
-        raise ProjectError("Düzleştirme256 sütun sınırını aşıyor.")
+        raise ProjectError("Sütun sayısı 256’yı aşıyor. Daha az alan seç.")
     return result
 
 
@@ -223,7 +225,7 @@ def transformed(records, settings, control):
         if record["reason"] or not isinstance(value, dict):
             yield dict(
                 record,
-                reason=record["reason"] or "Kayıt JSON nesnesi değil.",
+                reason=record["reason"] or "Satır bir JSON kaydı değil.",
                 expansion="{}",
             )
             continue
@@ -258,7 +260,7 @@ def transformed(records, settings, control):
             count = math.prod(len(a) for a in arrays)
             if count > 100000:
                 raise ProjectError(
-                    f"Tek kayıtta liste açma {count} satır üretiyor; sınır100000. Kartesyen çoğalmayı azaltın."
+                    f"Tek kayıtta liste açma {count} satır üretiyor; sınır100000. Kartesyen çoğalmayı azalt."
                 )
             for combination in itertools.product(*arrays):
                 control.check()
@@ -342,7 +344,7 @@ def profile(snapshot, settings, control, limited=False):
         row_count += 1
         for name, value in record["values"].items():
             if name not in profiles and len(profiles) >= 256:
-                raise ProjectError("Alan birleşimi256 sütun sınırını aşıyor.")
+                raise ProjectError("Sütun sayısı 256’yı aşıyor. Daha az alan seç.")
             if name not in profiles:
                 profiles[name] = TypeProfile(nodes)
             profiles[name].add(value)
@@ -353,7 +355,7 @@ def profile(snapshot, settings, control, limited=False):
     max_expansion = max(max_expansion, per_record)
     if not profiles:
         raise ProjectError(
-            f"Veri alanı yok; {bad_count} bozuk kayıt. Dataset oluşturulmadı."
+            f"Veri alanı yok; {bad_count} bozuk kayıt. Veri oluşturulmadı."
         )
     # XLSX physical column order is meaningful; JSON key order is never used.
     originals = (
@@ -367,10 +369,10 @@ def profile(snapshot, settings, control, limited=False):
         and tuple(originals) != settings.column_names
     ):
         raise ProjectError(
-            "Tam okuma sütunları önizlemeden farklı. Türleri Otomatik seçerek yeniden önizleyin; indeksler sessizce eşlenmedi."
+            "Tam okuma sütunları önizlemeden farklı. Türleri Otomatik seçerek yeniden önizle; indeksler sessizce eşlenmedi."
         )
     if settings.types and len(settings.types) != len(originals):
-        raise ProjectError("Sütun sayısı değişti; tür seçimlerini sıfırlayın.")
+        raise ProjectError("Sütun sayısı değişti; tür seçimlerini sıfırla.")
     names, warnings = headers(originals)
     # Reserve all additional lineage names as well.
     used = set(RESERVED)
@@ -391,7 +393,7 @@ def profile(snapshot, settings, control, limited=False):
         kind = settings.types[i] if settings.types else "auto"
         if kind == "float64":
             warnings.append(
-                f"{name}: açık Float64 seçimi yaklaşık ikili sayıdır; Decimal için kesinlik tercih edin. Tam import 2^53 üstü integer/underflow/taşmayı reddeder."
+                f"{name}: ondalık sayı türü çok uzun sayıları yuvarlar. Kesin kalması gerekiyorsa “Kesin ondalık”ı seç."
             )
         if kind == "auto":
             dt, needs = profiles[name].resolve(settings.mixed_policy)
@@ -410,15 +412,15 @@ def profile(snapshot, settings, control, limited=False):
         warnings.append(
             "Karışık türler: "
             + ", ".join(mixed)
-            + ". Otomatik dönüşüm yerine tür veya JSON metni politikasını seçin."
+            + ". Sütunun türünü seç ya da metin olarak oku."
         )
     if blocked:
         warnings.append(
-            "Tür/hassasiyet destek sınırı: açık JSON metni dönüşümü veya sütun türü seçin."
+            "Bu sütunun değerleri tam okunamıyor. Sütunun türünü seç ya da metin olarak oku."
         )
     if settings.expand_lists:
         warnings.append(
-            f"Liste açma: {source_count} kaynak kaydı → {row_count} satır; tek kayıtta en fazla {max_expansion}. Farklı listeler birlikte açılırsa kartesyen çoğalma oluşur; boş/null listeler bir satır korunur."
+            f"Liste açma: {source_count} kaynak kaydı → {row_count} satır; tek kayıtta en fazla {max_expansion}. Birden çok liste birlikte açılırsa satırlar çoğalır; boş listeler tek satır kalır."
         )
     schema = dict(
         names=names,
@@ -538,7 +540,7 @@ def import_structured(snapshot, settings, workspace, control=None):
     )
     if blocked:
         raise ProjectError(
-            "Karışık tür/hassasiyet için açık tür veya JSON metni dönüşümü seçin; dataset yayımlanmadı."
+            "Bir sütunda farklı türde değerler var. Sütunun türünü seç ya da metin olarak oku."
         )
     parts = []
     bad_parts = []
@@ -638,9 +640,7 @@ def import_structured(snapshot, settings, workspace, control=None):
             control.progress("Kayıt dönüştürme", accepted + bad_count, None)
     flush()
     if not accepted:
-        raise ProjectError(
-            f"Geçerli kayıt yok; bozuk {bad_count}. Dataset oluşturulmadı."
-        )
+        raise ProjectError(f"Geçerli kayıt yok; bozuk {bad_count}. Veri oluşturulmadı.")
     output = Path(workspace) / (uid() + ".dataset.parquet")
     pl.concat([pl.scan_parquet(p) for p in parts]).sink_parquet(
         output, engine="streaming"
@@ -655,7 +655,7 @@ def import_structured(snapshot, settings, workspace, control=None):
     actual = pl.read_parquet_schema(output)
     if actual != all_schema:
         raise ProjectError(
-            "Native türler Parquet yazımında değişti; sonuç yayımlanmadı."
+            "Sütun türleri kaydedilirken değişti; veri aktarılmadı. Yeniden dene."
         )
     saved = replace(
         settings, native_schema={n: describe(t) for n, t in all_schema.items()}

@@ -272,7 +272,7 @@ def test_support_gate_optional_shap_and_local_invalid_model(tmp_path):
         tmp_path, family="decision_tree"
     )
     with closing(store):
-        with pytest.raises(ProjectError, match="Exact local"):
+        with pytest.raises(ProjectError, match="doğrusal ve Ridge"):
             run(
                 r,
                 model,
@@ -283,9 +283,9 @@ def test_support_gate_optional_shap_and_local_invalid_model(tmp_path):
         import importlib.util
 
         if importlib.util.find_spec("shap") is None:
-            with pytest.raises(ProjectError, match="Optional SHAP"):
+            with pytest.raises(ProjectError, match="SHAP bileşeni"):
                 ExplainSpec.from_dict(dict(method="shap"))
-        with pytest.raises(ProjectError, match="immutable"):
+        with pytest.raises(ProjectError, match="sabit kalmalı"):
             run(
                 r,
                 model,
@@ -398,7 +398,7 @@ def test_sampling_budget_and_missing_background_values(tmp_path):
             report["provenance"]["evaluation_row_ids"]
             == again["provenance"]["evaluation_row_ids"]
         )
-        with pytest.raises(ProjectError, match="bütçe"):
+        with pytest.raises(ProjectError, match="arasında olmalı"):
             ExplainSpec.from_dict(dict(sample_rows=501))
 
 
@@ -424,10 +424,10 @@ def test_constrained_immutable_direction_and_domain_limits(tmp_path):
             v["changes"][x] >= original for v in out["constrained"]["candidates"]
         )
         options["constraints"][x]["values"] = [10000.0]
-        with pytest.raises(ProjectError, match="background observed"):
+        with pytest.raises(ProjectError, match="aralığın dışında"):
             run(r, model, card, "constrained", **options)
         options["immutable_features"] = [x, cat]
-        with pytest.raises(ProjectError, match="immutable"):
+        with pytest.raises(ProjectError, match="sabit kalmalı"):
             run(r, model, card, "constrained", **options)
 
 
@@ -514,7 +514,7 @@ def test_cancel_and_prediction_budget_control(tmp_path):
         PredictionBudget(Control(event)).check(1)
     budget = PredictionBudget(Control(), maximum=10)
     budget.check(10)
-    with pytest.raises(ProjectError, match="ComputeBudget"):
+    with pytest.raises(ProjectError, match="çok fazla tahmin"):
         budget.check(1)
     assert budget.rows == 10 and budget.calls == 1
 
@@ -543,7 +543,7 @@ def test_final_refit_and_other_background_rejected(tmp_path):
     with closing(store):
         frame = pl.read_parquet(r["path"])
         bad = dict(r, version_id="dv:other")
-        with pytest.raises(ProjectError, match="aynı immutable"):
+        with pytest.raises(ProjectError, match="eğitildiği veri"):
             calculate(
                 model,
                 card,
@@ -557,7 +557,7 @@ def test_final_refit_and_other_background_rejected(tmp_path):
             )
         frozen = copy.deepcopy(card)
         frozen["fit_scope"] = "development_train_plus_validation"
-        with pytest.raises(ProjectError, match="Final refitted"):
+        with pytest.raises(ProjectError, match="yeniden eğitilmiş"):
             calculate(
                 model,
                 frozen,

@@ -2,63 +2,149 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
+// Varsayımlarla dener (simülasyon) ya da koşullar altında en iyi değeri arar (optimizasyon).
 Card {
-    id: root
+    id: panel
     objectName: "scenarioPanel"
     title: qsTr("Ne yapmalıyız? Simülasyon ve optimizasyon")
     icon: "target"
     collapsible: true
     expanded: false
     toggleName: "scenarioExpanded"
+    readonly property bool wide: panel.width > 600 * Theme.scale
+    readonly property string helpContext: "scenario.monte-carlo"
+    readonly property string kind: method.currentValue || "monte-carlo"
+    readonly property bool usesModel: kind === "what-if" || kind === "model-optimize"
+    readonly property string missing: usesModel && !scenarios.models.length
+        ? qsTr("Bu yöntem için önce bir sayı tahmini modeli eğit ve kaydet.") : ""
     signal helpRequested(var origin, string context)
-    function field(value) {
-        return value === undefined || value === null ? "sunulmuyor / uygulanmaz" : String(value)
+
+    // Örnek, seçilen yönteme uyar; kullanıcının kendi yazdığı metne dokunulmaz.
+    function fill() {
+        let text = usesModel && model.currentValue
+            ? scenarios.modelTemplate(kind, model.currentValue) : scenarios.template(kind)
+        recipe.text = text
+        recipe.sample = text
     }
-    function reportText(r) {
-        if (!r || !r.output) return "Henüz simülasyon/optimizasyon çalıştırılmadı."
-        let o=r.output
-        let rows=["Senaryo · "+r.spec.method+" · "+r.run_id,"Input varsayımları: "+r.spec.assumptions,"", "Durum: "+o.status+" · output birimi: "+o.output_unit]
-        if(r.spec.method==="monte-carlo") {
-            rows.push("Seed="+r.spec.seed+" · draw="+o.draws+" · "+o.rng+" · bağımlılık="+r.spec.dependence,"Ortalama="+o.mean+" · SD="+o.sd+" · ortalama Monte Carlo SE="+o.mean_mcse)
-            for(let q of o.quantiles) rows.push("Quantile "+q.probability+" = "+q.value+" · yaklaşık MC SE="+q.mcse_approx)
-            rows.push(o.quantile_method,"Belirsizlik türleri: "+JSON.stringify(o.uncertainty_types),o.uncertainty_scope,"Sensitivity")
-            for(let v of o.sensitivity) rows.push(v.input+" · Spearman="+v.spearman+" · lokal türev="+v.derivative_at_sample_mean+" "+v.derivative_unit)
-        } else {
-            rows.push("Objective="+field(o.objective)+" · aday="+JSON.stringify(o.point),"Feasible="+o.feasibility.feasible+" · optimum="+o.optimal,"Solver="+(o.solver||"frozen model what-if")+" · raw status="+field(o.raw_status),"Gap="+field(o.mip_relative_gap)+" · bound="+field(o.objective_bound)+" · tolerance="+field(o.requested_tolerance),"Süre bütçesi="+r.spec.seconds+" s · gerçek iş süresi="+r.duration_seconds+" s")
-            for(let c of o.feasibility.checks) rows.push(c.kind+" "+c.name+" · ihlal="+c.violation+" "+c.unit)
-            if(o.model_domain) rows.push("Model fit aralıkları: "+JSON.stringify(o.model_domain.domain),o.model_domain.joint_support,"Geçerlilik alanı dışında: "+JSON.stringify(o.outside_model_domain||[]))
-        }
-        rows.push("", "Kayıtlı input/constraints: "+JSON.stringify(r.spec),"", "Yorum sınırları")
-        for(let warning of r.limitations) rows.push("• "+warning)
-        return rows.join("\n")
-    }
+
     ColumnLayout {
-        visible: root.expanded
+        visible: panel.expanded
         Layout.fillWidth: true
-        UiLabel { text: "Varsayımlara bağlı yerel hesap. Feasible öneri gerçek dünyada uygulanabilirlik garantisi değildir. Kaynak kayıtlar değişmez; model eğitimi veya dış eylem yok."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-        UiCombo { id: method; objectName: "scenarioMethod"; accessibleLabel: "Simülasyon veya solver yöntemi"; model: scenarios.methods; Layout.fillWidth: true }
-        UiButton { objectName: "scenarioTemplate"; text: "Seçilen şablonu tarife yükle"; helpContext: "scenario.monte-carlo"; onClicked: recipe.text=scenarios.template(method.currentText) }
-        UiLabel { text: "Normal/uniform/triangular dağılımlar; bağımsızlık açık seçilir. Correlated yol yalnız joint-normal ve PSD correlation. Algebra: offset + linear·x + 0.5 xᵀQx. LP/MILP linear; nonlinear bounded SLSQP yerel aday. Her katsayıda value/unit, her değişkende unit gerekli. Boyutsuz: dimensionless."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-        UiTextArea { id: recipe; objectName: "scenarioRecipe"; Accessible.name: "Senaryo input objective constraints JSON tarifi"; property string helpContext: "scenario.monte-carlo"; textFormat: TextEdit.PlainText; wrapMode: Text.WrapAnywhere; text: scenarios.template("monte-carlo"); Layout.fillWidth: true; Layout.preferredHeight: 240 }
-        Flow {
-            Layout.fillWidth: true; spacing: Theme.sm
-            UiButton { objectName: "scenarioRun"; text: "Senaryoyu açıkça hesapla ve kaydet"; helpContext: "scenario.monte-carlo"; enabled: !scenarios.busy; onClicked: scenarios.run(recipe.text) }
-            UiButton { objectName: "scenarioCancel"; text: "İptal"; enabled: scenarios.busy; onClicked: scenarios.cancel() }
-            UiButton { visible: false; text: "Bu ne işe yarar?"; helpContext: "scenario.linear"; onClicked: helpRequested(this,"scenario.linear") }
+        spacing: Theme.md
+
+        HintText { text: qsTr("Belirsiz girdilerle sonucu binlerce kez dener ya da koşulların içinde en iyi değeri arar. Verini değiştirmez.") }
+        UiButton {
+            visible: false
+            text: qsTr("Bu ne işe yarar?")
+            helpContext: "scenario.linear"
+            onClicked: panel.helpRequested(this, helpContext)
         }
-        UiCombo { id: model; objectName: "scenarioModel"; accessibleLabel: "Senaryoya bağlanabilir frozen model"; model: scenarios.models; textRole: "label"; valueRole: "id"; Layout.fillWidth: true }
-        UiButton { objectName: "scenarioModelTemplate"; text: "Seçili modelle what-if/optimize tarifi hazırla"; helpContext: "scenario.model-optimize"; enabled: !!model.currentValue && (method.currentText === "what-if" || method.currentText === "model-optimize"); onClicked: recipe.text=scenarios.modelTemplate(method.currentText, model.currentValue) }
-        UiLabel { text: "Optional model referansı: "+(model.currentValue||"model yok")+". Model ya-olsaydı ve eniyileme: tüm Float64 sütunların eğitim kimlik sırası ve kart birimleri. Sınırlar yalnız öğrenme satırlarına göre denetlenir; son sınav kullanılmaz. Model seçmek tek başına hesap başlatmaz."; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere }
-        UiCombo { id: saved; objectName: "scenarioSaved"; accessibleLabel: "Kaydedilmiş senaryo raporu"; model: scenarios.saved; textRole: "label"; valueRole: "id"; Layout.fillWidth: true }
-        UiButton { objectName: "scenarioOpen"; text: "Kayıtlı senaryoyu özet kontrolüyle aç"; enabled: !scenarios.busy && !!saved.currentValue; onClicked: scenarios.openReport(saved.currentValue) }
-        UiLabel { objectName: "scenarioError"; text: scenarios.errorText; color: Theme.warning; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-        ScrollView {
-            id: reportScroll
-            Layout.fillWidth: true; Layout.preferredHeight: 500
-            contentWidth: availableWidth
-            activeFocusOnTab: true
-            Accessible.name: "Senaryo sonuçları kaydırma alanı"
-            UiLabel { objectName: "scenarioReport"; width: reportScroll.availableWidth; text: root.reportText(scenarios.report); textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere }
+
+        SectionLabel { text: qsTr("1. Ne denemek istiyorsun?") }
+        SettingGrid {
+            wide: panel.wide
+            LabeledField {
+                label: qsTr("Yöntem")
+                ChoiceCombo {
+                    labelInside: false
+                    id: method
+                    objectName: "scenarioMethod"
+                    label: qsTr("Yöntem")
+                    model: scenarios.methodChoices
+                    onActivated: if (recipe.text === recipe.sample) panel.fill()
+                }
+            }
+            LabeledField {
+                visible: panel.usesModel
+                label: qsTr("Kayıtlı model")
+                hint: qsTr("Yalnız ondalık sayı sütunlarıyla eğitilmiş sayı tahmini modelleri kullanılabilir.")
+                ChoiceCombo { labelInside: false; id: model; objectName: "scenarioModel"; label: qsTr("Kayıtlı model"); model: scenarios.models }
+            }
+        }
+        HintText { visible: panel.missing.length > 0; text: panel.missing }
+
+        SectionLabel { text: qsTr("2. Tarifi düzenle") }
+        HintText {
+            text: panel.kind === "monte-carlo"
+                ? qsTr("Her girdinin birimini ve dağılımını yaz: normal, uniform ya da triangular. “linear” sayıları sonuca katkıyı verir.")
+                : panel.usesModel
+                ? qsTr("Girdiler modelin sütunlarıdır. Alt, üst ve başlangıç değerlerini kendi verine göre değiştir.")
+                : qsTr("Her girdinin birimini, alt ve üst sınırını yaz. Koşullar “constraints” altına girer; “direction” min ya da max olur.")
+        }
+        LabeledField {
+            label: qsTr("Tarif metni")
+            hint: qsTr("Birimi olmayan sayılar için dimensionless yaz.")
+            Layout.maximumWidth: 560 * Theme.scale
+            UiTextArea {
+                id: recipe
+                objectName: "scenarioRecipe"
+                property string sample: text
+                property string helpContext: panel.helpContext
+                Accessible.name: qsTr("Tarif metni")
+                textFormat: TextEdit.PlainText
+                wrapMode: Text.WrapAnywhere
+                font.family: Theme.monoFont
+                text: scenarios.template("monte-carlo")
+                Layout.fillWidth: true
+            }
+        }
+        Flow {
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            UiButton {
+                objectName: "scenarioTemplate"
+                visible: !panel.usesModel
+                text: qsTr("Örneği yükle")
+                helpContext: panel.helpContext
+                onClicked: panel.fill()
+            }
+            UiButton {
+                objectName: "scenarioModelTemplate"
+                visible: panel.usesModel
+                text: qsTr("Modelden doldur")
+                helpContext: "scenario.model-optimize"
+                enabled: !!model.currentValue
+                onClicked: panel.fill()
+            }
+            UiButton {
+                objectName: "scenarioRun"
+                primary: true
+                text: qsTr("Hesapla ve kaydet")
+                helpContext: panel.helpContext
+                enabled: !scenarios.busy && !panel.missing.length
+                onClicked: scenarios.run(recipe.text)
+            }
+            UiButton { objectName: "scenarioCancel"; visible: scenarios.busy; quiet: true; text: qsTr("Vazgeç"); onClicked: scenarios.cancel() }
+        }
+        StateNotice {
+            visible: scenarios.busy
+            Layout.fillWidth: true
+            kind: "loading"
+            heading: qsTr("Hesap sürüyor")
+        }
+        StateNotice {
+            visible: scenarios.errorText.length > 0
+            Layout.fillWidth: true
+            kind: "error"
+            heading: qsTr("Hesaplanamadı")
+            detail: scenarios.errorText
+        }
+        UiLabel { objectName: "scenarioError"; visible: false; text: scenarios.errorText }
+
+        ResultSummary {
+            objectName: "scenarioReport"
+            visible: !!report.headline
+            report: scenarios.summary
+        }
+
+        SectionLabel { visible: scenarios.saved.length > 0; text: qsTr("Kayıtlı sonuçlar") }
+        RowLayout {
+            visible: scenarios.saved.length > 0
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            ChoiceCombo { id: saved; objectName: "scenarioSaved"; label: qsTr("Kayıtlı sonuç"); model: scenarios.saved; Layout.fillWidth: true; Layout.maximumWidth: 360 * Theme.scale }
+            UiButton { objectName: "scenarioOpen"; text: qsTr("Sonucu aç"); enabled: !scenarios.busy && !!saved.currentValue; onClicked: scenarios.openReport(saved.currentValue) }
+            Item { Layout.fillWidth: true }
         }
     }
 }

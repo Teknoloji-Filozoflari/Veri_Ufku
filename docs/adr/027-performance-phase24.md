@@ -45,9 +45,11 @@ tek ağır worker, project I/O executor tek sahip. Demo kapanışı ayrı kaldı
 aktif demo güvenle shutdown olur; gerçek dataset yayınında pencere kapanmaz.
 
 Control100ms RSS, süre/iptal ve250ms recursive private disk/reserve kontrolü;
-worker başarı IPC'sinden önce zorunlu final disk kontrolü. Worker RLIMIT_AS
-başlangıç sanal alanı+RAM allowance, RLIMIT_CPU ve CPU affinity kullanır.
-RLIMIT_AS toplam fiziksel RAM değildir. Qt ResourceSupervisor100ms parent+worker
+worker başarı IPC'sinden önce zorunlu final disk kontrolü. Worker RLIMIT_DATA
+başlangıç veri alanı+RAM allowance, RLIMIT_CPU ve CPU affinity kullanır.
+(23 Aralık 2026'ya kadar RLIMIT_AS idi; ayrılıp kullanılmayan adres alanını da
+saydığı için Isolation Forest gibi hesaplar bellek boşken ölüyordu.)
+RLIMIT_DATA toplam fiziksel RAM değildir. Qt ResourceSupervisor100ms parent+worker
 RSS'i, yaklaşık300ms (100ms timer üzerinde250ms kapısı) paylaşılan cache alanını
 izler; bütçe aşımında iptal istenir. Sınırdaki ani/native/uninterruptible I/O
 artışları örnekleme aralarında olabilir; cgroup hard-RAM garantisi verilmez.

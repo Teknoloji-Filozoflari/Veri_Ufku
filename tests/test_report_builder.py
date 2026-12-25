@@ -90,7 +90,7 @@ def test_real_turkish_pdf_html_markdown_tables_bundle(tmp_path):
         )
         target = store.path(r["scientific_report"]["file_refs"]["report.md"]["uri"])
         target.write_bytes(b"corrupt")
-        with pytest.raises(ProjectError, match="hash"):
+        with pytest.raises(ProjectError, match="bozuk"):
             storage.load(store, r)
 
 
@@ -106,7 +106,7 @@ def test_closed_recipe_secret_preview_no_unreviewed_publish(tmp_path):
         assert "DO_NOT_EXPORT" not in str(out)
         damaged = copy.deepcopy(out)
         damaged["files"]["report.md"] = base64.b64encode(b"wrong").decode()
-        with pytest.raises(ProjectError, match="hash"):
+        with pytest.raises(ProjectError, match="bozuk"):
             storage.publish(store, store.state, damaged)
         bad = copy.deepcopy(spec)
         bad["blocks"][0]["metric"] = 999
@@ -275,7 +275,7 @@ def test_html_markdown_injection_and_disk_fail(tmp_path):
             )
         )
         r = storage.request_for(store, store.state, s)
-        with pytest.raises(ProjectError, match="disk"):
+        with pytest.raises(ProjectError, match="Diskte"):
             calculate(
                 r,
                 s,

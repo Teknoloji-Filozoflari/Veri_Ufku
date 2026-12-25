@@ -25,8 +25,8 @@ def test_source_note_keeps_the_hash_and_drops_the_path():
 
 def test_missing_license_is_not_invented():
     text = source_license_text([], "")
-    assert "Kaynak uydurulmaz" in text
-    assert "Lisans uydurulmaz" in text
+    assert "Kaynak kaydı yok" in text
+    assert "Lisans notu yazılmamış" in text
 
 
 def test_secret_license_note_is_not_copied():

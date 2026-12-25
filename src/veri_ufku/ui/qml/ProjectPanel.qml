@@ -183,7 +183,7 @@ Frame {
         contentItem: ScrollView {
             contentWidth: availableWidth
             clip: true
-            UiLabel { id: recoveryText; objectName: "recoveryPreviewText"; width: parent.width; wrapMode: Text.Wrap; text: qsTr("Yüklenecek otomatik kayıt:") + "\n" + (projects.recoveryPreview.name || "") + "\n" + (projects.recoveryPreview.created_at || "") + "\n" + qsTr("Veri / işlem / sonuç sayısı:") + " " + (projects.recoveryPreview.datasets || 0) + " / " + (projects.recoveryPreview.operations || 0) + " / " + (projects.recoveryPreview.results || 0) + "\n" + qsTr("Ekrandaki değişikliklerin yerini bu kayıt alacak. Manuel kayıt korunur; kaynak dosyalar yeniden işlenmez. İnceleyip ayrıca Kaydet seçebilirsiniz.") }
+            UiLabel { id: recoveryText; objectName: "recoveryPreviewText"; width: parent.width; wrapMode: Text.Wrap; text: qsTr("Yüklenecek otomatik kayıt:") + "\n" + (projects.recoveryPreview.name || "") + "\n" + (projects.recoveryPreview.created_at ? Qt.formatDateTime(new Date(projects.recoveryPreview.created_at), "dd.MM.yyyy HH:mm") : "") + "\n" + qsTr("Veri / işlem / sonuç sayısı:") + " " + (projects.recoveryPreview.datasets || 0) + " / " + (projects.recoveryPreview.operations || 0) + " / " + (projects.recoveryPreview.results || 0) + "\n" + qsTr("Ekrandaki değişikliklerin yerini bu kayıt alacak. Manuel kayıt korunur; kaynak dosyalar yeniden işlenmez. İnceleyip ayrıca Kaydet seçebilirsiniz.") }
         }
         onAccepted: projects.request("restore")
     }

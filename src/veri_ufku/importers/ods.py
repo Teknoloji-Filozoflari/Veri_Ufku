@@ -53,7 +53,9 @@ def document(path, control=None):
                 raise ProjectError("ODS mimetype uyuşmuyor.")
             info = archive.getinfo("content.xml")
             if info.file_size > 64 * 1024**2:
-                raise ProjectError("ODS content.xml64MiB sınırını aşıyor.")
+                raise ProjectError(
+                    "ODS dosyası çok büyük. Dosyayı CSV olarak kaydedip yeniden dene."
+                )
             raw = archive.read("content.xml")
             control.check()
             normalized = raw.replace(b"\x00", b"").upper()
@@ -79,7 +81,7 @@ def value(cell, settings):
         or attr(cell, "table", "number-rows-spanned", "1") != "1"
     ):
         if settings.merged_cells == "reject":
-            raise ProjectError("ODS birleşik hücre: durdur veya yalnız sol üstü seçin.")
+            raise ProjectError("ODS birleşik hücre: durdur veya yalnız sol üstü seç.")
     kind = attr(cell, "office", "value-type")
     if formula and kind is None:
         raise ProjectError("ODS formül önbelleği yok; formül çalıştırılmadı.")
@@ -105,7 +107,7 @@ def value(cell, settings):
         return exact_value(raw, pl.Datetime("us"))
     if kind == "time":
         raise ProjectError(
-            "ODS ISO duration/time desteklenmiyor; açık metin dışa aktarımı kullanın."
+            "ODS ISO duration/time desteklenmiyor; açık metin dışa aktarımı kullan."
         )
     if kind in (None, "string"):
         paragraphs = cell.findall("text:p", NS)
@@ -118,7 +120,7 @@ def value(cell, settings):
 def records(snapshot, settings, control):
     sheets = document(snapshot["path"], control)
     if settings.sheet not in sheets:
-        raise ProjectError("ODS sayfasını seçin.")
+        raise ProjectError("ODS sayfasını seç.")
     if settings.cell_range:
         raise ProjectError(
             "ODS aralık seçimi desteklenmez; tüm sayfa ve açık başlık satırı okunur."
@@ -141,7 +143,7 @@ def records(snapshot, settings, control):
             n = int(attr(cell, "table", "number-columns-repeated", "1"))
             if not 1 <= n <= 256 or len(vals) + n > 256:
                 raise ProjectError(
-                    "ODS sütun/tekrar sınırı256 aşıldı; biçimlendirilmiş boş kolonları kaynakta kaldırın."
+                    "ODS sayfasında 256’dan fazla sütun var. Boş ama biçimlendirilmiş sütunları dosyada sil."
                 )
             vals.extend([value(cell, settings)] * n)
         for _ in range(repeat):

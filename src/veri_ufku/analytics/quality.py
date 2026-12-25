@@ -81,7 +81,7 @@ def validate(parameters, columns):
     ):
         raise ProjectError("Tekrar sütunları geçersiz.")
     if not isinstance(rules, list) or len(rules) > 32:
-        raise ProjectError("En fazla32 kalite kuralı girin.")
+        raise ProjectError("En fazla 32 kalite kuralı gir.")
     for rule in rules:
         if (
             not isinstance(rule, dict)
@@ -130,7 +130,7 @@ def validate(parameters, columns):
                 "Dönüşüm hedefi int64, float64, boolean veya date olmalı."
             )
         if rule["kind"] == "allowed" and not rule["value"]:
-            raise ProjectError("İzin verilen değerleri | ile ayırın.")
+            raise ProjectError("İzin verilen değerleri | ile ayır.")
 
 
 def violates(value, rule):

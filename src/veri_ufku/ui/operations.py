@@ -11,25 +11,30 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from veri_ufku.jobs.admission import close_process, start_controller
+from veri_ufku.jobs.admission import close_process, drained, start_controller
 from veri_ufku.modeling.plans import create_plan, pending_plans, plan_key, plan_steps
 from veri_ufku.operations.contracts import activate, active_datasets, build, move
+from veri_ufku.operations.labels import operation_label, version_label
 from veri_ufku.operations.worker import process_entry
 from veri_ufku.storage import finding_store, plan_store
 from veri_ufku.storage.project_model import ProjectError, decode, uid
-from veri_ufku.ui.dataset import DatasetTableModel
+from veri_ufku.ui import geo_report
+from veri_ufku.ui.dataset import DatasetTableModel, dataset_label
 from veri_ufku.ui.projects import project_error_text
+from veri_ufku.ui.record_names import record_name
 
 MOD2_LEARNED_METHODS = ("mean", "median", "mode")
 MOD1_CONFLICT = (
-    "Bu dönüşüm Mod 1 ile tüm veriye uygulanmış; Mod 1 ve Mod 2 birbirini dışlar."
+    "Bu düzeltmeyi bütün veriye zaten uyguladın; Model adımına ayrıca bırakılamaz."
 )
-MOD2_CONFLICT = "Bu dönüşüm Mod 2 için planlandı; Mod 1 ve Mod 2 birbirini dışlar."
-MOD2_DUPLICATE = "Bu dönüşüm zaten Mod 2 için planlandı."
-MOD2_NOT_LEARNED = "Mod 2 yalnız öğrenilen dönüşümleri kapsar; bu işlem Mod 1 ile tüm veriye uygulanmalıdır."
+MOD2_CONFLICT = (
+    "Bu düzeltmeyi Model adımına bıraktın. Şimdi uygulamak için önce planı iptal et."
+)
+MOD2_DUPLICATE = "Bu düzeltme Model adımı için zaten planlandı."
+MOD2_NOT_LEARNED = "Model adımına yalnız ortalama, ortanca ya da en sık değerle doldurma bırakılabilir. Bu düzeltmeyi şimdi uygula."
 MOD2_SAVED = (
-    "Mod 2 planı kaydedildi; yeni veri sürümü oluşmadı. "
-    "Dönüşüm Model aşamasında yalnız eğitim katında öğrenilecek."
+    "Plan kaydedildi; yeni sürüm oluşmadı. "
+    "Değer, Model adımında yalnız eğitim verisinden öğrenilecek."
 )
 
 
@@ -87,8 +92,46 @@ def _cell_text(page, nulls, row, column):
     )
 
 
+def new_table(after, before, limit, max_columns):
+    """Satırları baştan kurulan sonucun (özet, pivot, birleştirme) ilk satırları."""
+    old = {c["id"] for c in before["columns"]}
+    nulls = {tuple(c) for c in after.get("null_cells", ())}
+    added = [i for i, c in enumerate(after["columns"]) if c["id"] not in old]
+    kept = [i for i, c in enumerate(after["columns"]) if c["id"] in old]
+    room = max(1, max_columns - min(len(added), max_columns // 2))
+    kept = kept[:room]
+    shown = sorted(kept + added[: max_columns - len(kept)])
+    rows = []
+    for r in range(min(limit, len(after["rows"]))):
+        texts = [_cell_text(after, nulls, r, i) for i in shown]
+        rows.append(
+            dict(
+                id=after["row_ids"][r],
+                state="added",
+                cells=[
+                    dict(
+                        text="boş" if t is None else str(t),
+                        tone="empty" if t is None else "",
+                    )
+                    for t in texts
+                ],
+            )
+        )
+    return dict(
+        columns=[dict(title=after["columns"][i]["name"], kind="plain") for i in shown],
+        rows=rows,
+        newTable=True,
+        changedRows=len(rows),
+        pageRows=len(after["rows"]),
+        shown=len(rows),
+    )
+
+
 def preview_diff(preview, limit=6, context=2, max_columns=6):
     """Önce/sonra karşılaştırması (yalnız gösterim): aynı RowId'li satırları hizalar.
+
+    Yeni sütunlar en sonda "(yeni)" başlığıyla gelir. Satırları baştan kuran işlemlerde
+    (gruplama, pivot, birleştirme) eşleşecek satır olmadığı için sonuç tablosu gösterilir.
 
     Odak sütunları "(önce)" ve "(sonra)" olarak ikiye açılır; değişen hücreler
     işaretlenir. İlk sayfadaki ilk ``context`` değişmeyen satır ile değişen satırlar
@@ -103,6 +146,10 @@ def preview_diff(preview, limit=6, context=2, max_columns=6):
     columns = before["columns"]
     after_position = {c["id"]: i for i, c in enumerate(after["columns"])}
     after_row = {rid: i for i, rid in enumerate(after["row_ids"])}
+    if after["rows"] and (preview.get("impact") or {}).get("added_rows"):
+        return new_table(after, before, limit, max_columns)
+    old = {c["id"] for c in columns}
+    added = [i for i, c in enumerate(after["columns"]) if c["id"] not in old][:2]
     before_null = {tuple(c) for c in before.get("null_cells", ())}
     after_null = {tuple(c) for c in after.get("null_cells", ())}
 
@@ -128,11 +175,16 @@ def preview_diff(preview, limit=6, context=2, max_columns=6):
             if any(changed_cell(r, i) for r in range(rows_total))
         ][:2]
     focus = focus[:2]
-    plain_budget = max(1, max_columns - 2 * len(focus))
+    if added and not any(changed_cell(r, i) for r in range(rows_total) for i in focus):
+        # Kaynak sütun değişmedi; iki kez değil, yeni sütunun yanında bir kez görünür.
+        keep, focus = set(focus), []
+    else:
+        keep = set()
+    plain_budget = max(1, max_columns - 2 * len(focus) - len(added))
     plain = [i for i in range(len(columns)) if i not in focus]
     # Kimlik gibi ilk sütun her zaman gelir; kalanlar odağa en yakın sütunlardır.
-    keep = set(plain[:1])
-    anchor = focus[0] if focus else 0
+    anchor = min(focus or keep or {0})
+    keep |= set(plain[:1])
     for i in sorted(plain[1:], key=lambda i: (abs(i - anchor), i)):
         if len(keep) >= plain_budget:
             break
@@ -143,9 +195,14 @@ def preview_diff(preview, limit=6, context=2, max_columns=6):
         name = columns[i]["name"]
         if i in focus:
             layout.append(dict(index=i, kind="before", title=f"{name} (önce)"))
-            layout.append(dict(index=i, kind="after", title=f"{name} (sonra)"))
+            position = after_position.get(columns[i]["id"])
+            now = name if position is None else after["columns"][position]["name"]
+            layout.append(dict(index=i, kind="after", title=f"{now} (sonra)"))
         else:
             layout.append(dict(index=i, kind="plain", title=name))
+    for i in added:
+        name = after["columns"][i]["name"]
+        layout.append(dict(index=i, kind="added", title=f"{name} (yeni)"))
 
     states = []
     for r in range(rows_total):
@@ -165,6 +222,17 @@ def preview_diff(preview, limit=6, context=2, max_columns=6):
         cells = []
         for item in layout:
             i = item["index"]
+            if item["kind"] == "added":
+                now = (
+                    None if target is None else _cell_text(after, after_null, target, i)
+                )
+                cells.append(
+                    dict(
+                        text="boş" if now is None else str(now),
+                        tone="empty" if now is None else "new",
+                    )
+                )
+                continue
             was = _cell_text(before, before_null, r, i)
             if item["kind"] == "after":
                 if target is None:
@@ -226,7 +294,7 @@ class OperationsController(QObject):
         self.signature = None
         # İşçi başlatılana kadar süre ölçümü yapılamaz.
         self.started = None
-        self._message = "Kaynak korunur. Önizleme tüm veriyi hesaplar; tablolar ilk 200 kaydı gösterir."
+        self._message = "Önizleme bütün veriyi hesaplar, tabloda ilk 200 satırı gösterir. Yüklediğin dosya değişmez."
         self._error = ""
         self._state = "idle"
         self._inspect_draft = {}
@@ -406,11 +474,11 @@ class OperationsController(QObject):
                 for step in plan_steps(record)
             ]
             if plan.get("status") != "planned":
-                can_plan, reason = False, "Plan uygulandı veya iptal edildi."
+                can_plan, reason = False, "Bu plan uygulandı ya da plandan vazgeçildi."
             elif plan.get("dataset_version") not in history:
                 can_plan, reason = (
                     False,
-                    "Planın veri sürümü bu datasetin geçmişinde değil.",
+                    "Bu plan başka bir veriye ait. Planı yeniden kur.",
                 )
             else:
                 can_plan, reason = True, ""
@@ -435,7 +503,7 @@ class OperationsController(QObject):
         """Mod 2 planı: dönüşüm yalnız eğitim katında öğrenilecek; veri sürümü yok."""
         try:
             if self.busy or self.projects.busy or self.projects.readOnly:
-                raise ProjectError("Devam eden işi bekleyin; proje yazılabilir olmalı.")
+                raise ProjectError("Devam eden işi bekle; proje yazılabilir olmalı.")
             operation = self.mod2_candidate()
             if self.applied_dataset_scope(operation):
                 raise ProjectError(MOD1_CONFLICT)
@@ -449,7 +517,7 @@ class OperationsController(QObject):
     def mod2_candidate(self):
         """Yalnız öğrenilen doldurma Mod 2 kapsamındadır."""
         if not self.preview or not self.canApply:
-            raise ProjectError("Geçerli önizleme yok; yeniden önizleyin.")
+            raise ProjectError("Geçerli önizleme yok; yeniden önizle.")
         operation = self.preview_operation()
         if (
             operation["kind"] != "fill"
@@ -518,15 +586,13 @@ class OperationsController(QObject):
         """Mod 2 planını iptal eder; veri sürümü ve dönüşüm geçmişi korunur."""
         try:
             if self.busy or self.projects.busy or self.projects.readOnly:
-                raise ProjectError("Devam eden işi bekleyin; proje yazılabilir olmalı.")
+                raise ProjectError("Devam eden işi bekle; proje yazılabilir olmalı.")
             state = copy.deepcopy(self.projects.draft)
             self.publication_commit = self.projects.store.commit_id
             self.future = self.projects.executor.submit(
                 plan_store.remove, self.projects.store, state, plan_id
             )
-            self._pending_message = (
-                "Mod 2 planı iptal edildi; veri sürümü ve dönüşüm geçmişi korundu."
-            )
+            self._pending_message = "Plandan vazgeçildi; verin değişmedi."
             self.projects.dataset_active = True
             self._state = "publishing"
             self._message = self._pending_message
@@ -540,7 +606,7 @@ class OperationsController(QObject):
         lambda self: [
             dict(
                 id=r["id"],
-                label=r.get("capability_id", "Sonuç"),
+                label=record_name(r),
                 current=r["current"],
                 versions=", ".join(r["dataset_version_ids"]),
             )
@@ -553,6 +619,7 @@ class OperationsController(QObject):
         "QVariantList",
         lambda self: [
             dict(
+                label=operation_label(o.get("spec")),
                 kind=o.get("spec", {}).get("kind", ""),
                 input_version=o.get("spec", {}).get("input_version_id", ""),
                 method=o.get("spec", {}).get("parameters", {}).get("method", ""),
@@ -588,25 +655,39 @@ class OperationsController(QObject):
         notify=changed,
     )
 
+    def map_metadata(self):
+        d = self.data.dataset()
+        parts = (
+            (d["import_metadata"]["settings"].get("format_metadata") or {}).get("parts")
+            or []
+            if d
+            else []
+        )
+        return parts[0].get("geospatial") or {} if len(parts) == 1 else {}
+
+    mapSystem = Property(
+        str,
+        lambda self: (
+            self.map_metadata().get("authority") or self.map_metadata().get("crs") or ""
+        ),
+        notify=changed,
+    )
+    mapSystemName = Property(
+        str, lambda self: geo_report.system_name(self.mapSystem), notify=changed
+    )
+    mapReport = Property(
+        "QVariantMap",
+        lambda self: geo_report.operation_report(self.preview or {}),
+        notify=changed,
+    )
+
     secondaryDatasets = Property(
         "QVariantList",
         lambda self: [
             dict(
                 version_id=d["version_id"],
-                label=Path(
-                    next(
-                        (
-                            s["path"]
-                            for s in self.projects.draft["sources"]
-                            if s["id"] == d["source_id"]
-                        ),
-                        "Dataset",
-                    )
-                ).name
-                + " · "
-                + str(d["import_metadata"]["row_count"])
-                + " kayıt · "
-                + d["version_id"][-8:],
+                current=d["dataset_id"] == self.data.dataset_id,
+                label=dataset_label(self.projects.draft, d),
                 columns=self.native_columns(d),
             )
             for d in active_datasets(self.projects.draft)
@@ -750,7 +831,7 @@ class OperationsController(QObject):
             or self.preview["spec"]["kind"] != "entity_candidates"
             or self.binding != self.current_binding()
         ):
-            return self.fail(ProjectError("Güncel aday listesinden çift seçin."))
+            return self.fail(ProjectError("Güncel aday listesinden çift seç."))
         d = self.data.dataset()
         p = copy.deepcopy(self.preview["spec"]["parameters"])
         p.update(
@@ -781,7 +862,7 @@ class OperationsController(QObject):
                 for c in self.preview["diagnostics"].get("category_candidates", [])
             )
         ):
-            return self.fail(ProjectError("Güncel kategori adayından eşleme seçin."))
+            return self.fail(ProjectError("Güncel kategori adayından eşleme seç."))
         self.start_preview(
             "category_map",
             cleaning_columns=[column],
@@ -805,7 +886,7 @@ class OperationsController(QObject):
         try:
             d = self.data.dataset()
             if not d:
-                raise ProjectError("Dataset seçin.")
+                raise ProjectError("Veri seç.")
             value = json.loads(recipe)
             parameters(
                 {},
@@ -824,7 +905,7 @@ class OperationsController(QObject):
                 target
             ).resolve().is_relative_to(self.projects.store.root):
                 raise ProjectError(
-                    "Kaynak veya proje iç dosyası üzerine tarif yazılamaz; ayrı çıktı yolu seçin."
+                    "Kaynak veya proje iç dosyası üzerine tarif yazılamaz; ayrı çıktı yolu seç."
                 )
             if not Path(target).is_absolute() or Path(target).suffix != ".json":
                 raise ProjectError("Mutlak .json tarif yolu gerekli.")
@@ -845,8 +926,8 @@ class OperationsController(QObject):
                 or file.write(payload) != len(payload)
                 or not file.commit()
             ):
-                raise ProjectError("Tarif atomik dışa yazılamadı.")
-            self._message = "Taşınabilir tarif yazıldı; başka dataset için ColumnId ve referans sürümü açıkça yeniden bağlanmalı."
+                raise ProjectError("Tarif dosyaya yazılamadı. Başka bir klasör seç.")
+            self._message = "Tarif dosyaya yazıldı. Başka bir veride kullanırken sütunları yeniden eşleştir."
             self.changed.emit()
         except (TypeError, ValueError) as error:
             self.fail(error)
@@ -877,6 +958,9 @@ class OperationsController(QObject):
     def discardPreview(self):
         if not self.busy:
             self.clear_preview()
+            # Seçim değişti: önceki denemenin hatası yeni seçime ait değildir.
+            if self._state == "failed":
+                self._error, self._state = "", "idle"
             self.changed.emit()
 
     def clear_preview(self):
@@ -899,7 +983,7 @@ class OperationsController(QObject):
         return [
             dict(
                 id=v["version_id"],
-                label=f"{i + 1}. {next((('İncele · ' if (o.get('spec') or {}).get('parameters', {}).get('inspect_origin') else '') + o.get('spec', {}).get('kind', o.get('capability_id', 'metadata')) for o in self.projects.draft['operations'] if o.get('output_version_id') == v['version_id']), 'Kaynak / metadata')} · {v['version_id'][-8:]}",
+                label=version_label(self.projects.draft, v, i),
                 current=v["version_id"] == d["version_id"],
                 onBranch=v["version_id"] in chain,
                 parent=next(iter(v.get("parent_version_ids", [])), ""),
@@ -929,7 +1013,7 @@ class OperationsController(QObject):
             self.start_preview(kind, "", "", columns, parameters, destination)
         except (ValueError, TypeError):
             self.fail(
-                ProjectError("Temizlik seçimleri geçersiz; parametreleri kontrol edin.")
+                ProjectError("Temizlik seçimleri geçersiz; parametreleri kontrol et.")
             )
 
     @Slot(str)
@@ -943,7 +1027,7 @@ class OperationsController(QObject):
                 or not rows
             ):
                 raise ProjectError(
-                    "Güncel ve tam seçim gerekli; grafik filtresi en fazla10000 kayıt destekler."
+                    "Güncel ve tam seçim gerekli; grafik filtresi en fazla 10000 kayıt destekler."
                 )
             self.start_preview(
                 "filter",
@@ -968,12 +1052,12 @@ class OperationsController(QObject):
     ):
         if self.busy or self.projects.busy or self.projects.readOnly:
             return self.fail(
-                ProjectError("Devam eden işi bekleyin; proje yazılabilir olmalı.")
+                ProjectError("Devam eden işi bekle; proje yazılabilir olmalı.")
             )
         try:
             d = self.data.dataset()
             if not d:
-                raise ProjectError("Önce dataset içe aktarın.")
+                raise ProjectError("Önce veri içe aktar.")
             self.clear_preview()
             artifact = self.projects.store.manifest["artifacts"][d["snapshot_uri"]]
             request = dict(
@@ -1020,7 +1104,7 @@ class OperationsController(QObject):
                     None,
                 )
                 if not other:
-                    raise ProjectError("İkinci dataset sürümünü seçin.")
+                    raise ProjectError("İkinci veri sürümünü seç.")
                 info = self.projects.store.manifest["artifacts"][other["snapshot_uri"]]
                 request["secondary"] = dict(
                     path=str(self.projects.store.path(other["snapshot_uri"])).replace(
@@ -1094,7 +1178,7 @@ class OperationsController(QObject):
             self.projects.dataset_active = True
             self._error = ""
             self._state = "running"
-            self._message = "Önizleme hesaplanıyor… Eski dataset korunuyor."
+            self._message = "Önizleme hesaplanıyor. Verin henüz değişmedi."
             self.projects.changed.emit()
             self.changed.emit()
         except (ValueError, OSError, KeyError, TypeError) as error:
@@ -1122,7 +1206,7 @@ class OperationsController(QObject):
     @Slot()
     def apply(self):
         if not self.canApply:
-            return self.fail(ProjectError("Geçerli önizleme yok; yeniden önizleyin."))
+            return self.fail(ProjectError("Geçerli önizleme yok; yeniden önizle."))
         if self._prepare_scope_mode == "mod2":
             return self.planForModel()
         if self.mod2_record(self.preview_operation()):
@@ -1149,9 +1233,7 @@ class OperationsController(QObject):
         )
         self.projects.dataset_active = True
         self._state = "publishing"
-        self._message = (
-            "İşlem ve geçmiş atomik kaydediliyor… Bu eylem proje taslağını da kaydeder."
-        )
+        self._message = "İşlem kaydediliyor. Projen de kaydedilir."
         self.projects.changed.emit()
         self.changed.emit()
 
@@ -1203,7 +1285,7 @@ class OperationsController(QObject):
                     self.data.dataset_id = output["dataset_id"]
                 self._state = "succeeded"
                 self._message = self._pending_message or (
-                    "İşlem/geçmiş kaydedildi. Eski sonuçların sürüm bağları korunur."
+                    "Kaydedildi. Önceki sonuçların, üretildikleri sürüme bağlı kalır."
                 )
                 applied = ((self.preview or {}).get("spec") or {}).get("id")
                 if applied and any(
@@ -1236,7 +1318,7 @@ class OperationsController(QObject):
             self.release()
             self.clear_preview()
             self._state = "canceled"
-            self._message = "İptal edildi; eski dataset korundu."
+            self._message = "Vazgeçildi; eski veri korundu."
             self.projects.changed.emit()
             self.changed.emit()
             return
@@ -1244,6 +1326,7 @@ class OperationsController(QObject):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
+                self.connection = drained(self.connection)
                 break
             if kind == "progress":
                 self._message = value.phase
@@ -1257,23 +1340,21 @@ class OperationsController(QObject):
                 self.before.replace(value["before"])
                 self.after.replace(value["after"])
                 self._state = "previewed"
-                self._message = "Tam veri etki sayımı hazır. Karşılaştırma tabloları ilk 200 kaydı gösterir. Uygula proje taslağını da kaydeder."
+                self._message = "Önizleme hazır. Sayılar bütün veriden, tablo ilk 200 satırdan. Uygula dersen projen de kaydedilir."
             else:
                 self.clear_preview()
                 if kind == "error":
                     self.fail(ProjectError(value))
                 else:
                     self._state = "canceled"
-                    self._message = (
-                        "İptal/eski sürüm: sonuç uygulanmadı; dataset korundu."
-                    )
+                    self._message = "Sonuç uygulanmadı; verin değişmedi."
             self.projects.changed.emit()
             self.changed.emit()
             return
         if not self.process.is_alive() and not self.connection.poll():
             self.release()
             self.clear_preview()
-            self.fail(ProjectError("İşlem süreci durdu; eski dataset korundu."))
+            self.fail(ProjectError("İşlem süreci durdu; eski veri korundu."))
             self.projects.changed.emit()
 
     def shutdown(self):

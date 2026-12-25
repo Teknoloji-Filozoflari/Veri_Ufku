@@ -1,40 +1,89 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 
+// Bilgisayar ortamı: neyin kurulu olduğunu göster, raporu kaydet ya da başka raporla karşılaştır.
 Card {
-    id:root
-    objectName:"environmentPanel"
+    id: root
+    objectName: "environmentPanel"
     title: qsTr("Bilgisayar ortamı")
     icon: "cpu"
     collapsible: true
     expanded: false
     toggleName: "environmentExpanded"
-    signal helpRequested(var origin,string context)
+    signal helpRequested(var origin, string context)
     ColumnLayout {
-        Layout.fillWidth:true
-        UiLabel { text:"Bu bilgisayardaki kurulumu ve paket sürümlerini gör. Sürümlerin uyuşması, hızlandırıcı donanımın çalıştığını göstermez. Uyumsuz paketler ayrı bir ortam gerektirir; uygulama ortamı kendiliğinden kurmaz.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
-        UiButton { visible: false; objectName:"environmentHelp";text:"Paket, environment ve rollback yardımı";helpContext:"environment.inspect";onClicked:helpRequested(this,"environment.inspect") }
-        UiButton { objectName:"environmentRefresh";text:"Yerel core/extras, artifact backend, QML/plugin, driver ve cache durumunu oku";enabled:!environment.busy;onClicked:environment.refresh() }
-        ScrollView { id:report;Layout.fillWidth:true;Layout.preferredHeight:320;contentWidth:availableWidth
-            UiLabel { objectName:"environmentReport";width:report.availableWidth;text:environment.reportText;textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere }
+        Layout.fillWidth: true
+        spacing: Theme.md
+
+        HintText { text: qsTr("Uygulamanın hangi parçaları kurulu, hangi sürümler kullanılıyor? Başka bir bilgisayarla karşılaştırmak için raporu kaydedebilirsin.") }
+        UiButton { objectName: "environmentRefresh"; text: qsTr("Kurulumu göster"); primary: !inventory.visible; enabled: !environment.busy; onClicked: environment.refresh() }
+        ResultSummary { id: inventory; objectName: "environmentReport"; visible: !!report.headline; report: environment.inventorySummary; record: environment.inventoryRecord }
+
+        SectionLabel { text: qsTr("Başka bir bilgisayarla karşılaştır") }
+        UiCheckBox { id: approved; objectName: "environmentApproved"; text: qsTr("Rapora ve seçtiğim dosyaya güveniyorum"); Layout.fillWidth: true }
+        SaveFileRow {
+            id: profile
+            label: qsTr("Kurulum raporu")
+            buttonText: qsTr("Raporu kaydet")
+            fieldName: "environmentProfilePath"
+            buttonName: "environmentExport"
+            suggestedName: "kurulum.json"
+            filter: qsTr("Kurulum raporu (*.json)")
+            ready: !environment.busy && approved.checked && inventory.visible
+            onSave: function(path) { environment.exportProfile(path, approved.checked) }
         }
-        UiTextField { id:path;objectName:"environmentProfilePath";Accessible.name:"Environment export/import JSON yolu";placeholderText:"/tam/yol/environment.json";Layout.fillWidth:true }
-        UiCheckBox { id:approved;objectName:"environmentApproved";text:"Görünen metadata kapsamını inceledim; seçili dosyada export/import karşılaştırmasını onaylıyorum";Layout.fillWidth:true }
-        UiButton { objectName:"environmentExport";text:"Raporu yeni yerel dosyaya export et";enabled:!environment.busy && approved.checked;onClicked:environment.exportProfile(path.text,approved.checked) }
-        UiButton { objectName:"environmentImport";text:"Seçili environment raporunu güvenli şemayla karşılaştır";enabled:!environment.busy && approved.checked;onClicked:environment.importProfile(path.text,approved.checked) }
-        UiLabel { text:"Environment import yalnız metadata karşılaştırmasıdır; requirements/komut çalıştırmaz, Python değişmez. Ayrı worker env provisioning ve yerel wheelhouse/extra kurucusu bu GUI'de mevcut değildir. Model ağırlıkları yalnız ilgili modelin açık yerel dosya/klasör yoluyla ve kendi doğrulamasıyla kullanılır.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
-        UiTextField { id:cache;objectName:"environmentCachePath";Accessible.name:"İncelenecek kullanıcı seçimi düz model-cache klasörü";placeholderText:"Seçili yerel model klasörü (flat64dosya/64MiB)";Layout.fillWidth:true }
-        UiButton { objectName:"environmentCache";text:"Seçili önbellek dosyalarını özet koduyla incele; yükleme ya da açma yapılmaz";enabled:!environment.busy && approved.checked;onClicked:environment.inspectCache(cache.text,approved.checked) }
-        UiTextField { id:bundle;objectName:"environmentUpdatePath";Accessible.name:"Kullanıcının seçtiği yeni yerel Flatpak artifact";placeholderText:"/tam/yol/candidate.flatpak";Layout.fillWidth:true }
-        UiTextField { id:expected;objectName:"environmentUpdateHash";Accessible.name:"Güvenilir bağımsız kaynaktan beklenen dosya özeti";placeholderText:"Beklenen dosya özeti (yayıncı imzasının yerine geçmez)";Layout.fillWidth:true }
-        UiTextField { id:commit;objectName:"environmentCurrentCommit";Accessible.name:"Rollback için mevcut Flatpak commit";placeholderText:"Mevcut Flatpak commit64hex; host flatpak info --show-commit";Layout.fillWidth:true }
-        UiButton { objectName:"environmentUpdatePlan";text:"Yerel dosya özeti kontrolü ve geri alma planı";enabled:!environment.busy && approved.checked;onClicked:environment.prepareUpdate(bundle.text,expected.text,commit.text,approved.checked) }
-        UiLabel { text:"Bu panel güncellemeyi uygulamaz: host Flatpak işlemi kullanıcı seçimiyle yapılır. App commit rollback proje şema göçünü geri almaz. Önce kapalı projenin ayrı tam yedeğini saklayın; eski uygulama yeni şemayı açamayabilir. Tek .flatpak runtime/driver içermez; temiz makinede offline installer desteği ayrı ve doğrulanmamıştır.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
-        UiButton { objectName:"environmentCancel";text:"İptal";enabled:environment.busy;onClicked:environment.cancel() }
-        ScrollView { id:out;Layout.fillWidth:true;Layout.preferredHeight:300;contentWidth:availableWidth
-            UiLabel { objectName:"environmentOutput";width:out.availableWidth;text:environment.outputText;textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere }
+        OpenFileRow {
+            label: qsTr("Karşılaştırılacak rapor")
+            buttonText: qsTr("Bu bilgisayarla karşılaştır")
+            fieldName: "environmentImportPath"
+            buttonName: "environmentImport"
+            filter: qsTr("Kurulum raporu (*.json)")
+            ready: !environment.busy && approved.checked
+            onOpen: function(path) { environment.importProfile(path, approved.checked) }
         }
-        UiLabel { objectName:"environmentError";text:environment.errorText;color:Theme.warning;wrapMode:Text.WordWrap;Layout.fillWidth:true }
+        HintText { text: qsTr("Karşılaştırma yalnız farkları gösterir; hiçbir paket kurulmaz ya da değişmez.") }
+
+        UiCheckBox { id: others; objectName: "environmentOthers"; text: qsTr("Model klasörü ve güncelleme dosyası kontrolünü göster"); Layout.fillWidth: true }
+        ColumnLayout {
+            visible: others.checked
+            Layout.fillWidth: true
+            spacing: Theme.md
+            SectionLabel { text: qsTr("İndirdiğin model klasörü") }
+            OpenFileRow {
+                label: qsTr("Model klasörü")
+                buttonText: qsTr("Dosyaları kontrol et")
+                fieldName: "environmentCachePath"
+                buttonName: "environmentCache"
+                folder: true
+                ready: !environment.busy && approved.checked
+                onOpen: function(path) { environment.inspectCache(path, approved.checked) }
+            }
+            HintText { text: qsTr("Klasörde en çok 64 dosya ve toplam 64 MB olabilir.") }
+            SectionLabel { text: qsTr("İndirdiğin güncelleme dosyası") }
+            LabeledField {
+                label: qsTr("Yayın sayfasındaki dosya kodu (SHA-256)")
+                UiTextField { id: expected; objectName: "environmentUpdateHash"; Accessible.name: qsTr("Yayın sayfasındaki dosya kodu (SHA-256)"); placeholderText: qsTr("64 karakter"); Layout.fillWidth: true }
+            }
+            LabeledField {
+                label: qsTr("Şu an kurulu sürümün kodu")
+                hint: qsTr("Terminalde şu komut gösterir: flatpak info --show-commit org.veriufku.Veri_Ufku")
+                UiTextField { id: commit; objectName: "environmentCurrentCommit"; Accessible.name: qsTr("Şu an kurulu sürümün kodu"); placeholderText: qsTr("64 karakter"); Layout.fillWidth: true }
+            }
+            OpenFileRow {
+                label: qsTr("Güncelleme dosyası (.flatpak)")
+                buttonText: qsTr("Güncellemeyi kontrol et")
+                fieldName: "environmentUpdatePath"
+                buttonName: "environmentUpdatePlan"
+                filter: qsTr("Güncelleme dosyası (*.flatpak)")
+                ready: !environment.busy && approved.checked
+                onOpen: function(path) { environment.prepareUpdate(path, expected.text, commit.text, approved.checked) }
+            }
+            HintText { text: qsTr("Güncellemeyi sen kurarsın. Eski sürüme dönersen yeni sürümde açtığın projeler açılmayabilir; önce projenin yedeğini al.") }
+        }
+
+        UiButton { objectName: "environmentCancel"; text: qsTr("Vazgeç"); visible: environment.busy; onClicked: environment.cancel() }
+        ResultSummary { objectName: "environmentOutput"; visible: !!report.headline; report: environment.summary; record: environment.record }
+        StateNotice { objectName: "environmentError"; visible: detail.length > 0; kind: "error"; heading: qsTr("Kontrol tamamlanamadı"); detail: environment.errorText; Layout.fillWidth: true }
+        UiButton { visible: false; objectName: "environmentHelp"; text: qsTr("Bu bilgiler ne işe yarar?"); helpContext: "environment.inspect"; onClicked: root.helpRequested(this, "environment.inspect") }
     }
 }

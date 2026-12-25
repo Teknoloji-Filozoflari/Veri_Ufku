@@ -354,9 +354,9 @@ def test_snapshot_mutation_rejects_results_and_metadata_validation(tmp_path):
             validate_state(invalid)
         with open(req["path"], "ab") as stream:
             stream.write(b"mutated")
-        with pytest.raises(ProjectError, match="snapshot"):
+        with pytest.raises(ProjectError, match="kayıtlı kopyası"):
             page(req, ViewSpec())
-        with pytest.raises(ProjectError, match="snapshot"):
+        with pytest.raises(ProjectError, match="kayıtlı kopyası"):
             profile(req, ProfileSpec(c), work)
 
 
@@ -405,7 +405,7 @@ def test_mid_profile_mutation_discards_mixed_version(tmp_path):
             with open(request["path"], "ab") as stream:
                 stream.write(b"changed-during-profile")
 
-        with pytest.raises(ProjectError, match="snapshot"):
+        with pytest.raises(ProjectError, match="kayıtlı kopyası"):
             profile(
                 request,
                 ProfileSpec(column(request, "value"), sample=False),

@@ -164,7 +164,7 @@ def build(request, spec, control):
         + "</pre>",
     )
     section(
-        "Rastgelelik tohumu",
+        "Rastgelelik numarası",
         "<pre>"
         + text(
             seed_text(
@@ -255,7 +255,7 @@ def build(request, spec, control):
         control.check()
         path = Path(chart["path"])
         if path.is_symlink() or hash_artifact(path, control) != chart["fingerprint"]:
-            raise ProjectError("Rapor grafiği değişmiş; yeniden oluşturun/açın.")
+            raise ProjectError("Rapor grafiği değişmiş; yeniden oluştur/aç.")
         data = path.read_bytes()
         if len(data) > 10 * 1024**2:
             raise ProjectError("Rapor grafiği 10MiB sınırını aşıyor.")
@@ -288,15 +288,12 @@ def build(request, spec, control):
         for item in findings
     ]
     if not findings:
-        blocks.insert(
-            0, "<p>Kaydedilmiş istatistiksel analiz yok; sonuç uydurulmaz.</p>"
-        )
+        blocks.insert(0, "<p>Kaydedilmiş istatistiksel analiz yok.</p>")
     if skipped:
         blocks.append(
             "<p>"
             + text(
-                f"Model kaydı {skipped} adet istatistik bölümüne yazılmadı. "
-                "Model metriği uydurulmaz."
+                f"Model kaydı {skipped} adet; istatistik bölümüne değil, model bölümüne yazılır."
             )
             + "</p>"
         )
@@ -328,7 +325,7 @@ def build(request, spec, control):
         + "".join(sections),
     )
     if len(document.encode()) > 16 * 1024**2:
-        raise ProjectError("Rapor 16MiB sınırını aşıyor; daha az grafik/ayrıntı seçin.")
+        raise ProjectError("Rapor 16MiB sınırını aşıyor; daha az grafik/ayrıntı seç.")
     return (
         document,
         images,

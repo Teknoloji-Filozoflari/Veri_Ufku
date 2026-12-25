@@ -46,7 +46,7 @@ def test_workspace_shell_modules_dock_and_narrow_center(tmp_path, monkeypatch):
         assumption = item("statisticsAssumption").property("text")
         assert "Welch" in assumption and "Mann-Whitney" in assumption
         advice = item("statisticsAdviceQuestion").property("text")
-        assert "uydurulmaz" in advice
+        assert "ön kontrol yap" in advice
         item("moduleGrafik").clicked.emit()
         spin(
             app,
@@ -85,17 +85,17 @@ def test_workspace_shell_modules_dock_and_narrow_center(tmp_path, monkeypatch):
         spin(app, lambda: item("reportWithoutModel") is not None)
         assert not item("reportWithoutModel").property("visible")
         spin(app, lambda: item("reportStatisticsFindings") is not None)
-        assert "uydurulmaz" in item("reportStatisticsFindings").property("text")
-        assert "uydurulmaz" in item("reportOperationPython").property("text")
+        assert "yok" in item("reportStatisticsFindings").property("text")
+        assert "yok" in item("reportOperationPython").property("text")
         assert "Python:" in item("reportEnvironment").property("text")
         assert "veri-ufku==" in item("reportEnvironment").property("text")
-        assert "uydurulmaz" in item("reportSeed").property("text")
-        assert "uydurulmaz" in item("reportSourceLicense").property("text")
+        assert "yok" in item("reportSeed").property("text")
+        assert "yok" in item("reportSourceLicense").property("text")
         assert item("reportLicenseNote") is not None
         assert item("reportPackage") is not None
         assert item("reportShareMode").property("currentIndex") == 0
         item("reportPrivacyPreview").clicked.emit()
-        spin(app, lambda: "uydurulmaz" in item("reportPrivacyText").property("text"))
+        spin(app, lambda: "yok" in item("reportPrivacyText").property("text"))
 
         window.setWidth(720)
         app.processEvents()

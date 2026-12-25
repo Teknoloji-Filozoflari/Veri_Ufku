@@ -42,6 +42,7 @@ def test_real_environment_gui(tmp_path, monkeypatch):
         item("environmentExport").clicked.emit()
         wait()
         assert profile.exists()
+        item("environmentImportPath").setProperty("text", str(profile))
         item("environmentImport").clicked.emit()
         wait()
         assert c.result["action"] == "import-review" and c.result["lock_match"]

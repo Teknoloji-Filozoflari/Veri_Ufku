@@ -1,50 +1,278 @@
 import QtQuick
 import QtQuick.Layouts
+import "Format.js" as Format
+
+// Tabloyu zaman sırasıyla küçük parçalar hâlinde oynatır ve model her olaydan sonra yeniden öğrenir.
+// Aynı kart çok hedefli, sıralı kategorili ve az etiketli tahmin denemelerini de yapar.
 Card {
- id:panel
- title: qsTr("Akan veri ve özel hedefler")
- icon: "activity"
- collapsible: true
- expanded: false
- toggleName: "streamExpanded"
- objectName:"streamPanel"
- property string helpContext:"model.stream"
- signal helpRequested(var origin,string context)
- readonly property var result:streams.historyReport
- function config(){return {event_id:event_id.currentValue,event_time:event_time.currentValue,processing_time:processing_time.currentValue,feedback_time:feedback_time.currentValue,target:target.currentValue,features:[feature.currentValue],buffer:Number(buffer.text),window:Number(windowSize.text),lateness:Number(lateness.text),late_policy:late.currentIndex===0?"quarantine":"reject",clock:clock.currentIndex===0?"event":"processing",retrain:retrain.currentIndex===0?"alarm_only":"reset",checkpoint_every:16,seed:62}}
- Connections {target:streams;function onSelectStream(value){panel.expanded=true}}
- ColumnLayout {visible:panel.expanded;Layout.fillWidth:true
- UiLabel {text:"Ekleme benzetimi — mevcut değişmez CSV/Parquet veri kopyasını 16 kayıtlık bloklarla oynatır. Canlı dosya izleme ve ağ aracısı yoktur; ağ isteği yapılmaz. Zamanlar aynı dönem ve birimde saniye olmalı; duvar saati değil kaynak işlem zamanı kullanılır.";Layout.fillWidth:true;wrapMode:Text.Wrap}
- UiLabel {text:"Binary SGD log-loss + incremental StandardScaler partial_fit. Önce predict, sonra zamanı gelen label ile score/train. Scaler yalnız label gelen eğitimde güncellenir; katsayılar yeni ölçeğe taşınır. İlk eğitimsiz tahmin NA, skor dışı. Offline modeller otomatik online sayılmaz.";Layout.fillWidth:true;wrapMode:Text.Wrap}
- UiCombo {id:event_id;objectName:"streamEventID";accessibleLabel:"Artan integer event kimliği";model:streams.columns;textRole:"name";valueRole:"id";enabled:!streams.busy;Layout.fillWidth:true}
- UiCombo {id:event_time;objectName:"streamEventTime";accessibleLabel:"Event time saniye";model:streams.columns;textRole:"name";valueRole:"id";enabled:!streams.busy;Layout.fillWidth:true}
- UiCombo {id:processing_time;objectName:"streamProcessingTime";accessibleLabel:"Processing time saniye";model:streams.columns;textRole:"name";valueRole:"id";enabled:!streams.busy;Layout.fillWidth:true}
- UiCombo {id:feedback_time;objectName:"streamFeedbackTime";accessibleLabel:"Feedback available time saniye veya null";model:streams.columns;textRole:"name";valueRole:"id";enabled:!streams.busy;Layout.fillWidth:true}
- UiCombo {id:target;objectName:"streamTarget";accessibleLabel:"Binary target0/1 veya null";model:streams.columns;textRole:"name";valueRole:"id";enabled:!streams.busy;Layout.fillWidth:true}
- UiCombo {id:feature;objectName:"streamFeature";accessibleLabel:"Numeric feature";model:streams.columns;textRole:"name";valueRole:"id";enabled:!streams.busy;Layout.fillWidth:true}
- UiTextField {id:buffer;objectName:"streamBuffer";Accessible.name:"Pending ve active window kayıt sınırı2–256";text:"64";Layout.fillWidth:true}
- UiTextField {id:windowSize;objectName:"streamWindow";Accessible.name:"Tumbling window saniye";text:"60";Layout.fillWidth:true}
- UiTextField {id:lateness;objectName:"streamLateness";Accessible.name:"Watermark gecikmesi saniye";text:"0";Layout.fillWidth:true}
- UiCombo {id:clock;objectName:"streamClock";accessibleLabel:"Window clock";model:["Event time / watermark","Processing time"];Layout.fillWidth:true}
- UiCombo {id:late;objectName:"streamLatePolicy";accessibleLabel:"Geç olay politikası";model:["Quarantine: late say, eğitim/pencere dışı; kaynak korunur","Reject: işi durdur"];Layout.fillWidth:true}
- UiCombo {id:retrain;objectName:"streamRetrain";accessibleLabel:"Drift retrain politikası";model:["Alarm only; otomatik yeniden eğitim yok","Açık reset: alarmda scaler/model sıfırla, generation kaydet"];Layout.fillWidth:true}
- UiLabel {text:"Drift: son32 scored0/1 loss'un iki16'lık yarısı; artış>.25 alarmı. İstatistiksel kanıt değildir. Missing label negatif sayılmaz; son processing time'dan sonraki feedback pending kalır. Buffer dolarsa durur, kayıt sessiz düşmez. Checkpoint sonrası next cursor; duplicate/reorder ID reject. Aynı kaynak/spec/sklearn sürümü gerekir; cihazlar arası bit eşitliği garantisi yok.";Layout.fillWidth:true;wrapMode:Text.Wrap}
- UiButton {objectName:"streamRun";text:"Yeni yerel replay başlat";enabled:streams.canStreamRun;onClicked:streams.startStream(JSON.stringify(panel.config()));Layout.fillWidth:true}
- UiButton {objectName:"streamResume";text:"Açık kalıcı checkpoint'inden devam et";enabled:streams.canStreamRun&&(panel.result.status==="running"||panel.result.status==="canceled"||panel.result.status==="budget_exhausted");onClicked:streams.resumeStream(JSON.stringify(panel.config()));Layout.fillWidth:true}
- UiButton {objectName:"streamCancel";text:"Replay iptal";visible:streams.busy;onClicked:streams.cancel();Layout.fillWidth:true}
- StateNotice {heading:"Stream durumu";detail:streams.errorText||streams.message;kind:streams.errorText?"error":streams.busy?"loading":"info";Layout.fillWidth:true}
- UiLabel {objectName:"streamSummary";text:panel.result.status?panel.result.status+" · cursor="+(panel.result.state||{}).cursor+" · trained="+(panel.result.state||{}).trained+" · scored="+(panel.result.state||{}).scored+" · accuracy="+((panel.result.metrics||{}).accuracy===null?"NA":(panel.result.metrics||{}).accuracy)+"\nPending="+((panel.result.state||{}).pending||[]).length+" · missing="+(panel.result.state||{}).missing+" · late="+(panel.result.state||{}).late+" · drift alarms="+(panel.result.state||{}).alarms+" · generation="+(panel.result.state||{}).generation:"Henüz replay yok";Layout.fillWidth:true;wrapMode:Text.Wrap}
- UiCombo {id:saved;objectName:"streamSaved";accessibleLabel:"Kalıcı stream checkpoint";model:streams.savedRuns;textRole:"label";valueRole:"id";Layout.fillWidth:true}
- UiButton {objectName:"streamOpen";text:"Seçili checkpoint'i aç";enabled:!streams.busy&&saved.currentIndex>=0;onClicked:streams.openRun(saved.currentValue);Layout.fillWidth:true}
- UiLabel {text:"Özel hedefler — development train/pool/eval role kolonu açık olmalı. Final test burada kullanılamaz. Multi-label binary0/1 iki hedef; multi-output iki numeric hedef; ordinal explicit string order ve median karar (proportional-odds model değil); semi-supervised0/1/−1(unlabeled). Group/time üyeliğini önce veri planında hazırlayın. Yeni-data model prediction/save yok; güvenli sonuç kaydı var. PU unavailable: unlabeled negatif değildir.";Layout.fillWidth:true;wrapMode:Text.Wrap}
- UiCombo {id:specialTask;objectName:"specialTask";accessibleLabel:"Özel hedef yöntemi";model:["multilabel","multioutput","ordinal","semisupervised"];Layout.fillWidth:true}
- UiCombo {id:specialRole;objectName:"specialRole";accessibleLabel:"Development role train pool eval ColumnId";model:streams.columns;textRole:"name";valueRole:"id";Layout.fillWidth:true}
- UiCombo {id:specialTarget2;objectName:"specialTarget2";accessibleLabel:"İkinci multi-label/output hedef ColumnId";model:streams.columns;textRole:"name";valueRole:"id";Layout.fillWidth:true}
- UiTextField {id:ordinalOrder;objectName:"specialOrder";Accessible.name:"Ordinal sıra string JSON listesi";text:'["low","high"]';Layout.fillWidth:true}
- UiCheckBox {id:transductive;objectName:"specialTransductive";text:"LabelPropagation eval FEATURES graph'a açıkça katılsın: TRANSDUCTIVE; bağımsız test değildir";Layout.fillWidth:true}
- UiButton {objectName:"specialRun";text:"Özel hedef development hesabını başlat";enabled:streams.canStreamRun;onClicked:{try{var t=specialTask.currentText;streams.startSpecial(JSON.stringify({task:t,features:[feature.currentValue],targets:t==="multilabel"||t==="multioutput"?[target.currentValue,specialTarget2.currentValue]:[target.currentValue],role:specialRole.currentValue,order:t==="ordinal"?JSON.parse(ordinalOrder.text):[],transductive:transductive.checked,seed:62}))}catch(e){specialError.text="Ordinal sıra JSON listesini kontrol edin"}}Layout.fillWidth:true}
- UiLabel {id:specialError;text:"";Layout.fillWidth:true;wrapMode:Text.Wrap}
- UiLabel {objectName:"specialSummary";text:panel.result.schema==="SpecialTargetRun/v1"?"DEVELOPMENT · "+JSON.stringify(panel.result.metrics||{})+"\n"+((panel.result.analysis||{}).fit_scope||"")+"\n"+(panel.result.warnings||[]).join("\n"):"";Layout.fillWidth:true;wrapMode:Text.Wrap}
- UiButton { visible: false;objectName:"streamHelp";text:"Bu ne işe yarar?";helpContext:"model.stream";onClicked:panel.helpRequested(this,helpContext);Layout.fillWidth:true}
- }
+    id: panel
+    title: qsTr("Akan veri ve özel hedefler")
+    icon: "activity"
+    collapsible: true
+    expanded: false
+    toggleName: "streamExpanded"
+    objectName: "streamPanel"
+    readonly property bool wide: panel.width > 600 * Theme.scale
+    readonly property string helpContext: "model.stream"
+    readonly property bool replay: mode.currentValue !== "special"
+    readonly property string task: specialTask.currentValue || "multilabel"
+    readonly property bool twoTargets: task === "multilabel" || task === "multioutput"
+    readonly property var result: streams.historyReport
+    readonly property bool resumable: result.schema === "StreamRun/v1"
+        && ["running", "canceled", "budget_exhausted"].indexOf(result.status) >= 0
+    readonly property string missing: streams.columns.length ? "" : qsTr("Önce bir tablo aktar.")
+    signal helpRequested(var origin, string context)
+
+    function config() {
+        return {
+            event_id: event_id.currentValue, event_time: event_time.currentValue,
+            processing_time: processing_time.currentValue, feedback_time: feedback_time.currentValue,
+            target: target.currentValue, features: [feature.currentValue], buffer: buffer.value,
+            window: Format.toNumber(windowSize.text), lateness: Format.toNumber(lateness.text),
+            late_policy: late.currentValue, clock: clock.currentValue, retrain: retrain.currentValue,
+            checkpoint_every: 16, seed: 62
+        }
+    }
+    function specialConfig() {
+        return {
+            task: task, features: [feature.currentValue],
+            targets: twoTargets ? [target.currentValue, specialTarget2.currentValue] : [target.currentValue],
+            role: specialRole.currentValue,
+            order: task === "ordinal" ? ordinalOrder.text.split(",").map(function(v) { return v.trim() })
+                .filter(function(v) { return v.length }) : [],
+            transductive: task === "semisupervised" && transductive.checked, seed: 62
+        }
+    }
+
+    Connections {
+        target: streams
+        function onSelectStream(value) { panel.expanded = true }
+    }
+
+    ColumnLayout {
+        visible: panel.expanded
+        Layout.fillWidth: true
+        spacing: Theme.md
+
+        HintText {
+            text: panel.replay
+                ? qsTr("Tablon olay olay oynatılır: model önce tahmin eder, gerçek sonuç gelince öğrenir. Canlı bir kaynağa bağlanmaz.")
+                : qsTr("Alışılmış tahminlere uymayan hedefler için küçük bir deneme yapar. Model kaydedilmez.")
+        }
+        UiButton {
+            visible: false
+            objectName: "streamHelp"
+            text: qsTr("Bu ne işe yarar?")
+            helpContext: panel.helpContext
+            onClicked: panel.helpRequested(this, helpContext)
+        }
+        SettingGrid {
+            wide: panel.wide
+            LabeledField {
+                label: qsTr("Ne denemek istiyorsun?")
+                ChoiceCombo {
+                    labelInside: false
+                    id: mode
+                    objectName: "streamMode"
+                    label: qsTr("Ne denemek istiyorsun?")
+                    model: [
+                        {id: "replay", name: qsTr("Zamanla gelen veriden öğrenme")},
+                        {id: "special", name: qsTr("Özel hedef")}
+                    ]
+                }
+            }
+            LabeledField {
+                visible: !panel.replay
+                label: qsTr("Hedef türü")
+                ChoiceCombo {
+                    labelInside: false
+                    id: specialTask
+                    objectName: "specialTask"
+                    label: qsTr("Hedef türü")
+                    model: [
+                        {id: "multilabel", name: qsTr("Aynı anda iki evet/hayır (multilabel)")},
+                        {id: "multioutput", name: qsTr("Aynı anda iki sayı (multioutput)")},
+                        {id: "ordinal", name: qsTr("Sıralı kategori (ordinal)")},
+                        {id: "semisupervised", name: qsTr("Az etiketli veri (yarı denetimli)")}
+                    ]
+                }
+            }
+        }
+
+        SectionLabel { text: qsTr("1. Sütunları seç") }
+        SettingGrid {
+            wide: panel.wide
+            LabeledField {
+                label: panel.replay ? qsTr("Tahmin edilecek sütun (0 ya da 1)") : qsTr("Tahmin edilecek sütun")
+                ChoiceCombo { labelInside: false; id: target; objectName: "streamTarget"; label: qsTr("Tahmin edilecek sütun"); model: streams.columns; enabled: !streams.busy }
+            }
+            LabeledField {
+                visible: !panel.replay && panel.twoTargets
+                label: qsTr("İkinci tahmin sütunu")
+                ChoiceCombo { labelInside: false; id: specialTarget2; objectName: "specialTarget2"; label: qsTr("İkinci tahmin sütunu"); model: streams.columns }
+            }
+            LabeledField {
+                label: qsTr("Girdi sütunu (sayı)")
+                ChoiceCombo { labelInside: false; id: feature; objectName: "streamFeature"; label: qsTr("Girdi sütunu"); model: streams.columns; enabled: !streams.busy }
+            }
+            LabeledField {
+                visible: !panel.replay
+                label: qsTr("Satırın görevi")
+                hint: qsTr("train (eğitim), pool (etiketsiz) ya da eval (deneme) yazan sütun.")
+                ChoiceCombo { labelInside: false; id: specialRole; objectName: "specialRole"; label: qsTr("Satırın görevi"); model: streams.columns }
+            }
+            LabeledField {
+                visible: panel.replay
+                label: qsTr("Olay numarası")
+                hint: qsTr("Her satırda artan tam sayı.")
+                ChoiceCombo { labelInside: false; id: event_id; objectName: "streamEventID"; label: qsTr("Olay numarası"); model: streams.columns; enabled: !streams.busy }
+            }
+            LabeledField {
+                visible: panel.replay
+                label: qsTr("Olayın olduğu an (saniye)")
+                ChoiceCombo { labelInside: false; id: event_time; objectName: "streamEventTime"; label: qsTr("Olayın olduğu an"); model: streams.columns; enabled: !streams.busy }
+            }
+            LabeledField {
+                visible: panel.replay
+                label: qsTr("Sisteme ulaştığı an (saniye)")
+                ChoiceCombo { labelInside: false; id: processing_time; objectName: "streamProcessingTime"; label: qsTr("Sisteme ulaştığı an"); model: streams.columns; enabled: !streams.busy }
+            }
+            LabeledField {
+                visible: panel.replay
+                label: qsTr("Sonucun öğrenildiği an (saniye)")
+                hint: qsTr("Sonuç hiç gelmediyse boş kalabilir.")
+                ChoiceCombo { labelInside: false; id: feedback_time; objectName: "streamFeedbackTime"; label: qsTr("Sonucun öğrenildiği an"); model: streams.columns; enabled: !streams.busy }
+            }
+        }
+        LabeledField {
+            visible: !panel.replay && panel.task === "ordinal"
+            Layout.maximumWidth: 480 * Theme.scale
+            label: qsTr("Kategorilerin sırası")
+            hint: qsTr("Küçükten büyüğe, virgülle ayır. Örnek: düşük, orta, yüksek")
+            UiTextField { id: ordinalOrder; objectName: "specialOrder"; Accessible.name: qsTr("Kategorilerin sırası"); Layout.fillWidth: true }
+        }
+        HintText {
+            visible: !panel.replay && panel.task === "semisupervised"
+            text: qsTr("Etiketi olan satırlara 0 ya da 1, etiketsiz satırlara −1 yaz.")
+        }
+        UiCheckBox {
+            id: transductive
+            visible: !panel.replay && panel.task === "semisupervised"
+            objectName: "specialTransductive"
+            text: qsTr("Deneme satırlarının girdilerini de öğrenmeye kat")
+        }
+
+        UiCheckBox {
+            id: details
+            visible: panel.replay
+            objectName: "streamDetails"
+            text: qsTr("Ayrıntılı ayarları göster")
+        }
+        SettingGrid {
+            visible: panel.replay && details.checked
+            wide: panel.wide
+            NumberBox { id: buffer; name: "streamBuffer"; label: qsTr("Sonucunu bekleyen en çok olay"); from: 2; to: 256; value: 64 }
+            LabeledField {
+                label: qsTr("Pencere uzunluğu (saniye)")
+                UiTextField { id: windowSize; objectName: "streamWindow"; Accessible.name: qsTr("Pencere uzunluğu"); text: "60"; Layout.fillWidth: true }
+            }
+            LabeledField {
+                label: qsTr("Beklenen gecikme (saniye)")
+                UiTextField { id: lateness; objectName: "streamLateness"; Accessible.name: qsTr("Beklenen gecikme"); text: "0"; Layout.fillWidth: true }
+            }
+            LabeledField {
+                label: qsTr("Pencereler neye göre kurulsun?")
+                ChoiceCombo {
+                    labelInside: false
+                    id: clock
+                    objectName: "streamClock"
+                    label: qsTr("Pencereler neye göre kurulsun?")
+                    model: [{id: "event", name: qsTr("Olayın olduğu ana göre")}, {id: "processing", name: qsTr("Sisteme ulaştığı ana göre")}]
+                }
+            }
+            LabeledField {
+                label: qsTr("Geç gelen olaylar")
+                ChoiceCombo {
+                    labelInside: false
+                    id: late
+                    objectName: "streamLatePolicy"
+                    label: qsTr("Geç gelen olaylar")
+                    model: [{id: "quarantine", name: qsTr("Say ama öğrenmeye katma")}, {id: "reject", name: qsTr("Hesabı durdur")}]
+                }
+            }
+            LabeledField {
+                label: qsTr("Hata artarsa")
+                ChoiceCombo {
+                    labelInside: false
+                    id: retrain
+                    objectName: "streamRetrain"
+                    label: qsTr("Hata artarsa")
+                    model: [{id: "alarm_only", name: qsTr("Yalnız uyar")}, {id: "reset", name: qsTr("Modeli sıfırdan öğret")}]
+                }
+            }
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            UiButton {
+                objectName: "streamRun"
+                visible: panel.replay
+                primary: true
+                text: qsTr("Oynatmayı başlat")
+                enabled: streams.canStreamRun
+                onClicked: streams.startStream(JSON.stringify(panel.config()))
+            }
+            UiButton {
+                objectName: "streamResume"
+                visible: panel.replay && panel.resumable
+                text: qsTr("Kaldığı yerden sürdür")
+                enabled: streams.canStreamRun && panel.resumable
+                onClicked: streams.resumeStream(JSON.stringify(panel.config()))
+            }
+            UiButton {
+                objectName: "specialRun"
+                visible: !panel.replay
+                primary: true
+                text: qsTr("Denemeyi başlat")
+                enabled: streams.canStreamRun
+                onClicked: streams.startSpecial(JSON.stringify(panel.specialConfig()))
+            }
+            UiButton {
+                objectName: "streamCancel"
+                text: qsTr("Vazgeç")
+                visible: streams.busy
+                onClicked: streams.cancel()
+            }
+        }
+        HintText { visible: text.length > 0; text: panel.missing }
+        StateNotice {
+            Layout.fillWidth: true
+            visible: streams.busy || streams.errorText.length > 0
+            heading: streams.errorText ? qsTr("Hesap tamamlanmadı") : qsTr("Hesap sürüyor")
+            detail: streams.errorText || streams.message
+            kind: streams.errorText ? "error" : "loading"
+        }
+        ResultSummary {
+            objectName: panel.result.schema === "SpecialTargetRun/v1" ? "specialSummary" : "streamSummary"
+            visible: text.length > 0
+            report: streams.report
+            record: streams.report.headline ? panel.result : null
+        }
+
+        SectionLabel { visible: streams.savedRuns.length > 0; text: qsTr("Kayıtlı denemeler") }
+        LabeledField {
+            visible: streams.savedRuns.length > 0
+            Layout.maximumWidth: 480 * Theme.scale
+            label: qsTr("Deneme")
+            UiCombo { id: saved; objectName: "streamSaved"; accessibleLabel: qsTr("Kayıtlı deneme"); model: streams.savedRuns; textRole: "label"; valueRole: "id"; Layout.fillWidth: true }
+        }
+        UiButton {
+            visible: streams.savedRuns.length > 0
+            objectName: "streamOpen"
+            text: qsTr("Denemeyi aç")
+            enabled: !streams.busy && saved.currentIndex >= 0
+            onClicked: streams.openRun(saved.currentValue)
+        }
+    }
 }

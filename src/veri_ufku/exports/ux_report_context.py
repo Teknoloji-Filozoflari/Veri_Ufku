@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from veri_ufku.exports.report_contracts import LIMITATIONS
+from veri_ufku.exports.report_view import LIMITS
 
 
 def build_context(
@@ -46,20 +47,37 @@ def build_context(
     }
 
 
+def model_line(context: dict) -> str:
+    status = context.get("model_status") or "aday"
+    if status == "aday":
+        return "henüz model eğitilmedi"
+    return str(status)
+
+
 def context_note_text(context: dict) -> str:
+    """The note as it stands in the report; the file is read by other people."""
+
+    def number(value):
+        return "bilinmiyor" if value is None else str(value)
+
+    outliers = context.get("outlier_union_n", 0)
     lines = [
-        "UX bağlam özeti (manuel bağ; sayısal bulgu sayılmaz)",
+        "Bu bölüm verinin ve notların kısa özetidir; hesaplanmış bir bulgu değildir.",
         f"Veri sürümü: {context.get('dataset_version') or 'yok'}",
-        f"Satır/sütun: {context.get('row_count')} / {context.get('column_count')}",
-        context.get("scope_note") or "",
-        f"Grafik yorumu sayısı: {context.get('chart_note_count', 0)}",
-        f"Aykırı aday uygulandı mı: {context.get('outlier_candidates_applied')}; birleşik n={context.get('outlier_union_n', 0)}",
-        f"Model durumu: {context.get('model_status')} · auto_fit={context.get('model_auto_fit')} · başlangıç={context.get('model_starter')} · yapı={context.get('model_structure')}",
-        context.get("provenance_note") or "",
+        f"Satır: {number(context.get('row_count'))}, sütun: {number(context.get('column_count'))}",
+        f"Grafik notu: {context.get('chart_note_count', 0)}",
+        f"İşaretlenen sıra dışı satır: {outliers}"
+        + (
+            ""
+            if not outliers
+            else " (uygulandı)"
+            if context.get("outlier_candidates_applied")
+            else " (veri değişmedi)"
+        ),
+        "Model: " + model_line(context),
         "Sınırlamalar:",
     ]
-    for item in context.get("limitations") or []:
-        lines.append("- " + item)
-    for key, note in (context.get("chart_notes") or {}).items():
-        lines.append(f"Grafik notu [{key}]: {note}")
-    return "\n".join(line for line in lines if line is not None)
+    lines.extend("- " + item for item in LIMITS)
+    for note in (context.get("chart_notes") or {}).values():
+        lines.append(f"Grafik notu: {note}")
+    return "\n".join(lines)

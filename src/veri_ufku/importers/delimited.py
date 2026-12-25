@@ -79,7 +79,7 @@ class ImportSettings:
                 ZoneInfo(self.timezone)
             except (ZoneInfoNotFoundError, ValueError) as error:
                 raise ProjectError(
-                    "Saat dilimi bulunamadı. Örneğin Europe/Istanbul seçin."
+                    "Saat dilimi bulunamadı. Örneğin Europe/Istanbul seç."
                 ) from error
 
     @classmethod
@@ -117,7 +117,7 @@ class Control:
             self._memory_checked = now
             if rss_bytes(os.getpid()) > self.budget.ram_bytes:
                 raise ProjectError(
-                    "İşlem bellek bütçesini aştı. Özellikleri azaltın veya açıkça daha küçük veri sürümü seçin; önceki proje korundu."
+                    "İşlem bellek bütçesini aştı. Özellikleri azalt veya açıkça daha küçük veri sürümü seç; önceki proje korundu."
                 )
 
     def disk(self, path, *, force=False):
@@ -136,9 +136,7 @@ class Control:
             used > self.budget.temp_disk_bytes
             or shutil.disk_usage(path).free < self.budget.reserve_disk_bytes
         ):
-            raise ProjectError(
-                "Geçici disk bütçesi aşıldı veya boş alan yetersiz; önceki proje korundu."
-            )
+            raise ProjectError("Diskte yeterli boş yer yok; önceki proje korundu.")
 
 
 def capture(
@@ -149,7 +147,7 @@ def capture(
     if (
         not any_format and source.suffix.lower() not in {".csv", ".tsv"}
     ) or not source.is_file():
-        raise ProjectError("Yalnız yerel CSV/TSV dosyası seçin.")
+        raise ProjectError("Yalnız yerel CSV/TSV dosyası seç.")
     with open(source, "rb") as probe:
         sqlite_source = probe.read(16) == b"SQLite format 3\x00"
     if sqlite_source:
@@ -191,7 +189,7 @@ def capture(
         or source.stat().st_size != destination.stat().st_size
     ):
         raise ProjectError(
-            "Kaynak kopyalama sırasında değişti. Yazmayı durdurup yeniden önizleyin."
+            "Kaynak kopyalama sırasında değişti. Yazmayı durdurup yeniden önizle."
         )
     return dict(
         path=str(destination),
@@ -217,7 +215,7 @@ def suggest(snapshot):
             sample = codecs.getincrementaldecoder(encoding)().decode(raw, final=False)
         except UnicodeDecodeError as error:
             raise ProjectError(
-                "Encoding algılanamadı. Dosyanın UTF-8 veya Türkçe eski encoding ile kaydedildiğini kontrol edin."
+                "Encoding algılanamadı. Dosyanın UTF-8 veya Türkçe eski encoding ile kaydedildiğini kontrol et."
             ) from error
     delimiter = "\t" if snapshot["original"].lower().endswith(".tsv") else ","
     header = 1
@@ -292,20 +290,20 @@ def records(snapshot, settings, control):
                 ordinal += 1
                 if snapshot.get("members") and ordinal > 10000000:
                     raise ProjectError(
-                        "Sıkıştırılmış metin10000000 kayıt sınırını aştı; yayın yok."
+                        "Dosyada 10 milyondan fazla satır var; içeri alınmadı."
                     )
                 if row is not None and len(row) > MAX_COLUMNS:
                     raise ProjectError("Dosya 256 sütun sınırını aştı.")
                 yield ordinal, start, reader.line_num, row, "".join(lines.parts), reason
     except UnicodeDecodeError as error:
         raise ProjectError(
-            "Dosya seçilen encoding ile okunamadı. Encoding'i düzeltip yeniden önizleyin; hiçbir kayıt sessizce atlanmadı."
+            "Dosya seçilen encoding ile okunamadı. Encoding'i düzeltip yeniden önizle; hiçbir kayıt sessizce atlanmadı."
         ) from error
 
 
 def headers(row):
     if not row:
-        raise ProjectError("Boş dosya veya boş başlık kaydı. Ayarları kontrol edin.")
+        raise ProjectError("Boş dosya veya boş başlık kaydı. Ayarları kontrol et.")
     names, warnings, used = [], [], set(INTERNAL)
     for index, original in enumerate(row):
         base = original.strip() or f"Sütun_{index + 1}"
@@ -337,7 +335,7 @@ def number(value, settings):
     if not re.fullmatch(r"[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?", text):
         raise ValueError("Sayı biçimi geçersiz.")
     if re.match(r"[+-]?0\d", text):
-        raise ValueError("Baştaki sıfırlar kaybolabilir; metin türünü seçin.")
+        raise ValueError("Baştaki sıfırlar kaybolabilir; metin türünü seç.")
     return Decimal(text)
 
 
@@ -352,16 +350,18 @@ def convert(value, kind, settings):
         n = number(value, settings)
         if kind == "int64":
             if n != n.to_integral_value() or not -(2**63) <= n < 2**63:
-                raise ValueError("Tam sayı Int64 sınırı veya kesir kaybı.")
+                raise ValueError("Sayı tam sayı olarak saklanamıyor.")
             return int(n)
         if kind == "float64":
             if n == n.to_integral_value() and n.copy_abs() > 2**53:
                 raise ValueError(
-                    "Uzun numara Float64 dönüşümünde bilgi kaybedebilir; metin/Int64 seçin."
+                    "Bu uzun numaralar ondalık sayı olunca bozulur. Metin ya da tam sayı seç."
                 )
             value = float(n)
             if value == 0.0 and n != 0:
-                raise ValueError("Float64 alt sınırı bilgi kaybı; metin/Decimal seçin.")
+                raise ValueError(
+                    "Sayılar bu türe sığmayacak kadar küçük. Metin ya da kesin ondalık seç."
+                )
             if not math.isfinite(value):
                 raise ValueError("Sonlu sayı gerekli.")
             return value
@@ -373,7 +373,7 @@ def convert(value, kind, settings):
         if kind == "date":
             return value.date()
         if value.tzinfo:
-            raise ValueError("Biçimde timezone offset yerine ayrı saat dilimi seçin.")
+            raise ValueError("Saat dilimini biçimin içine yazma; ayrı listeden seç.")
         if not settings.timezone:
             return value
         zone = ZoneInfo(settings.timezone)
@@ -403,7 +403,7 @@ def parsed(snapshot, settings, control):
         if names is None:
             if reason:
                 raise ProjectError(
-                    "Başlık/ilk kayıt CSV yapısı bozuk; ayarları kontrol edin."
+                    "Başlık/ilk kayıt CSV yapısı bozuk; ayarları kontrol et."
                 )
             original = (
                 row
@@ -413,7 +413,7 @@ def parsed(snapshot, settings, control):
             names, warnings = headers(original)
             if types and len(types) != len(names):
                 raise ProjectError(
-                    "Sütun sayısı değişti. Tür seçimlerini sıfırlayıp yeniden önizleyin."
+                    "Sütun sayısı değişti. Tür seçimlerini sıfırlayıp yeniden önizle."
                 )
             types = types or ("text",) * len(names)
             yield (
@@ -452,7 +452,7 @@ def parsed(snapshot, settings, control):
         yield "record", record
     if names is None:
         raise ProjectError(
-            "Dosya boş veya seçilen başlık kaydı yok. Dataset oluşturulmadı."
+            "Dosya boş veya seçilen başlık kaydı yok. Veri oluşturulmadı."
         )
 
 
@@ -461,7 +461,7 @@ class TypeInference:
 
     def __init__(self, settings):
         self.settings = settings
-        self.options = set(("int64", "decimal", "date", "boolean"))
+        self.options = set(("int64", "decimal", "float64", "date", "boolean"))
         self.seen = False
 
     def observe(self, value):
@@ -472,7 +472,14 @@ class TypeInference:
             self.options.discard("boolean")
         for candidate in tuple(self.options):
             try:
-                convert(value, candidate, self.settings)
+                result = convert(value, candidate, self.settings)
+                # Longer decimals become Float64 only when no written digit is lost.
+                if (
+                    candidate == "float64"
+                    and result is not None
+                    and Decimal(repr(result)) != number(value, self.settings)
+                ):
+                    raise ValueError("Bu tür yazılan bütün basamakları koruyamaz.")
             except (ValueError, InvalidOperation, OverflowError):
                 self.options.discard(candidate)
 
@@ -480,7 +487,7 @@ class TypeInference:
         return next(
             (
                 kind
-                for kind in ("boolean", "int64", "decimal", "date")
+                for kind in ("boolean", "int64", "decimal", "float64", "date")
                 if self.seen and kind in self.options
             ),
             "text",
@@ -659,7 +666,7 @@ def import_snapshot(snapshot, settings, workspace, control=None):
     flush()
     if not accepted:
         raise ProjectError(
-            f"Geçerli veri kaydı yok ({bad_count} bozuk kayıt). Dataset oluşturulmadı."
+            f"Geçerli veri kaydı yok ({bad_count} bozuk kayıt). Veri oluşturulmadı."
         )
     control.check()
     if len(parts) + len(bad_parts) > 16384:
@@ -710,4 +717,4 @@ def hash_artifact(path, control):
 
 def verify_capture(snapshot, control):
     if hash_artifact(snapshot["path"], control) != snapshot["fingerprint"]:
-        raise ProjectError("Önizleme kopyası değişmiş; yeniden dosya seçip önizleyin.")
+        raise ProjectError("Önizleme kopyası değişmiş; yeniden dosya seçip önizle.")

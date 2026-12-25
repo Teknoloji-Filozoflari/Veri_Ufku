@@ -35,7 +35,7 @@ SCOPES = ("full", "filtered", "sample")
 MAX_FINDINGS = 500
 MAX_TEXT = 2000
 MAX_SHORT = 500
-NOT_RECORDED = "Bağlı kayıt yok; sonuç uydurulmaz."
+NOT_RECORDED = "Bağlı kayıt yok."
 NOTE_METHOD = "Not"
 
 
@@ -194,6 +194,8 @@ def _record_summary(state, stage, version=None):
             primary = value.get("primary") or {}
             text = spec.get("method") or spec.get("path") or "analiz"
             sample = primary.get("n") or value.get("used_rows")
+            if isinstance(sample, list) and all(isinstance(n, int) for n in sample):
+                sample = sum(sample)
             if isinstance(sample, int):
                 text += f" · n={sample}"
             p = primary.get("p_value")
@@ -229,8 +231,17 @@ def _record_summary(state, stage, version=None):
             if not value:
                 continue
             metric = value.get("metric") or {}
-            text = value.get("family") or value.get("model_id") or "model"
+            chosen = value.get("selected_model")
+            text = value.get("family") or value.get("model_id") or chosen or "model"
             score = metric.get("score") if isinstance(metric, dict) else None
+            row = next(
+                (r for r in value.get("comparison") or [] if r.get("model") == chosen),
+                {},
+            )
+            for key in ("cv_f1", "cv_mae"):
+                # Karşılaştırmanın kendi sıralama ölçüsü; yeni ölçü üretilmez.
+                if score is None and isinstance(row.get(key), (int, float)):
+                    score, metric = row[key], dict(name=key.removeprefix("cv_"))
             if isinstance(score, (int, float)):
                 text += f" · {metric.get('name', 'skor')}={score:.4g}"
             return dict(
@@ -466,6 +477,10 @@ def stale(state, finding):
         return True, "Bulgu veri sürümüne bağlı değil."
     known = {d["version_id"] for d in state["datasets"]}
     active = {d["version_id"] for d in active_datasets(state)}
+    if finding.get("method") == NOTE_METHOD:
+        # Not, o anki tabloya bakan kişinin sözüdür; sonraki temizlik onu eskitmez.
+        missing = any(version not in known for version in versions)
+        return missing, "Bağlı veri sürümü projede yok." if missing else ""
     if (finding.get("parameters") or {}).get("operation_id"):
         # Temizlik kaydı bir geçmiş adımıdır: sonraki temizlikler onu eskitmez;
         # yalnız adım geri alınıp güncel verinin geçmişinden çıkınca güncel değildir.

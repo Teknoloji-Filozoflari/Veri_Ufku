@@ -601,7 +601,7 @@ def test_cancel_hash_tamper_and_admission(tmp_path):
         with pytest.raises(Canceled):
             calculate(r, recipe(r), work, Control(event))
         bad = dict(r, fingerprint=dict(r["fingerprint"], sha256="0" * 64))
-        with pytest.raises(ProjectError, match="snapshot"):
+        with pytest.raises(ProjectError, match="kopyası"):
             calculate(bad, recipe(r), work)
         with pytest.raises(ProjectError, match="bütçesi"):
             calculate(
@@ -670,5 +670,5 @@ def test_cluster_source_mapping_tamper_rejected(tmp_path):
             fake["unit_members"]["c1"],
             fake["unit_members"]["c0"],
         )
-        with pytest.raises(ProjectError, match="mapping"):
+        with pytest.raises(ProjectError, match="kaynak veriyle"):
             verify_source(r["path"], r["columns"], fake)

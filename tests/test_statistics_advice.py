@@ -67,5 +67,5 @@ def test_sparse_large_table_does_not_invent_an_exact_test():
 def test_missing_preflight_invents_nothing():
     text = statistics_advice({"spec": {"path": "independent", "method": "welch_t"}})
     assert text["ready"] is False
-    assert "uydurulmaz" in text["question"]
+    assert "ön kontrol yap" in text["question"]
     assert text["suggestion"] == ""

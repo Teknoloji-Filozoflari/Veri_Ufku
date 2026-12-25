@@ -24,7 +24,7 @@ ColumnLayout {
         if (n && n.minimum !== null) text += "\nSayısal min " + n.minimum + " · max " + n.maximum
         if (n && !n.suppressed) text += "\nSonlu n " + n.finite_n + " · ortalama " + val(n.mean) + " · medyan " + val(n.median) + " · std " + approximate(n.std) + " (ddof=" + n.ddof + ")\nYüzdelikler (linear): " + JSON.stringify(n.quantiles)
         if (result.date_range) text += "\nTarih aralığı: " + result.date_range.minimum + " – " + result.date_range.maximum
-        text += "\nEn fazla20 frekans: " + result.frequencies.map(function(f) { return f.value + ": " + f.count }).join("; ") + "\nDiğer kayıtlar: " + val(result.frequency_other_count) + "\n" + result.warnings.join("\n") + "\nProfil veri sürümü: " + result.dataset_version
+        text += "\nEn fazla 20 frekans: " + result.frequencies.map(function(f) { return f.value + ": " + f.count }).join("; ") + "\nDiğer kayıtlar: " + val(result.frequency_other_count) + "\n" + result.warnings.join("\n") + "\nProfil veri sürümü: " + result.dataset_version
         return text
     }
     readonly property var roleValues: ["identifier", "category", "measurement", "time", "text", "ordinal", "ignored"]

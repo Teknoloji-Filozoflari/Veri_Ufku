@@ -23,7 +23,7 @@ from veri_ufku.storage.project_model import ProjectError, digest, encode, uid
 def predicate(frame, columns, item):
     names = {c["id"]: c["name"] for c in columns}
     if item["column_id"] not in names:
-        raise ProjectError("Filtrenin ColumnId bağı seçili sürümde yok.")
+        raise ProjectError("Filtredeki sütun bu veride yok. Sütunu yeniden seç.")
     name = names[item["column_id"]]
     col, dtype, op = pl.col(name), frame.schema[name], item["operator"]
     if op in ("is-null", "is_null"):
@@ -34,7 +34,7 @@ def predicate(frame, columns, item):
         return col.str.contains(item["value"], literal=True).fill_null(False)
     values = item["value"] if op == "in" else [item["value"]]
     if not isinstance(values, list) or len(values) > 1000:
-        raise ProjectError("IN filtresi en fazla1000 değer içermeli.")
+        raise ProjectError("IN filtresi en fazla 1000 değer içermeli.")
     result = pl.lit(False)
     for value in values:
         if value is None:
@@ -53,7 +53,7 @@ def predicate(frame, columns, item):
                 "in": col.eq,
             }
             if op not in functions:
-                raise ProjectError("Dashboard filtre işlemi desteklenmiyor.")
+                raise ProjectError("Bu filtre koşulu panoda kullanılamıyor.")
             test = functions[op](val)
             if dtype.is_float():
                 test = test & col.is_finite()
@@ -87,7 +87,7 @@ def selection_rows(spec, frames, target):
     source_frame = frames[source]
     selected = set(spec.selection["row_ids"])
     if not selected <= set(source_frame["__vu_row_id"].to_list()):
-        raise ProjectError("Seçim RowId değerleri bağlı snapshot içinde yok.")
+        raise ProjectError("Seçilen satırlar bu veride yok. Yeniden seç.")
     if source == target:
         return selected, True
     matches = [
@@ -108,23 +108,23 @@ def selection_rows(spec, frames, target):
         source_frame.schema[a] != target_frame.schema[b]
         for a, b in zip(source_keys, target_keys)
     ):
-        raise ProjectError(
-            "Seçim eşleme sütunlarının fiziksel türleri aynı olmalı; otomatik dönüşüm yok."
-        )
+        raise ProjectError("Eşlenen iki sütunun türü aynı olmalı.")
     for frame, names_to_check in (
         (source_frame, source_keys),
         (target_frame, target_keys),
     ):
         for name in names_to_check:
             if frame.schema[name].is_nested() or frame.schema[name] == pl.Binary:
-                raise ProjectError("Kaynak eşleme anahtarı skaler sütun olmalı.")
+                raise ProjectError(
+                    "Tabloları eşleştirmek için sayı, metin ya da tarih sütunu seç."
+                )
             if (
                 frame.schema[name].is_float()
                 and frame.filter(
                     pl.col(name).is_not_null() & ~pl.col(name).is_finite()
                 ).height
             ):
-                raise ProjectError("Kaynak eşleme anahtarı sonlu değerler içermeli.")
+                raise ProjectError("Tabloları eşleştiren sütunda geçersiz sayı var.")
     keys = set(
         source_frame.filter(pl.col("__vu_row_id").is_in(sorted(selected)))
         .select(source_keys)
@@ -158,7 +158,7 @@ def kpi(frame, widget, names):
     if widget.aggregation != "count" and any(
         isinstance(v, bool) or not isinstance(v, (int, float, Decimal)) for v in finite
     ):
-        raise ProjectError("KPI ölçümü sayısal sütun ister.")
+        raise ProjectError("Özet sayı için bir sayı sütunu seç.")
     numerator = (
         len(finite)
         if widget.aggregation == "count"
@@ -189,7 +189,7 @@ def kpi(frame, widget, names):
             )
             for v in vals
         ):
-            raise ProjectError("KPI paydası sonlu sayısal sütun olmalı.")
+            raise ProjectError("Özet sayının böleni bir sayı sütunu olmalı.")
         denominator = sum(v for v in vals if v is not None)
     value = (
         numerator
@@ -207,7 +207,7 @@ def kpi(frame, widget, names):
         "included_n": frame.height,
         "finite_n": len(finite),
         "excluded_n": len(values) - len(finite),
-        "warning": "Payda sıfır/boş; oran tanımsız."
+        "warning": "Bölen sıfır ya da boş; oran tanımsız."
         if mode != "none" and not denominator
         else "",
     }
@@ -224,18 +224,18 @@ def evaluate(request, workspace, control=None):
         checked(r, control)
         if r["row_count"] > 10000:
             raise ProjectError(
-                "Dashboard tam snapshot sınırı10000 satır; açık daha küçük veri sürümü seçin. Sessiz örnekleme yok."
+                "Pano en çok 10.000 satırla çalışır. Veriyi filtreyle daralt."
             )
         frame = pl.read_parquet(r["path"])
         if (
             "__vu_row_id" not in frame
             or frame["__vu_row_id"].n_unique() != frame.height
         ):
-            raise ProjectError("Dashboard snapshot RowId kimlikleri geçersiz.")
+            raise ProjectError("Panonun verisi bozulmuş. Panoyu yeniden hesapla.")
         size += frame.estimated_size() * 8
         if size > control.budget.ram_bytes // 3:
             raise ProjectError(
-                "Dashboard veri kaynakları ortak bellek bütçesini aşıyor."
+                "Panodaki veriler belleğe sığmıyor. Daha az veri kullan."
             )
         frames[version] = frame
         frames.columns[version] = r["columns"]
@@ -252,9 +252,7 @@ def evaluate(request, workspace, control=None):
             f = f if isinstance(f, dict) else asdict(f)
             source = f.get("dataset_version")
             if source not in frames:
-                raise ProjectError(
-                    "Global filtre açık kaynak veri sürümüne bağlanmalı."
-                )
+                raise ProjectError("Ortak filtre için kaynak veriyi seç.")
             target = mapping_for(spec, source, f["column_id"], w.dataset_version)
             if target is None:
                 unmapped.append(f["column_id"])
@@ -265,7 +263,7 @@ def evaluate(request, workspace, control=None):
             saved = request["charts"].get(w.chart_result_id)
             if not saved or saved["dataset_version"] != w.dataset_version:
                 raise ProjectError(
-                    "Dashboard grafik sonucu widget veri sürümüyle uyuşmuyor."
+                    "Bu grafik başka bir veriden hesaplanmış. Grafiği yeniden çiz."
                 )
             chart_spec = copy.deepcopy(saved["spec"])
             filters.extend(chart_spec.get("view", {}).get("filters", []))
@@ -291,7 +289,7 @@ def evaluate(request, workspace, control=None):
             "freshness": status,
             "status_text": "Güncel veri"
             if status == "current"
-            else "Eski sürüm / kaynak değişmiş · güncel veri değildir",
+            else "Tablo sonradan değişti; bu kart eski veriyi gösteriyor",
             "row_ids": sorted(active_ids),
             "n": current.height,
             "linked_count": len(linked),
@@ -303,14 +301,19 @@ def evaluate(request, workspace, control=None):
                 "selection_mapped": mapped,
                 "drill_down": spec.drill_down,
             },
-            "mapping_notice": f"{len(unmapped)} global filtre bu kaynakta eşlenmedi."
+            "mapping_notice": f"{len(unmapped)} ortak filtre bu tabloya uygulanmadı; sütunları eşle."
             if unmapped
             else "",
         }
         if w.kind == "note":
             item["text"] = w.text
         elif w.kind == "kpi":
-            item["kpi"] = kpi(current, w, names)
+            item["kpi"] = {
+                **kpi(current, w, names),
+                "aggregation": w.aggregation,
+                "column_name": names.get(w.column_id, ""),
+                "period_name": "" if w.previous_period == "none" else w.previous_period,
+            }
             if w.previous_period != "none":
                 previous = apply_filters(base, columns, w.previous_filters)
                 if spec.drill_down and mapped:
@@ -336,10 +339,12 @@ def evaluate(request, workspace, control=None):
                 for row in current.head(200).iter_rows(named=True)
             ]
             item["page_notice"] = (
-                f"İlk{min(200, current.height)}/{current.height} kayıt; seçim yalnız görünür RowId ile."
+                f"{current.height} satırın ilk 200 satırı gösteriliyor."
+                if current.height > 200
+                else ""
             )
         elif current.height == 0:
-            item["empty"] = "Seçili filtre kapsamı boş; grafik üretilmedi."
+            item["empty"] = "Filtreye uyan satır yok; grafik çizilmedi."
         else:
             job = Path(workspace) / ("widget-" + str(index))
             job.mkdir()
@@ -399,7 +404,9 @@ def evaluate(request, workspace, control=None):
             frame = frames[version]
             dtype = frame.schema[names[column]]
             if dtype.is_nested() or dtype == pl.Binary:
-                raise ProjectError("Kaynak eşleme anahtarı skaler sütun olmalı.")
+                raise ProjectError(
+                    "Tabloları eşleştirmek için sayı, metin ya da tarih sütunu seç."
+                )
             if (
                 dtype.is_float()
                 and frame.filter(
@@ -407,7 +414,7 @@ def evaluate(request, workspace, control=None):
                     & ~pl.col(names[column]).is_finite()
                 ).height
             ):
-                raise ProjectError("Kaynak eşleme anahtarı sonlu değerler içermeli.")
+                raise ProjectError("Tabloları eşleştiren sütunda geçersiz sayı var.")
             mapping_keys.setdefault(version, {})[column] = {
                 row[0]: str(dtype) + ":" + str(row[1]) if row[1] is not None else None
                 for row in frame.select("__vu_row_id", names[column]).rows()

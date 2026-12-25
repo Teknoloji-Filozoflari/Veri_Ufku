@@ -13,7 +13,7 @@ def directory_rows(path):
         for index, entry in enumerate(entries):
             if index >= 100000 or len(rows) >= 10000:
                 raise ValueError(
-                    "Klasörde çok fazla öğe var; daha küçük bir alt klasör seçin."
+                    "Klasörde çok fazla öğe var; daha küçük bir alt klasör seç."
                 )
             try:
                 if entry.is_dir():
@@ -90,7 +90,9 @@ class FolderController(QObject):
             or "\\" in name
             or "\x00" in name
         ):
-            self._error = "Tek bir yerel klasör adı yazın; yol veya üst klasör ifadesi kullanmayın."
+            self._error = (
+                "Tek bir yerel klasör adı yaz; yol veya üst klasör ifadesi kullanmayın."
+            )
             self.changed.emit()
             return
         self._error = ""
@@ -126,10 +128,10 @@ class FolderController(QObject):
                 self._rows = value
         except FileExistsError:
             self._error = (
-                "Bu isimde bir klasör veya dosya zaten var; farklı bir ad seçin."
+                "Bu isimde bir klasör veya dosya zaten var; farklı bir ad seç."
             )
         except OSError:
-            self._error = "Klasör okunamadı veya oluşturulamadı. Erişim iznini veya konumu kontrol edin."
+            self._error = "Klasör okunamadı veya oluşturulamadı. Erişim iznini veya konumu kontrol et."
         except ValueError as error:
             self._error = str(error)
         self.changed.emit()

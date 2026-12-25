@@ -12,6 +12,8 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
 
+from veri_ufku.charts import dashboard_text
+from veri_ufku.charts.contracts import KIND_NAMES
 from veri_ufku.charts.dashboard import (
     DashboardSpec,
     DashboardWidget,
@@ -19,10 +21,12 @@ from veri_ufku.charts.dashboard import (
     save_dashboard,
 )
 from veri_ufku.charts.dashboard_worker import process_entry
-from veri_ufku.jobs.admission import close_process, start_controller
+from veri_ufku.jobs.admission import close_process, drained, start_controller
 from veri_ufku.operations.contracts import active_datasets
 from veri_ufku.storage.project_model import ProjectError
+from veri_ufku.ui.monitoring import table_choices
 from veri_ufku.ui.projects import project_error_text
+from veri_ufku.ui.record_names import numbered
 
 
 class DashboardController(QObject):
@@ -31,7 +35,7 @@ class DashboardController(QObject):
     def __init__(self, projects, cache, budget, parent=None):
         super().__init__(parent)
         self.projects, self.cache, self.budget = projects, Path(cache), budget
-        self.spec = DashboardSpec("Dashboard", ()).data()
+        self.spec = DashboardSpec("Yeni pano", ()).data()
         self.result = None
         self.revision = 0
         self.process = self.connection = self.workspace = self.result_workspace = None
@@ -52,7 +56,7 @@ class DashboardController(QObject):
             if self.process:
                 self.cancel()
             self.root = root
-            self.spec = DashboardSpec("Dashboard", ()).data()
+            self.spec = DashboardSpec("Yeni pano", ()).data()
             self.result = None
             self.revision += 1
         self.changed.emit()
@@ -64,42 +68,44 @@ class DashboardController(QObject):
     resultData = Property("QVariantMap", lambda self: self.result or {}, notify=changed)
     savedViews = Property(
         "QVariantList",
-        lambda self: [
-            {"id": r["id"], "name": r["dashboard"]["name"]}
-            for r in self.projects.draft["results"]
-            if "dashboard" in r
-        ],
+        lambda self: numbered(
+            [
+                {"id": r["id"], "name": r["dashboard"]["name"]}
+                for r in self.projects.draft["results"]
+                if "dashboard" in r
+            ],
+            "name",
+        ),
         notify=changed,
     )
     datasets = Property(
         "QVariantList",
-        lambda self: [
-            {
-                "id": d["version_id"],
-                "name": d.get("import_metadata", {}).get(
-                    "display_name", d["dataset_id"]
-                )
-                + " · "
-                + d["version_id"][-8:],
-                "columns": d.get("import_metadata", {}).get("columns", []),
-            }
-            for d in self.projects.draft["datasets"]
-            if d.get("import_metadata")
-        ],
+        lambda self: table_choices(self.projects.draft),
         notify=changed,
     )
     savedCharts = Property(
         "QVariantList",
-        lambda self: [
-            {
-                "id": r["id"],
-                "name": r["chart"]["spec"]["title"] or r["chart"]["spec"]["kind"],
-                "version": r["chart"]["dataset_version"],
-            }
-            for r in self.projects.draft["results"]
-            if "chart" in r
-        ],
+        lambda self: numbered(
+            [
+                {
+                    "id": r["id"],
+                    "name": r["chart"]["spec"]["title"]
+                    or KIND_NAMES.get(r["chart"]["spec"]["kind"], "Grafik"),
+                    "version": r["chart"]["dataset_version"],
+                }
+                for r in self.projects.draft["results"]
+                if "chart" in r
+            ],
+            "name",
+        ),
         notify=changed,
+    )
+    cards = Property("QVariantList", lambda self: self.card_names(), notify=changed)
+    filterTexts = Property(
+        "QVariantList", lambda self: self.filter_texts(), notify=changed
+    )
+    mappingTexts = Property(
+        "QVariantList", lambda self: self.mapping_texts(), notify=changed
     )
     widgets = Property(
         "QVariantList", lambda self: self.display_widgets(), notify=changed
@@ -110,11 +116,68 @@ class DashboardController(QObject):
         notify=changed,
     )
 
+    def card_names(self):
+        kinds = {"chart": "Grafik", "table": "Tablo", "kpi": "Özet sayı", "note": "Not"}
+        return numbered(
+            [
+                {
+                    "id": w["id"],
+                    "name": w["title"] or kinds[w["kind"]],
+                    "version": w["dataset_version"],
+                }
+                for w in self.spec["widgets"]
+            ],
+            "name",
+        )
+
+    def column_names(self):
+        return {c["id"]: c["name"] for t in self.datasets for c in t["columns"]}
+
+    def filter_texts(self):
+        columns = self.column_names()
+        rows = [
+            dashboard_text.filter_text(f, columns, "bütün kartlar")
+            for f in self.spec["global_filters"]
+        ]
+        names = {c["id"]: c["name"] for c in self.card_names()}
+        for w in self.spec["widgets"]:
+            rows += [
+                dashboard_text.filter_text(f, columns, f"yalnız “{names[w['id']]}”")
+                for f in w["filters"]
+            ]
+        return rows
+
+    def mapping_texts(self):
+        columns = self.column_names()
+        tables = {t["id"]: t["name"] for t in self.datasets}
+        return [
+            f"{tables.get(m['source_version'], 'Tablo')}: "
+            f"{columns.get(m['source_column'], 'sütun')} = "
+            f"{tables.get(m['target_version'], 'Tablo')}: "
+            f"{columns.get(m['target_column'], 'sütun')}"
+            for m in self.spec["filter_mappings"].values()
+        ]
+
+    def place(self, height, width=6):
+        """Beside the last card when there is room, otherwise on a new line."""
+        grids = [w["grid"] for w in self.spec["widgets"]]
+        if grids:
+            row, column, _, last = grids[-1]
+            left = column + last
+            taken = any(
+                c < left + width and left < c + w and r < row + height and row < r + h
+                for r, c, h, w in grids
+            )
+            if left + width <= 12 and not taken:
+                return (row, left, height, width)
+        return (max((r + h for r, _, h, _ in grids), default=0), 0, height, width)
+
     def display_widgets(self):
         results = {w["id"]: w for w in (self.result or {}).get("widgets", [])}
         active = {d["version_id"] for d in active_datasets(self.projects.draft)}
         datasets = {d["version_id"]: d for d in self.projects.draft["datasets"]}
         output = []
+        tables = {t["id"]: t["name"] for t in self.datasets}
         for widget in self.spec["widgets"]:
             w = {**widget, **results.get(widget["id"], {})}
             d = datasets.get(w["dataset_version"], {})
@@ -123,16 +186,40 @@ class DashboardController(QObject):
             ) not in ("unchanged", "captured")
             w["freshness"] = "stale" if stale else "current"
             w["status_text"] = (
-                "Eski sürüm / kaynak değişmiş · güncel veri değildir"
+                "Tablo sonradan değişti; bu kart eski veriyi gösteriyor"
                 if stale
                 else "Güncel veri"
             )
             if self.result and self.result["revision"] != self.revision:
-                w["status_text"] += " · filtre/ayar değişti, yeniden hesaplayın"
+                w["status_text"] = "Ayarlar değişti; “Panoyu hesapla”ya bas"
+            w["table_name"] = tables.get(w["dataset_version"], "")
+            w["info_text"] = self.card_info(w)
+            w["value_lines"] = (
+                dashboard_text.kpi_lines(w["kpi"]) if w.get("kpi") else []
+            )
             if w.get("image_path"):
                 w["image_url"] = QUrl.fromLocalFile(w["image_path"]).toString()
             output.append(w)
         return output
+
+    def card_info(self, w):
+        if "n" not in w:
+            return (
+                ""
+                if w["kind"] == "note"
+                else "“Panoyu hesapla”ya basınca burada görünür."
+            )
+        if w["kind"] == "note":
+            return ""
+        table = w["table_name"].split(" · ")[0]
+        parts = [f"{table}, {w['n']} satır gösteriliyor" if table else ""]
+        if w.get("linked_count"):
+            parts.append(f"{w['linked_count']} seçili")
+        contract = w.get("filter_contract") or {}
+        filters = len(contract.get("global", [])) + len(contract.get("local", []))
+        if filters:
+            parts.append(f"{filters} filtre")
+        return ", ".join(p for p in parts if p)
 
     def fail(self, error):
         self._error = project_error_text(error)
@@ -140,7 +227,9 @@ class DashboardController(QObject):
 
     def edit(self, candidate):
         if self.busy or self.projects.busy:
-            raise ProjectError("Devam eden işi bekleyin veya iptal edin.")
+            raise ProjectError(
+                "Bir işlem sürüyor. Bitmesini bekle ya da “Vazgeç”e bas."
+            )
         DashboardSpec(**candidate).validate(
             {d["version_id"]: d for d in self.projects.draft["datasets"]}
         )
@@ -152,7 +241,7 @@ class DashboardController(QObject):
     @Slot()
     def newView(self):
         try:
-            self.edit(DashboardSpec("Dashboard", ()).data())
+            self.edit(DashboardSpec("Yeni pano", ()).data())
             self.result = None
             self.changed.emit()
         except (ValueError, TypeError) as e:
@@ -168,23 +257,31 @@ class DashboardController(QObject):
     @Slot(str, str, str, str, str)
     def addWidget(self, kind, version, column, chart, text):
         try:
-            row = max(
-                (w["grid"][0] + w["grid"][2] for w in self.spec["widgets"]), default=0
-            )
+            if kind == "chart" and not chart:
+                raise ProjectError(
+                    "Önce Keşfet sayfasında bir grafik çiz ve projeye kaydet; sonra burada seç."
+                )
+            if kind == "note" and not text.strip():
+                raise ProjectError("Not kartı için bir not yaz.")
             widget = DashboardWidget(
                 kind,
                 version,
                 title={
-                    "chart": "Grafik",
+                    "chart": next(
+                        (c["name"] for c in self.savedCharts if c["id"] == chart),
+                        "Grafik",
+                    ),
                     "table": "Tablo",
-                    "kpi": "KPI",
+                    "kpi": "Özet sayı",
                     "note": "Not",
                 }[kind],
                 column_id=column if kind == "kpi" else "",
                 chart_result_id=chart if kind == "chart" else "",
                 columns=(column,) if kind == "table" and column else (),
                 text=text,
-                grid=(row, 0, 4, 6),
+                grid=self.place(
+                    2 if kind in ("kpi", "note") else 4, 12 if kind == "table" else 6
+                ),
             )
             candidate = copy.deepcopy(self.spec)
             candidate["widgets"].append(
@@ -212,7 +309,7 @@ class DashboardController(QObject):
                 "previous_filters",
                 "columns",
             }:
-                raise ProjectError("Widget düzenlemesi bilinmeyen alan içeriyor.")
+                raise ProjectError("Kart güncellenemedi; bilinmeyen bir ayar var.")
             w.update(changes)
             self.edit(candidate)
         except (ValueError, TypeError, KeyError, StopIteration) as e:
@@ -246,7 +343,7 @@ class DashboardController(QObject):
                 w = next(w for w in candidate["widgets"] if w["id"] == widget_id)
                 if version != w["dataset_version"]:
                     raise ProjectError(
-                        "Yerel filtre widget veri sürümüne bağlanmalıdır."
+                        "Karta özel filtre, o kartın tablosundaki bir sütunu kullanmalı."
                     )
                 w["filters"].append(f)
             else:
@@ -297,9 +394,7 @@ class DashboardController(QObject):
             )
             rows = json.loads(row_ids)
             if not set(rows) <= set(w["row_ids"]):
-                raise ProjectError(
-                    "Seçim widget filtre kapsamındaki RowId değerleriyle sınırlı."
-                )
+                raise ProjectError("Yalnız kartta görünen satırları seçebilirsin.")
             self.edit(
                 {
                     **self.spec,
@@ -369,7 +464,7 @@ class DashboardController(QObject):
 
     def request(self):
         if not self.projects.store:
-            raise ProjectError("Önce proje oluşturun veya açın.")
+            raise ProjectError("Önce proje oluştur veya aç.")
         by_version = {d["version_id"]: d for d in self.projects.draft["datasets"]}
         spec = DashboardSpec(**self.spec)
         spec.validate(by_version)
@@ -434,15 +529,15 @@ class DashboardController(QObject):
                 or self.projects.readOnly
                 or not self.projects.opened
             ):
-                raise ProjectError("Yazılabilir ve boşta bir proje gerekli.")
+                raise ProjectError(
+                    "Kaydetmek için yazılabilir bir proje aç ve süren işin bitmesini bekle."
+                )
             state = copy.deepcopy(self.projects.draft)
             save_dashboard(state, self.spec)
             self.projects.draft = state
             self.projects.changed.emit()
             self.projects.request("save")
-            self._message = (
-                "Dashboard düzeni ve filtre sözleşmesi atomik proje kaydına gönderildi."
-            )
+            self._message = "Pano projeye kaydediliyor."
             self.changed.emit()
         except (ValueError, TypeError, KeyError) as e:
             self.fail(e)
@@ -483,9 +578,7 @@ class DashboardController(QObject):
     def export(self, destination, fmt):
         try:
             if not self.current:
-                raise ProjectError(
-                    "Export için geçerli filtre/ayar hesaplamasını çalıştırın."
-                )
+                raise ProjectError("Önce “Panoyu hesapla”ya bas, sonra kaydet.")
             result = copy.deepcopy(self.result)
             dynamic = {w["id"]: w for w in self.display_widgets()}
             charts = []
@@ -520,7 +613,9 @@ class DashboardController(QObject):
 
     def start(self, action, request):
         if self.busy or self.projects.busy:
-            raise ProjectError("Devam eden işi bekleyin veya iptal edin.")
+            raise ProjectError(
+                "Bir işlem sürüyor. Bitmesini bekle ya da “Vazgeç”e bas."
+            )
         self.cache.mkdir(parents=True, exist_ok=True)
         self.workspace = tempfile.mkdtemp(prefix="dashboard-", dir=self.cache)
         ctx = mp.get_context("spawn")
@@ -553,7 +648,7 @@ class DashboardController(QObject):
         sender.close()
         self.projects.dataset_active = True
         self._error = ""
-        self._message = "Dashboard işi ayrı süreçte çalışıyor…"
+        self._message = "Pano hesaplanıyor…"
         self.projects.changed.emit()
         self.changed.emit()
 
@@ -583,7 +678,7 @@ class DashboardController(QObject):
             and time.monotonic() - self.cancel_time > self.budget.cancel_grace_ms / 1000
         ):
             self.release()
-            self._message = "İptal edildi; proje korundu."
+            self._message = "Vazgeçildi; proje korundu."
             self.projects.changed.emit()
             self.changed.emit()
             return
@@ -593,6 +688,7 @@ class DashboardController(QObject):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
+                self.connection = drained(self.connection)
                 break
             if kind == "progress":
                 self._message = value
@@ -609,9 +705,11 @@ class DashboardController(QObject):
             )
             self.release(keep)
             if canceled or kind == "canceled":
-                self._message = "İptal edildi; önceki görünüm korundu."
+                self._message = "Vazgeçildi; önceki görünüm korundu."
             elif not valid:
-                self._message = "Eski oturum/ayar sonucu güncel görünüme bağlanmadı."
+                self._message = (
+                    "Hesap sürerken ayarlar değişti. “Panoyu hesapla”ya yeniden bas."
+                )
             elif kind == "error":
                 self._error = value
             elif self.action == "evaluate":
@@ -619,15 +717,15 @@ class DashboardController(QObject):
                     shutil.rmtree(self.result_workspace, ignore_errors=True)
                 self.result_workspace = workspace
                 self.result = value
-                self._message = "Pano hazır; her kart kendi veri sürümüne ve filtre kapsamına bağlıdır."
+                self._message = "Pano hazır. Bir satıra ya da grafiğe tıklarsan aynı satırlar öbür kartlarda da işaretlenir."
             else:
                 self._message = (
-                    "Dışa aktarıldı: "
+                    "Kaydedildi: "
                     + value["path"]
                     + (
-                        " · Statik çıktı etkileşimi korumaz."
-                        if not value["interactive"]
-                        else " · Yerel ağsız SVG adapter."
+                        ". Sayfayı tarayıcında açabilirsin; internet gerekmez."
+                        if value["interactive"]
+                        else ""
                     )
                 )
             self.projects.changed.emit()
@@ -635,7 +733,7 @@ class DashboardController(QObject):
             return
         if self.process and not self.process.is_alive() and not self.connection.poll():
             self.release()
-            self._error = "Dashboard süreci durdu; sonuç kabul edilmedi."
+            self._error = "Hesap yarıda kapandı; pano değişmedi. Yeniden dene."
             self.projects.changed.emit()
             self.changed.emit()
 

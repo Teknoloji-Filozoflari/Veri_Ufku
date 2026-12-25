@@ -186,7 +186,7 @@ def test_gui_explicit_code_run_and_reopen_no_autorun(tmp_path, monkeypatch, mode
         raw = json.dumps(projects.draft)
         assert "TOP_SECRET_GUI" not in raw and "Türkçe çıktı" not in raw
         # Opening a persisted record has no code source or auto-run action.
-        saved = next(r for r in reversed(c.savedRuns) if expected in r["label"])
+        saved = next(r for r in reversed(c.savedRuns) if expected == r["status"])
         c.openRecord(saved["id"])
         assert (
             c.process is None and c.outputText == "" and c.active["status"] == expected
@@ -220,6 +220,6 @@ def test_invalid_code_never_runs_old_editor(tmp_path, monkeypatch):
         assert c.process is None and c.future is None and c.errorText
         c.setCode('print("new")')
         c.execute(False, 1)
-        assert c.process is None and c.future is None and "sandbox" in c.errorText
+        assert c.process is None and c.future is None and "yetkinle" in c.errorText
     finally:
         teardown(app, window)

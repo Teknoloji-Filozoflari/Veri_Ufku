@@ -164,3 +164,26 @@ def test_real_gui_pause_resume_and_cancel(tmp_path, monkeypatch):
             CAPTURE(app, window, projects, neural, "pause-resume-cancel", False)
     finally:
         teardown(app, window)
+
+
+def test_broken_training_is_marked_as_failed(tmp_path, monkeypatch):
+    """Yarıda kopan eğitim ekranda ve kayıtlarda sürüyor görünmez."""
+    app, window, projects, _, neural, _, _ = imported(tmp_path, monkeypatch)
+    try:
+        window.findChild(QObject, "neuralEpochs").setProperty("text", "100")
+        window.findChild(QObject, "neuralPatience").setProperty("text", "100")
+        window.findChild(QObject, "neuralRun").clicked.emit()
+        spin(
+            app,
+            lambda: neural.active is not None and neural.active["epoch"] >= 1,
+            timeout=90000,
+        )
+        spin(app, lambda: neural.stage == "running", timeout=90000)
+        neural.process.kill()
+        spin(app, lambda: not neural.busy, timeout=90000)
+        assert "durdu" in neural.errorText
+        assert neural.active["status"] == "failed"
+        assert "Sonuç hazır" not in neural.message
+        assert projects.draft["results"][-1]["neural"]["status"] == "failed"
+    finally:
+        teardown(app, window)

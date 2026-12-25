@@ -183,7 +183,7 @@ def test_hash_env_trust_network_and_param_binding(tmp_path):
         with pytest.raises(ProjectError, match="network"):
             calculate(req)
         (root / "plugin.py").write_text('raise RuntimeError("should not run")')
-        with pytest.raises(ProjectError, match="hash"):
+        with pytest.raises(ProjectError, match="bozuk|uyuşmuyor"):
             storage.request_for(store, store.state, p)
 
 
@@ -397,7 +397,7 @@ def test_disk_quota_before_publication_preserves_previous_project(tmp_path):
             if x.is_file() and not x.is_symlink()
         )
         control = Control(budget=replace(ComputeBudget(), temp_disk_bytes=used + 64))
-        with pytest.raises(ProjectError, match="disk"):
+        with pytest.raises(ProjectError, match="Diskte yeterli boş yer yok"):
             storage.publish(store, store.state, value, control)
         assert store.commit_id == before and store.state == state and not store.pending
         assert pl.read_parquet(tmp_path / "source.parquet").height == 4

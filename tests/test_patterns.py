@@ -17,7 +17,7 @@ from veri_ufku.importers.delimited import Control
 from veri_ufku.modeling.pattern_basket import mine
 from veri_ufku.modeling.pattern_contracts import PatternSpec
 from veri_ufku.modeling.pattern_events import advance, period_start
-from veri_ufku.modeling.patterns import calculate
+from veri_ufku.modeling.patterns import calculate, observed_range
 from veri_ufku.modeling.recommendation_contracts import identity
 from veri_ufku.storage.neural_store import load, publish
 from veri_ufku.storage.project_model import ProjectError
@@ -130,7 +130,7 @@ def test_native_artifact_source_lineage_roundtrip(tmp_path, task):
     with closing(ProjectStore.open(tmp_path / "project")) as reopened:
         assert load(reopened, record)["analysis"] == out["analysis"]
         reopened.path(record["neural"]["details_uri"]).write_bytes(b"corrupt")
-        with pytest.raises(ProjectError, match="hash"):
+        with pytest.raises(ProjectError, match="bozuk"):
             load(reopened, record)
 
 
@@ -243,9 +243,9 @@ def test_closed_parameters(change):
 
 def test_budget_cardinality_cancel():
     spec = PatternSpec(entity="e", activity="a", candidate_budget=2)
-    with pytest.raises(ProjectError, match="bütçe"):
+    with pytest.raises(ProjectError, match="Hesap sınırı"):
         mine([{str(i) for i in range(8)}], spec, Control())
-    with pytest.raises(ProjectError, match="64item"):
+    with pytest.raises(ProjectError, match="64 farklı"):
         mine(
             [{str(i) for i in range(65)}],
             replace(spec, candidate_budget=100),
@@ -276,11 +276,11 @@ def test_duplicates_empty_basket_and_budget_failure(tmp_path):
         dict(entity=identity("t"), activity=identity("a")),
     ]
     spec = PatternSpec(entity="e", activity="a")
-    with pytest.raises(ProjectError, match="duplicate"):
+    with pytest.raises(ProjectError, match="birden çok kez"):
         baskets_for(rows, spec)
     baskets, duplicates = baskets_for(rows, replace(spec, duplicates="set"))
     assert duplicates == 1 and baskets == [{identity("a")}]
-    with pytest.raises(ProjectError, match="empty-basket"):
+    with pytest.raises(ProjectError, match="boş hücreler"):
         baskets_for(
             rows + [dict(entity=identity("t"), activity=None)],
             replace(spec, duplicates="set"),
@@ -317,14 +317,14 @@ def test_ties_order_incomplete_and_order_conflict():
     spec = PatternSpec(
         task="process", entity="e", activity="a", time="t", observation_end=5
     )
-    with pytest.raises(ProjectError, match="timestamp"):
+    with pytest.raises(ProjectError, match="aynı anda iki olayı"):
         process(rows, spec, Control())
     ordered = replace(spec, ties="order", order="o")
     out = process(rows, ordered, Control())
     assert out["edges"] == [dict(source="A", target="B", count=1)]
     assert out["traces"][0]["fitting"] is None
     rows[1]["complete"] = True
-    with pytest.raises(ProjectError, match="complete"):
+    with pytest.raises(ProjectError, match="Tamamlandı"):
         process(rows, ordered, Control())
 
 
@@ -349,19 +349,34 @@ def test_funnel_multiple_attempts_cannot_reuse_event():
     assert len({r for attempt in a["attempts"] for r in attempt["row_ids"]}) == 3
 
 
-def test_naive_time_and_unknown_source_rejected(tmp_path):
+def test_local_times_use_the_chosen_zone_and_unknown_source_rejected(tmp_path):
     from veri_ufku.importers.delimited import hash_artifact
 
     store, r, w, s = fixture(tmp_path, "process")
-    with closing(store):
-        f = pl.read_parquet(r["path"]).with_columns(
-            pl.lit("2026-01-01T00:00:00").alias("timestamp")
-        )
-        f.write_parquet(r["path"])
+    original = pl.read_parquet(r["path"])
+
+    def write(expression):
+        original.with_columns(expression.alias("timestamp")).write_parquet(r["path"])
         r["fingerprint"] = hash_artifact(r["path"], Control())
-        with pytest.raises(ProjectError, match="offset"):
+
+    seconds = pl.from_epoch(pl.col("timestamp").cast(pl.Int64), time_unit="s")
+    with closing(store):
+        write(pl.lit("yarın"))
+        with pytest.raises(ProjectError, match="tarih olarak okunamadı"):
             calculate(r, s.data(), w)
-        with pytest.raises(ProjectError, match="ColumnId"):
+        local = replace(s, timezone="Europe/Istanbul")
+        for column in (seconds, seconds.dt.strftime("%Y-%m-%dT%H:%M:%S")):
+            write(column)
+            start, end = observed_range(r, s.time, local.timezone, "month")
+            assert (start, end) == (-7200, 86400 - 7200)
+            found = calculate(
+                r,
+                replace(local, observation_start=start, observation_end=end).data(),
+                w,
+            )
+            assert found["status"] == "completed", found["warnings"]
+            assert min(row["time"] for row in found["rows"]) == -7200
+        with pytest.raises(ProjectError, match="Seçilen sütun"):
             calculate(r, replace(s, time="missing-column").data(), w)
 
 

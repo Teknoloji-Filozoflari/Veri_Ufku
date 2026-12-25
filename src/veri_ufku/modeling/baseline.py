@@ -50,7 +50,7 @@ def numeric(values, policy):
             converted = np.nan
         elif policy.precision == "reject" and converted != value:
             raise ProjectError(
-                "Float64 hassasiyet kaybı; yaklaşık dönüşüm için açık seçim gerekir."
+                "Bir sütundaki sayılar çok uzun ve tam taşınamıyor. “Ondalıklı sayıları model için yaklaşık değere çevir” kutusunu işaretle."
             )
         result.append(converted)
     return np.array(result, dtype=float).reshape(-1, 1)
@@ -112,7 +112,7 @@ class FoldPreparation(BaseEstimator, TransformerMixin):
                     and len(X) > 5000
                 ):
                     raise ProjectError(
-                        "Çok değişkenli imputasyon bütçesi aşıldı; KNN en fazla5000 eğitim kaydı."
+                        "Komşulara bakarak doldurma en çok 5.000 eğitim satırıyla çalışır. Ortanca ile doldurmayı seç."
                     )
                 key = str(i)
                 if (
@@ -126,7 +126,7 @@ class FoldPreparation(BaseEstimator, TransformerMixin):
                 if fitting:
                     if np.isnan(arr).all(axis=0).any():
                         raise ProjectError(
-                            "Eğitim katındaki özellik tamamen eksik; fold reddedildi."
+                            "Bir sütunun eğitim kısmında hiç değeri yok. O sütunu çıkar."
                         )
                     op = (
                         KNNImputer(n_neighbors=params["neighbors"])
@@ -176,7 +176,7 @@ class FoldPreparation(BaseEstimator, TransformerMixin):
                         observed = raw[np.isfinite(raw)]
                         if len(observed) < 4:
                             raise ProjectError(
-                                "IQR eğitim katında en az4 sonlu kayıt ister."
+                                "IQR eğitim katında en az 4 sonlu kayıt ister."
                             )
                         q1, q3 = np.quantile(observed, [0.25, 0.75], method="linear")
                         m = float(params["multiplier"])
@@ -217,7 +217,7 @@ class FoldPreparation(BaseEstimator, TransformerMixin):
                             for j in range(arr.shape[1])
                         ):
                             raise ProjectError(
-                                "Eğitim katındaki özellik tamamen eksik; fold reddedildi."
+                                "Bir sütunun eğitim kısmında hiç değeri yok. O sütunu çıkar."
                             )
                         op = SimpleImputer(strategy=params["strategy"])
                     elif kind == "encode_onehot":
@@ -240,8 +240,7 @@ class FoldPreparation(BaseEstimator, TransformerMixin):
                         op = MinMaxScaler()
                     else:
                         raise ProjectError(
-                            "Hazırlama adımı bu baseline protokolünde desteklenmiyor: "
-                            + kind
+                            "Bu hazırlık adımı burada kullanılamıyor: " + kind
                         )
                     self.steps_[key] = op.fit(arr)
                     self.summary_[key] = dict(
@@ -373,11 +372,11 @@ def load_frame(request, p, extra_ids=()):
     )
     for ident in extra_ids:
         if ident not in names:
-            raise ProjectError("Weight ColumnId mevcut olmalı.")
+            raise ProjectError("Ağırlık sütunu bu veride yok. Sütunu yeniden seç.")
         selected = list(dict.fromkeys(selected + [names[ident]]))
     frame = pl.read_parquet(request["path"], columns=selected)
     if row_name not in frame.columns:
-        raise ProjectError("Kalıcı RowId sütunu bulunamadı.")
+        raise ProjectError("Satır numaraları bulunamadı. Veriyi yeniden aktar.")
     target = names[p["spec"]["target"]]
     valid = frame[target].is_not_null()
     if frame[target].dtype.is_float():
@@ -441,7 +440,7 @@ def calculate(request, parameters, workspace, control=None):
     if fresh["spec"] != p["spec"] or {
         k: v for k, v in fresh["plan"].items() if k != "version_id"
     } != {k: v for k, v in p["plan"].items() if k != "version_id"}:
-        raise ProjectError("Hazırlama pipeline tarifi güncel kaynakla uyuşmuyor.")
+        raise ProjectError("Hazırlık planı bu veriye ait değil. Planı yeniden kur.")
     p = dict(fresh, plan=p["plan"], columns=request["columns"])
     family_config = request.get("regression") or request.get("classification") or {}
     weight = family_config.get("family_options", {}).get("weight_column")
@@ -474,10 +473,10 @@ def calculate(request, parameters, workspace, control=None):
         regression = settings(regression)
         if len(frame) > (20000 if "forest" in regression["candidates"] else 100000):
             raise ProjectError(
-                "Regresyon maliyet sınırı: Forest en fazla 20.000, diğer adaylar 100.000 uygun kayıt. Forest seçimini kaldırın veya açıkça daha küçük veri sürümü seçin."
+                "Regresyon maliyet sınırı: Forest en fazla 20.000, diğer adaylar 100.000 uygun kayıt. Forest seçimini kaldır veya açıkça daha küçük veri sürümü seç."
             )
         if p["spec"]["purpose"] != "regression":
-            raise ProjectError("Sayısal tahmin için sayısal hedef hazırlığı seçin.")
+            raise ProjectError("Sayısal tahmin için sayısal hedef hazırlığı seç.")
     category_config = request.get("classification")
     labels = sorted(set(y)) if classification else []
     if category_config:
@@ -485,7 +484,7 @@ def calculate(request, parameters, workspace, control=None):
 
         category_config = category.settings(category_config)
         if not classification:
-            raise ProjectError("Kategori hedef hazırlığı seçin.")
+            raise ProjectError("Kategori hedef hazırlığı seç.")
         category.validate_classes(category_config, labels)
         if len(frame) > (
             20000 if "forest" in category_config["candidates"] else 100000
@@ -615,7 +614,9 @@ def calculate(request, parameters, workspace, control=None):
                             or np.any(fit_weights < 0)
                             or fit_weights.sum() <= 0
                         ):
-                            raise ProjectError("Baseline training weights geçersiz.")
+                            raise ProjectError(
+                                "Ağırlık sütunu pozitif sayılardan oluşmalı."
+                            )
                     if classification and options.class_balance == "balanced":
                         from sklearn.utils.class_weight import compute_sample_weight
 
@@ -647,7 +648,7 @@ def calculate(request, parameters, workspace, control=None):
             invalid = dict(
                 scope=scope,
                 status="invalid",
-                reason="Eğitim katında dönüşüm/seçim veya kategori uygulanamadı.",
+                reason="Bu bölümde hazırlık adımları uygulanamadı ya da model öğrenemedi.",
                 train_n=len(a),
                 evaluation_n=len(b),
             )

@@ -90,7 +90,7 @@ def test_each_adapter_rejects_multioutput_and_gpu_without_success(
             r["columns"],
             r["preparation"]["plan"],
         )
-        with pytest.raises(ProjectError, match="multioutput"):
+        with pytest.raises(ProjectError, match="tek bir sütunu"):
             child.fit(pl.read_parquet(r["path"]), np.zeros((90, 2)))
         with pytest.raises(ProjectError, match="device"):
             FamilyOptions.from_dict(dict(device="gpu"))
@@ -237,7 +237,7 @@ def test_negative_missing_zero_loss_weights_rejected_without_source_write(
         before = pl.read_parquet(r["path"])
         ident = next(c["id"] for c in r["columns"] if c["name"] == "weight")
         r["regression"]["family_options"]["weight_column"] = ident
-        with pytest.raises(ProjectError, match="weights|Weight"):
+        with pytest.raises(ProjectError, match="Ağırlık"):
             calculate(r, protocol.data(), work)
         assert pl.read_parquet(r["path"]).equals(before)
 
@@ -335,7 +335,7 @@ def test_closed_ensemble_package_rejects_member_and_oof_tamper(tmp_path, method)
             match = "üyelik"
         else:
             learner.oof_[0]["prediction_row_ids"] = learner.oof_[0]["fit_row_ids"]
-            match = "OOF|FamilyScope"
+            match = "birbirini tutmuyor"
         with pytest.raises(ProjectError, match=match):
             validate_pipeline(model, card)
 

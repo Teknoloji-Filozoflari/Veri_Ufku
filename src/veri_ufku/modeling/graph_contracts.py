@@ -39,7 +39,9 @@ class GraphSpec:
         try:
             s = cls(**{**raw, "filter_nodes": tuple(raw.get("filter_nodes", ()))})
         except (ValueError, TypeError):
-            raise ProjectError("Graph kapalı tarif şeması geçersiz.") from None
+            raise ProjectError(
+                "Ağ ayarları okunamadı. Sınır kutularına yalnız sayı yaz."
+            ) from None
         if (
             s.task
             not in (
@@ -57,9 +59,7 @@ class GraphSpec:
             or s.projection not in ("reject", "sum_strength", "topology")
             or s.layout not in ("circular", "spring")
         ):
-            raise ProjectError(
-                "Graph task/yön/weight/projection/layout seçimi geçersiz."
-            )
+            raise ProjectError("Bu hesap, ağırlık ya da çizim seçimi desteklenmiyor.")
         for k in (
             "source",
             "target",
@@ -73,7 +73,9 @@ class GraphSpec:
             "path_target",
         ):
             if not isinstance(getattr(s, k), str) or len(getattr(s, k)) > 512:
-                raise ProjectError("Graph kolon/kimlik tarifi geçersiz.")
+                raise ProjectError(
+                    "Seçilen sütun ya da düğüm adı çok uzun (en çok 512 karakter)."
+                )
         if (
             not s.source
             or not s.target
@@ -84,7 +86,7 @@ class GraphSpec:
             and not s.weight
         ):
             raise ProjectError(
-                "Ayrı source/target; birleşik node/edge şemasında node/type; ağırlık anlamı için weight seçin."
+                "«Kimden» ve «Kime» için iki farklı sütun seç. Ağırlık kullanacaksan ağırlık sütununu da seç."
             )
         roles = [
             v
@@ -100,9 +102,11 @@ class GraphSpec:
             if v
         ]
         if len(set(roles)) != len(roles):
-            raise ProjectError("Graph kolon rolleri ayrı olmalı.")
+            raise ProjectError(
+                "Her görev için ayrı bir sütun seç; aynı sütun iki yerde kullanılamaz."
+            )
         if any(type(getattr(s, k)) is not bool for k in ("directed", "sample_view")):
-            raise ProjectError("Graph direction/sample açık boolean olmalı.")
+            raise ProjectError("Yön ve resim seçimleri okunamadı.")
         for k, lo, hi in (
             ("view_nodes", 1, 128),
             ("view_edges", 1, 512),
@@ -110,9 +114,11 @@ class GraphSpec:
         ):
             v = getattr(s, k)
             if type(v) is not int or not lo <= v <= hi:
-                raise ProjectError("Graph view/seed bütçesi geçersiz.")
+                raise ProjectError(
+                    "Resimde en çok 128 düğüm ve 512 bağlantı olabilir; kutulara tam sayı yaz."
+                )
         if len(s.filter_nodes) > 256:
-            raise ProjectError("Graph filter256node sınırı.")
+            raise ProjectError("En çok 256 düğüm seçebilirsin.")
         for v in s.filter_nodes:
             identity(v)
         if s.task == "shortest":
@@ -121,21 +127,23 @@ class GraphSpec:
                 identity(json.loads(s.path_target))
             except (ValueError, TypeError):
                 raise ProjectError(
-                    "Path endpoint JSON scalar typed ID olmalı."
+                    "En kısa yol için iki düğümün adını da yaz."
                 ) from None
             if (
                 s.weight_meaning == "strength"
                 and s.strength_to_distance != "reciprocal"
             ):
                 raise ProjectError(
-                    "Strength distance değildir; shortest için açık reciprocal1/strength seçin veya reddedin."
+                    "Bağın gücü uzaklık değildir. En kısa yol için «Güçlü bağı kısa yol say» kutusunu işaretle."
                 )
         if s.task == "community" and (s.directed or s.weight_meaning == "distance"):
             raise ProjectError(
-                "Community bounded greedy modularity yalnız undirected strength/unweighted; directed/distance için dönüşüm otomatik yapılmaz."
+                "Topluluk bulma yönsüz ağda ve uzaklık olmayan ağırlıkla çalışır. Yön kutusunu kapat ya da ağırlığı değiştir."
             )
         if s.projection == "sum_strength" and s.weight_meaning != "strength":
-            raise ProjectError("sum_strength yalnız strength anlamında.")
+            raise ProjectError(
+                "Güçleri toplamak için ağırlığın anlamı «Bağın gücü» olmalı."
+            )
         return s
 
     def data(self):
@@ -145,6 +153,6 @@ class GraphSpec:
 def weight_value(v):
     if type(v) not in (int, float) or not math.isfinite(v) or not 0 < v <= 1e12:
         raise ProjectError(
-            "Seçili graph weight finite ve strictly positive olmalı; negatif/zero sessiz düzeltilmez."
+            "Ağırlık sütununda boş, sıfır ya da eksi değer var. Önce Temizle adımında düzelt."
         )
     return float(v)

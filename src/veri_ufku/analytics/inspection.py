@@ -34,6 +34,7 @@ def content_types(query, schema, request, control):
     labels = {
         "int64": "Int64",
         "decimal": "Decimal(precision=38, scale=6)",
+        "float64": "Float64",
         "date": "Date",
         "boolean": "Boolean",
         "text": "String",

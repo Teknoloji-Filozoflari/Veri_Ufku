@@ -177,7 +177,7 @@ def test_rowid_filter_sort_duplicate_invalid_and_partial_batches(tmp_path, monke
         monkeypatch.setattr(type(model.named_steps["baseline"]), "fit", forbidden)
         report = preview(model, card, frame, r["columns"])
         assert report["invalid_row_ids"] == [source_ids[2]]
-        with pytest.raises(ProjectError, match="Geçersiz"):
+        with pytest.raises(ProjectError, match="tahmin edilemiyor"):
             predict(model, card, frame, r["columns"])
         result, detail = predict(
             model, card, frame, r["columns"], invalid="drop", batch_size=6
@@ -305,7 +305,7 @@ def test_unsafe_pickle_joblib_and_unreviewed_type_never_executed(tmp_path):
             bad,
             lambda parts: parts.update({"pipeline.skops": sio.dumps(Exploit())}),
         )
-        with pytest.raises(ProjectError, match="izin verilmeyen"):
+        with pytest.raises(ProjectError, match="tanınmayan bir parça"):
             load_package(bad)
         assert not marker.exists()
 
@@ -317,7 +317,7 @@ def test_dbscan_unsupported_save_explicitly_blocked(tmp_path):
         model, card = load_package(out["model_package"]["path"])
         model.steps[-1] = ("baseline", DBSCAN().fit(np.arange(20).reshape(-1, 1)))
         card["estimator"] = "DBSCAN"
-        with pytest.raises(ProjectError, match="estimator"):
+        with pytest.raises(ProjectError, match="yeni satıra uygulanamaz"):
             save_package(Path(w) / "unsupported.vumodel", model, card)
         assert not (Path(w) / "unsupported.vumodel").exists()
 
@@ -395,7 +395,7 @@ def test_worker_preview_binding_publication_roundtrip_reopen_source_preserved(tm
         with pytest.raises(ProjectError, match="zaten var"):
             apply(request, "predict", w, Control())
         request["batch_size"] = 3
-        with pytest.raises(ProjectError, match="önizleme"):
+        with pytest.raises(ProjectError, match="Ön kontrol"):
             apply(request, "predict", w, Control())
     with closing(ProjectStore.open(root)) as reopened:
         restored, card = load_package(reopened.path(run["model_package_uri"]))
@@ -461,7 +461,7 @@ def test_onehot_unknown_missing_feature_order_and_variance_preserved(
         )
         changed = copy.deepcopy(card)
         changed["features"].reverse()
-        with pytest.raises(ProjectError, match="sırası"):
+        with pytest.raises(ProjectError, match="birbirini tutmuyor"):
             save_package(Path(w) / "wrong-order.vumodel", model, changed)
 
 
@@ -621,6 +621,14 @@ def test_delimited_aliases_allow_exact_type_only_without_refit(tmp_path):
         assert preview(model, card, narrowed, request["columns"], semantics=semantics)[
             "blockers"
         ]
+        # The importer records every decimal column as plain "decimal", without its precision.
+        exact = frame.with_columns(pl.col(feature["name"]).cast(pl.Decimal(38, 6)))
+        declared = [
+            {**c, "type": "decimal"} if c["id"] == feature["id"] else c
+            for c in request["columns"]
+        ]
+        report = preview(model, card, exact, declared, semantics=semantics)
+        assert not report["blockers"] and not report["invalid_rows"]
         before = model.named_steps["prepare"].fit_row_ids_
         model.predict(frame)
         assert model.named_steps["prepare"].fit_row_ids_ == before

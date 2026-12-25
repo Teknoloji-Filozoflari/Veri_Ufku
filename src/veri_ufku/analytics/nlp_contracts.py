@@ -47,27 +47,29 @@ class NLPSpec:
             s = cls(**value)
             s.validate()
             return s
+        except ProjectError:
+            raise
         except (ValueError, TypeError) as error:
-            raise ProjectError(
-                "NLP tarifi geçersiz; içerik hata mesajına eklenmez."
-            ) from error
+            raise ProjectError("Metin ayarları okunamadı. Ayarları denetle.") from error
 
     def validate(self):
         if self.operation not in METHODS:
-            raise ProjectError("Desteklenmeyen NLP görevi.")
+            raise ProjectError("Bu metin yöntemi bu sürümde yok.")
         for key, lo, hi in [("topics", 2, 8), ("seed", 0, 2**32 - 1), ("top_k", 1, 50)]:
             if (
                 type(getattr(self, key)) is not int
                 or not lo <= getattr(self, key) <= hi
             ):
-                raise ProjectError("NLP sayısal bütçesi geçersiz.")
+                raise ProjectError(
+                    "Konu sayısı 2 ile 8, gösterilecek metin 1 ile 50 arasında olmalı."
+                )
         if (
             not isinstance(self.model_folder, str)
             or len(self.model_folder) > 4096
             or not isinstance(self.query, str)
             or len(self.query) > 5000
         ):
-            raise ProjectError("Model klasörü/query sınırı geçersiz.")
+            raise ProjectError("Klasör adresi ya da aranan sözcükler çok uzun.")
         if (
             not isinstance(self.partitions, dict)
             or len(self.partitions) > 500
@@ -76,7 +78,7 @@ class NLPSpec:
                 for k, v in self.partitions.items()
             )
         ):
-            raise ProjectError("RowId→train/validation/test planı gerekli.")
+            raise ProjectError("Eğitim ve doğrulama bölümleri okunamadı.")
         for labels in [self.document_labels, self.entity_labels]:
             if (
                 not isinstance(labels, list)
@@ -84,13 +86,15 @@ class NLPSpec:
                 or len(set(labels)) != len(labels)
                 or any(not isinstance(x, str) or not 1 <= len(x) <= 40 for x in labels)
             ):
-                raise ProjectError("Benzersiz document/entity label schema gerekli.")
+                raise ProjectError(
+                    "Etiket adları farklı olmalı; en çok 32 ad, her biri en çok 40 karakter."
+                )
         if (
             not isinstance(self.annotations, list)
             or len(self.annotations) > 500
             or any(not isinstance(x, dict) for x in self.annotations)
         ):
-            raise ProjectError("Human annotation listesi sınırı500.")
+            raise ProjectError("En çok 500 metin etiketlenebilir.")
         if (
             not isinstance(self.relevance, dict)
             or len(self.relevance) > 500
@@ -99,4 +103,4 @@ class NLPSpec:
                 for k, v in self.relevance.items()
             )
         ):
-            raise ProjectError("Relevance insan etiketleri0..3 olmalı.")
+            raise ProjectError("Uygunluk puanı 0, 1, 2 ya da 3 olmalı.")

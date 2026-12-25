@@ -19,7 +19,7 @@ def normalize(value):
 def candidates(request, p, control):
     require(
         request["row_count"] <= 20000,
-        "Aday üretimi en fazla20.000 kayıt; açık filtreyle ayrı sürüm oluşturun.",
+        "Aday üretimi en fazla 20.000 kayıt; açık filtreyle ayrı sürüm oluşturun.",
     )
     names = {c["id"]: c["name"] for c in request["columns"]}
     query = pl.scan_parquet(request["path"])
@@ -42,12 +42,12 @@ def candidates(request, p, control):
             continue
         require(
             len(name) <= 256 and len(key) <= 256,
-            "Aday metinleri en fazla256 karakter olmalı.",
+            "Aday metinleri en fazla 256 karakter olmalı.",
         )
         blocks.setdefault(normalize(key), []).append(row)
     require(
         sum(len(b) * (len(b) - 1) // 2 for b in blocks.values()) <= 20000,
-        "Blocking çok geniş: en fazla20.000 karşılaştırma; daha seçici anahtar kullanın.",
+        "Blocking çok geniş: en fazla 20.000 karşılaştırma; daha seçici anahtar kullanın.",
     )
     result = []
     for group in blocks.values():
@@ -76,7 +76,7 @@ def candidates(request, p, control):
     result.sort(key=lambda r: (-r["score"], r["left"], r["right"]))
     require(
         len(result) <= 200,
-        "En fazla200 aday; eşiği/blocking seçiciliğini artırın. Sonuç sessizce kırpılmadı.",
+        "En fazla 200 aday; eşiği/blocking seçiciliğini artırın. Sonuç sessizce kırpılmadı.",
     )
     return result
 
@@ -263,7 +263,7 @@ def execute(request, spec, workspace, control):
                 .item(),
                 quarantine_kind="contract_error_rows",
                 warnings=[
-                    "Karantina hata kayıtlarını ayrı saklar; uyarılar veride kalır. Kaynak değiştirilmedi."
+                    "Kurala uymayan satırlar ayrı bir tabloya alındı. Asıl veri değişmedi."
                 ],
             )
             query = query.filter(~mask)
@@ -279,7 +279,7 @@ def execute(request, spec, workspace, control):
         )
         require(
             len(values) <= 200 and all(len(v) <= 256 for v in values),
-            "Fuzzy kategori en fazla200 benzersiz değer /256 karakter; açık filtre kullanın.",
+            "Benzer yazılışlar en çok 200 farklı değer ve 256 karakterle aranır. Veriyi filtreyle daralt.",
         )
         found = []
         for i, a in enumerate(values):
@@ -297,20 +297,21 @@ def execute(request, spec, workspace, control):
                             decision="unreviewed",
                         )
                     )
-        require(len(found) <= 200, "En fazla200 kategori adayı; eşiği artırın.")
+        require(
+            len(found) <= 200,
+            "200’den fazla benzer çift çıktı. Benzerlik sınırını yükselt.",
+        )
         diagnostics.update(
             category_candidates=sorted(found, key=lambda c: -c["score"]),
             publication_allowed=False,
-            warnings=[
-                "Benzer kategoriler otomatik eşlenmez; onay kaynak değeri hedef değere açıkça eşler."
-            ],
+            warnings=["Bunlar yalnız öneri. Birleştirmek istediklerini sen onayla."],
         )
     elif kind == "entity_candidates":
         diagnostics.update(
             candidates=candidates(request, p, control),
             publication_allowed=False,
             warnings=[
-                "Skor aynı kişi olma olasılığı değildir. Blocking dışında aday yok; benzer ad kimlik kanıtı değildir."
+                "Puan yalnız yazım benzerliğini gösterir. Benzer iki ad farklı kişilere ait olabilir."
             ],
         )
     elif kind == "category_map":
@@ -333,7 +334,7 @@ def execute(request, spec, workspace, control):
             changed_columns=1,
             approval=p["approval"],
             mapping=p["mapping"],
-            warnings=["Yalnız açıkça onaylanan kategori değerleri eşlendi."],
+            warnings=["Yalnız onayladığın kategoriler birleştirildi."],
         )
     elif kind == "entity_merge":
         found = candidates(
@@ -442,7 +443,7 @@ def execute(request, spec, workspace, control):
             canonical_column=p["canonical_column"],
             identity_policy="all rows and SourceRecordIds preserved; canonical groups only; immutable parent is complete inverse",
             warnings=[
-                "Canonical atama kayıt silmez. İnsan onayı doğruluk garantisi değildir. Bağlı sonuçlar giriş sürümüne bağlı kalır."
+                "Hiçbir satır silinmez; onayladığın kayıtlar yeni sütunda aynı ada bağlanır."
             ],
         )
     output = Path(workspace) / (uid() + ".parquet")

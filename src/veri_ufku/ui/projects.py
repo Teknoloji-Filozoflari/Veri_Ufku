@@ -29,25 +29,25 @@ def project_error_text(error):
         return str(error)
     if isinstance(error, OSError):
         messages = {
-            errno.ENOENT: "Proje veya üst klasörü bulunamadı. Klasör seç ile var olan bir konum seçin.",
+            errno.ENOENT: "Proje klasörü bulunamadı. “Klasör seç” ile var olan bir yeri göster.",
             errno.ENOTDIR: "Yolun bir bölümü klasör değil. Projeyi bir dizinin içinde oluşturun.",
-            errno.EACCES: "Bu konuma yazma izni yok. Kendi kullanıcı klasörünüzde başka bir konum seçin.",
-            errno.EPERM: "Bu konuma yazma izni yok. Kendi kullanıcı klasörünüzde başka bir konum seçin.",
-            errno.EROFS: "Seçilen konum salt okunur. Yazılabilir bir yerel klasör seçin.",
-            errno.ENOSPC: "Seçilen diskte yeterli boş alan yok. Yer açın veya başka bir disk seçin.",
-            errno.EDQUOT: "Bu konumun disk kotası dolmuş. Yer açın veya başka bir konum seçin.",
-            errno.EEXIST: "Hedef bu sırada oluşturulmuş. Mevcut içerik korunuyor; yeni bir proje adı seçin.",
-            errno.ENAMETOOLONG: "Proje yolu çok uzun. Daha kısa bir klasör adı seçin.",
+            errno.EACCES: "Bu klasöre yazma iznin yok. Kendi klasörlerinden birini seç.",
+            errno.EPERM: "Bu klasöre yazma iznin yok. Kendi klasörlerinden birini seç.",
+            errno.EROFS: "Bu klasör salt okunur. Bilgisayarında yazabildiğin bir klasör seç.",
+            errno.ENOSPC: "Bu diskte yeterince boş yer yok. Yer aç ya da başka bir disk seç.",
+            errno.EDQUOT: "Bu klasöre ayrılan yer dolmuş. Yer aç ya da başka bir klasör seç.",
+            errno.EEXIST: "Bu adda bir klasör zaten var; içindekilere dokunulmadı. Projeye başka bir ad ver.",
+            errno.ENAMETOOLONG: "Klasörün yolu çok uzun. Daha kısa bir ad seç.",
         }
         if error.errno in messages:
             return messages[error.errno]
     if isinstance(error, sqlite3.Error):
         code = getattr(error, "sqlite_errorcode", 0) & 255
         messages = {
-            sqlite3.SQLITE_CANTOPEN: "SQLite proje dosyası oluşturulamadı veya açılamadı. Yazılabilir bir yerel klasör seçin.",
-            sqlite3.SQLITE_READONLY: "SQLite proje kaydı salt okunur. Yazılabilir bir yerel kopya seçin.",
-            sqlite3.SQLITE_FULL: "SQLite kaydı için disk alanı yetersiz. Yer açın veya başka bir disk seçin.",
-            sqlite3.SQLITE_BUSY: "SQLite proje kaydı kullanımda. Diğer işlemin tamamlanmasını bekleyin.",
+            sqlite3.SQLITE_CANTOPEN: "Proje dosyası açılamadı. Bilgisayarında yazabildiğin bir klasör seç.",
+            sqlite3.SQLITE_READONLY: "Proje salt okunur. Yazabildiğin bir kopyasını aç.",
+            sqlite3.SQLITE_FULL: "Projeyi kaydetmek için diskte yer yok. Yer aç ya da başka bir disk seç.",
+            sqlite3.SQLITE_BUSY: "Proje dosyası şu anda kullanılıyor. Diğer işin bitmesini bekle.",
             sqlite3.SQLITE_CORRUPT: "SQLite proje kaydı bozuk. Mevcut dosyalar korundu; sağlam bir kopya açın.",
         }
         if code in messages:
@@ -69,7 +69,7 @@ def project_task(action, store, state, path, source_id, portable, recovery_commi
             candidate = ProjectStore.open(store.root, recover_lock=True)
         else:
             if store is None:
-                raise ProjectError("Önce proje oluşturun veya açın.")
+                raise ProjectError("Önce proje oluştur veya aç.")
             store.state = state
             if action == "save":
                 store.save()
@@ -243,9 +243,7 @@ class ProjectController(QObject):
             candidate = parent / ("Yeni_Proje" if index == 1 else f"Yeni_Proje_{index}")
             if not candidate.exists() and not candidate.is_symlink():
                 return str(candidate)
-        raise ProjectError(
-            "Bu klasörde çok fazla proje adı var; başka bir konum seçin."
-        )
+        raise ProjectError("Bu klasörde çok fazla proje adı var; başka bir konum seç.")
 
     @Property("QVariantList", constant=True)
     def folderPlaces(self):
@@ -285,7 +283,7 @@ class ProjectController(QObject):
     def _run(self, action):
         try:
             if self.busy:
-                raise ProjectError("Devam eden proje/içe aktarma işlemini bekleyin.")
+                raise ProjectError("Devam eden proje/içe aktarma işlemini bekle.")
             action()
             self._error = ""
             return True
@@ -413,7 +411,7 @@ class ProjectController(QObject):
             return "Kaynak bağlı değil."
         labels = {
             "unchanged": "aynı veri",
-            "captured": "yerel bağlantı snapshot'ı sağlam; uzak kaynak tazeliği bilinmiyor",
+            "captured": "indirilen kopya sağlam; kaynaktaki yeni değişiklikler bilinmiyor",
             "missing": "kaynak eksik — yeniden bağlayın",
             "changed": "kaynak değişmiş — eski sonuçlar güncel değil",
             "unavailable": "kaynak doğrulanamadı",
@@ -463,7 +461,9 @@ class ProjectController(QObject):
     def setSeed(self, value):
         def change():
             if self.readOnly or self.busy:
-                raise ProjectError("Salt okunur projede seed değiştirilemez.")
+                raise ProjectError(
+                    "Salt okunur projede rastgelelik numarası değiştirilemez."
+                )
             seed = int(value) if value.strip() else None
             if seed is not None and not 0 <= seed < 2**32:
                 raise ProjectError("Seed 0–4294967295 aralığında olmalı.")
@@ -474,7 +474,7 @@ class ProjectController(QObject):
     def _clean_transition(self):
         if self.dirty or self.busy:
             raise ProjectError(
-                "Önce değişiklikleri kaydedin veya Değişiklikleri bırak ile kapatın."
+                "Önce değişiklikleri kaydet veya Değişiklikleri bırak ile kapat."
             )
 
     @Slot(str, result=bool)
@@ -502,7 +502,7 @@ class ProjectController(QObject):
     def save(self):
         def action():
             if not self.store:
-                raise ProjectError("Önce yeni bir proje oluşturun.")
+                raise ProjectError("Önce yeni bir proje oluştur.")
             self.store.state = copy.deepcopy(self.draft)
             self.store.save()
             self.saved = copy.deepcopy(self.draft)
@@ -515,7 +515,7 @@ class ProjectController(QObject):
     def saveAs(self, path):
         def action():
             if not self.store:
-                raise ProjectError("Önce proje oluşturun veya açın.")
+                raise ProjectError("Önce proje oluştur veya aç.")
             self.store.state = copy.deepcopy(self.draft)
             self._adopt(self.store.save_as(self.local(path)))
 
@@ -525,7 +525,7 @@ class ProjectController(QObject):
     def addSource(self, path, portable):
         def action():
             if not self.store:
-                raise ProjectError("Önce proje oluşturun.")
+                raise ProjectError("Önce proje oluştur.")
             self.store.stage_source(self.local(path), portable)
             self._message = "Kaynak bağı eklendi; henüz veri içe aktarılmadı."
 
@@ -555,7 +555,9 @@ class ProjectController(QObject):
             self.store.restore_autosave()
             self.draft = self.store.state
             self.learning.setDepth(self.draft["help_preferences"].get("depth", 0))
-            self._message = "Kurtarma kaydı yüklendi. Manuel kayıt değişmedi; inceleyip Kaydet seçin."
+            self._message = (
+                "Kurtarma kaydı yüklendi. Manuel kayıt değişmedi; inceleyip Kaydet seç."
+            )
 
         return self._run(action)
 
@@ -632,7 +634,7 @@ class ProjectController(QObject):
             return
         if self.busy:
             self._create_name = None
-            self._error = "Proje işlemi devam ediyor. Tamamlanmasını bekleyin."
+            self._error = "Proje işlemi devam ediyor. Tamamlanmasını bekle."
             self.changed.emit()
             return
         try:
@@ -707,7 +709,7 @@ class ProjectController(QObject):
                 self._message = {
                     "save": "Proje kaydedildi.",
                     "autosave": "Ayrı kurtarma kaydı güncellendi; manuel kayıt korunuyor.",
-                    "restore": "Kurtarma kaydı yüklendi; inceleyip Kaydet seçin.",
+                    "restore": "Kurtarma kaydı yüklendi; inceleyip Kaydet seç.",
                     "addSource": "Kaynak bağı eklendi; veri içe aktarılmadı.",
                     "relink": "Aynı veri kaynağı yeniden bağlandı.",
                 }.get(action, "Kaynak kontrolü tamamlandı; veri yeniden işlenmedi.")

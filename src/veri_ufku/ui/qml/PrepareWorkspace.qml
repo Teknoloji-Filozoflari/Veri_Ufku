@@ -185,15 +185,28 @@ ColumnLayout {
         let removed = impact.removed_rows || 0
         let cells = impact.changed_cells || 0
         let droppedColumns = (impact.before_columns || 0) - (impact.after_columns || 0)
+        let addedColumns = impact.added_columns || 0
+        let kind = (operations.previewResult.spec || ({})).kind || ""
+        if ((impact.added_rows || 0) > 0)
+            return qsTr("Yeni tablo: %1 satır, %2 sütun").arg(Format.integer(impact.after_rows)).arg(Format.integer(impact.after_columns))
         if (removed > 0)
             return qsTr("%1 satır çıkacak (%2)").arg(Format.integer(removed)).arg(Format.percent(before > 0 ? removed / before : 0))
         if (droppedColumns > 0)
             return qsTr("%1 sütun çıkacak").arg(Format.integer(droppedColumns))
+        if (addedColumns > 0)
+            return qsTr("%1 yeni sütun").arg(Format.integer(addedColumns))
+        if (kind === "rename")
+            return qsTr("Sütunun adı değişecek")
         if (cells > 0)
             return qsTr("%1 hücre değişecek (%2)").arg(Format.integer(cells)).arg(Format.percent(before > 0 ? cells / (before * Math.max(1, impact.changed_columns || 1)) : 0))
         return qsTr("Değişiklik yok")
     }
-    readonly property bool impactChanges: root.hasPreview && root.impactText !== qsTr("Değişiklik yok")
+    // Uyarı rengi yalnız bir şey silinince ya da var olan değer değişince; yeni sütun kayıp değildir.
+    readonly property bool impactLoses: root.hasPreview && (impact.added_rows || 0) === 0
+        && ((impact.removed_rows || 0) > 0 || (impact.changed_cells || 0) > 0 || (impact.before_columns || 0) > (impact.after_columns || 0))
+
+    // Geçmiş aracında önizlenecek ya da uygulanacak bir şey yoktur.
+    readonly property bool historyOpen: root.mode === "tool" && catalog.selectedBlock === 9
 
     function versionLabel(index) {
         return index === 0 ? qsTr("Sürüm 1 · Ham veri") : qsTr("Sürüm %1").arg(index + 1)
@@ -401,36 +414,6 @@ ColumnLayout {
             }
         }
 
-        // Sık kullanılan iki araç listenin altında kaybolmasın: doğrudan açılır.
-        Card {
-            objectName: "prepareExtendCard"
-            title: qsTr("Veriyi genişlet")
-            icon: "variable"
-            UiLabel {
-                text: qsTr("Var olan sütunlardan yeni bir sütun üret ya da başka bir tabloyu bu tabloya bağla. İkisi de önce önizlenir, sonra yeni sürüm olarak uygulanır.")
-                color: Theme.secondary
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-            }
-            actions: [
-                UiButton {
-                    objectName: "prepareExtendDerive"
-                    text: qsTr("Yeni sütun üret")
-                    leadIcon: "variable"
-                    enabled: !operations.busy
-                    onClicked: catalog.selectBlock(5)
-                },
-                UiButton {
-                    objectName: "prepareExtendJoin"
-                    text: qsTr("Tabloları birleştir")
-                    leadIcon: "combine"
-                    enabled: !operations.busy
-                    onClicked: catalog.selectBlock(6)
-                },
-                Item { Layout.fillWidth: true }
-            ]
-        }
-
         Card {
             id: fixCard
             objectName: "prepareFixCard"
@@ -439,8 +422,8 @@ ColumnLayout {
                 objectName: "prepareImpactChip"
                 visible: root.hasPreview
                 compact: false
-                icon: root.impactChanges ? "triangle-alert" : "circle-check"
-                tone: root.impactChanges ? "warning" : "success"
+                icon: root.impactLoses ? "triangle-alert" : "circle-check"
+                tone: root.impactLoses ? "warning" : "success"
                 text: root.impactText
             }
 
@@ -456,7 +439,9 @@ ColumnLayout {
 
             GridLayout {
                 id: fields
+                visible: root.mode === "quick" || (catalog.scopeOptions.length > 1 && !root.historyOpen)
                 Layout.fillWidth: true
+                Layout.maximumWidth: Number.POSITIVE_INFINITY
                 // Kart genişliğine göre 1–3 sütun (kutuların kendi genişliği sütun sayısını etkilemesin).
                 columns: Math.max(1, Math.min(3, Math.floor((fixCard.width - 40 + columnSpacing) / (210 + columnSpacing))))
                 columnSpacing: Theme.lg
@@ -509,10 +494,12 @@ ColumnLayout {
                     }
                 }
                 LabeledField {
-                    label: qsTr("Nereye uygulansın?")
+                    // Tek seçenek varsa sorma; düğme yeni sürümü zaten söylüyor.
+                    visible: catalog.scopeOptions.length > 1 && !root.historyOpen
+                    label: qsTr("Ne zaman uygulansın?")
                     UiCombo {
                         objectName: "prepareScopeModeCombo"
-                        accessibleLabel: qsTr("Nereye uygulansın?")
+                        accessibleLabel: qsTr("Ne zaman uygulansın?")
                         labelInside: false
                         Layout.fillWidth: true
                         Layout.maximumWidth: 360
@@ -540,7 +527,7 @@ ColumnLayout {
                 wrapMode: Text.Wrap
                 color: Theme.warning
                 font.pixelSize: Theme.small
-                text: qsTr("Model için planlanınca düzeltme şimdi uygulanmaz ve yeni sürüm oluşmaz. Plan kaydedilir; Model adımında değer yalnız eğitim verisinden öğrenilir, sınama verisine bilgi sızmaz.")
+                text: qsTr("“Model adımında” seçiliyken düzeltme şimdi uygulanmaz ve yeni sürüm oluşmaz. Plan kaydedilir; Model adımında değer yalnız eğitim verisinden öğrenilir, sınama verisine bilgi sızmaz.")
             }
             UiLabel {
                 objectName: "prepareMod2Plans"
@@ -567,13 +554,7 @@ ColumnLayout {
                 wrapMode: Text.Wrap
                 color: Theme.secondary
                 font.pixelSize: Theme.small
-                text: operations.message + " · " + ({
-                    running: qsTr("Hesaplanıyor"),
-                    publishing: qsTr("Kaydediliyor"),
-                    succeeded: qsTr("Tamamlandı"),
-                    canceled: qsTr("İptal edildi"),
-                    cancel_requested: qsTr("İptal bekleniyor")
-                }[operations.state] || operations.state)
+                text: operations.state === "cancel_requested" ? qsTr("Durduruluyor") : operations.message
                 Accessible.role: Accessible.StaticText
             }
             UiLabel {
@@ -588,13 +569,15 @@ ColumnLayout {
             actions: [
                 UiButton {
                     objectName: "operationPreview"
+                    visible: !root.historyOpen
                     text: qsTr("Önizle")
                     enabled: root.canWork
                     onClicked: root.runPreview()
                 },
-                Item { Layout.fillWidth: true },
+                Item { visible: !root.historyOpen; Layout.fillWidth: true },
                 UiButton {
                     objectName: "operationApply"
+                    visible: !root.historyOpen
                     primary: true
                     trailIcon: catalog.prepareScopeMode === 1 ? "" : "arrow-right"
                     text: catalog.prepareScopeMode === 1
@@ -605,6 +588,7 @@ ColumnLayout {
                 },
                 UiButton {
                     objectName: "operationCancel"
+                    visible: !root.historyOpen
                     quiet: true
                     text: qsTr("Vazgeç")
                     enabled: operations.busy ? operations.state !== "publishing" : root.hasPreview
@@ -616,13 +600,14 @@ ColumnLayout {
         Card {
             id: diffCard
             objectName: "prepareDiffCard"
+            visible: !root.historyOpen
             title: qsTr("Önce ve sonra · Canlı önizleme")
             flush: true
             headerRight: [
                 UiLabel {
                     visible: root.hasPreview
                     text: root.impactText
-                    color: root.impactChanges ? Theme.warning : Theme.secondary
+                    color: root.impactLoses ? Theme.warning : Theme.secondary
                     font.pixelSize: Theme.small
                     font.weight: Font.Medium
                 },
@@ -638,6 +623,23 @@ ColumnLayout {
                 objectName: "prepareDiffTable"
                 visible: root.diffReady
                 diff: root.diff
+            }
+            // Bu işleme özel bilgiler: eşleşmeyen satırlar, bulunamayan ülke kodları, sıra uyarısı…
+            ColumnLayout {
+                objectName: "prepareNotes"
+                visible: root.hasPreview && notes.count > 0
+                Layout.fillWidth: true
+                Layout.margins: 14
+                Layout.leftMargin: 20
+                Layout.rightMargin: 20
+                spacing: Theme.xs
+                Repeater {
+                    id: notes
+                    // Doldurmanın notu zaten üstteki kartta duruyor (prepareLearnedNote).
+                    model: catalog.learnedNote.length > 0 && (operations.previewResult.spec || {}).kind === "fill"
+                        ? [] : (operations.previewResult.diagnostics || {}).warnings || []
+                    HintText { required property string modelData; text: modelData }
+                }
             }
             UiLabel {
                 objectName: "prepareEmptyState"
@@ -701,6 +703,36 @@ ColumnLayout {
                     Chip { compact: true; tone: "warning"; text: qsTr("Sürüm %1 · önizleme").arg(root.nextVersion) }
                 }
             }
+        }
+
+        // Sık kullanılan iki araç listenin altında kaybolmasın: doğrudan açılır.
+        Card {
+            objectName: "prepareExtendCard"
+            title: qsTr("Veriyi genişlet")
+            icon: "variable"
+            UiLabel {
+                text: qsTr("Var olan sütunlardan yeni bir sütun üret ya da başka bir tabloyu bu tabloya bağla. Önce sonucu görür, sonra uygularsın.")
+                color: Theme.secondary
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+            }
+            actions: [
+                UiButton {
+                    objectName: "prepareExtendDerive"
+                    text: qsTr("Yeni sütun üret")
+                    leadIcon: "variable"
+                    enabled: !operations.busy
+                    onClicked: catalog.selectBlock(5)
+                },
+                UiButton {
+                    objectName: "prepareExtendJoin"
+                    text: qsTr("Tabloları birleştir")
+                    leadIcon: "combine"
+                    enabled: !operations.busy
+                    onClicked: catalog.selectBlock(6)
+                },
+                Item { Layout.fillWidth: true }
+            ]
         }
 
         PrepareCatalogPanel {

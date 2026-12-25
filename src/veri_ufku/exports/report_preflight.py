@@ -6,6 +6,11 @@ görünür bir uyarı listesi üretir. Eksik alan "not_recorded" olarak görün�
 yerine değer konmaz.
 """
 
+import re
+
+from veri_ufku.exports.plain_records import NOTE_METHOD
+
+UNIT_GAP = "bir satırın neyi anlattığı"
 CAUSAL_MARKERS = (
     "nedensel",
     "neden",
@@ -19,20 +24,33 @@ CAUSAL_MARKERS = (
 UNCERTAINTY_KEYS = ("uncertainty", "interval", "confidence_interval")
 UNCERTAINTY_KINDS = ("analysis", "baseline", "model_choice")
 STAGE_TITLES = {
-    "stale": "Güncel olmayan kayıt uyarısı",
-    "explanation": "Eksik açıklama (yöntem / birim / örneklem)",
-    "test_usage": "Test verisi kullanım özeti",
-    "causality": "Nedensellik iddiası ve belirsizlik uyarısı",
+    "stale": "Güncel olmayan kayıtlar",
+    "explanation": "Eksik açıklamalar",
+    "test_usage": "Son sınav verisinin kullanımı",
+    "causality": "Neden-sonuç iddiası ve belirsizlik",
 }
 
 
-NEGATIONS = ("değildir", "değil", "kanıtlamaz", "demek değil", "not ", "cannot")
+STALE_TEXT = {
+    "dataset_stale": "Tablonun daha yeni bir hâli var; bazı bölümler eski hâline ait.",
+    "newer_same_capability_run": "Aynı işlemin daha yeni bir sonucu var.",
+    "finding_missing": "Defterdeki bir bulgu artık bulunamıyor.",
+}
+NEGATIONS = (
+    "değildir",
+    "değil",
+    "kanıtlamaz",
+    "göstermez",
+    "sayılmaz",
+    "etiketlenmez",
+    "demek değil",
+    "not ",
+    "cannot",
+)
 
 
 def _asserted_sentences(text):
     """Olumsuzlayan cümleler ("nedensellik değildir") iddia sayılmaz."""
-    import re
-
     return [
         part
         for part in re.split(r"(?<=[.!?])\s+|\n+", text)
@@ -67,15 +85,22 @@ def analysis_unit(state, finding):
 def missing_explanation(state, finding):
     """Fields the schema expects but the notebook record does not carry."""
     missing = []
+    note = finding.get("method") == NOTE_METHOD
     if not str(finding.get("method") or "").strip():
         missing.append("yöntem")
     context = finding.get("context") or {}
-    if context.get("used_n") is None and context.get("population_n") is None:
-        missing.append("örneklem")
+    counted = re.search(r"\bn=\d|satır \d", str(finding.get("result") or ""))
+    if (
+        not note
+        and not counted
+        and context.get("used_n") is None
+        and context.get("population_n") is None
+    ):
+        missing.append("satır sayısı")
     if not analysis_unit(state, finding):
-        missing.append("analiz birimi")
-    if finding.get("result_status") != "recorded":
-        missing.append("bağlı sonuç kaydı")
+        missing.append(UNIT_GAP)
+    if not note and finding.get("result_status") != "recorded":
+        missing.append("kayıtlı sonuç")
     return missing
 
 
@@ -84,6 +109,19 @@ def _record_value(record):
 
     found = result_value(record)
     return found if found else (None, {})
+
+
+def has_uncertainty(kind, value):
+    """Aralık kaydın üst alanlarında ya da testin/ölçünün kendi satırında durabilir."""
+    if any(value.get(key) for key in UNCERTAINTY_KEYS):
+        return True
+    primary = value.get("primary") or {}
+    if (primary.get("effect") or {}).get("confidence_interval"):
+        return True
+    metrics = [
+        m for e in value.get("evaluations") or [] for m in e.get("metrics") or []
+    ]
+    return any(m.get("ci_low") is not None for m in metrics)
 
 
 def uncertainty_gaps(spec, records):
@@ -98,13 +136,13 @@ def uncertainty_gaps(spec, records):
         kind, value = _record_value(record)
         if kind not in UNCERTAINTY_KINDS:
             continue
-        if not any(key in value for key in UNCERTAINTY_KEYS):
+        if block["kind"] != "diagnostic" and not has_uncertainty(kind, value):
             gaps.append(
                 dict(
                     record_id=record["id"],
                     title=block["title"],
                     kind=kind,
-                    detail="Kayıtlı belirsizlik/güven aralığı alanı yok.",
+                    detail="güven aralığı ya da başka bir belirsizlik ölçüsü yok.",
                 )
             )
     return gaps
@@ -155,12 +193,23 @@ def build(state, spec, request, refresh=None):
     gaps = uncertainty_gaps(spec, records)
 
     stale_items = [
-        f"{f['question']} — {f['reason']}" for f in stale_findings if f["reason"]
+        f"“{f['question']}”: {f['reason']}" for f in stale_findings if f["reason"]
     ]
-    stale_items += [f"{i['kind']} · {i['id']} → {i['current']}" for i in other_stale]
+    stale_items += [
+        STALE_TEXT.get(kind, "Bir kaydın daha yeni hâli var.")
+        for kind in dict.fromkeys(i["kind"] for i in other_stale)
+    ]
+    # Tablonun satır anlamı bütün bulgularda ortaktır; bir kez yazmak yeter.
+    unit = [f for f in explanation if UNIT_GAP in f["missing"]]
     explanation_items = [
-        f"{f['question']} — eksik: " + ", ".join(f["missing"]) for f in explanation
+        f"“{f['question']}”: {', '.join(rest)} yazmıyor."
+        for f in explanation
+        if (rest := [m for m in f["missing"] if m != UNIT_GAP])
     ]
+    if unit:
+        explanation_items.append(
+            "Bir satırın neyi anlattığı (yolcu, sipariş gibi) yazılmamış."
+        )
     usage_items = [
         " · ".join(
             part
@@ -174,38 +223,38 @@ def build(state, spec, request, refresh=None):
         for u in uses
     ]
     causality_items = [
-        f"{c['title']} — şu ifadeler bulundu: " + ", ".join(c["markers"])
+        f"{c['title']}: neden-sonuç bildiren sözcükler var: " + ", ".join(c["markers"])
         for c in claims
     ]
-    causality_items += [f"{g['title']} — {g['detail']}" for g in gaps]
+    causality_items += [f"{g['title']}: {g['detail']}" for g in gaps]
     checks = [
         dict(
             code="stale",
             title=STAGE_TITLES["stale"],
             count=len(stale_items),
             items=stale_items,
-            empty="Seçilen dataset/run için güncellik sorunu bulunmadı.",
+            empty="Bütün kayıtlar tablonun son hâline ait.",
         ),
         dict(
             code="explanation",
             title=STAGE_TITLES["explanation"],
             count=len(explanation_items),
             items=explanation_items,
-            empty="Bulgu kayıtlarında yöntem/birim/örneklem eksikliği bulunmadı.",
+            empty="Her bulguda yöntem, satır anlamı ve satır sayısı yazıyor.",
         ),
         dict(
             code="test_usage",
             title=STAGE_TITLES["test_usage"],
             count=len(usage_items),
             items=usage_items,
-            empty="Bu projede kayıtlı test verisi kullanımı yok.",
+            empty="Bu projede son sınav verisi henüz kullanılmadı.",
         ),
         dict(
             code="causality",
             title=STAGE_TITLES["causality"],
             count=len(causality_items),
             items=causality_items,
-            empty="Nedensellik iddiası ve kayıtsız belirsizlik bulunmadı.",
+            empty="Neden-sonuç iddiası ya da belirsizliği yazılmamış sonuç yok.",
         ),
     ]
     return dict(
@@ -225,10 +274,10 @@ def build(state, spec, request, refresh=None):
 def refresh_line(refresh):
     """One visible line about the recorded refresh witness."""
     if not refresh:
-        return "Bu rapor için kayıtlı yenileme tanığı yok."
+        return "Bu rapor henüz yenilenmedi."
     at = refresh.get("last_refreshed_at")
     if not at:
-        return "Bu rapor için yenileme planı kayıtlı; henüz yenilenmedi."
+        return "Yenileme planı var; rapor henüz yenilenmedi."
     return "Bu rapor " + str(at) + " tarihinde yenilendi."
 
 

@@ -208,11 +208,11 @@ def test_nested_fit_ids_means_and_test_label_mutation_do_not_leak(tmp_path):
 def test_negative_nmf_centering_sparse_and_missing_guards(tmp_path):
     store, r, w = prepare(tmp_path, fixture())
     with closing(store):
-        with pytest.raises(ProjectError, match="non-negative"):
+        with pytest.raises(ProjectError, match="negatif değer"):
             calculate(r, recipe(r, "dimension_nmf"), w, Control())
-        with pytest.raises(ProjectError, match="centering"):
+        with pytest.raises(ProjectError, match="ortalama"):
             recipe(r, "dimension_nmf", scaling="standard").validate(r["columns"])
-        with pytest.raises(ProjectError, match="CSR"):
+        with pytest.raises(ProjectError, match="Seyrek"):
             recipe(r, "dimension_pca", storage="csr").validate(r["columns"])
         with pytest.raises(ProjectError):
             recipe(r, "dimension_tsne", purpose="model_input").validate(r["columns"])
@@ -354,7 +354,7 @@ def test_nmf_sparse_nonnegative_basis_and_nnls_reference(tmp_path):
         assert (
             a["explained_variance"] is None and a["reconstruction_error"]["mse"] < 0.01
         )
-        with pytest.raises(ProjectError, match="non-negative"):
+        with pytest.raises(ProjectError, match="negatif değer"):
             transform(a["model"], [[-1.0, 0.0, 0.0, 0.0]])
         z = transform(a["model"], [[0.5] * 4])["values"][0]
         h = np.array(a["model"]["components"])
@@ -367,7 +367,7 @@ def test_nmf_sparse_nonnegative_basis_and_nnls_reference(tmp_path):
 def test_variance_empty_scope_is_controlled_and_transform_ids_are_correct(tmp_path):
     store, r, w = prepare(tmp_path, fixture())
     with closing(store):
-        with pytest.raises(ProjectError, match="variance"):
+        with pytest.raises(ProjectError, match="eşiği"):
             calculate(
                 r, recipe(r, "dimension_variance", variance_threshold=1e6), w, Control()
             )

@@ -25,7 +25,7 @@ CLASSES = ("pii", "not-pii", "uncertain")
 def reference(v):
     if not isinstance(v, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{0,79}", v):
         raise ProjectError(
-            "Keyring referansı1..80harf/rakam/_.-; anahtar değeri kabul edilmez."
+            "Anahtarın adı harfle başlamalı; en çok 80 harf, rakam, nokta, çizgi ya da alt çizgi içerebilir. Anahtarın kendisini yazma."
         )
     return v
 
@@ -49,7 +49,7 @@ def policy(raw):
             or scan(raw[k])
         ):
             raise ProjectError(
-                "İnceleyen/gerekçe boş, uzun veya hassas desen içeriyor; maskeleyin."
+                "Not çok uzun ya da e-posta, telefon, parola gibi bir bilgi içeriyor."
             )
     if not isinstance(raw["key_ref"], str):
         raise ProjectError("Key referansı metin olmalı.")
@@ -65,7 +65,7 @@ def policy(raw):
         )
         or len({r.get("column") for r in rules}) != len(rules)
     ):
-        raise ProjectError("Privacy1..16unique ColumnId kuralı gerekli.")
+        raise ProjectError("En az 1, en çok 16 sütun için karar gerekli.")
     for r in rules:
         if (
             not isinstance(r, dict)
@@ -77,10 +77,12 @@ def policy(raw):
         entity_id(r["column"], "col")
         if r["strategy"] == "keep" and r["classification"] != "not-pii":
             raise ProjectError(
-                "PII/uncertain kolon keep olamaz; mask/drop/pseudonym seçin veya yanlış pozitifi gerekçelendirin."
+                "Kişisel olabilecek bir sütun olduğu gibi bırakılamaz. Gizle, dosyaya yazma ya da takma ad ver."
             )
     if all(r["strategy"] == "drop" for r in rules):
-        raise ProjectError("Bütün kolonları drop eden export desteklenmiyor.")
+        raise ProjectError(
+            "Bütün sütunları çıkardın; dosyaya yazılacak en az bir sütun bırak."
+        )
     if any(r["strategy"] == "pseudonym" for r in rules) and not raw["key_ref"]:
-        raise ProjectError("Pseudonym için Secret Service key referansı gerekli.")
+        raise ProjectError("Takma ad için bir anahtar adı yaz.")
     return copy.deepcopy(raw)

@@ -18,7 +18,7 @@ def resample(y, rate, target):
         )
     ratio = Fraction(target, rate)
     if max(ratio.numerator, ratio.denominator) > 1000:
-        raise ProjectError("Resample ratio up/down≤1000 gerekir.")
+        raise ProjectError("Bu örnekleme hızına çevrilemiyor. 16000 ya da 0 dene.")
     out = signal.resample_poly(
         y, ratio.numerator, ratio.denominator, window=("kaiser", 5.0)
     )
@@ -39,14 +39,18 @@ def resample(y, rate, target):
 
 def features(y, rate, spec):
     if len(y) < spec.n_fft or len(y) > 2_000_000:
-        raise ProjectError("Segment FFT window'dan kısa veya2Mframe sınırında.")
+        raise ProjectError(
+            "Bir ses parçası frekans penceresinden kısa ya da çok uzun. Daha küçük bir pencere seç."
+        )
     high = spec.f_max or rate / 2
     if not 0 <= spec.f_min < high <= rate / 2:
-        raise ProjectError("Mel band Nyquist sınırı dışında; sessiz kırpma yok.")
+        raise ProjectError(
+            "En yüksek frekans, örnekleme hızının yarısını (Nyquist sınırını) aşamaz."
+        )
     frames = np.lib.stride_tricks.sliding_window_view(y, spec.n_fft)[:: spec.hop]
     if len(frames) > 8192:
         raise ProjectError(
-            "8192spectrum frame bütçesi; hop artırın veya açık segment seçin."
+            "Kayıt bu ayarla çok ayrıntılı oluyor. Pencere adımını büyüt."
         )
     w = signal.windows.hann(spec.n_fft, sym=False)
     z = rfft(frames * w, axis=1)
@@ -75,7 +79,7 @@ def features(y, rate, spec):
     )
     if (bank.sum(1) == 0).any():
         raise ProjectError(
-            "Mel filtresi FFT grid'de boş; FFT artırın veya mel sayısını azaltın."
+            "Mel bandı sayısı bu pencere için çok fazla. Pencereyi büyüt ya da bandı azalt."
         )
     logmel = np.log(np.maximum(power @ bank.T * (rate / spec.n_fft), 1e-12))
     mfcc = dct(logmel, type=2, norm="ortho", axis=1)[:, : spec.n_mfcc]

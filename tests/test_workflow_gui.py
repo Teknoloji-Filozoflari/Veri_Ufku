@@ -53,19 +53,23 @@ def test_gui_typed_editor_dry_run_and_cli_equivalence(tmp_path, monkeypatch):
             == "workflow-dag"
         )
         window.setProperty("infoOpen", False)
-        window.findChild(QObject, "workflowEdgeTarget").setProperty("text", "summary")
-        window.findChild(QObject, "workflowEdgeSource").setProperty("text", "summary")
+        # The lists only offer steps that fit; the controller still refuses a wrong pair.
+        c.connectSteps("summary", "data", "summary")
+        assert "birbirine bağlanamaz" in c.errorText and len(c.nodes) == 2
+        window.findChild(QObject, "workflowAdvanced").setProperty("checked", True)
+        window.findChild(QObject, "workflowEdgeTarget").setProperty("currentIndex", 2)
+        window.findChild(QObject, "workflowEdgeSource").setProperty("currentIndex", 0)
         window.findChild(QObject, "workflowConnect").clicked.emit()
-        assert "port/type" in c.errorText and len(c.nodes) == 2
-        window.findChild(QObject, "workflowEdgeSource").setProperty("text", "source")
-        window.findChild(QObject, "workflowConnect").clicked.emit()
+        assert not c.errorText, c.errorText
+        window.findChild(QObject, "workflowEdgeTarget").setProperty("currentIndex", 1)
+        window.findChild(QObject, "workflowAfterStep").setProperty("currentIndex", 2)
+        window.findChild(QObject, "workflowSetAfter").clicked.emit()
+        assert "döngü" in c.errorText
+        window.findChild(QObject, "workflowEdgeTarget").setProperty("currentIndex", 2)
+        c.waitFor("summary", ["source"])
         assert not c.errorText
-        window.findChild(QObject, "workflowEdgeTarget").setProperty("text", "source")
-        window.findChild(QObject, "workflowAfter").setProperty("text", "summary")
-        window.findChild(QObject, "workflowSetAfter").clicked.emit()
-        assert "cycle" in c.errorText
-        window.findChild(QObject, "workflowAfter").setProperty("text", "")
-        window.findChild(QObject, "workflowSetAfter").clicked.emit()
+        assert c.steps[1]["waits"] == "Önce bitmeli: 1. Veri"
+        c.waitFor("summary", [])
         assert not c.errorText
         window.findChild(QObject, "workflowDryRun").clicked.emit()
         spin(app, lambda: not c.busy and not projects.busy, timeout=60000)
@@ -80,6 +84,8 @@ def test_gui_typed_editor_dry_run_and_cli_equivalence(tmp_path, monkeypatch):
             "report"
         ]["numeric"]
         assert numeric["mean"] == "3.5"
+        assert c.summary["headline"] == "Akış tamamlandı."
+        assert c.summary["rows"][1][1].startswith("tamam: ortalama 3,5")
         spec = copy.deepcopy(c.spec)
         # CLI gets its own writable project copy; the GUI keeps its existing writer lock.
         copied = tmp_path / "cli-project"

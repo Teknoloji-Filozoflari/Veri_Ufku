@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// "Kendin düzenle" (docs/DESIGN.md §4): dokuz el aracı. Bir araç seçilince ana kart o aracın
+// "Kendin düzenle" (docs/DESIGN.md §4): on el aracı. Bir araç seçilince ana kart o aracın
 // formunu gösterir; bu kart yalnız listedir. Form (`ops`) ve düğmeler Temizle sayfasındadır.
 Card {
     id: root
@@ -21,7 +21,7 @@ Card {
     property int prepareScopeMode: 0
     property var touchedBlocks: ({})
 
-    // Şema sırası ve şema adıyla birebir: dokuz araç.
+    // Şema sırası ve şema adıyla birebir: dokuz araç ve harita işlemleri.
     readonly property var chipDefs: [
         { index: 1, box: "H-01", title: qsTr("Eksik veri"), icon: "circle-dashed" },
         { index: 2, box: "H-02", title: qsTr("Aykırı değerler"), icon: "target" },
@@ -29,9 +29,10 @@ Card {
         { index: 4, box: "H-04", title: qsTr("Kalite düzeltmeleri"), icon: "badge-check" },
         { index: 5, box: "H-05", title: qsTr("Yeni sütun üret"), icon: "variable" },
         { index: 6, box: "H-06", title: qsTr("Tablo birleştirme ve şekil"), icon: "combine" },
+        { index: 11, box: "H-10", title: qsTr("Harita işlemleri"), icon: "map-pin" },
         { index: 7, box: "H-07", title: qsTr("Özel veri türleri"), icon: "type", module: "type_modules" },
-        { index: 8, box: "H-08", title: qsTr("Öğrenilen dönüşümler"), icon: "brain-circuit" },
-        { index: 9, box: "H-09", title: qsTr("Uygula ve kayıt"), icon: "history" }
+        { index: 8, box: "H-08", title: qsTr("Sıraya göre doldurma"), icon: "brain-circuit" },
+        { index: 9, box: "H-09", title: qsTr("Geçmiş ve geri alma"), icon: "history" }
     ]
     function titleOf(index) {
         let def = root.chipDefs.find(d => d.index === index)
@@ -61,13 +62,15 @@ Card {
     readonly property var learnedKinds: ["missing_rows", "missing_columns", "dedup", "ordered_fill", "outlier"]
     // Model modülü kurulu değilse "Model için planla" gizlenir; yeni sürüm yolu her zaman vardır.
     readonly property bool mod2Available: !!(expertWorkspace && expertWorkspace.modelModule && expertWorkspace.modelModule.installed)
+    // Yeni sütun, tablo, metin ve harita işlemleri modele plan olarak taşınmaz.
+    readonly property bool plannable: root.mod2Available && [5, 6, 7, 9, 11].indexOf(root.selectedBlock) < 0
     readonly property var scopeOptions: {
-        let list = [{ id: 0, label: qsTr("Sürüm %1").arg((operations.history || []).length + 1) }]
-        if (root.mod2Available)
-            list.push({ id: 1, label: qsTr("Model için plan") })
+        let list = [{ id: 0, label: qsTr("Şimdi, Sürüm %1").arg((operations.history || []).length + 1) }]
+        if (root.plannable)
+            list.push({ id: 1, label: qsTr("Model adımında") })
         return list
     }
-    onScopeOptionsChanged: if (!root.mod2Available && root.prepareScopeMode === 1)
+    onScopeOptionsChanged: if (!root.plannable && root.prepareScopeMode === 1)
         root.prepareScopeMode = 0
 
     function statusLabel(status) {

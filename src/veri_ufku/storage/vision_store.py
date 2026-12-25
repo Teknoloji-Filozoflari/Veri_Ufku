@@ -23,7 +23,7 @@ def review(store, state, data, row_id, value, reviewer):
         or not reviewer.strip()
         or len(reviewer) > 200
     ):
-        raise ProjectError("İnsan reviewer ve Vision run gerekli.")
+        raise ProjectError("Etiketi onaylamak için onaylayan kişinin adını yaz.")
     current = next(
         (
             r["neural"]
@@ -34,11 +34,11 @@ def review(store, state, data, row_id, value, reviewer):
         None,
     )
     if not current or current["run_id"] != data["run_id"]:
-        raise ProjectError("Review eski revision; en yeni kayıt açılmalı.")
+        raise ProjectError("Bu kayıt eski; onay için listeden en yeni kaydı aç.")
     result = copy.deepcopy(data)
     image = next((r for r in result["images"] if r["row_id"] == row_id), None)
     if image is None:
-        raise ProjectError("Annotation kaynak RowId bulunamadı.")
+        raise ProjectError("Seçilen görüntü bu kayıtta bulunamadı.")
     a = annotation(
         dict(
             value,
@@ -57,7 +57,9 @@ def review(store, state, data, row_id, value, reviewer):
         source = next(r for r in state["sources"] if r["id"] == dataset["source_id"])
         with zipfile.ZipFile(store.path(source["copy_uri"])) as bundle:
             if a["mask"] not in bundle.namelist():
-                raise ProjectError("Review mask immutable source içinde bulunamadı.")
+                raise ProjectError(
+                    "Yazdığın bölge çizimi dosyası aktarılan görüntüler arasında bulunamadı."
+                )
             decode_mask(bundle.read(a["mask"]), image["size"], result["mask_labels"])
     image["annotation"] = a
     result["annotations"][row_id] = a
@@ -156,11 +158,11 @@ def write_new(target, payload):
     path = Path(target)
     if not path.is_absolute() or path.is_symlink() or path.exists():
         raise ProjectError(
-            "Export için yeni mutlak dosya yolu seçin; mevcut dosya üzerine yazılmaz."
+            "Kaydetmek için yeni bir dosya seç; var olan dosyanın üzerine yazılmaz."
         )
     raw = json.dumps(payload, ensure_ascii=False, allow_nan=False, indent=2).encode()
     if len(raw) > 16 * 1024**2:
-        raise ProjectError("Vision export16MiB sınırı.")
+        raise ProjectError("Kaydedilecek dosya 16 MB sınırını aşıyor.")
     with path.open("xb") as f:
         f.write(raw)
 
@@ -173,7 +175,7 @@ def export_weights(data, target, license_text, dataset_note):
         or not dataset_note
     ):
         raise ProjectError(
-            "Trained CNN ve lisans/dataset beyanı gerekli; arbitrary object export yok."
+            "Modeli kaydetmek için sınıf tahmini yapan bir model, lisansı ve hangi görüntülerle eğitildiği gerekir."
         )
     train = set(data["tensor_schema"]["fit_row_ids"])
     catalog = [

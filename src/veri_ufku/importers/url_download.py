@@ -68,8 +68,8 @@ def file_name(url, content_type):
         guessed = TYPES.get(content_type)
         if guessed is None:
             raise ProjectError(
-                "Adres bir veri dosyası vermiyor (CSV, JSON, Parquet, XLSX…). "
-                "Web sayfalarından tablo kazınmaz; dosyanın doğrudan indirme adresini verin."
+                "Bu adreste bir veri dosyası yok (CSV, JSON, Parquet, XLSX…). "
+                "Dosyanın doğrudan indirme adresini yaz."
             )
         name += guessed
     return name
@@ -109,7 +109,7 @@ def download(
             if content_type in ("text/html", "application/xhtml+xml"):
                 raise ProjectError(
                     "Adres bir web sayfası döndürdü, veri dosyası değil. "
-                    "Web sayfalarından tablo kazınmaz; dosyanın doğrudan indirme adresini verin."
+                    "Dosyanın doğrudan indirme adresini yaz."
                 )
             length = response.headers.get("Content-Length")
             if length and length.isdigit() and int(length) > max_bytes:

@@ -75,7 +75,7 @@ def validate_record(record, versions):
     if not isinstance(value.get("assignments_uri"), str) or not value[
         "assignments_uri"
     ].startswith("snapshots/"):
-        raise ProjectError("Analiz üyelik artifact bağı eksik.")
+        raise ProjectError("Kayıtlı analiz dosyası değişmiş ya da bozuk; açılmadı.")
 
 
 def load(store, record):
@@ -90,7 +90,9 @@ def load(store, record):
     if value["provenance"]["snapshot_fingerprint"] != {
         k: info[k] for k in ("size", "sha256")
     }:
-        raise ProjectError("Kayıtlı analiz snapshot bağı değişmiş.")
+        raise ProjectError(
+            "Bu analiz sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+        )
     source = pl.read_parquet(store.path(dataset["snapshot_uri"]))
     members = pl.read_parquet(store.path(value["assignments_uri"]))
     check_members(value, members, source)
@@ -113,7 +115,7 @@ def publish(store, state, result, checkpoint=lambda point: None):
             None,
         )
         if not dataset:
-            raise ProjectError("Analiz eski veri sürümüne bağlı; yeniden çalıştırın.")
+            raise ProjectError("Analiz eski veri sürümüne bağlı; yeniden çalıştır.")
         value = {
             k: copy.deepcopy(v)
             for k, v in result.items()
@@ -136,7 +138,9 @@ def publish(store, state, result, checkpoint=lambda point: None):
             value["provenance"]["snapshot_fingerprint"] != fp
             or file_hash(store.path(dataset["snapshot_uri"])) != fp
         ):
-            raise ProjectError("Analiz snapshot hash'i değişmiş.")
+            raise ProjectError(
+                "Bu analiz sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+            )
         path = Path(result["assignment_path"])
         if path.is_symlink() or file_hash(path) != result["assignment_fingerprint"]:
             raise ProjectError("Analiz üyelik çıktısı değişmiş/symlink.")
@@ -186,11 +190,11 @@ def transfer(store, state, record_id, checkpoint=lambda point: None):
             d["version_id"] for d in active_datasets(state)
         }:
             raise ProjectError(
-                "Eski sonuç aktif veriye aktarılamaz; kaynak sürümünü seçin veya yeniden hesaplayın."
+                "Eski sonuç aktif veriye aktarılamaz; kaynak sürümünü seç veya yeniden hesapla."
             )
         columns = copy.deepcopy(dataset["import_metadata"]["columns"])
         if len(columns) + len(members.columns) - 1 > 256:
-            raise ProjectError("İşaretli dataset 256 sütun sınırını aşamaz.")
+            raise ProjectError("İşaretli veri 256 sütun sınırını aşamaz.")
         semantics = copy.deepcopy(dataset.get("semantic_metadata", {}))
         for name in members.columns[1:]:
             base = {
@@ -287,4 +291,4 @@ def validate_derived(dataset, versions, results):
         ]
         != source["import_metadata"]["columns"]
     ):
-        raise ProjectError("İşaretli dataset kaynak/sonuç/satır koruma bağı geçersiz.")
+        raise ProjectError("İşaretli veri kaynak/sonuç/satır koruma bağı geçersiz.")

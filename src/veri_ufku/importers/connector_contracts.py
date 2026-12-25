@@ -29,7 +29,7 @@ def identifier(value):
 def safe_url(value, allow_loopback=False):
     parsed = urlsplit(value)
     if parsed.username or parsed.password or parsed.fragment or not parsed.hostname:
-        raise ProjectError("URL içinde credential veya fragment kullanmayın.")
+        raise ProjectError("Adrese kullanıcı adı, parola ya da # işareti yazma.")
     loopback = parsed.hostname == "localhost"
     try:
         loopback = loopback or ipaddress.ip_address(parsed.hostname).is_loopback
@@ -49,9 +49,7 @@ def safe_url(value, allow_loopback=False):
         )
         for k, _ in parse_qsl(parsed.query)
     ):
-        raise ProjectError(
-            "URL credential taşıyamaz; sistem keyring referansını kullanın."
-        )
+        raise ProjectError("Parolayı adrese yazma; “Kayıtlı parola” alanını kullan.")
     return value
 
 
@@ -112,16 +110,18 @@ class ConnectorSpec:
             ):
                 raise ProjectError("Bağlantı süre/boyut/sayfa sınırı geçersiz.")
         if type(self.retries) is not int or not 0 <= self.retries <= 5:
-            raise ProjectError("En fazla5 tekrar denemesi.")
+            raise ProjectError("En fazla 5 tekrar denemesi.")
         if type(self.port) is not int or not 0 <= self.port <= 65535:
             raise ProjectError("Port geçersiz.")
         if not re.fullmatch(r"[a-zA-Z0-9_.-]{0,100}", self.credential_ref):
-            raise ProjectError("Credential yalnız keyring referansı olabilir.")
+            raise ProjectError(
+                "Parolayı buraya yazma; önce kaydet, sonra kayıtlı adını seç."
+            )
         if (
             type(self.terms_acknowledged) is not bool
             or type(self.allow_loopback_http) is not bool
         ):
-            raise ProjectError("Bağlantı onayları boolean olmalı.")
+            raise ProjectError("Bağlantı onay kutularını işaretle.")
         if self.kind in ("tile", "geocoding") and (
             not self.attribution or self.cache_policy != "project-permitted"
         ):

@@ -329,7 +329,7 @@ def test_actual_vector_composer_font_legend_context_export(tmp_path, fmt):
         caption = next(t for t in figure.texts if "Publication caption" in t.get_text())
         caption_box = caption.get_window_extent(figure.canvas.get_renderer())
         for subfigure in figure.subfigs:
-            footer = next(t for t in subfigure.texts if r["version_id"] in t.get_text())
+            footer = next(t for t in subfigure.texts if " satır" in t.get_text())
             assert not caption_box.overlaps(
                 footer.get_window_extent(figure.canvas.get_renderer())
             )
@@ -400,15 +400,15 @@ def test_snapshot_tampering_invalid_row_and_row_budget_are_rejected(tmp_path):
             (DashboardWidget("table", r["version_id"]),),
             selection={"dataset_version": r["version_id"], "row_ids": ["unrelated"]},
         )
-        with pytest.raises(ProjectError, match="RowId"):
+        with pytest.raises(ProjectError, match="bu veride yok"):
             evaluate(request(spec, [(store, r)]), work)
         req = request(replace(spec, selection={}), [(store, r)])
         req["datasets"][r["version_id"]]["request"]["row_count"] = 10001
-        with pytest.raises(ProjectError, match="10000"):
+        with pytest.raises(ProjectError, match="10.000"):
             evaluate(req, work)
         req = request(replace(spec, selection={}), [(store, r)])
         req["datasets"][r["version_id"]]["request"]["fingerprint"]["sha256"] = "0" * 64
-        with pytest.raises(ProjectError, match="snapshot"):
+        with pytest.raises(ProjectError, match="değişmiş"):
             evaluate(req, work)
         with pytest.raises(ProjectError):
             compose(
@@ -539,7 +539,7 @@ def test_offline_mapping_cannot_match_nonfinite_keys_before_any_selection(
             (DashboardWidget("note", av), DashboardWidget("note", bv)),
             filter_mappings=mapping,
         )
-        with pytest.raises(ProjectError, match="sonlu"):
+        with pytest.raises(ProjectError, match="geçersiz sayı"):
             evaluate(request(spec, [(a, ra), (b, rb)]), wa)
     finally:
         a.close()

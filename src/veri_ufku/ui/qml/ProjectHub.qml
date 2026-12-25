@@ -305,8 +305,18 @@ Item {
                                 Layout.topMargin: 6
                                 Layout.bottomMargin: 6
                                 spacing: Theme.md
+                                UiSymbol {
+                                    visible: !!hub.doneSteps[modelData.key]
+                                    Layout.preferredWidth: 18
+                                    Layout.preferredHeight: 18
+                                    Layout.rightMargin: 8
+                                    symbol: "check"
+                                    ink: Theme.success
+                                    stroke: 2.2
+                                }
                                 UiLabel {
                                     objectName: "projectHubStepMark_" + modelData.key
+                                    visible: !hub.doneSteps[modelData.key]
                                     Layout.preferredWidth: 26
                                     text: hub.doneSteps[modelData.key] ? "✓" : "0" + (index + 1)
                                     color: hub.doneSteps[modelData.key] ? Theme.success : Theme.accent

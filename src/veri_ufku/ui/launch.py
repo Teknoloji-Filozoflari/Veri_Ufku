@@ -23,7 +23,7 @@ class LaunchRequests(QObject):
             raise ValueError("Choose an existing local data file")
         self.pending = str(path)
         self.navigate.emit(1, 0)
-        self.projects._message = "Dosya açmak için bir proje oluşturun veya açın; ardından import önizlemesi gösterilecek."
+        self.projects._message = "Dosya açmak için bir proje oluştur veya aç; ardından import önizlemesi gösterilecek."
         self.projects.changed.emit()
 
     @Slot()

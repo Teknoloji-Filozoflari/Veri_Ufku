@@ -17,7 +17,7 @@ def process_entry(action, request, parameters, workspace, cancel, connection, bu
         from veri_ufku.statistics.engine import calculate
 
         if parameters.get("path") == "models":
-            # Include native library mappings in the shared RLIMIT_AS baseline;
+            # Include native library memory in the shared RLIMIT_DATA baseline;
             # RSS admission and working-memory budget remain enforced.
             from veri_ufku.statistics import models
 
@@ -85,7 +85,7 @@ def process_entry(action, request, parameters, workspace, cancel, connection, bu
                 "error",
                 resource_error_text(
                     error,
-                    f"İstatistik işi tamamlanamadı ({type(error).__name__}); veri korunuyor.",
+                    f"Hesap tamamlanamadı ({type(error).__name__}); verin değişmedi.",
                 ),
             )
         )

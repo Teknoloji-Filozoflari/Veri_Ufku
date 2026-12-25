@@ -29,7 +29,7 @@ class StreamSpec:
         try:
             s = cls(**{**raw, "features": tuple(raw.get("features", ()))})
         except (TypeError, ValueError):
-            raise ProjectError("Stream kapalı tarif geçersiz.") from None
+            raise ProjectError("Ayarlar okunamadı. Kartı kapatıp yeniden aç.") from None
         cols = (
             s.event_id,
             s.event_time,
@@ -43,16 +43,16 @@ class StreamSpec:
             or any(not isinstance(c, str) or not c for c in cols)
             or len(set(cols)) != len(cols)
         ):
-            raise ProjectError(
-                "Stream ayrı ColumnId alanları ve1–16 feature gerektirir."
-            )
+            raise ProjectError("Her alan için ayrı bir sütun seç.")
         for k, lo, hi in (
             ("buffer", 2, 256),
             ("checkpoint_every", 1, 128),
             ("seed", 0, 2**32 - 1),
         ):
             if type(getattr(s, k)) is not int or not lo <= getattr(s, k) <= hi:
-                raise ProjectError("Stream buffer/checkpoint/seed bütçesi geçersiz.")
+                raise ProjectError(
+                    "Sonucunu bekleyen olay sayısı 2 ile 256 arasında olmalı."
+                )
         for k, lo, hi in (
             ("window", 0.001, 1e9),
             ("lateness", 0, 1e9),
@@ -60,13 +60,15 @@ class StreamSpec:
         ):
             v = getattr(s, k)
             if type(v) not in (int, float) or not math.isfinite(v) or not lo <= v <= hi:
-                raise ProjectError("Stream window/lateness/drift geçersiz.")
+                raise ProjectError(
+                    "Pencere uzunluğu sıfırdan büyük, gecikme sıfır ya da daha büyük olmalı."
+                )
         if (
             s.late_policy not in ("reject", "quarantine")
             or s.clock not in ("event", "processing")
             or s.retrain not in ("alarm_only", "reset")
         ):
-            raise ProjectError("Stream açık late/clock/retrain policy gerektirir.")
+            raise ProjectError("Ayrıntılı ayarlardaki seçenekleri listeden seç.")
         return s
 
     def data(self):

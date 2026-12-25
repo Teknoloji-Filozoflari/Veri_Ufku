@@ -112,7 +112,7 @@ def test_causal_qml_template(
         assert c.busy
         get("Cancel").clicked.emit()
         spin(app, lambda: not c.busy, timeout=15000)
-        assert "İptal" in c.message
+        assert "Vazgeçildi" in c.message
     finally:
         teardown(app, window)
 

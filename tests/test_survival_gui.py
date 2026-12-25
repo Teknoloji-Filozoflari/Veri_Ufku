@@ -73,11 +73,11 @@ def test_survival_desktop_path(tmp_path, monkeypatch, method, mode, capture=None
         spin(app, lambda: not c.busy, timeout=30000)
         assert not c.errorText, c.errorText
         assert c.current and c.result["worker_pid"] != os.getpid()
-        assert "censored" in get("Result").property("text")
+        assert "Takipten ayrılan" in get("Result").property("text")
         assert get("Curve").property("source").toString()
         assert get("RiskTable")
         if mode == "few_events":
-            assert "TANI BAŞARISIZ" in get("Result").property("text")
+            assert "Model kurulamadı" in get("Result").property("text")
         if mode == "noevents":
             assert c.result["survival_analysis"]["events"] == 0
         get("Help").clicked.emit()
@@ -115,7 +115,7 @@ def test_survival_desktop_path(tmp_path, monkeypatch, method, mode, capture=None
             get("Predict").clicked.emit()
             assert not c.errorText, c.errorText
             assert c.survivalPrediction["curve"][0]["survival"] == 1
-            field("ReuseTimes", "text", "[10000000]")
+            field("ReuseTimes", "text", "10000000")
             get("Predict").clicked.emit()
             assert c.errorText and not c.survivalPrediction
         if capture:
@@ -125,11 +125,11 @@ def test_survival_desktop_path(tmp_path, monkeypatch, method, mode, capture=None
         assert c.busy
         get("Cancel").clicked.emit()
         spin(app, lambda: not c.busy, timeout=15000)
-        assert "İptal" in c.message
+        assert "Vazgeçildi" in c.message
         c.invalidate()
         app.processEvents()
         assert not c.current and not get("Save").property("enabled")
-        assert "ESKİ VERİ/TARİF" in get("Result").property("text")
+        assert "Eski sonuç" in get("Result").property("text")
         c.predictSurvival("[0]", "[1]", "")
         assert c.errorText and not c.survivalPrediction
     finally:

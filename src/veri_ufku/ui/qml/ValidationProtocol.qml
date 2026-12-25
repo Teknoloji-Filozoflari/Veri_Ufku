@@ -83,6 +83,7 @@ Card {
     GridLayout {
         visible: settings.checked
         Layout.fillWidth: true
+        Layout.maximumWidth: Number.POSITIVE_INFINITY
         columns: width >= 640 ? 2 : 1
         columnSpacing: Theme.lg
         rowSpacing: Theme.lg
@@ -142,7 +143,7 @@ Card {
         UiLabel { text:qsTr("Her sütun ne zaman biliniyor?");font.weight:Font.DemiBold;Layout.fillWidth:true }
         UiLabel { text:qsTr("0, tahmin anında bilindiği demektir; eksi değer daha önce bilindiği anlamına gelir. Gelecekten gelen bilgi (artı değer) kabul edilmez. Bu senin beyanındır.");color:Theme.secondary;Layout.fillWidth:true;wrapMode:Text.Wrap }
         Repeater { id:availabilityList;model:preparation.report.spec?preparation.columns.filter(c=>preparation.report.spec.features.indexOf(c.id)>=0):[]
-            GridLayout { required property var modelData;Layout.fillWidth:true;columns:width>=640?2:1;columnSpacing:Theme.lg;rowSpacing:Theme.sm
+            GridLayout { required property var modelData;Layout.fillWidth:true;Layout.maximumWidth:Number.POSITIVE_INFINITY;columns:width>=640?2:1;columnSpacing:Theme.lg;rowSpacing:Theme.sm
                 LabeledField {
                     label: modelData.name + qsTr(": tahmin anına göre saniye farkı")
                     UiTextField { id:offset;objectName:"validationOffset_"+modelData.name;text:"0";Accessible.name:modelData.name+" kullanılabilirlik zamanı";Layout.fillWidth:true;onTextEdited:{let a=Object.assign({},panel.availability);a[modelData.id]={offset_seconds:Number(text),note:note.text};panel.availability=a;validation.invalidate()} }

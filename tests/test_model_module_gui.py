@@ -28,7 +28,7 @@ def test_missing_model_module_opens_the_report(tmp_path, monkeypatch):
         spin(app, lambda: window.property("selectedSection") == 6)
         note = item("reportWithoutModel")
         assert note.property("visible")
-        assert "uydurulmaz" in note.property("text")
+        assert "kurulu değil" in note.property("text")
         assert "analiz" in note.property("text").lower()
     finally:
         teardown(app, window)

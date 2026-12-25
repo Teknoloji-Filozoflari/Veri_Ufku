@@ -133,11 +133,11 @@ def run(args):
                     "currentIndex", int(method in ("dbscan", "iqr"))
                 )
                 window.findChild(QObject, "unsupervisedClusters").setProperty(
-                    "text", "2"
+                    "value", 2
                 )
                 window.findChild(QObject, "unsupervisedEps").setProperty("text", "0.1")
                 window.findChild(QObject, "unsupervisedNeighbors").setProperty(
-                    "text", "5"
+                    "value", 5
                 )
                 start = time.monotonic()
                 assert window.findChild(QObject, "unsupervisedRun").property("enabled")

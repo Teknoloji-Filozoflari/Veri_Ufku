@@ -103,12 +103,12 @@ def physical_type(kind, name, precision=None, scale=None):
             or not 0 <= scale <= precision
         ):
             raise ProjectError(
-                "SQL decimal kesin precision≤38 ve scale beyanı gerekli."
+                "Ondalık sütunun basamak sayısı belirsiz ya da 38’den fazla. Sorguda basamağı belirt."
             )
         return pl.Decimal(precision, scale)
     if name not in types:
         raise ProjectError(
-            "SQL alan türü native destek sınırı dışında; kayıplı dönüşüm yok."
+            "Sorgudaki bir sütunun türü okunamıyor. Sorguda o sütunu metne çevir."
         )
     return types[name]
 
@@ -251,14 +251,14 @@ def session(spec, secret, control):
         yield db, [dict(schema=s, table=t) for s, t in tables], metadata
     except ImportError as error:
         raise ProjectError(
-            "Veri bağlayıcıları eklentisi kurulu değil (yaklaşık 18 MB). Modüller ekranından indirin."
+            "Veri bağlayıcıları eklentisi kurulu değil (yaklaşık 18 MB). Modüller ekranından indir."
         ) from error
     except Exception as error:
         control.check()
         if isinstance(error, ProjectError):
             raise
         raise ProjectError(
-            "Veritabanı bağlantısı/sorgusu tamamlanamadı; TLS, yetki veya timeout ayarını denetleyin. Secret ve sunucu hata metni gösterilmez."
+            "Veritabanı bağlantısı/sorgusu tamamlanamadı; TLS, yetki veya timeout ayarını denetle. Secret ve sunucu hata metni gösterilmez."
         ) from error
     finally:
         if db is not None:
@@ -276,7 +276,7 @@ def session(spec, secret, control):
 
 def batches(spec, db, tables, metadata, control):
     if dict(schema=spec.schema, table=spec.table) not in tables:
-        raise ProjectError("Doğrulanmış ordinary tablo/şemayı seçin.")
+        raise ProjectError("Doğrulanmış ordinary tablo/şemayı seç.")
     if spec.kind == "duckdb":
         columns = [
             row[0]
@@ -312,7 +312,7 @@ def batches(spec, db, tables, metadata, control):
             )
             if any(cursor.fetchone()):
                 raise ProjectError(
-                    "Seçilen PostgreSQL kaynakta yazma/schema-create yetkisi var; salt okunur hesap gerekli."
+                    "Bu hesap veritabanını değiştirebiliyor. Yalnız okuma yetkisi olan bir hesap kullan."
                 )
             cursor.execute(
                 "SELECT column_name,data_type,numeric_precision,numeric_scale FROM information_schema.columns WHERE table_schema=%s AND table_name=%s ORDER BY ordinal_position",

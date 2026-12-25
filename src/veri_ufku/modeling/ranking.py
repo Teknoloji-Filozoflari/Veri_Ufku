@@ -167,14 +167,14 @@ def run(request, parameters, workspace=None, control=None):
     columns = request["columns"]
     names = {c["id"]: c["name"] for c in columns}
     if spec.method not in OPTIONAL_FAMILIES:
-        raise ProjectError("Sıralama için LightGBM, XGBoost ya da CatBoost seçin.")
+        raise ProjectError("Sıralama için LightGBM, XGBoost ya da CatBoost seç.")
     ready, reason = available(spec.method)
     if not ready:
         raise ProjectError(reason)
     if not spec.query_group or not spec.relevance:
-        raise ProjectError("Sorgu grubu ve ilgililik sütunlarını seçin.")
+        raise ProjectError("Sorgu grubu ve ilgililik sütunlarını seç.")
     if not spec.features:
-        raise ProjectError("En az bir sıralama sütunu seçin.")
+        raise ProjectError("En az bir sıralama sütunu seç.")
     if len(spec.features) > FEATURE_LIMIT:
         raise ProjectError(f"En fazla {FEATURE_LIMIT} sıralama sütunu seçilebilir.")
     if spec.relevance == spec.query_group or {spec.relevance, spec.query_group} & set(
@@ -194,7 +194,7 @@ def run(request, parameters, workspace=None, control=None):
         raise ProjectError("Kalıcı kayıt kimliği sütunu bulunamadı.")
     if len(frame) > ROW_LIMIT:
         raise ProjectError(
-            f"Sıralama modu en fazla {ROW_LIMIT:,} kayıtla çalışır; daha küçük bir veri sürümü seçin.".replace(
+            f"Sıralama modu en fazla {ROW_LIMIT:,} kayıtla çalışır; daha küçük bir veri sürümü seç.".replace(
                 ",", "."
             )
         )
@@ -204,7 +204,7 @@ def run(request, parameters, workspace=None, control=None):
             "Sıralama sütunları sayı olmalı; şunlar sayı değil: " + ", ".join(text_like)
         )
     if frame[query_name].null_count():
-        raise ProjectError("Sorgu grubu sütununda boş değer var; önce temizleyin.")
+        raise ProjectError("Sorgu grubu sütununda boş değer var; önce temizle.")
     relevance_column = frame[relevance_name]
     if not relevance_column.dtype.is_numeric() or relevance_column.null_count():
         raise ProjectError("İlgililik sütunu boşluksuz bir sayı sütunu olmalı.")
@@ -233,7 +233,7 @@ def run(request, parameters, workspace=None, control=None):
     evaluation_groups = [np.array(positions_by_query[q]) for q in evaluation_ids]
     if not any(relevance[g].max() > 0 for g in evaluation_groups):
         raise ProjectError(
-            "Değerlendirme gruplarında ilgili kayıt yok; ilgililik sütununu kontrol edin."
+            "Değerlendirme gruplarında ilgili kayıt yok; ilgililik sütununu kontrol et."
         )
     train_order = np.concatenate(train_groups)
     codes = np.concatenate([np.full(len(g), i) for i, g in enumerate(train_groups)])

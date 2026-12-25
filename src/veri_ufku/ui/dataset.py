@@ -26,7 +26,7 @@ from veri_ufku.analytics.cache import PageCache, page_key
 from veri_ufku.analytics.contracts import ViewSpec, metadata_version
 from veri_ufku.analytics.worker import process_entry
 from veri_ufku.domain.contracts import ComputeBudget
-from veri_ufku.jobs.admission import close_process, start_controller
+from veri_ufku.jobs.admission import close_process, drained, start_controller
 from veri_ufku.storage.project_model import ProjectError, decode, encode, uid
 from veri_ufku.ui.projects import project_error_text
 
@@ -190,6 +190,21 @@ def latest_datasets(state):
     return [d for d in active_datasets(state) if d.get("import_metadata")]
 
 
+def dataset_label(state, dataset):
+    """What a list calls an imported table: its file and size, never its internal id."""
+    files = {s["id"]: Path(s["path"]).name for s in state["sources"]}
+    name = files.get(dataset["source_id"], "Veri")
+    twins = [
+        d["dataset_id"]
+        for d in latest_datasets(state)
+        if files.get(d["source_id"], "Veri") == name
+    ]
+    if len(twins) > 1 and dataset["dataset_id"] in twins:
+        name += f" ({twins.index(dataset['dataset_id']) + 1})"
+    rows = f"{dataset['import_metadata']['row_count']:,}".replace(",", ".")
+    return f"{name} · {rows} satır"
+
+
 class DatasetController(QObject):
     changed = Signal()
     rowSelected = Signal(str)
@@ -226,7 +241,7 @@ class DatasetController(QObject):
         self.explore_result = None
         self.suggestions = {}
         self._error = ""
-        self._message = "Dataset seçin; tablo salt okunurdur."
+        self._message = "Veri seç; tablo salt okunurdur."
         self._column_search = ""
         self._selection = ""
         self._selected_ids = []
@@ -248,9 +263,9 @@ class DatasetController(QObject):
             dict(
                 id=d["dataset_id"],
                 version=d["version_id"],
-                label=f"Veri {i + 1} · {d['import_metadata']['row_count']} kayıt · {d['version_id'][-8:]}",
+                label=dataset_label(self.projects.draft, d),
             )
-            for i, d in enumerate(latest_datasets(self.projects.draft))
+            for d in latest_datasets(self.projects.draft)
         ],
         notify=changed,
     )
@@ -311,7 +326,7 @@ class DatasetController(QObject):
     def exportExploreHtml(self, destination):
         """Keşif raporunu dışa bağımlılığı olmayan tek bir .html dosyasına yazar."""
         if not self.explore_result:
-            self._error = "Önce keşif raporunu oluşturun."
+            self._error = "Önce keşif raporunu oluştur."
             self.changed.emit()
             return False
         from veri_ufku.analytics.eda import to_html
@@ -509,8 +524,12 @@ class DatasetController(QObject):
                 )
                 if part
             )
-        narrowed = bool(self.view.filters or self.view.row_ids)
-        return f"Salt okunur · Görünüm: {'filtreli alt küme' if narrowed else 'tüm veri'} · {self.total} / {d['import_metadata']['row_count']} kayıt · {len(d['import_metadata']['columns'])} sütun\nVeri sürümü: {d['version_id']}\nAktif filtreler: {filters or 'yok'}. Gizli sütun: {len(self.view.hidden)}. Görünüm filtreleri analiz dataset’ini değiştirmez; profil kapsamını ayrıca seçin."
+        return f"Görünen: {self.total} / {d['import_metadata']['row_count']} satır · {len(d['import_metadata']['columns'])} sütun\nFiltre: {filters or 'yok'}. Gizli sütun: {len(self.view.hidden)}. Filtre yalnız görünümü daraltır; veri değişmez."
+
+    @Slot(str)
+    def expect(self, value):
+        """The table just imported becomes the open one at the next project change."""
+        self.dataset_id = value
 
     def project_changed(self):
         signature = (
@@ -762,10 +781,10 @@ class DatasetController(QObject):
         try:
             d = self.dataset()
             if not d:
-                raise ProjectError("Önce dataset içe aktarın.")
+                raise ProjectError("Önce veri içe aktar.")
             columns = {c["id"]: c["name"] for c in d["import_metadata"]["columns"]}
             if column_id not in columns:
-                raise ProjectError("Etki önizlemesi için sütun seçin.")
+                raise ProjectError("Etki önizlemesi için sütun seç.")
             compare_name = columns.get(compare_column_id) if compare_column_id else None
             path = str(self.projects.store.path(d["snapshot_uri"]))
             impact = missing_drop_impact(path, columns[column_id], compare_name)
@@ -789,10 +808,10 @@ class DatasetController(QObject):
         try:
             d = self.dataset()
             if not d:
-                raise ProjectError("Önce dataset içe aktarın.")
+                raise ProjectError("Önce veri içe aktar.")
             columns = {c["id"]: c["name"] for c in d["import_metadata"]["columns"]}
             if column_id not in columns:
-                raise ProjectError("Aykırı aday için sayısal sütun seçin.")
+                raise ProjectError("Aykırı aday için sayısal sütun seç.")
             path = str(self.projects.store.path(d["snapshot_uri"]))
             result = candidate_methods(path, columns[column_id])
             result["dataset_version"] = d["version_id"]
@@ -987,7 +1006,7 @@ class DatasetController(QObject):
         try:
             d = self.dataset()
             if not d or not self.column_id:
-                raise ProjectError("Sütun seçin.")
+                raise ProjectError("Sütun seç.")
             result = metadata_version(
                 d,
                 self.column_id,
@@ -1041,7 +1060,7 @@ class DatasetController(QObject):
             chosen = self.column_id
             self.projects.changed.emit()
             self.column_id = chosen
-            self._message = "Rol metadata sürümü oluşturuldu; fiziksel tür ve RowId değişmedi. Görünüm filtreleri sıfırlandı. Kalıcı kayıt için Projeyi kaydet seçin."
+            self._message = "Sütunun rolü değişti; değerler aynı kaldı. Görünüm filtreleri sıfırlandı."
             self.changed.emit()
         except (ValueError, TypeError) as error:
             self.fail(error)
@@ -1050,7 +1069,7 @@ class DatasetController(QObject):
     def applyDescription(self, description):
         d = self.dataset()
         if not d or not self.column_id:
-            self.fail(ProjectError("Açıklama eklemek için bir sütun seçin."))
+            self.fail(ProjectError("Açıklama eklemek için bir sütun seç."))
             return False
         from veri_ufku.analytics.dataset import suggest_role
         from veri_ufku.operations.types import dtype_of
@@ -1085,7 +1104,7 @@ class DatasetController(QObject):
         d = self.dataset()
         if self.profile_result["dataset_version"] != d["version_id"]:
             return self.fail(
-                ProjectError("Profil eski veri sürümüne ait. Yeniden hesaplayın.")
+                ProjectError("Profil eski veri sürümüne ait. Yeniden hesapla.")
             )
         result = decode(encode(self.profile_result))
         self.projects.draft["results"].append(
@@ -1139,7 +1158,7 @@ class DatasetController(QObject):
                 indent=2,
             )
         )
-        self._message = "Bu sayfada seçili satırların görünen metni JSON olarak kopyalandı; kısaltılmış hücreler tam veri değildir."
+        self._message = "Seçili satırların görünen hâli kopyalandı; “…” ile kısalan hücreler eksiktir."
         self.changed.emit()
         return True
 
@@ -1154,11 +1173,11 @@ class DatasetController(QObject):
 
     def start(self, action, parameters):
         if self.busy or self.projects.busy:
-            return self.fail(ProjectError("Devam eden işi bekleyin veya iptal edin."))
+            return self.fail(ProjectError("Devam eden işi bekle veya iptal et."))
         try:
             d = self.dataset()
             if not d:
-                raise ProjectError("Önce dataset içe aktarın.")
+                raise ProjectError("Önce veri içe aktar.")
             self.cache.mkdir(parents=True, exist_ok=True)
             self.workspace = tempfile.mkdtemp(prefix="view-", dir=self.cache)
             artifact = self.projects.store.manifest["artifacts"][d["snapshot_uri"]]
@@ -1211,7 +1230,7 @@ class DatasetController(QObject):
             self.projects.dataset_active = True
             self.projects.changed.emit()
             self._error = ""
-            self._message = "Dataset değiştirilmeden sorgulanıyor…"
+            self._message = "Veri değiştirilmeden sorgulanıyor…"
             self.changed.emit()
         except (ValueError, OSError, KeyError) as error:
             self.abort()
@@ -1222,7 +1241,7 @@ class DatasetController(QObject):
         if self.busy:
             self.cancel_event.set()
             self.cancel_time = self.cancel_time or time.monotonic()
-            self._message = "İptal isteniyor…"
+            self._message = "Durduruluyor…"
             self.changed.emit()
 
     def release(self):
@@ -1250,7 +1269,7 @@ class DatasetController(QObject):
             and time.monotonic() - self.cancel_time > self.budget.cancel_grace_ms / 1000
         ):
             self.release()
-            self._message = "İptal edildi; dataset değişmedi."
+            self._message = "Vazgeçildi; veri değişmedi."
             self.projects.changed.emit()
             self.changed.emit()
             return
@@ -1260,6 +1279,7 @@ class DatasetController(QObject):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
+                self.connection = drained(self.connection)
                 break
             if kind == "progress":
                 self._message = f"{value.phase}: {value.done} / {value.total if value.total is not None else '?'}"
@@ -1274,7 +1294,7 @@ class DatasetController(QObject):
             )
             self.release()
             if canceled or kind == "canceled":
-                self._message = "İptal edildi; dataset değişmedi."
+                self._message = "Vazgeçildi; veri değişmedi."
             elif not valid:
                 self._message = (
                     "Eski veri/yapılandırma sonucu güncel panele bağlanmadı."
@@ -1311,7 +1331,7 @@ class DatasetController(QObject):
                 self._message = (
                     f"Sayfa: {value['offset'] + 1 if value['rows'] else 0}–"
                     f"{value['offset'] + len(value['rows'])} / {value['total']} "
-                    f"(görünen sayfa; tam veri değil). Model en fazla200 kayıt taşır."
+                    f"(görünen sayfa; tam veri değil). Model en fazla 200 kayıt taşır."
                 )
             elif self.action == "explore":
                 self.explore_result = value

@@ -40,7 +40,7 @@ class TargetRecipe:
                 }
             )
         except (TypeError, ValueError):
-            raise ProjectError("Special recipe kapalı şema geçersiz.") from None
+            raise ProjectError("Ayarlar okunamadı. Kartı kapatıp yeniden aç.") from None
         TargetSpec(s.task, s.order, s.transductive).validate()
         cols = (*s.features, *s.targets, s.role)
         if (
@@ -51,11 +51,11 @@ class TargetRecipe:
             or type(s.seed) is not int
             or not 0 <= s.seed <= 2**32 - 1
         ):
-            raise ProjectError("Special recipe ColumnId/seed şeması geçersiz.")
+            raise ProjectError("Tahmin, girdi ve görev için ayrı ayrı sütunlar seç.")
         if (s.task in ("multilabel", "multioutput") and len(s.targets) < 2) or (
             s.task not in ("multilabel", "multioutput") and len(s.targets) != 1
         ):
-            raise ProjectError("Target sayısı yöntemle uyuşmuyor.")
+            raise ProjectError("Bu hedef türü için iki tahmin sütunu seç.")
         return s
 
     def data(self):
@@ -73,7 +73,7 @@ def validate(data):
     ):
         raise ProjectError("SpecialTargetRun schema/status geçersiz.")
     if len(json.dumps(data, allow_nan=False).encode()) > 2 * 1024**2:
-        raise ProjectError("Special JSON2MiB sınırı.")
+        raise ProjectError("Sonuç kaydedilemeyecek kadar büyük. Daha az satırla dene.")
 
 
 def calculate(request, parameters, work, control=None, checkpoint=lambda value: None):
@@ -83,7 +83,7 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda value: 
     start = time.monotonic()
     spec = TargetRecipe.from_dict(parameters)
     if not 3 <= request["row_count"] <= 640:
-        raise ProjectError("Special target3–640row önkontrolü.")
+        raise ProjectError("Special target3–640row ön kontrolü.")
     names = {c["id"]: c["name"] for c in request["columns"]}
     if any(c not in names for c in (*spec.features, *spec.targets, spec.role)):
         raise ProjectError("Special ColumnId sürümde yok.")

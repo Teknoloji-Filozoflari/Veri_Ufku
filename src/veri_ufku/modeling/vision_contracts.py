@@ -30,7 +30,9 @@ class VisionSpec:
                 )
             )
         except (TypeError, ValueError):
-            raise ProjectError("Vision tarifi geçersiz.") from None
+            raise ProjectError(
+                "Görüntü ayarları okunamadı. Kutulara yalnız sayı yaz."
+            ) from None
         if (
             spec.task
             not in ("scan", "classification", "transfer", "detection", "segmentation")
@@ -42,13 +44,17 @@ class VisionSpec:
             or not 0 <= spec.seed < 2**32
             or type(spec.flip) is not bool
         ):
-            raise ProjectError("Vision task/size/epoch/seed sınırı geçersiz.")
+            raise ProjectError(
+                "Sınırları aşan bir ayar var: görüntü kenarı 4–16 piksel, tur 1–50 olmalı."
+            )
         if (
             len(spec.crop) != 4
             or any(type(v) not in (int, float) or not 0 <= v <= 1 for v in spec.crop)
             or not (spec.crop[0] < spec.crop[2] and spec.crop[1] < spec.crop[3])
         ):
-            raise ProjectError("Crop normalized XYXY pozitif alanlı olmalı.")
+            raise ProjectError(
+                "Kırpma payları görüntüden bir alan bırakmalı; karşılıklı iki kenarın toplamı %100'den az olmalı."
+            )
         if (
             type(spec.learning_rate) not in (int, float)
             or not 1e-6 <= spec.learning_rate <= 0.1
@@ -61,7 +67,9 @@ class VisionSpec:
             )
             or len(set(spec.iou_thresholds)) != len(spec.iou_thresholds)
         ):
-            raise ProjectError("LR/score/IoU threshold geçersiz.")
+            raise ProjectError(
+                "Kabul eşiği 0–1 arasında, örtüşme eşikleri 0–1 arasında ve birbirinden farklı olmalı."
+            )
         if (
             not isinstance(spec.model_folder, str)
             or len(spec.model_folder) > 4096
@@ -69,12 +77,10 @@ class VisionSpec:
             and not spec.model_folder
         ):
             raise ProjectError(
-                "Transfer için yerel safe VisionWeights/v1 modeli gerekli; otomatik indirme yok."
+                "Aktarım için önce bu uygulamada kaydedilmiş bir görüntü modelinin klasörünü seç."
             )
         if spec.task in ("detection", "segmentation") and spec.flip:
-            raise ProjectError(
-                "Bu pixel adapterde augmentation kapalı; classification CNN flip train-only."
-            )
+            raise ProjectError("Sağa sola çevirme yalnız sınıf tahmininde kullanılır.")
         return spec
 
     def data(self):

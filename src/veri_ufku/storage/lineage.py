@@ -270,7 +270,7 @@ def graph(state, manifest, focus=""):
         nodes = {k: v for k, v in nodes.items() if k in selected}
         edges = [e for e in edges if e["source"] in nodes and e["target"] in nodes]
     if len(nodes) > 2000 or len(edges) > 10000:
-        raise ProjectError("Lineage2000node/10000edge bütçesi; daha dar focus seçin.")
+        raise ProjectError("Lineage2000node/10000edge bütçesi; daha dar focus seç.")
     return dict(
         schema="LineageGraph/v1",
         focus=focus,

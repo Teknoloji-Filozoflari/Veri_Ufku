@@ -129,7 +129,7 @@ def test_drift_fixture_no_labels_snapshot_identity_and_reopen(tmp_path):
         assert storage.load(opened, opened.state["results"][-1]) == out
         path = opened.path(record["monitoring"]["details_uri"])
         path.write_bytes(path.read_bytes() + b"bad")
-        with pytest.raises(ProjectError, match="hash"):
+        with pytest.raises(ProjectError, match="bozuk"):
             storage.load(opened, record)
 
 
@@ -253,7 +253,7 @@ def test_evaluation_probability_label_order_reference_and_unseen(tmp_path):
                 1770000000,
                 {},
             )
-        with pytest.raises(ProjectError, match="Unseen"):
+        with pytest.raises(ProjectError, match="görmediği"):
             evaluate(
                 records,
                 frame.with_columns(pl.lit("unknown").alias("y")),
@@ -487,7 +487,7 @@ def test_model_final_test_bypass_and_tampered_worker_result_rejected(tmp_path):
                 )
             ],
         )
-        with pytest.raises(ProjectError, match="final-test"):
+        with pytest.raises(ProjectError, match="son sınav"):
             calculate(
                 storage.request_for(store, store.state, bad.data()), bad.data(), work
             )

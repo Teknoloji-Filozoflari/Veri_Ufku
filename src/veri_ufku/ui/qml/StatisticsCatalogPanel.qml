@@ -101,7 +101,7 @@ Card {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.secondary
-        text: qsTr("Dağılım özeti ön kontrolde hesaplanır: çarpıklık, basıklık ve normallik sınaması (Shapiro–Wilk). Sınama yalnız destekleyici kanıttır; tek başına yöntem kararı verdirmez ve p değeri uydurulmaz. «Ortalama mı, ortanca mı?» önerisi çarpıklıktan çıkar. Dağılımı görmek için Keşfet adımındaki grafiklere bak.")
+        text: qsTr("Değerlerin nasıl dağıldığı ön kontrolde hesaplanır: bir uca yığılma (çarpıklık), sivrilik (basıklık) ve çan eğrisine uygunluk (Shapiro-Wilk). Tek başına karar verdirmez.")
     }
     UiLabel {
         objectName: "statisticsBlock4Note"
@@ -159,7 +159,7 @@ Card {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.secondary
-        text: qsTr("İleri yöntemler bu sayfanın altındaki kartlardadır: önceki bilgiyle hesaplama, neden-sonuç arama ve olay zamanı incelemesi gerçekten çalışır; sonuç uydurulmaz.")
+        text: qsTr("İleri yöntemler bu sayfanın altındaki kartlarda: önceki bilgiyle hesaplama, neden-sonuç arama ve olay zamanı incelemesi.")
     }
     Flow {
         visible: root.selectedBlock === 8

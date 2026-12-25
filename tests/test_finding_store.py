@@ -108,14 +108,8 @@ def test_finding_without_a_record_is_not_recorded(tmp_path):
     assert finding["result"] == storage.NOT_RECORDED
 
 
-def test_finding_is_marked_stale_when_the_version_changes(tmp_path):
-    store = build(tmp_path)
-    finding = storage.create(store.state, "veri", "Soru", "Yöntem")
-    storage.append(store.state, finding)
-    rows = storage.rows(store.state)
-    assert rows and rows[0]["stale"] is False
-
-    # A newer version of the same dataset makes the old finding out of date.
+def clean_once(store):
+    """A cleaning step derives and activates a second version of the table."""
     store.state["datasets"].append(
         dict(
             dataset_id=DATASET_ID,
@@ -138,9 +132,50 @@ def test_finding_is_marked_stale_when_the_version_changes(tmp_path):
     from veri_ufku.operations.contracts import activate
 
     activate(store.state, store.state["datasets"][-1])
+
+
+def test_finding_is_marked_stale_when_the_version_changes(tmp_path):
+    store = build(tmp_path)
+    finding = storage.create(store.state, "veri", "Soru", "Yöntem")
+    storage.append(store.state, finding)
+    rows = storage.rows(store.state)
+    assert rows and rows[0]["stale"] is False
+
+    # A newer version of the same dataset makes the old finding out of date.
+    clean_once(store)
     rows = storage.rows(store.state)
     assert rows[0]["stale"] is True
     assert "güncel değil" in rows[0]["stale_reason"]
+
+
+def test_a_plain_note_stays_current_after_cleaning(tmp_path):
+    store = build(tmp_path)
+    note = storage.create(
+        store.state, "incele", "Yaşın beşte biri eksik", storage.NOTE_METHOD
+    )
+    storage.append(store.state, note)
+    changed = dict(note, dataset_version_ids=["dv:yok"])
+    clean_once(store)
+    assert storage.stale(store.state, note)[0] is False
+    # Sürümü projede hiç olmayan not yine işaretlenir.
+    assert storage.stale(store.state, changed)[0] is True
+
+
+def test_model_summary_names_the_chosen_model_and_its_score():
+    record = dict(
+        id="run:1",
+        capability_id="CAP-0032",
+        model=dict(
+            selected_model="logistic",
+            metric=dict(name="cv_f1", scope="cross_validation"),
+            comparison=[
+                dict(model="baseline", cv_f1=0.346),
+                dict(model="logistic", cv_f1=0.7361),
+            ],
+        ),
+    )
+    summary = storage._record_summary(dict(results=[record]), "model")
+    assert summary["text"] == "logistic · f1=0.7361"
 
 
 def test_finding_survives_a_project_reopen(tmp_path):

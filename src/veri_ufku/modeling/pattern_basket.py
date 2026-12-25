@@ -11,7 +11,7 @@ def mine(baskets, spec, control):
     items = sorted(set.union(*(set(b) for b in baskets)))
     if len(items) > 64 or n > 2000:
         raise ProjectError(
-            "Basket önkontrolü:64item/2000transaction sınırı; sessiz sampling yok."
+            "En çok 64 farklı ürün ve 2.000 sepet olabilir. Az satılan ürünleri birleştir ya da veriyi daralt."
         )
     tested = 0
     frequent = {}
@@ -22,7 +22,7 @@ def mine(baskets, spec, control):
         tested += 1
         if tested > spec.candidate_budget:
             raise ProjectError(
-                "Candidate/node bütçesi aşıldı; eksik sonuç tamamlandı sayılmaz."
+                "Hesap sınırı aşıldı: denenecek çok fazla ürün grubu var. En az oranı yükselt."
             )
 
     if spec.task == "apriori":
@@ -52,7 +52,7 @@ def mine(baskets, spec, control):
                         candidates_set.add(merged)
                         if len(candidates_set) + tested > spec.candidate_budget:
                             raise ProjectError(
-                                "Apriori candidate join önkontrol bütçesi aşıldı."
+                                "Hesap sınırı aşıldı: denenecek çok fazla ürün grubu var. En az oranı yükselt."
                             )
             candidates = sorted(candidates_set)
             if not candidates:
@@ -92,7 +92,9 @@ def mine(baskets, spec, control):
                 key = tuple(sorted((*suffix, item)))
                 frequent[key] = counts[item]
                 if len(frequent) > spec.candidate_budget:
-                    raise ProjectError("FP frequent itemset bütçesi aşıldı.")
+                    raise ProjectError(
+                        "Hesap sınırı aşıldı: çok fazla ürün grubu çıktı. En az oranı yükselt."
+                    )
                 if len(key) >= spec.max_length:
                     continue
                 conditional = []
@@ -115,7 +117,7 @@ def mine(baskets, spec, control):
                 examined += 1
                 if examined > spec.rule_budget:
                     raise ProjectError(
-                        "Rule keşif bütçesi aşıldı; eksik liste başarılı sayılmaz."
+                        "Hesap sınırı aşıldı: çok fazla kural çıktı. En az oranı yükselt."
                     )
                 other = tuple(i for i in full if i not in part)
                 confidence = count / frequent[part]

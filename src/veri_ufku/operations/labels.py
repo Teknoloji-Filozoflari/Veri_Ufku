@@ -31,6 +31,7 @@ KIND_NAMES = {
     "text_combine": "metin birleştirme",
     "window": "pencere hesabı",
     "entity_merge": "kayıt eşleştirme",
+    "module.type_modules.text_normalize": "metin sadeleştirme",
 }
 
 FILL_METHODS = {
@@ -69,3 +70,22 @@ def operation_label(spec):
         )
     text = name[:1].upper() + name[1:]
     return f"{text} ({detail})" if detail else text
+
+
+def version_label(state, version, index):
+    """ "Sürüm 2 · Boş değer doldurma (medyan)" for the version history."""
+    made = next(
+        (
+            o
+            for o in state["operations"]
+            if o.get("output_version_id") == version["version_id"]
+        ),
+        None,
+    )
+    if made and (made.get("spec") or {}).get("kind"):
+        name = operation_label(made["spec"])
+    elif version.get("parent_version_ids"):
+        name = "Veri ayarı değişikliği"
+    else:
+        name = "Ham veri"
+    return f"Sürüm {index + 1} · {name}"

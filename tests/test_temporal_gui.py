@@ -1,12 +1,11 @@
 """Actual QML native temporal paths, spawned compute, immutable source/reopen/help."""
 
-import json
 import os
 
 import numpy as np
 import polars as pl
 import pytest
-from PySide6.QtCore import QObject
+from qml_controls import add_column, choose, control, press, toggle, write
 from test_import_gui import setup, spin, teardown
 from test_time_series import example
 
@@ -73,68 +72,34 @@ def test_real_temporal_gui(tmp_path, monkeypatch, method):
         data = engine._dataset_resources
         data.selectDataset(projects.draft["datasets"][-1]["dataset_id"])
         spin(app, lambda: not data.busy)
-        columns = data.dataset()["import_metadata"]["columns"]
-        ids = {c["name"]: c["id"] for c in columns}
-        for name, field in [
-            ("timeSeriesDate", "day"),
-            ("timeSeriesMeasurement", "value"),
-            ("timeSeriesGroup", "group"),
-        ]:
-            item = window.findChild(QObject, name)
-            item.setProperty(
-                "currentIndex",
-                next(i for i, col in enumerate(columns) if col["name"] == field)
-                + (1 if name == "timeSeriesGroup" else 0),
-            )
         engine._workspace_resources.activate("model.temporal." + method)
+        app.processEvents()
         # Özel veri türleri: Model sayfasında 9. alt başlık seçili olmalı.
-        assert (
-            window.findChild(QObject, "modelWorkspace").property("selectedBlock") == 9
-        )
-        assert window.findChild(QObject, "temporalExpanded").property("checked")
-        window.findChild(QObject, "timeSeriesSeason").setProperty("text", "4")
-        window.findChild(QObject, "timeSeriesFolds").setProperty("text", "2")
+        assert control(window, "modelWorkspace").property("selectedBlock") == 9
+        assert control(window, "timeSeriesExpanded").property("checked")
+        choose(app, window, "timeSeriesDate", "day")
+        choose(app, window, "timeSeriesMeasurement", "value")
+        choose(app, window, "timeSeriesGroup", "group")
+        write(app, window, "timeSeriesSeason", 4)
+        write(app, window, "timeSeriesFolds", 2)
         if method == "rolling-origin":
-            window.findChild(QObject, "temporalGap").setProperty("text", "2")
-            window.findChild(QObject, "temporalEmbargo").setProperty("text", "1")
+            write(app, window, "temporalGap", 2)
+            write(app, window, "temporalEmbargo", 1)
         if method == "sarimax":
-            window.findChild(QObject, "temporalKnown").setProperty(
-                "text", json.dumps([ids["x"]])
-            )
-            window.findChild(QObject, "temporalAvailability").setProperty(
-                "text",
-                json.dumps(
-                    {ids["x"]: "Known scheduled historical fixture scenario at origin"}
-                ),
-            )
+            # Hangi bilginin eksik olduğu düğme kapalıyken yazar.
+            assert not control(window, "timeSeriesRun").property("enabled")
+            add_column(app, window, "temporalKnown", "temporalKnownAdd", "x")
+            write(app, window, "temporalAvailability", "Takvimde önceden belli")
         if method == "var":
-            window.findChild(QObject, "temporalVar").setProperty(
-                "text", json.dumps([ids["z"]])
-            )
-            window.findChild(QObject, "temporalVarReason").setProperty(
-                "text",
-                "Generated stable stationary process; not established by p-value alone",
-            )
+            add_column(app, window, "temporalVar", "temporalVarAdd", "z")
+            write(app, window, "temporalVarReason", "Sabit düzeyde üretilmiş seri")
         if method == "reconciliation":
-            window.findChild(QObject, "temporalHierarchy").setProperty(
-                "text",
-                json.dumps([["total", '["str", "g0"]'], ["total", '["str", "g1"]']]),
-            )
+            toggle(app, window, "temporalTotals")
         if method == "classification":
-            label = window.findChild(QObject, "temporalLabel")
-            label.setProperty(
-                "currentIndex",
-                next(i for i, col in enumerate(columns) if col["name"] == "label") + 1,
-            )
-            window.findChild(QObject, "temporalTrainSeries").setProperty(
-                "text", json.dumps([f'["str", "g{i}"]' for i in range(4)])
-            )
-            window.findChild(QObject, "temporalValSeries").setProperty(
-                "text", json.dumps([f'["str", "g{i}"]' for i in (4, 5)])
-            )
-        button = window.findChild(QObject, "temporalRun")
-        assert button.property("enabled")
-        button.clicked.emit()
+            choose(app, window, "temporalLabel", "label")
+            for name in ("g4", "g5"):
+                toggle(app, window, "temporalValidation_" + name)
+        press(app, window, "timeSeriesRun")
         spin(app, lambda: not c.busy, timeout=90000)
         assert not c.errorText, c.errorText
         assert c.result and c.result["worker_pid"] != os.getpid()
@@ -149,7 +114,7 @@ def test_real_temporal_gui(tmp_path, monkeypatch, method):
         engine._learning_resources.openContext("temporal.advanced")
         assert engine._learning_resources.article["id"] == "temporal-advanced"
         if method == "arima":
-            window.findChild(QObject, "timeSeriesFinal").clicked.emit()
+            press(app, window, "timeSeriesFinal")
             spin(app, lambda: not c.busy, timeout=90000)
             assert not c.errorText, c.errorText
             assert (

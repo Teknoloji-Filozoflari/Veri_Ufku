@@ -109,7 +109,7 @@ def test_training_vocabulary_and_idf_never_see_evaluation_documents():
     assert out.shape == (1, 2) and t.summary_ == before
     assert "sadecegelecek" not in t.vectorizer_.vocabulary_
     assert t.fit_row_ids_ == ["a", "b", "c"]
-    with pytest.raises(ProjectError, match="token yok"):
+    with pytest.raises(ProjectError, match="sayılacak sözcük yok"):
         TextPreparation(s.data(), cols).fit(
             train.with_columns(pl.lit("").alias("text"))
         )
@@ -190,7 +190,7 @@ def test_limits_and_cooperative_cancel_never_echo_contents():
     with pytest.raises(ProjectError) as caught:
         Analyzer(TextSpec("col:x"))("TOPSECRET" * 2000)
     assert "TOPSECRET" not in str(caught.value)
-    with pytest.raises(ProjectError, match="50000"):
+    with pytest.raises(ProjectError, match="50.000"):
         vectorize([f"word{i}" for i in range(50001)], TextSpec("col:x"))
 
     class Cancel:

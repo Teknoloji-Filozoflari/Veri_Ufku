@@ -18,7 +18,7 @@ def publish(source, destination, project_root, control=None):
         or path.is_relative_to(Path(project_root).resolve())
     ):
         raise ProjectError(
-            "Yeni, proje dışında ve symlink olmayan bir çıktı dosyası seçin. Mevcut kaynak/dosya korunur."
+            "Yeni, proje dışında ve symlink olmayan bir çıktı dosyası seç. Mevcut kaynak/dosya korunur."
         )
 
     def write(out):

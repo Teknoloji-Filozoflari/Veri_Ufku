@@ -210,7 +210,7 @@ def test_missing_assumptions_latent_backdoor_mediator_and_cycle(tmp_path):
         )
         assert not identification(s)["backdoor_separated"]
         p["dag"]["edges"].append(dict(**{"from": s.x, "to": s.y}, reason="cycle"))
-        with pytest.raises(ProjectError, match="cycle|döngü|DAG"):
+        with pytest.raises(ProjectError, match="döngü"):
             s.validate(r["columns"])
 
 
@@ -347,7 +347,7 @@ def test_placebo_and_bias_scenarios_are_assumptions_not_corrections(tmp_path):
         )
         assert "Hypothetical" in out["sensitivity"][0]["interpretation"]
         s.causal_plan["placebo_reason"] = ""
-        with pytest.raises(ProjectError, match="Placebo"):
+        with pytest.raises(ProjectError, match="Kontrol sonucu"):
             s.validate(r["columns"])
 
 

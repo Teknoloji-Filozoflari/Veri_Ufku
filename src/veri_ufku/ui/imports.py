@@ -28,9 +28,10 @@ from veri_ufku.importers.connector_contracts import CONNECTORS, ConnectorSpec
 from veri_ufku.importers.delimited import TYPES, ImportSettings
 from veri_ufku.importers.registry import FORMATS, default_settings, settings_from_dict
 from veri_ufku.importers.worker import process_entry
-from veri_ufku.jobs.admission import close_process, start_controller
+from veri_ufku.jobs.admission import close_process, drained, start_controller
 from veri_ufku.jobs.workers import Canceled
 from veri_ufku.storage.project_model import ProjectError
+from veri_ufku.ui import geo_report
 from veri_ufku.ui.projects import project_error_text
 
 
@@ -88,6 +89,7 @@ def publish(project, state, result, portable, cancel):
 
 class ImportController(QObject):
     changed = Signal()
+    imported = Signal(str)
 
     def __init__(self, projects, cache, budget=ComputeBudget(), parent=None):
         super().__init__(parent)
@@ -99,7 +101,7 @@ class ImportController(QObject):
         self.snapshot = self.result = None
         self._settings = ImportSettings()
         self._message, self._error, self._path = (
-            "CSV/TSV, JSON/JSONL, XLSX veya Parquet seçin veya buraya bırakın.",
+            "CSV, Excel, JSON ya da Parquet dosyanı seç ya da buraya bırak.",
             "",
             "",
         )
@@ -149,12 +151,12 @@ class ImportController(QObject):
             return "Okuma ayarlarını Gelişmiş bölümünden düzenleyebilirsin."
         if self.valid and self.result:
             return (
-                f"Önizleme: {self.model.rowCount()} kayıt · "
+                f"Önizleme: {self.model.rowCount()} satır · "
                 f"{len(self.result['schema']['names'])} sütun. "
-                "Bu sınırlı örnektir; içe aktarmada dosyanın tamamı doğrulanır."
+                "Bu bir örnektir; aktarırken dosyanın tamamı okunur."
             )
-        if self._message.startswith(("İçe aktarma kaydedildi:", "İptal")):
-            return self._message.split(" Veri sürümü:")[0]
+        if self._message.startswith(("İçe aktarma kaydedildi:", "Vazgeçildi")):
+            return self._message
         if self.sourcePath:
             return "Ayarları düzenledikten sonra önizlemeyi güncelle."
         return ""
@@ -183,8 +185,8 @@ class ImportController(QObject):
         warnings = list(self.result["schema"]["warnings"])
         if self.result["bad"]:
             warnings.append(
-                f"Önizlemede {len(self.result['bad'])} bozuk kayıt var. "
-                "Bu kayıtlar veriden ayrı tutulacak; ayrıntılar Gelişmiş bölümünde."
+                f"Önizlemede {len(self.result['bad'])} bozuk satır var. "
+                "Bu satırlar veriden ayrı tutulur; ayrıntılar Gelişmiş bölümünde."
             )
         personal = self.personalDataWarning
         if personal:
@@ -225,6 +227,11 @@ class ImportController(QObject):
         notify=changed,
     )
     choices = Property("QVariantMap", lambda self: self._choices, notify=changed)
+    mapReport = Property(
+        "QVariantMap",
+        lambda self: geo_report.source_report((self._choices or {}).get("geospatial")),
+        notify=changed,
+    )
     formatId = Property(
         str,
         lambda self: self.snapshot.get("adapter_id", "csv") if self.snapshot else "csv",
@@ -266,7 +273,7 @@ class ImportController(QObject):
     def connectionEdited(self):
         if not self.busy and self.snapshot and self.snapshot.get("connector"):
             self.valid = False
-            self._message = "Bağlantı ayarları değişti. Yeni açık okuma ile yeniden snapshot önizleyin."
+            self._message = "Bağlantı ayarları değişti. Önizlemeyi yenile."
             self.changed.emit()
 
     @Slot(str, str)
@@ -278,7 +285,7 @@ class ImportController(QObject):
         try:
             store(reference, secret)
             self._message, self._error = (
-                "Credential sistem keyring'inde; projede yalnız referans saklanır.",
+                "Şifre bilgisayarının güvenli kasasında durur; projeye yazılmaz.",
                 "",
             )
             self.changed.emit()
@@ -298,7 +305,9 @@ class ImportController(QObject):
             or (self.projects.opened and self.projects.readOnly)
         ):
             return self.fail(
-                ProjectError("Devam eden işi bekleyin; yazılabilir proje gerekli.")
+                ProjectError(
+                    "Süren işin bitmesini bekle. Proje salt okunur açıldıysa yeniden aç."
+                )
             )
         try:
             from veri_ufku.importers.connector_contracts import safe_url
@@ -339,12 +348,14 @@ class ImportController(QObject):
             or (self.projects.opened and self.projects.readOnly)
         ):
             return self.fail(
-                ProjectError("Devam eden işi bekleyin; yazılabilir proje gerekli.")
+                ProjectError(
+                    "Süren işin bitmesini bekle. Proje salt okunur açıldıysa yeniden aç."
+                )
             )
         try:
             spec = ConnectorSpec.from_dict(json.loads(data))
             if not spec.terms_acknowledged:
-                raise ProjectError("Bağlantı/servis koşullarını onaylayın.")
+                raise ProjectError("Bağlanmadan önce onay kutusunu işaretle.")
             self.cache.mkdir(parents=True, exist_ok=True)
             self.clear_workspace()
             self.workspace = tempfile.mkdtemp(prefix="connector-", dir=self.cache)
@@ -405,10 +416,10 @@ class ImportController(QObject):
         str,
         lambda self: (
             "\n".join(
-                f"{d['dataset_id']} · Sürüm {d['version_id']} · {d.get('import_metadata', {}).get('row_count', '?')} kayıt · {d.get('import_metadata', {}).get('bad_count', 0)} karantina"
+                f"{Path(next((s['path'] for s in self.projects.draft['sources'] if s['id'] == d['source_id']), 'Veri')).name} · {d.get('import_metadata', {}).get('row_count', '?')} satır · {d.get('import_metadata', {}).get('bad_count', 0)} bozuk satır"
                 for d in self.projects.draft["datasets"]
             )
-            or "İçe aktarılmış dataset yok."
+            or "Henüz aktarılmış veri yok."
         ),
         notify=changed,
     )
@@ -446,9 +457,7 @@ class ImportController(QObject):
         if not values:
             return
         if self.busy or self.projects.busy:
-            return self.fail(
-                ProjectError("Devam eden işlemin tamamlanmasını bekleyin.")
-            )
+            return self.fail(ProjectError("Süren işlemin bitmesini bekle."))
         self._done_names = []
         self._queue = []
         self._auto_import = bool(auto)
@@ -474,17 +483,19 @@ class ImportController(QObject):
 
     def _choose(self, value):
         if self.busy or self.projects.busy:
-            return self.fail(
-                ProjectError("Devam eden işlemin tamamlanmasını bekleyin.")
-            )
+            return self.fail(ProjectError("Süren işlemin bitmesini bekle."))
         try:
             if self.projects.opened and self.projects.readOnly:
-                raise ProjectError("Önce yazılabilir bir proje oluşturun veya açın.")
+                raise ProjectError(
+                    "Bu proje salt okunur. Veri aktarmak için yazılabilir bir kopyasını aç."
+                )
             source = self.projects.local(value)
             if self.projects.opened and source.resolve().is_relative_to(
                 self.projects.store.root
             ):
-                raise ProjectError("Proje içindeki dosya kaynak olarak seçilemez.")
+                raise ProjectError(
+                    "Bu dosya projenin içinde. Başka bir klasördeki dosyayı seç."
+                )
             self.cache.mkdir(parents=True, exist_ok=True)
             self.clear_workspace()
             self.workspace = tempfile.mkdtemp(prefix="csv-", dir=self.cache)
@@ -500,7 +511,7 @@ class ImportController(QObject):
     def dropFiles(self, values):
         if not values:
             return self.fail(
-                ProjectError("Bir ya da birkaç yerel veri dosyası bırakın.")
+                ProjectError("Buraya bilgisayarındaki veri dosyalarını bırak.")
             )
         self.chooseMany(values, False)
 
@@ -511,7 +522,7 @@ class ImportController(QObject):
         try:
             data = dict(self._settings.__dict__)
             if key not in data or key == "types":
-                raise ProjectError("Bilinmeyen içe aktarma ayarı.")
+                raise ProjectError("Bu aktarma ayarı tanınmadı. Önizlemeyi yenile.")
             if key == "null_markers":
                 # Boş hücre işareti ayrı kutuyla yönetilir; yazı alanı onu silmez.
                 parts = tuple(value.split("|")) if value else ()
@@ -538,7 +549,9 @@ class ImportController(QObject):
             self.revision += 1
             self.valid = False
             self._error = ""
-            self._message = "Ayar değişti. Aynı kopyayı yeniden önizleyin; içe aktarma bu ayarlarla yapılacak."
+            self._message = (
+                "Ayar değişti. Önizlemeyi yenile; aktarma bu ayarlarla yapılır."
+            )
             self.changed.emit()
         except (ValueError, TypeError) as error:
             self.valid = False
@@ -562,7 +575,7 @@ class ImportController(QObject):
         self.revision += 1
         self.valid = False
         self._error = ""
-        self._message = "Ayar değişti. Aynı kopyayı yeniden önizleyin; içe aktarma bu ayarlarla yapılacak."
+        self._message = "Ayar değişti. Önizlemeyi yenile; aktarma bu ayarlarla yapılır."
         self.changed.emit()
 
     @Slot(int, str)
@@ -610,9 +623,7 @@ class ImportController(QObject):
     @Slot(bool)
     def importData(self, portable=False):
         if not self.ready or self.projects.busy:
-            return self.fail(
-                ProjectError("Geçerli önizleme ve yazılabilir proje gerekli.")
-            )
+            return self.fail(ProjectError("Önce önizlemeyi yenile, sonra aktar."))
         self.portable = portable
         try:
             self.start("import")
@@ -658,7 +669,7 @@ class ImportController(QObject):
         self.projects.import_active = True
         self.projects.changed.emit()
         self._error = ""
-        self._message = "Doğrulama sürüyor; dataset henüz kaydedilmedi."
+        self._message = "Dosya denetleniyor; veri henüz kaydedilmedi."
         self.changed.emit()
 
     @Slot()
@@ -667,7 +678,7 @@ class ImportController(QObject):
             self.cancel_event.set()
             if self.cancel_time is None:
                 self.cancel_time = time.monotonic()
-            self._message = "İptal isteniyor…"
+            self._message = "Durduruluyor…"
             self.changed.emit()
 
     def release_process(self):
@@ -694,11 +705,19 @@ class ImportController(QObject):
                 self.projects.saved = copy.deepcopy(state)
                 self.projects._statuses = statuses
                 self.projects._watch_sources()
-                self._message = f"İçe aktarma kaydedildi: {self.import_result['accepted']} kayıt; {self.import_result['bad_count']} bozuk kayıt karantinada. Veri sürümü: {state['datasets'][-1]['version_id']}."
+                self._message = (
+                    f"İçe aktarma kaydedildi: {self.import_result['accepted']} satır."
+                    + (
+                        f" {self.import_result['bad_count']} bozuk satır ayrı tutuldu."
+                        if self.import_result["bad_count"]
+                        else ""
+                    )
+                )
                 self.valid = False
                 self._done_names.append(Path(self._path).name)
+                self.imported.emit(state["datasets"][-1]["dataset_id"])
             except Canceled:
-                self._message = "İptal edildi. Dataset kaydedilmedi."
+                self._message = "Vazgeçildi. Veri kaydedilmedi."
                 self._queue = []
                 self.clear_workspace()
                 self.valid = False
@@ -723,13 +742,15 @@ class ImportController(QObject):
             and time.monotonic() - self.started > self.budget.max_wall_seconds
         ):
             self.cancel()
-            self._error = "İçe aktarma süre bütçesi aşıldı."
+            self._error = (
+                "Aktarma çok uzun sürdüğü için durduruldu. Daha küçük bir dosya dene."
+            )
         if (
             self.cancel_time
             and time.monotonic() - self.cancel_time > self.budget.cancel_grace_ms / 1000
         ):
             self.release_process()
-            self._message = "İptal edildi. Kaynak ve proje korunuyor."
+            self._message = "Vazgeçildi. Dosyan ve projen değişmedi."
             self.clear_workspace()
             self.valid = False
             self.finish()
@@ -741,6 +762,7 @@ class ImportController(QObject):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
+                self.connection = drained(self.connection)
                 break
             if kind == "captured":
                 self.snapshot = value[0]
@@ -754,7 +776,9 @@ class ImportController(QObject):
             if kind == "progress":
                 phase, done, total = value.phase, value.done, value.total
                 self._message = f"{phase}: {done}" + (
-                    f" / {total}" if total is not None else " · toplam henüz bilinmiyor"
+                    f" / {total}"
+                    if total is not None
+                    else " · toplamı henüz belli değil"
                 )
                 self.changed.emit()
                 continue
@@ -767,14 +791,12 @@ class ImportController(QObject):
             if kind == "tables":
                 self.release_process()
                 self._connector_tables = value["tables"]
-                self._message = (
-                    "Tablo/şema listesini inceleyin; veri okuması ayrı açık eylemdir."
-                )
+                self._message = "Tablo listesi geldi. Okumak istediğin tabloyu seç."
                 self.finish()
                 return
             self.release_process()
             if self.cancel_event.is_set() or kind == "canceled":
-                self._message = "İptal edildi. Dataset kaydedilmedi."
+                self._message = "Vazgeçildi. Veri kaydedilmedi."
                 self.clear_workspace()
                 self.valid = False
             elif kind == "error":
@@ -791,7 +813,7 @@ class ImportController(QObject):
                     self.portable,
                     self.cancel_event,
                 )
-                self._message = "Doğrulandı; Parquet, SQLite ve manifest atomik olarak yayımlanıyor…"
+                self._message = "Dosya sağlam; projeye kaydediliyor…"
                 self.changed.emit()
                 return
             else:
@@ -799,7 +821,7 @@ class ImportController(QObject):
                 self._settings = settings_from_dict(value["settings"])
                 self.model.replace(value)
                 self.valid = bool(value["examined"]) and value.get("importable", True)
-                self._message = f"Ekranda ilk 20 kayıt gösterilir; önkontrolde incelenen {value['examined']}, bozuk {len(value['bad'])}. Tür önerileri kesin değildir. CSV otomatik türleri tam dosyada doğrulanır; yapılandırılmış veride tam dosya tür doğrulaması; Parquet türleri korunur.\nDeğişmez kopya: {self.snapshot['captured_at']} · SHA256 {self.snapshot['fingerprint']['sha256']}. İçe aktarma bu kopyadan yapılır; güncel kaynağı almak için dosyayı yeniden seçin."
+                self._message = f"Ekranda ilk 20 satır var. {value['examined']} satıra bakıldı, {len(value['bad'])} bozuk satır bulundu. Sütun türleri bir öneridir; aktarırken bütün dosyayla denetlenir.\nDosyanın şu anki kopyası aktarılır. Dosya değiştiyse yeniden seç."
                 if value["schema"]["warnings"]:
                     self._message += "\n" + "\n".join(value["schema"]["warnings"])
                 if value["bad"]:
@@ -820,7 +842,7 @@ class ImportController(QObject):
                 return
             self.release_process()
             self._error = (
-                "İçe aktarma işlemi beklenmedik biçimde durdu; dataset kaydedilmedi."
+                "Aktarma beklenmedik biçimde durdu; veri kaydedilmedi. Yeniden dene."
             )
             self.valid = False
             self.clear_workspace()

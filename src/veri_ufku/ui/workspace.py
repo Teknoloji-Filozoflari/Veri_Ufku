@@ -352,7 +352,7 @@ class WorkspaceController(QObject):
     def write(self, **changes):
         if not self.projects.store or self.projects.readOnly or self.projects.busy:
             self._error = (
-                "Çalışma alanını kaydetmek için yazılabilir ve boşta bir proje açın."
+                "Çalışma alanını kaydetmek için yazılabilir ve boşta bir proje aç."
             )
             self.changed.emit()
             return False
@@ -361,7 +361,7 @@ class WorkspaceController(QObject):
             return False
         state = dict(self.state(), schema_version=1, **changes)
         if len(json.dumps(state, ensure_ascii=False).encode()) > 18000:
-            self._error = "Çalışma alanı sınırına ulaşıldı; kullanılmayan sekme veya presetleri kaldırın."
+            self._error = "Çalışma alanı sınırına ulaşıldı; kullanılmayan sekme veya presetleri kaldır."
             self.changed.emit()
             return False
         raw = json.dumps(state, ensure_ascii=False, allow_nan=False).encode()
@@ -634,7 +634,7 @@ class WorkspaceController(QObject):
         }
         if ident not in saved:
             self._error = (
-                "Önce sonucu kendi ekranındaki kaydet eylemiyle projeye kaydedin."
+                "Önce sonucu kendi ekranındaki kaydet eylemiyle projeye kaydet."
             )
             self.changed.emit()
             return

@@ -283,7 +283,7 @@ def test_baseline_interaction_injection_rank_missing_and_comparison(tmp_path):
             np.linalg.lstsq(X, linear()["y"].to_numpy(), rcond=None)[0]
         )
         assert result["categorical_baselines"][column(r, "g")]["reference"] == "A"
-        with pytest.raises(ProjectError, match="kategori"):
+        with pytest.raises(ProjectError, match="[Kk]ategori"):
             predict(result, {column(r, "x"): 1, column(r, "g"): "NEW"})
         simpler = calculate(r, recipe(r, features=[column(r, "x")]), work)
         assert compare_information(result, simpler)["delta_aic"] == pytest.approx(
@@ -369,7 +369,7 @@ def test_repeated_independent_balanced_f_and_limits(tmp_path):
             not result["model_support"]["prediction"]
             and not result["model_support"]["model_save"]
         )
-        with pytest.raises(ProjectError, match="prediction"):
+        with pytest.raises(ProjectError, match="tahmin"):
             predict(result, {})
         state = publish(store, store.state, result)
         assert state["results"][-1]["analysis"]["model_tests"] == result["model_tests"]
@@ -639,7 +639,7 @@ def test_model_snapshot_hash_and_cancellation(tmp_path):
         with pytest.raises(Canceled):
             calculate(r, recipe(r), work, Control(event))
         r = dict(r, fingerprint=dict(r["fingerprint"], sha256="0" * 64))
-        with pytest.raises(ProjectError, match="snapshot"):
+        with pytest.raises(ProjectError, match="kopyası"):
             calculate(r, recipe(r), work)
 
 
@@ -649,7 +649,7 @@ def test_mixed_singular_slope_and_repeated_budget(tmp_path):
     frame = mixed_frame().with_columns(pl.lit(1.0).alias("x"))
     store, r, work = prepare(first, frame)
     with closing(store):
-        with pytest.raises(ProjectError, match="Singular"):
+        with pytest.raises(ProjectError, match="tekrarı"):
             calculate(
                 r,
                 recipe(
@@ -689,7 +689,7 @@ def test_wls_weighted_design_rank_is_not_silently_pseudoinverted(tmp_path):
     frame = linear().with_columns(pl.Series("weight", [1e300] + [1e-300] * 19))
     store, r, work = prepare(tmp_path, frame)
     with closing(store):
-        with pytest.raises(ProjectError, match="WLS ağırlıklı design singular"):
+        with pytest.raises(ProjectError, match="Ağırlıklar yüzünden"):
             calculate(
                 r,
                 recipe(r, "wls", features=[column(r, "x")], weight=column(r, "weight")),

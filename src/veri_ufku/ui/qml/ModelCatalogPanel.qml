@@ -14,7 +14,7 @@ Card {
     title: qsTr("Hangi yolu deneyeyim?")
     icon: "git-branch"
 
-    // Şemanın Model aşamasındaki on alt başlığı (ADR079). tier: core = çekirdek kurulum;
+    // Şemanın Model aşamasındaki on alt başlık (ADR079). tier: core = çekirdek kurulum;
     // optional = isteğe bağlı eklenti (B-06). `module` yalnız kayıt içindir, ekranda görünmez.
     readonly property var schemaEntries: [
         {
@@ -55,7 +55,7 @@ Card {
             title: qsTr("Gruplara ayırma"),
             module: qsTr("Modül · Model"),
             tier: "core",
-            summary: qsTr("Hedef yok; benzer kayıtlar gruplanır. K-ortalamalar, hiyerarşik, DBSCAN, Mean Shift, Gauss karışımı ve aykırı kayıt bulma.")
+            summary: qsTr("Hedef yok; benzer satırlar gruplanır. K-ortalamalar, hiyerarşik, DBSCAN, HDBSCAN, OPTICS, Gauss karışımı ve aykırı satır bulma.")
         },
         {
             index: 6,
@@ -63,7 +63,7 @@ Card {
             title: qsTr("Sütunları sadeleştirme"),
             module: qsTr("Modül · Model"),
             tier: "core",
-            summary: qsTr("Hedef yok; veri daha az sütunla özetlenir. PCA ve t-SNE (t-SNE yalnız keşif çizimi içindir).")
+            summary: qsTr("Hedef yok; veri daha az sütunla özetlenir ya da işe yaramayan sütunlar ayıklanır. PCA, SVD, NMF, ICA; t-SNE ve UMAP yalnız keşif çizimi içindir.")
         },
         {
             index: 7,
@@ -87,7 +87,7 @@ Card {
             title: qsTr("Özel veri türleri"),
             module: qsTr("Modül · Tür modülleri"),
             tier: "optional",
-            summary: qsTr("Zaman serisi, sinyal, mekânsal veri, görüntü, ses ve metin.")
+            summary: qsTr("Zaman serisi, ağ ve ilişkiler, ses, görüntü, metin; parça parça gelen veri ve yarı denetimli öğrenme.")
         },
         {
             index: 10,
@@ -95,21 +95,21 @@ Card {
             title: qsTr("İleri yöntemler"),
             module: qsTr("Modül · Model"),
             tier: "optional",
-            summary: qsTr("Yarı denetimli öğrenme (hedefi yalnız bazı satırlarda olan veri), derin öğrenme (sinir ağı), öneri sistemi ve birliktelik (sepet) analizi.")
+            summary: qsTr("Sinir ağı (ANN ve küçük CNN), birliktelik (sepet) analizi, öneri ve sıralama, senaryo hesabı, model izleme ve sürümleri.")
         }
     ]
-    // Öğrenme türüne göre başlıklar: hedef var mı, yok mu; yarı denetimli ve derin öğrenme ayrı planlanır.
+    // Öğrenme türüne göre başlıklar: hedef var mı, yok mu; yarı denetimli ve derin öğrenmenin yeri alttaki notta yazar.
     readonly property var groups: [
         { id: "prep", title: qsTr("Hazırlık"), note: "" },
         { id: "supervised", title: qsTr("Denetimli öğrenme"), note: qsTr("Hedef sütun var; model onu tahmin etmeyi öğrenir.") },
         { id: "unsupervised", title: qsTr("Denetimsiz öğrenme"), note: qsTr("Hedef sütun yok; model verideki yapıyı kendisi bulur.") },
         { id: "evaluate", title: qsTr("Değerlendirme ve yorum"), note: "" },
-        { id: "advanced", title: qsTr("Özel ve ileri yollar"), note: qsTr("Yarı denetimli öğrenme ve derin öğrenme ayrı başlık olarak planlandı; şimdilik İleri yöntemler eklentisinde.") }
+        { id: "advanced", title: qsTr("Özel ve ileri yollar"), note: qsTr("Veri türüne özel yollar ve daha az kullanılan yöntemler.") }
     ]
-    // Henüz ayrı yolu olmayan, planlanan başlıklar.
+    // Kendi yolu olmayan, başka kartın içinde duran konular.
     readonly property var plannedHeadings: [
-        { id: "semi", title: qsTr("Yarı denetimli öğrenme"), summary: qsTr("Hedefi yalnız bazı satırlarda bilinen veri: etiketli az satırdan öğrenip kalanları tahmin eder.") },
-        { id: "deep", title: qsTr("Derin öğrenme"), summary: qsTr("Sinir ağları: tablo için çok katmanlı ağ (ANN), görüntü için CNN, sıra ve zaman için RNN.") }
+        { id: "semi", title: qsTr("Yarı denetimli öğrenme"), summary: qsTr("hedefi yalnız bazı satırlarda bilinen veri içindir. “Özel veri türleri” içindeki “Akan veri ve özel hedefler” kartında.") },
+        { id: "deep", title: qsTr("Derin öğrenme"), summary: qsTr("sinir ağlarıdır. Çok katmanlı ağ (ANN) ve küçük görüntü ağı (CNN) “İleri yöntemler” içindeki “Sinir ağı” kartında; sıralı veri ağı (RNN) henüz yok.") }
     ]
     function entriesIn(group) {
         return root.schemaEntries.filter(e => e.group === group)
@@ -184,13 +184,13 @@ Card {
                         }
                     }
                 }
-                // Planlanan başlıklar: henüz ayrı yolu yok, tıklanmaz.
+                // Bu konuların ayrı yolu yok; not, bulundukları kartı söyler.
                 Repeater {
                     model: groupColumn.modelData.id === "advanced" ? root.plannedHeadings : []
                     delegate: UiLabel {
                         required property var modelData
                         objectName: "modelPlannedHeading_" + modelData.id
-                        text: modelData.title + qsTr(" · planlandı: ") + modelData.summary
+                        text: modelData.title + ": " + modelData.summary
                         color: Theme.muted
                         font.pixelSize: Theme.small
                         Layout.fillWidth: true

@@ -62,7 +62,7 @@ def plan(request, spec):
         if spec.format != "parquet":
             if dtype.is_nested() or dtype in (pl.Binary, pl.Duration, pl.Time):
                 raise ProjectError(
-                    "Bu formatta nested/Binary/Duration/Time export desteklenmiyor; türleri korumak için Parquet seçin."
+                    "Bu formatta nested/Binary/Duration/Time export desteklenmiyor; türleri korumak için Parquet seç."
                 )
             losses.append(
                 dict(
@@ -120,7 +120,7 @@ def write_xlsx(rows, columns, path, control, row_count):
             write_row(out, row, count + 1)
             if count > 100000 or out.tell() > 64 * 1024**2:
                 raise ProjectError(
-                    "XLSX export 100000 satır/64MiB sheet XML sınırını aştı; Parquet veya CSV seçin."
+                    "XLSX export 100000 satır/64MiB sheet XML sınırını aştı; Parquet veya CSV seç."
                 )
         out.write("</sheetData></worksheet>")
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as z:
@@ -228,7 +228,7 @@ def generate(request, spec, workspace, control=None):
     info = plan(request, spec)
     if info["losses"] and not spec.accept_loss:
         raise ProjectError(
-            "Format tür kayıplarını okuyup açık onay verin veya Parquet seçin."
+            "Format tür kayıplarını okuyup açık onay verin veya Parquet seç."
         )
     checked(request, control)
     query, schema, view = scoped(request, spec)
@@ -257,7 +257,7 @@ def generate(request, spec, workspace, control=None):
     ]
     if len(set(output_columns)) != len(output_columns):
         raise ProjectError(
-            "Güvenli CSV başlıkları çakışıyor; Parquet seçin veya sütunları açıkça yeniden adlandırın."
+            "Güvenli CSV başlıkları çakışıyor; Parquet seç veya sütunları açıkça yeniden adlandır."
         )
     info["output_columns"] = output_columns
     info["escaped_headers"] = sum(a != b for a, b in zip(columns, output_columns))
@@ -328,7 +328,7 @@ def generate(request, spec, workspace, control=None):
                                 value = str(value)
                                 if value == spec.null_marker:
                                     raise ProjectError(
-                                        "CSV null işareti gerçek metinle çakışıyor; başka işaret seçin."
+                                        "CSV null işareti gerçek metinle çakışıyor; başka işaret seç."
                                     )
                             out.append(value)
                         expected.update(canonical(out))
@@ -370,9 +370,7 @@ def generate(request, spec, workspace, control=None):
                         if spec.format == "jsonl":
                             out.write("\n")
                         if spec.format == "json" and out.tell() > 64 * 1024**2:
-                            raise ProjectError(
-                                "JSON 64MiB sınırını aşıyor; JSONL seçin."
-                            )
+                            raise ProjectError("JSON 64MiB sınırını aşıyor; JSONL seç.")
                     if spec.format == "json":
                         out.write("]")
         actual = hashlib.sha256()

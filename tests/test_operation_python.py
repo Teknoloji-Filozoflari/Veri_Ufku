@@ -32,4 +32,4 @@ def test_history_lists_kind_and_version_without_parameter_values():
 
 
 def test_empty_history_is_not_invented():
-    assert "uydurulmaz" in operation_history_python([])
+    assert "işlem yok" in operation_history_python([])

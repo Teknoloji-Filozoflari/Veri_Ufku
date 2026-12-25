@@ -55,7 +55,7 @@ def process_entry(action, request, workspace, cancel, connection, budget):
                 "error",
                 resource_error_text(
                     error,
-                    f"Dashboard işi tamamlanamadı ({type(error).__name__}); proje korundu.",
+                    f"Pano hesaplanamadı ({type(error).__name__}); projen değişmedi.",
                 ),
             )
         )

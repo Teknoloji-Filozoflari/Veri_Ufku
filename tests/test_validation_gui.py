@@ -106,7 +106,7 @@ def test_unsupported_qml_protocol_and_canceled_run_not_success(tmp_path, monkeyp
         window.findChild(QObject, "validationRun").clicked.emit()
         c.cancel()
         spin(app, lambda: not c.busy)
-        assert c.result is old and not c.current and "İptal" in c.message
+        assert c.result is old and not c.current and "Vazgeçildi" in c.message
         assert [
             r["baseline"]["run_id"]
             for r in projects.draft["results"]

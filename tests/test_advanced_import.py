@@ -211,7 +211,7 @@ def test_xml_entities_hdf_links_large_preview_and_row_limit(tmp_path):
     with h5py.File(path, "w") as file:
         file["remote"] = h5py.ExternalLink("/etc/passwd", "data")
     snapshot = captured(path, tmp_path)
-    with pytest.raises(ProjectError, match="link"):
+    with pytest.raises(ProjectError, match="başka bir dosyaya bağlanıyor"):
         get_adapter("hdf5").inspect(snapshot, settings("hdf5"), Control())
     large = tmp_path / "large.xml"
     large.write_text("<root>" + "<record><x>001</x></record>" * 10005 + "</root>")
@@ -234,18 +234,18 @@ def test_archive_duplicates_links_expansion_and_decoded_budget(tmp_path):
     info.external_attr = (stat.S_IFLNK | 0o777) << 16
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr(info, "/etc/passwd")
-    with pytest.raises(ProjectError, match="link"):
+    with pytest.raises(ProjectError, match="şifreli"):
         captured(path, tmp_path)
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr("x.csv", "x\n1\n")
         with pytest.warns(UserWarning):
             archive.writestr("x.csv", "x\n2\n")
-    with pytest.raises(ProjectError, match="yinelenen"):
+    with pytest.raises(ProjectError, match="tekrar eden"):
         captured(path, tmp_path)
     path = tmp_path / "bomb.xml.gz"
     with gzip.open(path, "wb") as stream:
         stream.write(b"x" * 100000)
-    with pytest.raises(ProjectError, match="boyutu"):
+    with pytest.raises(ProjectError, match="Dosya açılınca"):
         captured(
             path,
             tmp_path,
@@ -263,7 +263,7 @@ def test_unsupported_types_and_xml_content_are_rejected(tmp_path):
     work = tmp_path / "work"
     work.mkdir()
     snapshot = captured(root, work)
-    with pytest.raises(ProjectError, match="Decimal"):
+    with pytest.raises(ProjectError, match="38 basamağı"):
         get_adapter("parquet_dataset").preview(snapshot, settings("parquet_dataset"))
     path = tmp_path / "mixed.xml"
     path.write_text("<root><record>before<x>1</x>after</record></root>")

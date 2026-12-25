@@ -60,7 +60,7 @@ def test_dimension_desktop_purpose_transform_cv(
         if method == "dimension_nmf":
             field("Scaling", "currentIndex", 1)
             get("Preflight").clicked.emit()
-            assert "centering" in c.errorText and not c.busy
+            assert "ortalama" in c.errorText and not c.busy
             engine._workspace_resources.restorePreset.emit(json.dumps(s.data()))
             app.processEvents()
         get("Preflight").clicked.emit()
@@ -132,11 +132,11 @@ def test_dimension_desktop_purpose_transform_cv(
         assert c.busy
         get("Cancel").clicked.emit()
         spin(app, lambda: not c.busy, timeout=15000)
-        assert "İptal" in c.message
+        assert "Vazgeçildi" in c.message
         c.invalidate()
         app.processEvents()
         assert not c.current
-        assert "ESKİ VERİ/TARİF" in get("Result").property("text") and not get(
+        assert "Eski sonuç" in get("Result").property("text") and not get(
             "Save"
         ).property("enabled")
         c.transformDimension("[[0,0,0,0]]", False)

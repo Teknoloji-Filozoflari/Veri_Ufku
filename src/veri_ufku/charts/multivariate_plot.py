@@ -9,19 +9,26 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Arc, Circle, PathPatch, Rectangle, Wedge
 from matplotlib.path import Path
 
-TITLES = {
-    "joint": "Joint plot · saçılım ve kenar dağılımları",
-    "candlestick": "Mum grafiği · açılış/yüksek/düşük/kapalış",
-    "ohlc": "OHLC grafiği",
-    "kama": "Kama (mum) grafiği",
-    "gantt": "Gantt · görev başlangıç/bitiş",
-    "spiral": "Sarmal çizim",
-    "stream": "Akım grafiği",
-    "dot-shape": "Nokta ve şekil",
-    "parallel-sets": "Paralel setler",
-    "venn": "Venn diyagramı",
-    "arc": "Ark diyagramı",
-    "chord": "Akor diyagramı",
+from veri_ufku.charts.contracts import AGGREGATION_NAMES, default_title
+
+# Kendi eksen düzenini çizen türler.
+ADVANCED_KINDS = (
+    "joint",
+    "candlestick",
+    "ohlc",
+    "kama",
+    "gantt",
+    "spiral",
+    "stream",
+    "dot-shape",
+    "parallel-sets",
+    "venn",
+    "arc",
+    "chord",
+)
+HEATMAP_SCALES = {
+    "raw": "özgün değer",
+    "column-zscore": "her sütun kendi ortalamasına göre",
 }
 
 
@@ -88,7 +95,7 @@ def draw(result, spec, fig, palette):
             fig.colorbar(
                 collection,
                 ax=ax,
-                label="Count" if spec.kind == "hexbin" else "Density / unit area",
+                label="Kayıt sayısı" if spec.kind == "hexbin" else "Yoğunluk",
             )
         elif spec.kind in ("grouped-heatmap", "clustered-heatmap"):
             h = result["details"]["heatmap"]
@@ -103,7 +110,13 @@ def draw(result, spec, fig, palette):
                 ha="right",
             )
             ax.set_yticks(range(matrix.shape[0]), h["row_labels"])
-            fig.colorbar(im, ax=ax, label=h["scale"] + " / " + spec.aggregation)
+            fig.colorbar(
+                im,
+                ax=ax,
+                label=AGGREGATION_NAMES[spec.aggregation].capitalize()
+                + " · "
+                + HEATMAP_SCALES.get(h["scale"], h["scale"]),
+            )
         elif spec.kind == "parallel":
             lines = defaultdict(list)
             for p in pp:
@@ -223,14 +236,19 @@ def draw(result, spec, fig, palette):
                 ax.add_artist(
                     ax.legend(
                         handles=handles,
-                        title=labels[spec.size] + " / " + b["encoding"],
+                        title="Balon boyutu: " + labels[spec.size],
                         loc="upper left",
                         fontsize=7,
                     )
                 )
         title = panel["title"]
         if spec.kind == "conditional":
-            title += f" · n={panel['n']} · r={panel['pearson'] if panel['pearson'] is not None else 'undefined'}"
+            strength = (
+                "hesaplanamadı"
+                if panel["pearson"] is None
+                else f"{panel['pearson']:.2f}".replace(".", ",")
+            )
+            title += f" · {panel['n']} satır · r = {strength}"
         ax.set_title(title, fontsize=8)
     if spec.facet_scale == "shared" and spec.kind in ("facets", "conditional"):
         limits = [a.get_xlim() + a.get_ylim() for a in axes]
@@ -259,27 +277,31 @@ def draw(result, spec, fig, palette):
 
 def finish(result, spec, axes, fig):
     labels = result["column_labels"]
-    if spec.kind in TITLES:
+    if spec.kind in ADVANCED_KINDS:
         _finish_advanced(result, spec, axes)
         fig.suptitle(
-            spec.title or TITLES.get(spec.kind, spec.kind),
+            spec.title or default_title(result, spec),
             fontfamily=spec.font,
             fontsize=spec.font_size + 2,
         )
         return
     for panel, ax in zip(result["details"]["panels"], axes):
-        ax.set_xlabel(spec.xlabel or labels.get(panel["xcol"], "Selected columns"))
+        ax.set_xlabel(spec.xlabel or labels.get(panel["xcol"], "Seçili sütunlar"))
         ax.set_ylabel(
             spec.ylabel
             or (
-                "Count"
+                "Kendi aralığındaki yeri (0–1)"
+                if spec.kind == "parallel"
+                else "Kayıt sayısı"
                 if spec.kind == "pair" and panel["row"] == panel["col"]
-                else labels.get(panel["ycol"], "Group / normalized measurement")
+                else labels.get(panel["ycol"], "Grup")
             )
         )
         ax.tick_params(labelsize=7)
     fig.suptitle(
-        spec.title or spec.kind, fontfamily=spec.font, fontsize=spec.font_size + 2
+        spec.title or default_title(result, spec),
+        fontfamily=spec.font,
+        fontsize=spec.font_size + 2,
     )
 
 
@@ -577,7 +599,10 @@ def draw_joint(result, spec, fig, palette):
     ax_top.set_yticks([])
     ax_right.set_yticks([])
     for panel_info, ax in zip(panels, axes):
-        ax.set_title(panel_info["title"], fontsize=8)
+        # Ortadaki çizimin adı üstteki dağılımın altına sıkışır; adı zaten başlıkta.
+        ax.set_title(
+            "" if panel_info.get("kind") == "joint" else panel_info["title"], fontsize=8
+        )
     return axes, point_axes
 
 

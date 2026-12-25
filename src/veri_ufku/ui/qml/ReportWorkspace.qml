@@ -85,7 +85,7 @@ ColumnLayout {
                 wrapMode: Text.WordWrap
                 color: Theme.warning
                 font.pixelSize: Theme.small
-                text: qsTr("Bu rapor defterindeki kayıtları derler; analizi ya da modeli yeniden hesaplamaz. Eksik ölçüt uydurulmaz.")
+                text: qsTr("Bu rapor defterindeki kayıtları derler; analizi ya da modeli yeniden hesaplamaz. Kaydı olmayan ölçü boş kalır.")
             }
         }
 
@@ -109,6 +109,7 @@ ColumnLayout {
                 title: qsTr("Modeller karşılaştırması")
                 icon: "git-compare"
                 ModelComparison {
+                    pinnable: false
                     id: comparison
                     showTitle: false
                 }

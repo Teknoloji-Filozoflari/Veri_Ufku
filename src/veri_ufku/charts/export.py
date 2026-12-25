@@ -11,19 +11,17 @@ def export(result, destination, fmt, project_root, control=None):
     control = control or Control()
     path = Path(destination).absolute()
     if fmt not in ("png", "svg", "pdf") or path.suffix.lower() != "." + fmt:
-        raise ProjectError("PNG/SVG/PDF için aynı uzantılı yeni hedef seçin.")
+        raise ProjectError("PNG/SVG/PDF için aynı uzantılı yeni hedef seç.")
     if (
         path.parent.resolve() != path.parent
         or path.is_symlink()
         or path.exists()
         or path.is_relative_to(Path(project_root).resolve())
     ):
-        raise ProjectError(
-            "Yeni ve proje dışındaki bir çıktı seçin; mevcut dosya/kaynak/symlink korunur."
-        )
+        raise ProjectError("Proje klasörünün dışında yeni bir dosya adı seç.")
     source = Path(result["paths"][fmt])
     if hash_artifact(source, control) != result["fingerprints"][fmt]:
-        raise ProjectError("Çizim artifact değişmiş; yeniden oluşturun.")
+        raise ProjectError("Çizimin dosyası değişmiş. Grafiği yeniden çiz.")
 
     def write(out):
         with source.open("rb") as inp:

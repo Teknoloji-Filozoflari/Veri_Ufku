@@ -35,12 +35,12 @@ def learned(kind, params):
 
 def require(params, fields, optional=()):
     if not set(fields) <= set(params) or set(params) - set(fields) - set(optional):
-        raise ProjectError("Temizleme parametreleri eksik veya bilinmiyor.")
+        raise ProjectError("Temizlik ayarlarından biri eksik. Ayarları yeniden seç.")
 
 
 def text(value, limit=4096):
     if not isinstance(value, str) or len(value) > limit:
-        raise ProjectError("Temizleme metin parametresi geçersiz.")
+        raise ProjectError("Yazdığın metin boş ya da çok uzun.")
 
 
 def ids(value, available, allow_empty=False):
@@ -50,10 +50,14 @@ def ids(value, available, allow_empty=False):
         or len(set(value)) != len(value)
         or (not value and not allow_empty)
     ):
-        raise ProjectError("Temizleme ColumnId seçimi geçersiz.")
+        raise ProjectError(
+            "Temizlenecek sütunlardan biri bu veride yok. Sütunu yeniden seç."
+        )
 
 
 def order(params, available):
+    if params["order_columns"] == []:
+        raise ProjectError("Satırların neye göre sıralanacağını seç.")
     ids(params["order_columns"], available)
     if (
         type(params["descending"]) is not bool
@@ -61,7 +65,7 @@ def order(params, available):
         or params["null_order"] != "reject"
     ):
         raise ProjectError(
-            "Açık sıra, eşitlikte giriş sırası/RowId ve null sıra reddi gereklidir."
+            "Sıralama sütununu seç; boş değeri olan sütun sıralamada kullanılamaz."
         )
 
 
@@ -77,19 +81,17 @@ def validate_parameters(kind, column_ids, params, columns):
             "any",
             "all",
         ):
-            raise ProjectError(
-                "Eksiklik null veya açık null+NaN; seçim herhangi biri/tümü olmalı."
-            )
+            raise ProjectError("Neyin boş sayılacağını ve kaç sütunda aranacağını seç.")
         if kind == "missing_columns":
             drop = params.get("resolved_drop_ids", [])
             ids(drop, set(column_ids), True)
             output = [c for c in output if c["id"] not in drop]
             if not output:
                 raise ProjectError(
-                    "Tüm sütunları kaldırmak engellendi; en az bir sütun koruyun."
+                    "Bütün sütunlar çıkarılamaz. En az bir sütun kalsın."
                 )
         elif "resolved_drop_ids" in params:
-            raise ProjectError("Satır işleminde kolon kaldırma tarifi olamaz.")
+            raise ProjectError("Satır çıkarırken sütun listesi verilemez.")
     elif kind == "fill":
         require(params, ["method", "missing", "value", "tie_policy"])
         if (
@@ -97,14 +99,12 @@ def validate_parameters(kind, column_ids, params, columns):
             or params["missing"] not in ("null", "null_nan", "null_nan_blank")
             or params["tie_policy"] not in ("reject", "choose")
         ):
-            raise ProjectError(
-                "Doldurma yöntemi/eksiklik/mod eşitliği politikası geçersiz."
-            )
+            raise ProjectError("Boşlukların nasıl doldurulacağını seç.")
         text(params["value"])
     elif kind == "trim":
         require(params, ["side"])
         if params["side"] not in ("both", "left", "right"):
-            raise ProjectError("Kırpma yönü geçersiz.")
+            raise ProjectError("Boşlukların hangi taraftan silineceğini seç.")
     elif kind == "map_categories":
         require(params, ["mapping", "unmapped"])
         mapping = params["mapping"]
@@ -114,12 +114,12 @@ def validate_parameters(kind, column_ids, params, columns):
             or params["unmapped"] not in ("keep", "reject")
         ):
             raise ProjectError(
-                "Kategori eşleme listesi veya eşlenmeyen politikası geçersiz."
+                "En az bir kategori eşlemesi ekle ve listede olmayanlara ne yapılacağını seç."
             )
         keys = set()
         for item in mapping:
             if not isinstance(item, dict) or set(item) != {"from", "to"}:
-                raise ProjectError("Eşleme eski/yeni metin çiftleri içermeli.")
+                raise ProjectError("Her eşlemede eski ve yeni adı yaz.")
             text(item["from"])
             text(item["to"])
             if item["from"] in keys:
@@ -136,24 +136,24 @@ def validate_parameters(kind, column_ids, params, columns):
             pl.Boolean,
             pl.Date,
         ) and not isinstance(target, (pl.Decimal, pl.Datetime)):
-            raise ProjectError("Bu dönüşüm hedefi henüz desteklenmiyor.")
+            raise ProjectError("Bu türe çevrilemiyor. Listeden başka bir tür seç.")
         if isinstance(target, pl.Datetime) and target.time_unit != "us":
             raise ProjectError(
-                "Yeni tarih dönüşümü microsecond hassasiyetlidir; ns kaybı reddedilir."
+                "Bu tarih sütunu saniyenin milyarda birini taşıyor; çevirince kaybolacağı için işlem yapılmadı."
             )
         if params["on_error"] not in ("reject", "null") or params["dst_policy"] not in (
             "reject",
             "earliest",
             "latest",
         ):
-            raise ProjectError("Dönüşüm hata/DST politikası geçersiz.")
+            raise ProjectError("Çevrilemeyen değerlere ne yapılacağını seç.")
         text(params["date_format"], 100)
         if isinstance(target, pl.Datetime) and target.time_zone:
             try:
                 ZoneInfo(target.time_zone)
             except (ZoneInfoNotFoundError, ValueError) as error:
                 raise ProjectError(
-                    "Timezone yerel IANA veritabanında bulunmalı."
+                    "Bu saat dilimi bulunamadı. Adını “Europe/Istanbul” biçiminde yaz."
                 ) from error
         for c in output:
             if c["id"] in column_ids:
@@ -174,13 +174,17 @@ def validate_parameters(kind, column_ids, params, columns):
         if params["direction"] not in ("forward", "backward") or params[
             "missing"
         ] not in ("null", "null_nan", "null_nan_blank"):
-            raise ProjectError("İleri/geri doldurma yönü/eksiklik politikası geçersiz.")
+            raise ProjectError(
+                "Boşlukların önceki değerle mi sonraki değerle mi dolacağını seç."
+            )
         order(params, available)
+        if params["group_columns"] == []:
+            raise ProjectError("En az bir grup sütunu ekle.")
         ids(params["group_columns"], available)
         if set(column_ids) & (
             set(params["order_columns"]) | set(params["group_columns"])
         ):
-            raise ProjectError("Doldurulan sütun sıralama/grup anahtarı olamaz.")
+            raise ProjectError("Doldurduğun sütun sıralama ya da grup sütunu olamaz.")
     elif kind == "dedup":
         require(
             params,
@@ -196,13 +200,13 @@ def validate_parameters(kind, column_ids, params, columns):
         order(params, available)
         if params["keep"] not in ("first", "last") or params["equality"] != EQUALITY:
             raise ProjectError(
-                "Dedup ilk/son kayıt ve kayıtlı eşitlik v1 politikası gerektirir."
+                "Tekrar eden satırların ilki mi sonuncusu mu kalsın, seç."
             )
     elif kind == "outlier":
         require(params, ["action", "multiplier", "flag_name", "flag_column_id"])
         if len(column_ids) != 1 or params["action"] not in ("mark", "filter"):
             raise ProjectError(
-                "IQR için tek ölçüm sütunu ve açık işaretle/filtrele seçin."
+                "Bir sayı sütunu ve aykırı satırlara ne yapılacağını seç."
             )
         from decimal import Decimal, InvalidOperation
 
@@ -213,7 +217,9 @@ def validate_parameters(kind, column_ids, params, columns):
             ):
                 raise ValueError
         except (InvalidOperation, ValueError, TypeError) as error:
-            raise ProjectError("IQR çarpanı pozitif sonlu ondalık olmalı.") from error
+            raise ProjectError(
+                "Çarpan sıfırdan büyük bir sayı olmalı. Çoğu zaman 1,5 kullanılır."
+            ) from error
         if params["action"] == "mark":
             name = params["flag_name"]
             text(name, 200)
@@ -227,7 +233,9 @@ def validate_parameters(kind, column_ids, params, columns):
                     for c in output
                 )
             ):
-                raise ProjectError("Aday işaret sütunu adı/kimliği benzersiz olmalı.")
+                raise ProjectError(
+                    "İşaret sütununun adı bu veride zaten var. Başka bir ad yaz."
+                )
             output.append(
                 dict(
                     id=params["flag_column_id"],
@@ -239,7 +247,7 @@ def validate_parameters(kind, column_ids, params, columns):
     else:
         raise ProjectError("Temizlik yöntemi bilinmiyor.")
     if len(output) > 256:
-        raise ProjectError("Çıktı256 sütun sınırını aşamaz.")
+        raise ProjectError("Sonuç 256 sütunu aşamaz. Daha az sütun seç.")
     return output
 
 

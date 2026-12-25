@@ -32,9 +32,9 @@ ColumnLayout {
     function verdict() {
         if (!ready) return ""
         let best = (result.models || [])[0] || {}
-        let text = qsTr("En iyi: %1 (%2 %3).").arg(best.label).arg(result.primary_label).arg(metricText(best, result.primary_metric))
+        let text = Format.fill(qsTr("En iyi: %1 (%2 %3)."), [best.label, result.primary_label, metricText(best, result.primary_metric)])
         if (!result.beats_baseline)
-            text += " " + qsTr("Hiçbir model tabanı geçemedi; sütunlar hedefi açıklamıyor olabilir.")
+            text += " " + qsTr("Hiçbir model başlangıç modelini geçemedi; sütunlar hedefi açıklamıyor olabilir.")
         return text
     }
     function notebookText() {
@@ -47,7 +47,7 @@ ColumnLayout {
 
     UiLabel { text: qsTr("Tüm modelleri hızlıca dene"); font.bold: true; Layout.fillWidth: true }
     UiLabel {
-        text: qsTr("Bilinen model türlerini tek tıkla aynı katlarda eğitir ve tabloda sıralar; en iyisinin hangi sütunlara dayandığını gösterir. Yalnız geliştirme bölümü kullanılır, final test okunmaz ve hiçbir şey kaydedilmez.")
+        text: qsTr("Bilinen modelleri aynı satırlarla dener ve tabloda sıralar. En iyisinin hangi sütunlara dayandığını da gösterir. Son sınav satırlarına dokunulmaz, hiçbir şey kaydedilmez.")
         color: Theme.secondary
         Layout.fillWidth: true
         wrapMode: Text.Wrap
@@ -72,7 +72,7 @@ ColumnLayout {
         UiButton {
             objectName: "modelScreeningCancel"
             visible: modelScreening.busy
-            text: qsTr("İptal")
+            text: qsTr("Vazgeç")
             onClicked: modelScreening.cancel()
         }
         UiButton {
@@ -82,7 +82,7 @@ ColumnLayout {
             text: root.noted ? qsTr("Defterime eklendi") : qsTr("Defterime ekle")
             onClicked: {
                 if (findings.add("model", qsTr("Hangi model türü bu veride öne çıkıyor?"),
-                                 qsTr("Hızlı tarama: %1 katlı çapraz doğrulama, %2 aday").arg(root.result.split.folds).arg((root.result.models || []).length),
+                                 Format.fill(qsTr("Hızlı tarama: %1 katlı çapraz doğrulama, %2 aday"), [root.result.split.folds, (root.result.models || []).length]),
                                  root.notebookText(), ""))
                     root.noted = true
             }
@@ -108,7 +108,7 @@ ColumnLayout {
     }
     UiLabel {
         visible: root.ready
-        text: root.ready ? qsTr("%1 kayıt, %2 kat · sıralama ölçüsü: %3").arg(root.result.split.development_n).arg(root.result.split.folds).arg(root.result.primary_label) : ""
+        text: root.ready ? Format.fill(qsTr("%1 kayıt, %2 kat · sıralama ölçüsü: %3"), [root.result.split.development_n, root.result.split.folds, root.result.primary_label]) : ""
         color: Theme.secondary
         Layout.fillWidth: true
     }
@@ -175,7 +175,7 @@ ColumnLayout {
         model: root.ready ? (root.result.skipped || []) : []
         delegate: UiLabel {
             required property var modelData
-            text: qsTr("Atlandı: %1 · %2").arg(modelData.label).arg(modelData.reason)
+            text: Format.fill(qsTr("Atlandı: %1 · %2"), [modelData.label, modelData.reason])
             color: Theme.secondary
             Layout.fillWidth: true
             wrapMode: Text.Wrap
@@ -243,7 +243,7 @@ ColumnLayout {
         visible: root.records.length > 0
         accessibleLabel: qsTr("Doğrulama kaydı")
         model: root.records.map(function(r, i) {
-            return qsTr("Kayıt %1 · gerçek %2 · tahmin %3").arg(i + 1).arg(r.actual).arg(r.predicted)
+            return Format.fill(qsTr("Kayıt %1 · gerçek %2 · tahmin %3"), [i + 1, r.actual, r.predicted])
         })
         Layout.fillWidth: true
     }
@@ -255,7 +255,7 @@ ColumnLayout {
     }
     UiLabel {
         visible: !!root.record
-        text: root.record ? qsTr("%1: %2").arg(root.explanation.score_label).arg(root.fmt(root.record.score)) : ""
+        text: root.record ? Format.fill(qsTr("%1: %2"), [root.explanation.score_label, root.fmt(root.record.score)]) : ""
         Layout.fillWidth: true
     }
     Repeater {

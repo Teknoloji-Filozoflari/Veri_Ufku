@@ -63,11 +63,11 @@ class RankingController(PreparationController):
     @Slot(str)
     def rank(self, parameters):
         if self.busy or self.projects.busy:
-            return self.fail(ProjectError("Devam eden işi bekleyin veya iptal edin."))
+            return self.fail(ProjectError("Devam eden işi bekle veya iptal et."))
         try:
             if not self.canRun:
                 raise ProjectError(
-                    self.addonHint or "Önce bir proje ve veri tablosu açın."
+                    self.addonHint or "Önce bir proje ve veri tablosu aç."
                 )
             value = json.loads(parameters)
             if not isinstance(value, dict):

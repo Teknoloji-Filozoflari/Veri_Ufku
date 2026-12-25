@@ -34,18 +34,20 @@ def source_path(snapshot):
             if not target.exists():
                 os.link(src, target)
             elif target.is_symlink() or not os.path.samefile(src, target):
-                raise ProjectError("Captured vector alias changed.")
+                raise ProjectError("Harita dosyası okunurken değişti. Yeniden aktar.")
             return str(target)
         return snapshot["path"]
     shapes = [m for m in members if Path(m["name"]).suffix.lower() == ".shp"]
     if len(shapes) != 1:
-        raise ProjectError("Shapefile arşivi tek .shp/.shx/.dbf takımı içermeli.")
+        raise ProjectError("Arşivde tek bir harita (.shp, .shx ve .dbf) olmalı.")
     stem = Path(shapes[0]["name"]).stem
     required = {".shp", ".shx", ".dbf"}
     if not required <= {
         Path(m["name"]).suffix.lower() for m in members if Path(m["name"]).stem == stem
     }:
-        raise ProjectError("Shapefile .shp/.shx/.dbf bileşenleri eksik.")
+        raise ProjectError(
+            "Shapefile dosyaları eksik; .shp, .shx ve .dbf aynı klasörde durmalı."
+        )
     root = Path(snapshot["path"]).with_suffix(".shape-capture")
     root.mkdir(exist_ok=True, mode=0o700)
     for m in members:
@@ -55,7 +57,7 @@ def source_path(snapshot):
             or name.stem != stem
             or name.suffix.lower() not in (".shp", ".shx", ".dbf", ".prj", ".cpg")
         ):
-            raise ProjectError("Shapefile bileşen adı/formatı desteklenmiyor.")
+            raise ProjectError("Shapefile’ın yanındaki dosyalardan biri tanınmadı.")
         dest = root / name.name
         if not dest.exists():
             dest.write_bytes(Path(m["path"]).read_bytes())
@@ -70,19 +72,19 @@ def source_guard(path, settings):
         try:
             doc = json.loads(Path(path).read_text(encoding="utf-8"))
         except Exception as error:
-            raise ProjectError("GeoJSON JSON çözümlenemedi.") from error
+            raise ProjectError(
+                "GeoJSON dosyası okunamadı; dosya bozuk olabilir."
+            ) from error
         if (
             not isinstance(doc, dict)
             or doc.get("type") != "FeatureCollection"
             or not isinstance(doc.get("features"), list)
             or len(doc["features"]) > MAX_FEATURES
         ):
-            raise ProjectError(
-                "GeoJSON bounded FeatureCollection ister; external URI/document desteklenmez."
-            )
+            raise ProjectError("GeoJSON dosyası bir “FeatureCollection” olmalı.")
     elif kind == "geopackage":
         if not magic.startswith(b"SQLite format 3"):
-            raise ProjectError("GeoPackage magic uyuşmuyor.")
+            raise ProjectError("Bu dosya GeoPackage değil.")
         uri = "file:" + quote(str(Path(path).resolve())) + "?mode=ro&immutable=1"
         with sqlite3.connect(uri, uri=True) as db:
             db.execute("PRAGMA query_only=ON")
@@ -91,7 +93,9 @@ def source_guard(path, settings):
                     "SELECT table_name FROM gpkg_contents WHERE data_type='features'"
                 ).fetchall()
             except sqlite3.DatabaseError as error:
-                raise ProjectError("GeoPackage feature metadata eksik.") from error
+                raise ProjectError(
+                    "GeoPackage dosyasında harita bilgisi eksik."
+                ) from error
             for (layer,) in layers:
                 entry = db.execute(
                     "SELECT type,sql FROM sqlite_master WHERE name=?", (layer,)
@@ -101,43 +105,43 @@ def source_guard(path, settings):
                     or entry[0] != "table"
                     or "VIRTUAL TABLE" in (entry[1] or "").upper()
                 ):
-                    raise ProjectError(
-                        "GeoPackage feature yalnız ordinary table; view/virtual/external ret."
-                    )
+                    raise ProjectError("GeoPackage katmanı sıradan bir tablo olmalı.")
             if settings.sheet and settings.sheet not in [n for (n,) in layers]:
-                raise ProjectError("GeoPackage ordinary feature layer seçin.")
+                raise ProjectError("Dosyadan bir harita katmanı seç.")
     elif kind == "shapefile" and magic[:4] != b"\x00\x00\x27\x0a":
-        raise ProjectError("Shapefile magic uyuşmuyor.")
+        raise ProjectError("Bu dosya Shapefile değil.")
     elif kind == "geoparquet" and not magic.startswith(b"PAR1"):
-        raise ProjectError("GeoParquet magic uyuşmuyor.")
+        raise ProjectError("Bu dosya GeoParquet değil.")
 
 
 def vector(path, settings, control):
     control.check()
     if Path(path).stat().st_size > min(256 * 1024**2, control.budget.ram_bytes // 4):
-        raise ProjectError("Vektör kaynak boyutu admission sınırını aştı.")
+        raise ProjectError("Harita dosyası boş belleğe göre çok büyük.")
     source_guard(path, settings)
     if settings.adapter_id == "geoparquet":
         file = pq.ParquetFile(path)
         if file.metadata.num_rows > MAX_FEATURES:
-            raise ProjectError("Vektör10000 feature sınırı; açık dış kesit gerekir.")
+            raise ProjectError("Harita dosyası çok büyük. Daha küçük bir bölge seç.")
         try:
             geo = json.loads(file.schema_arrow.metadata[b"geo"])
             name = settings.geo_geometry or geo["primary_column"]
             column = geo["columns"][name]
         except Exception as error:
             raise ProjectError(
-                "GeoParquet geo metadata/geometry column eksik."
+                "GeoParquet dosyasında harita bilgisi ya da şekil sütunu yok."
             ) from error
         if (
             geo.get("version") not in ("1.0.0", "1.1.0")
             or column.get("edges", "planar") != "planar"
         ):
             raise ProjectError(
-                "GeoParquet 1.0/1.1 planar edges gerekir; spherical geometri desteklenmez."
+                "Bu GeoParquet sürümü ya da küresel kenarları desteklenmiyor."
             )
         if column.get("encoding") != "WKB":
-            raise ProjectError("GeoParquet yalnız WKB encoding desteklenir.")
+            raise ProjectError(
+                "Bu GeoParquet dosyasındaki şekillerin yazılış biçimi desteklenmiyor (yalnız WKB)."
+            )
         system = column.get("crs", "OGC:CRS84")
         table = file.read()
         gs = shapely.from_wkb(table[name].to_pylist())
@@ -154,9 +158,9 @@ def vector(path, settings, control):
             "shapefile": "ESRI Shapefile",
         }[settings.adapter_id]
         if info["driver"] != expected:
-            raise ProjectError("Seçilen vektör driver kaynakla uyuşmuyor.")
+            raise ProjectError("Dosyanın içi seçilen biçimle uyuşmuyor.")
         if info["features"] > MAX_FEATURES:
-            raise ProjectError("Vektör10000 feature sınırı aşıldı.")
+            raise ProjectError("Harita dosyası çok büyük. Daha küçük bir bölge seç.")
         meta, table = pyogrio.read_arrow(
             path,
             layer=settings.sheet or None,
@@ -164,10 +168,10 @@ def vector(path, settings, control):
             return_fids=True,
         )
         if len(table) > MAX_FEATURES:
-            raise ProjectError("Vektör10000 feature sınırı aşıldı.")
+            raise ProjectError("Harita dosyası çok büyük. Daha küçük bir bölge seç.")
         name = meta["geometry_name"] or "wkb_geometry"
         if name not in table.column_names:
-            raise ProjectError("Vektör geometri alanı yok.")
+            raise ProjectError("Dosyada harita şekli yok.")
         system = meta.get("crs")
         gs = shapely.from_wkb(table[name].to_pylist())
         fid = meta.get("fid_column")
@@ -187,7 +191,9 @@ def vector(path, settings, control):
         system = crs(system).to_wkt()
     fields = [n for n in table.column_names if n != name]
     if "geometry" in fields:
-        raise ProjectError("geometry adı kaynak attribute ile çakışıyor.")
+        raise ProjectError(
+            "Dosyada “geometry” adlı başka bir sütun var. Sütunun adını değiştirip yeniden aktar."
+        )
     table = table.select(fields).append_column(
         "geometry",
         pa.array(shapely.to_wkt(gs, rounding_precision=-1).tolist(), type=pa.string()),
@@ -200,7 +206,7 @@ def vector(path, settings, control):
     )
     control.check()
     if table.nbytes > control.budget.ram_bytes // 4:
-        raise ProjectError("Decoded vektör RAM sınırı.")
+        raise ProjectError("Harita boş belleğe sığmıyor.")
     return table, metadata
 
 
@@ -215,12 +221,10 @@ def raster(path, settings, control, decode=True):
             if ds.driver != "GTiff" or any(
                 Path(p).resolve() != Path(path).resolve() for p in ds.files
             ):
-                raise ProjectError(
-                    "Raster yalnız self-contained GeoTIFF; dış sidecar desteklenmez."
-                )
+                raise ProjectError("Yalnız tek dosyalık GeoTIFF görüntüleri açılır.")
             band = settings.geo_band
             if not 1 <= band <= ds.count:
-                raise ProjectError("Raster band sınır dışında.")
+                raise ProjectError("Görüntüde bu numarada bir katman yok.")
             window = settings.geo_window or [
                 0,
                 0,
@@ -228,9 +232,7 @@ def raster(path, settings, control, decode=True):
                 min(128, ds.height),
             ]
             if len(window) != 4 or any(type(v) is not int for v in window):
-                raise ProjectError(
-                    "Raster window [col,row,width,height] tam sayılar ister."
-                )
+                raise ProjectError("Bölge için dört tam sayı gerekir.")
             col, row, w, h = window
             if (
                 min(col, row) < 0
@@ -238,10 +240,10 @@ def raster(path, settings, control, decode=True):
                 or col + w > ds.width
                 or row + h > ds.height
             ):
-                raise ProjectError("Raster kesit sınır dışında.")
+                raise ProjectError("Seçilen bölge görüntünün dışına taşıyor.")
             if w * h > 65536 or w * h * 160 > control.budget.ram_bytes // 4:
                 raise ProjectError(
-                    "Raster kesit65536 hücre/RAM sınırını aştı; tüm raster açılmadı."
+                    "Seçilen harita bölgesi 65.536 hücreyi aşıyor. Daha küçük bir bölge seç."
                 )
             blocks = ds.block_shapes
             if (
@@ -251,7 +253,7 @@ def raster(path, settings, control, decode=True):
                 )
                 > control.budget.ram_bytes // 4
             ):
-                raise ProjectError("Raster tek decoded block RAM sınırını aşıyor.")
+                raise ProjectError("Görüntü boş belleğe göre çok büyük.")
             system = ds.crs.to_wkt() if ds.crs else settings.geo_crs or None
             if system:
                 system = crs(system).to_wkt()
@@ -297,11 +299,11 @@ def raster(path, settings, control, decode=True):
                 return schema, metadata
             if ds.dtypes[band - 1] in ("int64", "uint64"):
                 raise ProjectError(
-                    "64-bit integer raster Float64 tabloya sessizce dönüştürülmez: precision kaybı olabilir; bu dtype desteklenmiyor. Kaynak korunur."
+                    "Bu görüntünün 64 bit tam sayıları kayıpsız aktarılamaz (precision kaybı); bu tür desteklenmiyor."
                 )
             if np.dtype(ds.dtypes[band - 1]).kind == "c":
                 raise ProjectError(
-                    "complex raster Float64 tabloya dönüştürülemez; sanal bileşen kaybına izin verilmez. Kaynak korunur."
+                    "Karmaşık sayılı (complex) görüntüler desteklenmiyor."
                 )
             data = ds.read(band, window=_windows.Window(*window), masked=True)
             rows, cols = np.meshgrid(

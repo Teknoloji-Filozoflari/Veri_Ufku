@@ -53,5 +53,5 @@ def dtype_of(value, depth=0):
         except (SyntaxError, RecursionError) as error:
             raise ProjectError("Struct türü çözümlenemedi.") from error
     raise ProjectError(
-        "Bu dönüşüm native skaler tür gerektirir; nested/binary/duration desteklenmiyor."
+        "Bu sütunun türü burada çevrilemiyor; liste, ikili ya da süre sütunları desteklenmez."
     )

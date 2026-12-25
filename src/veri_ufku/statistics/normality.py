@@ -32,7 +32,7 @@ def shape(values):
             kurtosis=None,
             method="Fisher-Pearson G1 / G2",
             limitation=(
-                "En az3 ve varyanslı gözlem gerekir; çarpıklık/basıklık hesaplanamadı."
+                "En az 3 ve varyanslı gözlem gerekir; çarpıklık/basıklık hesaplanamadı."
             ),
         )
     skew = float(stats.skew(data, bias=False))

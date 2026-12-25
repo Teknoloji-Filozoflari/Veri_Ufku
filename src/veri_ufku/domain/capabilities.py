@@ -1157,7 +1157,7 @@ def _extend_contracts():
                 ),
                 artifact_kinds=("text", "table", "log"),
                 dependencies=("scipy", "polars", "numpy"),
-                cost="En fazla100.000 kayıt/20 grup; tam seçilmiş sütunlar; mevcut CPU/RAM/disk/iptal bütçesi.",
+                cost="En fazla 100.000 kayıt/20 grup; tam seçilmiş sütunlar; mevcut CPU/RAM/disk/iptal bütçesi.",
             )
         if ident.startswith("statistics.dimension-"):
             from veri_ufku.statistics.dimension_contracts import (

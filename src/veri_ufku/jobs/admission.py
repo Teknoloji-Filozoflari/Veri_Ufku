@@ -51,7 +51,7 @@ def spawn(factory, budget):
     with _LOCK:
         if not capacity(budget):
             raise ValueError(
-                "Toplam süreç/native thread bütçesi dolu; çalışan işi bitirin veya iptal edin."
+                "Toplam süreç/native thread bütçesi dolu; çalışan işi bitirin veya iptal et."
             )
         if budget.device != "cpu":
             raise ValueError(
@@ -90,6 +90,29 @@ def close_process(process):
     except (ValueError, OSError, AssertionError):
         # Süreç hâlâ canlı ya da zaten kapatılmışsa kapatma hatası yutulur.
         pass
+
+
+class _Drained:
+    """Stands in for a pipe whose worker has gone; nothing more will arrive."""
+
+    def poll(self, timeout=0):
+        return False
+
+    def recv(self):
+        raise EOFError
+
+    def close(self):
+        pass
+
+
+def drained(connection):
+    """Call on EOFError: a closed pipe keeps answering poll() with True.
+
+    Without this a controller that checks "process ended and nothing to read"
+    never sees the end, and the screen stays on "Hesap sürüyor" for good.
+    """
+    connection.close()
+    return _Drained()
 
 
 def start_controller(controller, sender):

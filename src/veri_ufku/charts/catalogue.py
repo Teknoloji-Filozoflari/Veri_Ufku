@@ -48,10 +48,10 @@ def coordinate(value):
         return float(value.toordinal())
     if isinstance(value, (int, float)):
         if not math.isfinite(value):
-            raise ProjectError("X sonlu olmalı.")
+            raise ProjectError("X sütununda boş ya da geçersiz değer var.")
         return float(value)
     raise ProjectError(
-        "X sıralı sayı veya Date/Datetime fiziksel tür ister; metin sessiz çevrilmez."
+        "Yatay eksen sayı ya da tarih olmalı. Metin sütununu önce Temizle adımında çevir."
     )
 
 
@@ -109,7 +109,7 @@ def category_amounts(spec, values, numbers, used, limit, details, nonnegative=Tr
         order = list(spec.category_order)
     if len(order) > limit:
         raise ProjectError(
-            f"En fazla {limit} kategori çizilir; açık filtre veya üst sınır seçin."
+            f"En fazla {limit} kategori çizilir. Veriyi filtrele ya da sınırı büyüt."
         )
     amounts = {}
     for c in order:
@@ -119,10 +119,10 @@ def category_amounts(spec, values, numbers, used, limit, details, nonnegative=Tr
             amounts[c] = math.fsum(measure[i] for i in buckets[c])
     if nonnegative and any(v < 0 for v in amounts.values()):
         raise ProjectError(
-            "Bu grafik negatif katkı kabul etmez; dot/lollipop/waterfall seçin."
+            "Bu grafik eksi değer gösteremez. Nokta ya da şelale grafiği seç."
         )
     if not all(math.isfinite(v) for v in amounts.values()):
-        raise ProjectError("Toplam sonlu değil; veri sessizce düzeltilmedi.")
+        raise ProjectError("Toplam hesaplanamadı; sayılar çok büyük.")
     details["category_order"] = order
     included = {i for c in order for i in buckets[c]}
     return order, amounts, buckets, included
@@ -144,7 +144,7 @@ def area(spec, values, numbers, add, used, details, warnings, control):
     if len(groups) < 2:
         raise ProjectError("Alan grafiği en az iki farklı X değeri ister.")
     if len(groups) > MAX_POINTS:
-        raise ProjectError("Alan grafiği 2000 farklı X sınırını aşıyor; filtre seçin.")
+        raise ProjectError("Alan grafiği 2000 farklı X sınırını aşıyor; filtre seç.")
     included = set()
     for x, indices in sorted(groups.items()):
         control.check()
@@ -198,7 +198,9 @@ def value_range(spec, values, numbers, add, used, details, warnings, control):
             raise ProjectError("Sıra tüm farklı kategori etiketlerini tam içermeli.")
         order = list(spec.category_order)
     if len(order) > MAX_CATEGORIES:
-        raise ProjectError("En fazla 100 kategori; açık filtre seçin.")
+        raise ProjectError(
+            "Bu grafik en çok 100 kategori gösterir. Veriyi filtreyle daralt."
+        )
     included = set()
     for k, c in enumerate(order):
         data = [measure[i] for i in buckets[c]]
@@ -327,7 +329,7 @@ def tally(spec, values, numbers, add, used, details, warnings, control):
     )
     if any(v > MAX_TALLY for v in amounts.values()):
         raise ProjectError(
-            "Tally küçük sayımlar içindir (kategori başına en çok 200); histogram/çubuk seçin."
+            "Çetele kategori başına en çok 200 satır içindir. Çubuk grafiği seç."
         )
     for k, c in enumerate(order):
         count = int(amounts[c])
@@ -478,18 +480,18 @@ def network(spec, values, numbers, add, used, details, warnings, control):
     if any(not isinstance(v, str) or not v for v in sources + targets):
         raise ProjectError("Ağ kaynak/hedef boş olmayan metin olmalı.")
     if any(v is None or v < 0 for v in amounts):
-        raise ProjectError("Ağ bağlantı ağırlığı sonlu ve negatif olmayan olmalı.")
+        raise ProjectError("Bağlantı ağırlığı boş ya da eksi olamaz.")
     edges = defaultdict(list)
     for i, (s, t) in enumerate(zip(sources, targets)):
         if s == t:
-            raise ProjectError("Ağ kendine dönen bağlantı (self-loop) desteklemez.")
+            raise ProjectError("Bir düğüm kendine bağlanamaz. O satırları çıkar.")
         if amounts[i] > 0:
             edges[tuple(sorted((s, t)))].append(i)
     nodes = sorted({n for pair in edges for n in pair})
     if not edges:
         raise ProjectError("Ağ pozitif ağırlıklı bağlantı ister.")
     if len(nodes) > MAX_NODES or len(edges) > MAX_EDGES:
-        raise ProjectError("Ağ en fazla 60 düğüm ve 200 bağlantı çizer; filtre seçin.")
+        raise ProjectError("Ağ en fazla 60 düğüm ve 200 bağlantı çizer; filtre seç.")
     weight = {pair: math.fsum(amounts[i] for i in rows) for pair, rows in edges.items()}
     positions = spring_layout(nodes, weight)
     where = {name: positions[i] for i, name in enumerate(nodes)}
@@ -563,7 +565,7 @@ def tree_diagram(spec, values, numbers, add, used, details, warnings, control):
     if len(set(ids)) != len(ids):
         raise ProjectError("Ağaç düğüm kimlikleri benzersiz olmalı.")
     if used > MAX_TREE:
-        raise ProjectError("Ağaç diyagramı en fazla 200 düğüm çizer; filtre seçin.")
+        raise ProjectError("Ağaç diyagramı en fazla 200 düğüm çizer; filtre seç.")
     row = {n: i for i, n in enumerate(ids)}
     children = defaultdict(list)
     roots = []
@@ -634,7 +636,7 @@ def timeline(spec, values, numbers, add, used, details, warnings, control):
     if any(v is None for v in raw):
         raise ProjectError("Zaman çizelgesinde olay zamanı eksik olamaz.")
     if used > MAX_EVENTS:
-        raise ProjectError("Zaman çizelgesi en fazla 100 olay çizer; filtre seçin.")
+        raise ProjectError("Zaman çizelgesi en fazla 100 olay çizer; filtre seç.")
     lanes_raw = labels(values[spec.group]) if spec.group else ["Olaylar"] * used
     lanes = list(dict.fromkeys(lanes_raw))
     if len(lanes) > 8:
@@ -680,10 +682,10 @@ def kagi(spec, values, numbers, add, used, details, warnings, control):
     if len(rows) < 3:
         raise ProjectError("Kagi en az üç sıralı gözlem ister.")
     if len(rows) > MAX_POINTS:
-        raise ProjectError("Kagi 2000 gözlem sınırını aşıyor; filtre seçin.")
+        raise ProjectError("Kagi 2000 gözlem sınırını aşıyor; filtre seç.")
     if len({r[0] for r in rows}) != len(rows):
         raise ProjectError(
-            "Kagi her X için tek değer ister; yinelenen zamanlar sessizce birleştirilmez."
+            "Kagi grafiği her tarih için tek değer ister; bu veride yinelenen tarihler var."
         )
     data = [r[1] for r in rows]
     reversal = 0.04 * (max(data) - min(data))
@@ -717,7 +719,7 @@ def kagi(spec, values, numbers, add, used, details, warnings, control):
                 direction, extreme, extreme_row = 1, value, position
     if direction == 0:
         raise ProjectError(
-            "Kagi için dönüş eşiğine (veri aralığının %4'ü) ulaşan hareket yok."
+            "Değerler Kagi grafiği için yeterince değişmiyor (en az %4)."
         )
     segments.append((start, extreme, direction, first_row, extreme_row))
     thick = False

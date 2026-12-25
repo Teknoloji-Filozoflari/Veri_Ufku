@@ -14,10 +14,18 @@ from matplotlib.figure import Figure
 from matplotlib.text import Text
 
 from veri_ufku.charts.dashboard import FigureSpec, validate_axis_policy
-from veri_ufku.charts.plot import PALETTE, render
+from veri_ufku.charts.dashboard_text import kpi_lines
+from veri_ufku.charts.plot import PALETTE, file_metadata, render
 from veri_ufku.exports.files import publish
 from veri_ufku.importers.delimited import Control
 from veri_ufku.storage.project_model import ProjectError
+
+WIDGET_NAMES = {
+    "chart": "Grafik",
+    "kpi": "Özet sayı",
+    "table": "Tablo",
+    "note": "Not",
+}
 
 PALETTES = {
     "accessible": PALETTE,
@@ -68,7 +76,7 @@ def build(spec, chart_results, control=None):
         control.check()
         if result.get("id") != expected or not result.get("points"):
             raise ProjectError(
-                "Figure kayıtlı hesaplanmış grafik koordinatları ister; raster panel vektör gibi sunulmaz."
+                "Şekil için kayıtlı bir grafik seç; resim olarak saklanan grafik kullanılamaz."
             )
         validate_axis_policy(result.get("spec", {}))
         data = copy.deepcopy(result)
@@ -101,7 +109,7 @@ def build(spec, chart_results, control=None):
                     new_color = str(getattr(handle, "get_color", lambda: "")())
                     if previous_color != new_color:
                         raise ProjectError(
-                            "Ortak legend aynı etiket için farklı kodlama içeriyor; ortak legend seçimini kapatın."
+                            "Aynı ad iki grafikte farklı renkte. Ortak açıklamayı kapat."
                         )
                 legends.setdefault(label, handle)
             if spec.shared_legend and handles and ax.get_legend() is not None:
@@ -179,19 +187,18 @@ def compose(
         fmt not in ("svg", "png", "pdf")
         or Path(destination).suffix.lower() != "." + fmt
     ):
-        raise ProjectError(
-            "Statik figure için SVG/PNG/PDF seçin; HTML yerel SVG adapter ile ayrıca üretilir."
-        )
+        raise ProjectError("Şekli SVG, PNG ya da PDF olarak kaydet.")
     fig, metadata = build(spec, chart_results, control)
+    versions = [result["dataset_version"] for result in chart_results]
     path = Path(destination)
     if path.exists() or path.is_symlink():
-        raise ProjectError("Mevcut çıktı korunur; yeni dosya seçin.")
+        raise ProjectError("Mevcut çıktı korunur; yeni dosya seç.")
     if project_root is not None:
         temporary = Path(workspace) / ("figure." + fmt)
         fig.savefig(
             temporary,
             format=fmt,
-            metadata={"Creator": "Veri_Ufku local figure composer"},
+            metadata=file_metadata(fmt, versions),
         )
         published = publish(temporary, destination, project_root, control)
     else:
@@ -200,7 +207,7 @@ def compose(
 
         with tempfile.TemporaryDirectory() as directory:
             temporary = Path(directory) / ("figure." + fmt)
-            fig.savefig(temporary, format=fmt)
+            fig.savefig(temporary, format=fmt, metadata=file_metadata(fmt, versions))
             published = publish(temporary, destination, directory, control)
     return {
         **metadata,
@@ -213,7 +220,7 @@ def compose(
 def interactive_export(result, destination, project_root, workspace, control=None):
     control = control or Control()
     if Path(destination).suffix.lower() != ".html":
-        raise ProjectError("Etkileşimli çıktı için yeni .html dosyası seçin.")
+        raise ProjectError("Etkileşimli çıktı için yeni .html dosyası seç.")
     payload = {
         "widgets": [],
         "mappings": result["spec"]["filter_mappings"],
@@ -260,10 +267,8 @@ def interactive_export(result, destination, project_root, workspace, control=Non
             body += "</tbody></table>"
         elif widget["kind"] == "kpi":
             body = (
-                "<p>"
-                + html.escape(str(widget["kpi"]["value"]))
-                + "</p><p>"
-                + html.escape(widget["kpi"]["definition"])
+                '<p class="value">'
+                + "</p><p>".join(html.escape(line) for line in kpi_lines(widget["kpi"]))
                 + "</p>"
             )
         else:
@@ -284,9 +289,9 @@ def interactive_export(result, destination, project_root, workspace, control=Non
             + " / span "
             + str(widget["grid"][3])
             + '"><h2>'
-            + html.escape(widget["title"] or widget["kind"])
+            + html.escape(widget["title"] or WIDGET_NAMES.get(widget["kind"], "Kutu"))
             + "</h2><p>"
-            + html.escape(widget["status_text"] + " | " + widget["dataset_version"])
+            + html.escape(widget["status_text"])
             + '</p><p class="selection"></p>'
             + body
             + "</section>"
@@ -303,9 +308,13 @@ def interactive_export(result, destination, project_root, workspace, control=Non
     figure = result["spec"].get("figure", {})
     export_context = " | ".join(
         (
-            "Caption: " + (figure.get("caption") or "belirtilmedi"),
-            "Unit: " + (figure.get("unit") or "grafik eksenlerine bakın"),
-            "Source: " + (figure.get("source") or "bağlı dataset snapshotları"),
+            label + figure[key]
+            for label, key in (
+                ("", "caption"),
+                ("Birim: ", "unit"),
+                ("Kaynak: ", "source"),
+            )
+            if figure.get(key)
         )
     )
     document = (
@@ -313,11 +322,11 @@ def interactive_export(result, destination, project_root, workspace, control=Non
         + html.escape(result["spec"]["name"])
         + "</title><style>@font-face{font-family:DashboardFont;src:url(data:font/ttf;base64,"
         + font_data
-        + ")}body{font-family:DashboardFont,sans-serif;margin:2em}main{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:minmax(70px,auto);gap:1em}section{border:1px solid #777;padding:1em;overflow:auto;position:relative}img{width:100%;cursor:crosshair}td,th{padding:.4em;border:1px solid #aaa}tr.selected{background:#ffdba8}.selection{font-weight:bold}</style><h1>"
+        + ")}body{font-family:DashboardFont,sans-serif;margin:2em}main{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:minmax(70px,auto);gap:1em}section{border:1px solid #777;padding:1em;overflow:auto;position:relative}img{width:100%;cursor:crosshair}td,th{padding:.4em;border:1px solid #aaa}tr.selected{background:#ffdba8}.selection{font-weight:bold}.value{font-size:2em;font-weight:bold;margin:.2em 0}</style><h1>"
         + html.escape(result["spec"]["name"])
         + "</h1><p>"
         + html.escape(export_context)
-        + '</p><p>Yerel SVG adapter/v1 · dondurulmuş snapshot ve kayıtlı filtreler; yeni veri alınmaz. Seçim tablolar/grafikler arasında RowId ve açık eşlemeyle bağlanır; agregasyonlar değişmez.</p><button id="clear">Seçimi temizle</button><main>'
+        + '</p><p>Bu sayfa kaydedildiği andaki veriyi gösterir, sonradan güncellenmez. Bir grafiğe ya da satıra tıklarsan aynı satırlar öbür kartlarda da işaretlenir.</p><button id="clear">Seçimi temizle</button><main>'
         + "".join(panels)
         + "</main><details><summary>Veri, filtre ve kaynak bağlamı</summary><pre>"
         + html.escape(json.dumps(result["spec"], ensure_ascii=False, indent=2))

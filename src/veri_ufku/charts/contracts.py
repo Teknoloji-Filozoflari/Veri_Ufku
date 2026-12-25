@@ -108,6 +108,124 @@ CATALOGUE_RULES = {
 }
 CATALOGUE_KINDS = tuple(CATALOGUE_RULES)
 
+AGGREGATION_NAMES = {
+    "count": "kayıt sayısı",
+    "sum": "toplam",
+    "mean": "ortalama",
+    "median": "ortanca",
+    "min": "en küçük",
+    "max": "en büyük",
+    "reject": "özetleme yok",
+}
+
+# Resmin başlığında ve seçim kutusunda aynı ad görünür (seçim kutusu: ChartPanel.qml).
+KIND_NAMES = {
+    "histogram": "Histogram",
+    "box": "Kutu grafiği",
+    "bar": "Sütun grafiği",
+    "line": "Çizgi grafiği",
+    "scatter": "Saçılım grafiği",
+    "correlation": "İlişki ısı haritası",
+    "missing": "Eksik oranı",
+    "array-heatmap": "Izgara ısı haritası",
+    "array-profile": "Izgara kesit çizgisi",
+    "step": "Basamaklı çizgi",
+    "violin": "Keman grafiği",
+    "kde": "Yoğunluk eğrisi",
+    "ecdf": "Birikimli dağılım",
+    "rug": "Değer çizgileri",
+    "strip": "Şerit grafiği",
+    "swarm": "Arı sürüsü",
+    "qq": "Normallik çizimi (QQ)",
+    "pp": "Normallik çizimi (PP)",
+    "error-bar": "Ortalama ve hata çubuğu",
+    "ci-band": "Ortalama ve güven aralığı bandı",
+    "missing-pattern": "Eksiklik desenleri",
+    "stem-leaf": "Gövde-yaprak çizimi",
+    "dot-matrix": "Nokta matrisi",
+    "pair": "Çiftli saçılım matrisi",
+    "hexbin": "Altıgen yoğunluk",
+    "density-2d": "İki boyutlu yoğunluk",
+    "bubble": "Balon grafiği",
+    "grouped-heatmap": "Gruplu ısı haritası",
+    "clustered-heatmap": "Kümelenmiş ısı haritası",
+    "parallel": "Paralel koordinatlar",
+    "facets": "Küçük çoklu grafikler",
+    "conditional": "Koşullu ilişki",
+    "joint": "Ortak çizim",
+    "candlestick": "Mum grafiği",
+    "ohlc": "Açılış-kapanış çubuğu",
+    "kama": "Kama grafiği",
+    "gantt": "Görev çizelgesi",
+    "spiral": "Sarmal çizim",
+    "stream": "Akış alanı",
+    "dot-shape": "Nokta ve şekil",
+    "parallel-sets": "Paralel kümeler",
+    "venn": "Venn şeması",
+    "arc": "Yay diyagramı",
+    "chord": "Akor diyagramı",
+    "stacked-bar": "Yığılmış sütun",
+    "percent-bar": "Yüzde yığılmış sütun",
+    "stacked-area": "Yığılmış alan",
+    "percent-area": "Yüzde yığılmış alan",
+    "dot": "Nokta grafiği",
+    "lollipop": "Şekerleme çubuğu",
+    "waterfall": "Şelale grafiği",
+    "pareto": "Pareto grafiği",
+    "treemap": "Ağaç haritası",
+    "sunburst": "Güneş patlaması",
+    "sankey": "Akış şeması (Sankey)",
+    "alluvial": "Aşamalı akış",
+    "funnel": "Huni",
+    "calendar": "Takvim ısı haritası",
+    "pie": "Pasta grafiği",
+    "donut": "Halka grafiği",
+    "radar": "Radar grafiği",
+    "marimekko": "Değişken genişlikli sütun (Marimekko)",
+    "target": "Hedef çubuğu",
+    "circle-packing": "Daire paketleme",
+    "pyramid": "Nüfus piramidi",
+    "radial-column": "Dairesel sütun",
+    "radial-bar": "Dairesel çubuk",
+    "rose": "Gül grafiği",
+    "map-point": "Nokta haritası",
+    "map-choropleth": "Bölge haritası",
+    "map-density": "Yoğunluk haritası",
+    "map-raster": "Uydu görüntüsü kesiti",
+    "map-connection": "Bağlantı haritası",
+    "map-flow": "Akış haritası",
+    "area": "Alan grafiği",
+    "range": "Aralık grafiği",
+    "proportional-area": "Orantılı alan",
+    "pictogram": "Piktogram",
+    "tally": "Çetele",
+    "word-cloud": "Kelime bulutu",
+    "network": "Ağ diyagramı",
+    "tree-diagram": "Ağaç diyagramı",
+    "timeline": "Zaman çizelgesi",
+    "kagi": "Kagi grafiği",
+}
+
+
+def default_title(result, spec):
+    """Kullanıcı başlık yazmadıysa: tür adı ve grafiğin kullandığı sütunlar."""
+    labels = result.get("column_labels") or {}
+    # Paylar satır sayısından hesaplandıysa ölçüm sütunu grafiğe girmez.
+    counted = spec.aggregation == "count" and spec.kind in COMPOSITION_KINDS
+    used = (spec.x, "" if counted else spec.y, spec.group)
+    names = dict.fromkeys(labels[c] for c in used if c and c in labels)
+    title = KIND_NAMES.get(spec.kind, spec.kind)
+    return f"{title}: {', '.join(names)}" if names else title
+
+
+def measure_label(result, spec):
+    """Ölçüm ekseninin yazısı: “Kayıt sayısı” ya da “ucret · ortalama”."""
+    if spec.aggregation == "count":
+        return "Kayıt sayısı"
+    label = (result.get("column_labels") or {}).get(spec.y, "Değer")
+    return f"{label} · {AGGREGATION_NAMES[spec.aggregation]}"
+
+
 COMPOSITION_SCHEMAS = {
     "stacked-bar": "X category + group series + Y nonnegative additive value; sum/count; per-X denominator",
     "percent-bar": "X category + group series + Y nonnegative additive value; sum/count; per-X denominator",
@@ -287,35 +405,32 @@ class ChartSpec:
             or self.bounds
         ):
             raise ProjectError(
-                "Katalog grafiği linear ve tek panel; facet/ağırlık/zoom desteklenmez."
+                "Bu grafik tek parça çizilir; bölme, ağırlık ve logaritmik eksen kullanılamaz."
             )
         if self.group and not rule.get("group"):
             raise ProjectError(
-                "Bu input şeması grup/seri desteklemiyor; açık filtre seçin."
+                "Bu grafik gruplara ayrılamıyor. Grup seçimini kaldır ya da veriyi filtrele."
             )
         if not self.x:
-            raise ProjectError(
-                "Grafik input şeması X ister: " + COMPOSITION_SCHEMAS[self.kind]
-            )
+            raise ProjectError("Bu grafik için yatay eksen sütununu seç.")
         if rule["y"] and not self.y and self.aggregation != "count":
-            raise ProjectError(
-                "Grafik input şeması Y ölçümü ister: " + COMPOSITION_SCHEMAS[self.kind]
-            )
+            raise ProjectError("Bu grafik için dikey eksen sütununu seç.")
         if not rule["y"] and self.y:
             raise ProjectError(
-                "Bu grafik Y ölçümü almaz: " + COMPOSITION_SCHEMAS[self.kind]
+                "Bu grafik dikey eksen sütunu kullanmaz. O alanı boş bırak."
             )
         if rule.get("target") and not self.target:
-            raise ProjectError("Grafik alanı gerekli: target")
+            raise ProjectError("Hedef sütununu seç.")
         if rule.get("parent") and not self.parent:
-            raise ProjectError("Grafik alanı gerekli: parent")
+            raise ProjectError("Üst parça sütununu seç.")
         if self.parent and not rule.get("parent"):
-            raise ProjectError("Bu grafik üst düğüm almaz.")
+            raise ProjectError("Bu grafik üst parça sütunu kullanmaz.")
         if self.target and not rule.get("target") and self.kind != "timeline":
             raise ProjectError("Bu grafik hedef sütunu almaz.")
         if self.aggregation not in rule["aggregations"]:
             raise ProjectError(
-                "Input şeması için agregasyon: " + " / ".join(rule["aggregations"])
+                "Bu grafik için özetleme şunlardan biri olmalı: "
+                + ", ".join(AGGREGATION_NAMES[a] for a in rule["aggregations"])
             )
 
     def validate(self, columns):
@@ -341,7 +456,7 @@ class ChartSpec:
                 or self.yscale != "linear"
             ):
                 raise ProjectError(
-                    "Harita linear/singlepanel; facet/weight/size desteklenmez."
+                    "Harita tek parça çizilir; bölme, ağırlık ve boyut sütunu kullanılamaz."
                 )
             if (
                 not isinstance(self.geo_crs, str)
@@ -368,36 +483,40 @@ class ChartSpec:
                 or self.geo_denominator
             ):
                 raise ProjectError(
-                    "Dünya sınırlı choropleth yalnız ülke adı sütunu (X) ister; geometri, Y ve payda boş, ölçüm sayım olmalı."
+                    "Ülke sınırlı harita yalnız ülke adı sütunu ister. Öbür alanları boş bırak."
                 )
             if not self.geo_world and not self.geometry and (not self.x or not self.y):
-                raise ProjectError("Harita geometri veya x/y koordinatları ister.")
+                raise ProjectError(
+                    "Harita için bir geometri sütunu ya da enlem ve boylam seç."
+                )
             if self.kind in ("map-connection", "map-flow"):
                 if self.geometry:
                     raise ProjectError(
-                        "Bağlantı/akış haritası polygon geometri istemez; x/y kaynak koordinatı ve hedef koordinat sütunları ister."
+                        "Bağlantı haritası başlangıç ve varış noktalarının enlem ve boylamını ister."
                     )
                 expected = 2 if self.kind == "map-connection" else 3
                 if len(self.columns) != expected:
                     raise ProjectError(
-                        "Bağlantı haritası 2 hedef koordinat sütunu (hedef x/y), akış haritası 3 sütun (+büyüklük) ister."
+                        "Varış noktası için iki sütun seç: boylam ve enlem. Akış haritası bir de büyüklük ister."
                     )
                 if self.geo_measure:
                     raise ProjectError(
-                        "Bağlantı/akış haritası ayrı ölçüm alanı istemez; büyüklük sütununu seçin."
+                        "Bu harita ayrı bir ölçüm istemez. Büyüklük sütununu seç."
                     )
             if (
                 self.kind in ("map-choropleth", "map-raster")
                 and not self.geo_measure
                 and not self.geo_world
             ):
-                raise ProjectError("Harita ölçüm alanı seçin.")
+                raise ProjectError("Harita ölçüm alanı seç.")
             if self.kind == "map-choropleth" and (
                 not (self.geometry or self.geo_world)
                 or self.geo_measure_mode == "rate"
                 and not self.geo_denominator
             ):
-                raise ProjectError("Choropleth polygon ve oran için payda ister.")
+                raise ProjectError(
+                    "Bölge haritası sınır çizimi ve oran için bölen sütun ister."
+                )
 
             if (
                 not isinstance(self.geo_thresholds, (list, tuple))
@@ -409,20 +528,20 @@ class ChartSpec:
                 or list(self.geo_thresholds) != sorted(set(self.geo_thresholds))
             ):
                 raise ProjectError(
-                    "Eşikler artan farklı sonlu sayılar olmalı; en fazla9."
+                    "Eşikler küçükten büyüğe, birbirinden farklı en fazla 9 sayı olmalı."
                 )
             if (
                 self.kind == "map-choropleth"
                 and self.geo_classification == "manual"
                 and not self.geo_thresholds
             ):
-                raise ProjectError("Manual sınıflar açık eşik ister.")
+                raise ProjectError("Renk aralıkları için en az bir sınır yaz.")
             if self.kind == "map-choropleth" and not 2 <= self.bins <= 10:
-                raise ProjectError("Choropleth2–10sınıf ister.")
+                raise ProjectError("Renk sayısı 2 ile 10 arasında olmalı.")
         if self.kind == "array-heatmap" and len(self.columns) != 3:
             raise ProjectError("Isı haritası iki koordinat ve ölçüm sütunu ister.")
         if self.kind == "array-profile" and (not self.x or not self.y):
-            raise ProjectError("Profil için boyut koordinatı ve ölçüm seçin.")
+            raise ProjectError("Profil için boyut koordinatı ve ölçüm seç.")
         for value in (
             self.x,
             self.y,
@@ -440,39 +559,41 @@ class ChartSpec:
             *self.columns,
         ):
             if value and value not in ids:
-                raise ProjectError("Grafik bilinmeyen ColumnId içeriyor.")
+                raise ProjectError(
+                    "Grafikteki bir sütun bu veride yok. Sütunları yeniden seç."
+                )
         if len(self.columns) > 20 or len(set(self.columns)) != len(self.columns):
-            raise ProjectError("En fazla20 farklı sütun seçin.")
+            raise ProjectError("En fazla 20 farklı sütun seç.")
         if (
             self.kind in ("histogram", "box", "bar", "line", "scatter", "step")
             and not self.x
         ):
-            raise ProjectError("Grafik için X sütunu seçin.")
+            raise ProjectError("Grafik için X sütunu seç.")
         if self.kind in ("line", "scatter", "step") and not self.y:
-            raise ProjectError("Grafik için Y ölçüm sütunu seçin.")
+            raise ProjectError("Grafik için Y ölçüm sütunu seç.")
         if self.kind in ("correlation", "missing") and not self.columns:
-            raise ProjectError("Grafik sütunlarını açıkça seçin.")
+            raise ProjectError("Grafiğe girecek sütunları seç.")
         if self.kind == "correlation" and len(self.columns) < 2:
-            raise ProjectError("Korelasyon için en az iki ölçüm seçin.")
+            raise ProjectError("Korelasyon için en az iki ölçüm seç.")
         if self.kind == "bar" and self.aggregation != "count" and not self.y:
-            raise ProjectError("Toplulaştırma için Y ölçümü seçin.")
+            raise ProjectError("Toplulaştırma için Y ölçümü seç.")
         if (
             self.kind in DISTRIBUTION_KINDS
             and self.kind != "missing-pattern"
             and not self.x
         ):
-            raise ProjectError("Dağılım grafiği için X seçin.")
+            raise ProjectError("Dağılım grafiği için X seç.")
         if self.kind in ("error-bar", "ci-band") and not self.y:
             raise ProjectError("Belirsizlik grafiği Y ölçümü ister.")
         if self.kind in ("error-bar", "ci-band") and self.aggregation != "mean":
             raise ProjectError(
-                "SD/SE/CI grafiği ortalama (mean) hesabı ister; başka agregasyon sessizce uygulanmaz."
+                "Bu grafik ortalamanın hata payını gösterir. Özetleme olarak ortalama seç."
             )
         if self.kind == "missing-pattern" and not self.columns:
-            raise ProjectError("Eksiklik deseni sütunlarını seçin.")
+            raise ProjectError("Eksiklik deseni sütunlarını seç.")
         if self.kind == "stem-leaf" and self.group:
             raise ProjectError(
-                "Dalga-yaprak grup/seri desteklemiyor; açık filtre seçin."
+                "Gövde-yaprak grafiği gruplara ayrılamıyor. Grup seçimini kaldır ya da veriyi filtrele."
             )
         if self.kind == "dot-matrix" and not self.group:
             raise ProjectError("Nokta matrisi kategori (grup) sütunu ister.")
@@ -480,7 +601,7 @@ class ChartSpec:
             "histogram",
             "box",
         ):
-            raise ProjectError("Bu grafik facet desteklemiyor.")
+            raise ProjectError("Bu grafik panellere ayrılamıyor.")
         if self.kind in MULTIVARIATE_KINDS:
             if self.kind in (
                 "pair",
@@ -490,12 +611,12 @@ class ChartSpec:
             ):
                 if not 2 <= len(self.columns) <= 6:
                     raise ProjectError(
-                        "Panel önkontrolü: 2–6 sütun seçin; pair en fazla36 panel."
+                        "2–6 sütun seç; ikili grafik en çok 36 kutu çizer."
                     )
             elif self.kind in ("candlestick", "ohlc", "kama"):
                 if len(self.columns) != 4:
                     raise ProjectError(
-                        "Mum/OHLC/kama dört sayısal sütun ister: açılış, yüksek, düşük, kapanış."
+                        "Bu grafik dört sayı sütunu ister: açılış, en yüksek, en düşük, kapanış."
                     )
             elif self.kind == "gantt":
                 if len(self.columns) != 2:
@@ -503,7 +624,7 @@ class ChartSpec:
                         "Gantt başlangıç ve bitiş sütunu ister (2 sütun)."
                     )
                 if not self.x:
-                    raise ProjectError("Gantt görev etiketi için X sütunu seçin.")
+                    raise ProjectError("Gantt görev etiketi için X sütunu seç.")
             elif self.kind == "parallel-sets":
                 if not 2 <= len(self.columns) <= 6:
                     raise ProjectError("Paralel setler 2–6 kategorik sütun ister.")
@@ -513,15 +634,15 @@ class ChartSpec:
             elif self.kind in ("arc", "chord"):
                 if not self.x or not self.target:
                     raise ProjectError(
-                        "Ark/akor kaynak ve hedef düğüm sütunu ister (X ve target)."
+                        "Bu grafik için kaynak ve hedef sütunlarını seç."
                     )
             elif not self.x or not self.y:
                 raise ProjectError("İlişki grafiği X ve Y ölçümü ister.")
             if self.kind == "bubble" and not self.size:
-                raise ProjectError("Bubble boyut ölçümü seçin.")
+                raise ProjectError("Bubble boyut ölçümü seç.")
             if self.kind == "dot-shape" and self.size and not self.group:
                 raise ProjectError(
-                    "Nokta ve şekil boyut ölçümü için şekil kodlayan grup sütunu seçin."
+                    "Nokta ve şekil boyut ölçümü için şekil kodlayan grup sütunu seç."
                 )
             if self.kind == "stream" and not self.group:
                 raise ProjectError("Akım grafiği seri/grup sütunu ister.")
@@ -529,24 +650,24 @@ class ChartSpec:
                 self.kind in ("grouped-heatmap", "clustered-heatmap", "conditional")
                 and not self.group
             ):
-                raise ProjectError("Grup/koşul sütunu seçin.")
+                raise ProjectError("Grup/koşul sütunu seç.")
             if self.kind == "facets" and not self.facet:
-                raise ProjectError("Small multiples için facet sütunu seçin.")
+                raise ProjectError("Panellere ayıracak sütunu seç.")
             if self.xscale != "linear" or self.yscale != "linear":
                 raise ProjectError(
-                    "Çok değişkenli koordinatlar şu anda linear; dönüşüm sessiz uygulanmaz."
+                    "Bu grafikte logaritmik eksen kullanılamaz. Ekseni doğrusal seç."
                 )
             if self.bounds:
                 raise ProjectError(
-                    "Çok panel/kategorik grafik yakınlaştırması için açık veri filtresi kullanın."
+                    "Bu grafik yakınlaştırılamaz. Bir aralığa bakmak için veriyi filtrele."
                 )
         if self.kind in MULTIVARIATE_KINDS and self.facet and self.kind != "facets":
             raise ProjectError(
-                "Bu çok değişkenli tür ayrı facet kullanmaz; facets türünü seçin."
+                "Bu grafik küçük grafiklere bölünemez. Bölmek için “Küçük grafikler” türünü seç."
             )
         if self.kind in ("hexbin", "density-2d") and self.group:
             raise ProjectError(
-                "CPU hücre aggregation tüm seçili satırlarda; grup için açık filtre veya facet seçin."
+                "Bu grafik gruplara ayrılamıyor. Grubu panel olarak seç ya da veriyi filtrele."
             )
         if (
             self.bubble_encoding not in ("area", "radius")
@@ -555,7 +676,7 @@ class ChartSpec:
             or self.heatmap_order not in ("input", "alphabetical")
             or self.cluster_method not in ("average", "complete", "ward")
         ):
-            raise ProjectError("Boyut/facet/heatmap yöntemi geçersiz.")
+            raise ProjectError("Boyut, panel ya da ısı haritası yöntemi geçersiz.")
         if self.kind in CATALOGUE_KINDS:
             self.validate_catalogue()
         if self.kind in COMPOSITION_KINDS and self.kind not in CATALOGUE_KINDS:
@@ -568,7 +689,7 @@ class ChartSpec:
                 or self.bounds
             ):
                 raise ProjectError(
-                    "Kompozisyon grafiği linear ve tek panel; facet/ağırlık/zoom desteklenmez."
+                    "Bu grafik tek parça çizilir; bölme, ağırlık ve logaritmik eksen kullanılamaz."
                 )
             if self.group and self.kind not in (
                 "stacked-bar",
@@ -581,7 +702,7 @@ class ChartSpec:
                 "pyramid",
             ):
                 raise ProjectError(
-                    "Bu input şeması grup/seri desteklemiyor; açık filtre seçin."
+                    "Bu grafik gruplara ayrılamıyor. Grup seçimini kaldır ya da veriyi filtrele."
                 )
             auto_path = self.kind in TREE_KINDS and self.auto_path()
             required_aggregation = (
@@ -604,11 +725,12 @@ class ChartSpec:
             )
             if auto_path and self.aggregation not in ("sum", "count"):
                 raise ProjectError(
-                    "Sütunlardan kurulan hiyerarşi yalnız toplam veya sayım ister."
+                    "Kategori sütunlarından kurulan hiyerarşi yalnız toplam ya da kayıt sayısı gösterir."
                 )
             if required_aggregation and self.aggregation != required_aggregation:
                 raise ProjectError(
-                    "Input şeması için agregasyon gerekli: " + required_aggregation
+                    "Bu grafik için özetleme şu olmalı: "
+                    + AGGREGATION_NAMES[required_aggregation]
                 )
             if self.kind == "radar":
                 if (
@@ -617,7 +739,7 @@ class ChartSpec:
                     or self.radar_scale != "minmax"
                 ):
                     raise ProjectError(
-                        "Radar advanced onayı ve3–6 sayısal sütun/minmax ister; dot/parallel alternatifini inceleyin."
+                        "Radar grafiği 3–6 sayısal sütun ve gelişmiş seçim onayı ister. Nokta grafiği daha kolay okunur."
                     )
             elif auto_path:
                 if (
@@ -628,12 +750,11 @@ class ChartSpec:
                     or (self.aggregation == "count" and self.y)
                 ):
                     raise ProjectError(
-                        "Sütunlardan hiyerarşi için 2–4 kategori sütunu seçin; X/üst düğüm boş kalır; toplam için Y ölçümü, sayım için Y yok."
+                        "Hiyerarşi için 2–4 kategori sütunu seç. Toplam istiyorsan bir de ölçüm seç."
                     )
             elif not self.x or (self.kind != "funnel" and not self.y):
                 raise ProjectError(
-                    "Grafik input şeması X ve Y ölçümü ister: "
-                    + COMPOSITION_SCHEMAS[self.kind]
+                    "Bu grafik için yatay ve dikey eksen sütunlarını seç."
                 )
             if (
                 self.kind
@@ -648,7 +769,9 @@ class ChartSpec:
                 )
                 and not self.group
             ):
-                raise ProjectError("Stacked grafik seri/grup sütunu ister.")
+                raise ProjectError(
+                    "Bu grafik ikinci bir kategori ister. “Gruplara ayır” alanından seç."
+                )
             for kinds, name in (
                 (("treemap", "sunburst", "circle-packing"), "parent"),
                 (("sankey", "alluvial"), "target"),
@@ -656,14 +779,20 @@ class ChartSpec:
                 (("waterfall",), "waterfall_role"),
             ):
                 if self.kind in kinds and not auto_path and not getattr(self, name):
-                    raise ProjectError("Grafik alanı gerekli: " + name)
+                    raise ProjectError(
+                        {
+                            "parent": "Üst parça sütununu seç.",
+                            "target": "Hedef sütununu seç.",
+                            "waterfall_role": "Adım rolü sütununu seç.",
+                        }[name]
+                    )
             if self.kind == "funnel" and (
                 not self.category_order
                 or self.funnel_unit == "people"
                 and not self.entity
             ):
                 raise ProjectError(
-                    "Funnel açık aşama sırası ve people için kişi kimliği ister."
+                    "Huni için aşama sırasını yaz. Kişi sayıyorsan kişi sütununu da seç."
                 )
             if self.kind not in (
                 "radar",
@@ -675,7 +804,7 @@ class ChartSpec:
                 else ("sum", "count")
             ):
                 raise ProjectError(
-                    "Bu grafik açık additive sum/count ister; dot/calendar için ölçüm agregasyonu da seçilebilir."
+                    "Bu grafik payları gösterir. Özetleme olarak toplam ya da kayıt sayısı seç."
                 )
         if (
             self.missing_category not in ("include", "exclude")
@@ -683,12 +812,12 @@ class ChartSpec:
             or type(self.advanced) is not bool
             or self.radar_scale != "minmax"
         ):
-            raise ProjectError("Eksik kategori/funnel/radar politikası geçersiz.")
+            raise ProjectError("Eksik kategori, huni ya da radar seçimi geçersiz.")
         if self.weight_type not in ("none", "frequency", "analytic") or bool(
             self.weight
         ) != (self.weight_type != "none"):
             raise ProjectError(
-                "Ağırlık sütunu ve desteklenen türünü birlikte seçin; survey/sample_weight desteklenmez."
+                "Ağırlık sütununu ve türünü birlikte seç. Anket ağırlığı burada kullanılamaz."
             )
         if self.weight and self.kind not in WEIGHT_KINDS:
             raise ProjectError("Bu grafik ağırlık desteklemiyor.")
@@ -697,7 +826,7 @@ class ChartSpec:
             or self.bandwidth not in ("scott", "silverman")
             or self.uncertainty not in ("sd", "se", "ci")
         ):
-            raise ProjectError("Normalizasyon/bandwidth/belirsizlik seçimi geçersiz.")
+            raise ProjectError("Ölçek, yumuşatma ya da belirsizlik seçimi geçersiz.")
         for name, low, high in (
             ("bandwidth_factor", 0.05, 10),
             ("confidence", 0.8, 0.99),
@@ -740,7 +869,7 @@ class ChartSpec:
                 not isinstance(getattr(self, name), str)
                 or len(getattr(self, name)) > 200
             ):
-                raise ProjectError("Grafik metinleri en fazla200 karakter olmalı.")
+                raise ProjectError("Grafik metinleri en fazla 200 karakter olmalı.")
         if type(self.legend) is not bool:
             raise ProjectError("Legend tercihi geçersiz.")
         for name, low, high in (
@@ -772,7 +901,7 @@ class ChartSpec:
             self.null_policy
             != "exclude_nonfinite; category_null_separate; missing_null_only"
         ):
-            raise ProjectError("Null/NaN/sonsuz politikası desteklenmiyor.")
+            raise ProjectError("Boş değerlere ne yapılacağını listeden seç.")
         ViewSpec.from_dict(self.view).validate(columns)
         if self.bounds and (
             len(self.bounds) != 4
@@ -797,7 +926,7 @@ def validate_saved(record, versions):
         {"data", "members", "png", "svg", "result"},
         {"data", "members", "png", "svg", "pdf", "result"},
     ):
-        raise ProjectError("Grafik artifact bağı eksik.")
+        raise ProjectError("Kayıtlı grafiğin dosyası eksik. Grafiği yeniden çiz.")
 
 
 def axis_coordinate(value, scale, threshold=1.0, inverse=False):

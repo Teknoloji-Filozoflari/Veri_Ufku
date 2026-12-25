@@ -2,38 +2,54 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
+// Yeni sütun ve tablo dönüşümleri: yöntemi seç, yalnız o yöntemin kutuları görünür. Sonuç önce önizlenir.
 ColumnLayout {
     id: root
     objectName: "transformationOptions"
     signal helpRequested(var origin, string context)
     property var kinds: ["computed", "text_split", "text_combine", "date_parts", "aggregate", "pivot", "unpivot", "append", "join", "country_iso", "window"]
     property string kind: kinds[method.currentIndex]
-    property int joinStep: 0
     property var selected: []
     property var groups: []
     property var metrics: []
     property var keyPairs: []
     property var mapping: []
-    property var other: (operations.secondaryDatasets[secondary.currentIndex] || {})
-    property var rightColumns: other.columns || []
-    property string equality: "v1:null_equal;nan_reject;zero_equal;decimal_numeric;timezone_instant;text_exact"
-    property var advice: ({country_iso: "Ülke adını (İngilizce/Türkçe ad, takma ad ya da ISO kodu) 3 harfli ISO kodu sütununa çevirir. Eşleşmeyen adlar boş kalır ve uyarıda listelenir; böylece nüfus gibi başka tablolarla ülke adı yerine kodla birleştirirsiniz ve yazım farkından ülke kaybetmezsiniz.", computed: "İzinli ifadeler: + − * /, karşılaştırma, and/or/not; abs, coalesce, ifelse, lower, upper, length, round. col kalıcı ColumnId taşır. Null yayılır; coalesce açık istisnadır. Float64 kesin değerleri temsil edemeyebilir; Decimal ölçeğine sığmayan sonuç reddedilir. round yalnız açık seçimle half-even yuvarlar.", text_split: "Literal ayraçla iki yeni metin alanı üretir; son alan kalan metni korur. Eksik parça null olur. \"Sondan böl\" seçilirse ilk alan kalanı, ikinci alan son bölümü tutar (ör. \"…, Florida, USA\" için ülke). Asıl alan korunur.", text_combine: "Seçtiğiniz alanları seçim sırasıyla birleştirir. Null yayılımı veya null atlama açık seçilir; tümü null ve atlama seçiminde boş metin üretilir.", date_parts: "Native tarih parçaları eklenir. Saat dilimsiz tarihe timezone atanmaz; mevcut timezone korunur veya aware veride dönüştürülür. Hafta/haftanın günü ISO kuralıdır.", window: "Bir sayı sütunundan önceki satırlara bakan yeni sütun üretir: gecikme (n satır önceki değer), fark (şimdiki − n satır önceki) ve hareketli ortalama/medyan. Zaman serisi ve tahmin özellikleri için kullanılır. Sıra açıkça seçilir: tablo sırası ya da bir tarih/sayı sırası sütunu. İlk satırların geçmişi olmadığı için boş kalır; satırlar ve sıralaması değişmez.", aggregate: "Her grup yeni kayıt olur; tüm üye kaynak kayıtlarına ilişkisi saklanır. Görüntü sırası kullanılmaz; gruplar ilk kaynak görünümü sırasındadır. Null anahtarlar birlikte gruplanır; NaN/inf anahtar reddedilir. Tam sayı/Decimal taşması ve ölçek kaybı durdurur; Float64 yaklaşık hesap açık seçilir.", pivot: "Uzun veriyi genişletir. Aynı grup/başlıkta birden çok kayıt varsa açık agregasyon gereklidir; varsayılan çakışmada durur. Null başlık reddedilir. Başlıklar önizlemede kalıcı kimlikle sabitlenir.", unpivot: "Geniş alanları uzun veri yapar; seçili değer alanlarının türleri tam aynı olmalı. Her kaynak × alan için yeni kayıt ve kaynak alan ilişkisi saklanır.", append: "Sol kayıtlar ardından sağ kayıtlar eklenir. Her alanın eşlemesini gözden geçirip onaylayın. Eksik taraf açık null olur; farklı türleri önce açıkça dönüştürün. Otomatik tür veya kolon kaybı yoktur.", join: "1. İkinci sürüm ve anahtar çiftleri; 2. join türü, null ve ad çakışmaları; 3. tam veri önizlemesi. n:n eşleşmede satırlar çoğalır. Önizleme ilişkiyi, tam satır tahminini ve eşleşmeyenleri gösterir. Uygulama yalnız incelenmiş önizlemeyi yayımlar."})
+    readonly property var columns: operations.transformColumns
+    readonly property var choices: [{id: "", name: qsTr("Seçin")}].concat(columns)
+    readonly property var other: operations.secondaryDatasets[secondary.currentIndex] || ({})
+    readonly property var rightColumns: other.columns || []
+    readonly property bool usesColumn: uses(["text_split", "date_parts", "window", "aggregate", "pivot", "country_iso"])
+        && !(kind === "aggregate" && metricMethod.currentIndex === 0)
+    readonly property bool usesOther: uses(["join", "append"])
+    readonly property bool makesTable: uses(["aggregate", "pivot", "unpivot", "append", "join"])
+    readonly property string equality: "v1:null_equal;nan_reject;zero_equal;decimal_numeric;timezone_instant;text_exact"
+    readonly property var metricNames: ({count: qsTr("satır sayısı"), count_valid: qsTr("dolu hücre sayısı"), sum: qsTr("toplam"), mean: qsTr("ortalama"), min: qsTr("en küçük"), max: qsTr("en büyük")})
+    readonly property var advice: ({
+        computed: qsTr("Var olan sütunlardan yeni bir sütun hesaplar. Boş hücrenin sonucu boş kalır."),
+        text_split: qsTr("Metni yazdığın ayraçtan iki yeni sütuna böler. Asıl sütun kalır."),
+        text_combine: qsTr("Seçtiğin sütunları seçim sırasıyla tek metinde birleştirir."),
+        date_parts: qsTr("Tarihten yıl, ay, gün, hafta ya da saat sütunu çıkarır. Haftanın günü pazartesi 1, pazar 7’dir."),
+        window: qsTr("Önceki satırlara bakıp yeni sütun üretir. İlk satırların öncesi olmadığı için boş kalır."),
+        aggregate: qsTr("Aynı gruptaki satırları tek satırda özetler. Grup sütunu eklemezsen bütün veri tek satır olur."),
+        pivot: qsTr("Bir sütundaki her değeri ayrı sütuna çevirir."),
+        unpivot: qsTr("Yan yana duran sütunları alt alta satırlara çevirir. Değer sütunlarının türü aynı olmalı."),
+        append: qsTr("İkinci verinin satırlarını bu verinin altına ekler."),
+        join: qsTr("İki veriyi ortak bir sütundan yan yana getirir. Ortak değer iki tarafta da tekrar ederse satırlar çoğalır; önizleme bunu gösterir."),
+        country_iso: qsTr("Ülke adını 3 harfli ülke koduna çevirir (Türkiye, TUR). Kodla birleştirince yazım farkı yüzünden ülke kaybetmezsin.")
+    })
     spacing: Theme.md
-    function readableFormula(value) { operations.transformColumns.forEach(c=>{value=value.split('col("'+c.id+'")').join('['+c.name+']')}); return value }
-    function invalidate() { operations.discardPreview() }
+    Layout.fillWidth: true
+
+    function uses(names) { return names.indexOf(kind) >= 0 }
+    function reset() { selected = []; groups = []; metrics = []; keyPairs = []; mapping = []; invalidate() }
+    function invalidate() { warning.text = ""; operations.discardPreview() }
     function setMethodKind(name) {
         let idx = kinds.indexOf(name)
         if (idx < 0)
             return
         method.currentIndex = idx
-        selected = []
-        groups = []
-        metrics = []
-        keyPairs = []
-        mapping = []
-        root.invalidate()
+        reset()
     }
-    function toggle(values, id, checked) { let result = values.filter(v => v !== id); if (checked) result.push(id); return result }
     function output(name, type) { return {id: operations.newColumnId(), name: name, original_name: name, type: type} }
     function descriptor(type) {
         if (type === "decimal") return {kind:"Decimal",precision:38,scale:6}
@@ -45,130 +61,515 @@ ColumnLayout {
     }
     function typeText(d) { if (d.kind === "Decimal") return "Decimal(precision="+d.precision+", scale="+d.scale+")"; if (d.kind === "Datetime") return "Datetime(time_unit='"+d.unit+"', time_zone="+(d.zone ? "'"+d.zone+"'" : "None")+")"; return d.kind }
     function target() { return descriptor(["Decimal", "Int64", "Float64", "String", "Boolean"][targetType.currentIndex]) }
-    function col(id) { return operations.transformColumns.find(c => c.id === id) || {} }
+    function col(id) { return columns.find(c => c.id === id) || {} }
+    function rightName(id) { return (rightColumns.find(c => c.id === id) || {}).name || "" }
+
+    // Formülde sütunlar [ad] diye yazılır; hesaba kalıcı kimlikleri gider.
+    function formula() {
+        let text = expression.text
+        columns.forEach(c => { text = text.split("[" + c.name + "]").join('col("' + c.id + '")') })
+        let unknown = /\[([^\]]*)\]/.exec(text)
+        if (unknown)
+            throw new Error(qsTr("“%1” adlı bir sütun yok. Adı sütun listesindeki gibi yaz.").arg(unknown[1]))
+        return text
+    }
+    function metric() {
+        let m = ["count", "count_valid", "sum", "mean", "min", "max"][metricMethod.currentIndex]
+        let source = col(column.currentValue)
+        let dt = ["count", "count_valid"].indexOf(m) >= 0 ? {kind: "Int64"} : ["min", "max"].indexOf(m) >= 0 ? descriptor(source.type) : target()
+        return {column_id: m === "count" ? null : column.currentValue, method: m, target: dt, output: output(metricName.text.trim() || metricName.placeholderText, typeText(dt))}
+    }
+    function pairs() { return keyPairs.length ? keyPairs : [{left: leftKey.currentValue, right: rightKey.currentValue}] }
+    // İkinci veriden gelen sütunun adı bu veride varsa sonuna ek konur.
+    function joinedNames() {
+        let taken = columns.map(c => c.name)
+        return rightColumns.map(c => {
+            let name = c.name
+            while (taken.indexOf(name) >= 0) name += suffix.text || "_2"
+            taken.push(name)
+            return name
+        })
+    }
+    function guessKey() {
+        let twin = rightColumns.find(c => c.name === leftKey.currentText)
+        if (twin) rightKey.select(twin.id)
+    }
+    function chooseOther() {
+        let i = operations.secondaryDatasets.findIndex(d => !d.current)
+        if (i >= 0) secondary.currentIndex = i
+        guessKey()
+    }
+    onKindChanged: if (usesOther) Qt.callLater(chooseOther)
     function prepareMapping() {
         let used = []
-        let items = operations.transformColumns.map(c => { let other = rightColumns.find(r => r.name === c.name); if (other) used.push(other.id); return {left_column:c.id,right_column:other ? other.id : null,output:output(c.name,typeText(descriptor(c.type)))} })
-        rightColumns.filter(c => used.indexOf(c.id)<0).forEach(c => { let name = c.name; if (items.some(m=>m.output.name===name)) name += "_sağ"; items.push({left_column:null,right_column:c.id,output:output(name,typeText(descriptor(c.type)))}) })
-        mapping = items; approved.checked = false; invalidate()
+        let items = columns.map(c => { let twin = rightColumns.find(r => r.name === c.name); if (twin) used.push(twin.id); return {left_column: c.id, right_column: twin ? twin.id : null, output: output(c.name, typeText(descriptor(c.type)))} })
+        rightColumns.filter(c => used.indexOf(c.id) < 0).forEach(c => { let name = c.name; if (items.some(m => m.output.name === name)) name += "_sağ"; items.push({left_column: null, right_column: c.id, output: output(name, typeText(descriptor(c.type)))}) })
+        mapping = items
+        approved.checked = false
+        invalidate()
+    }
+    function parameters() {
+        let t = target(), limit = maxRows.value, name = outputName.text, one = [column.currentValue]
+        if (kind === "computed") {
+            let text = formula()
+            return [columns.filter(c => text.indexOf(c.id) >= 0).map(c => c.id), {expression: text, target: t, output: output(name, typeText(t)), zero_policy: zeroPolicy.currentIndex === 0 ? "reject" : "null"}]
+        }
+        if (kind === "text_split")
+            return [one, {delimiter: separator.text, from_end: fromEnd.checked, outputs: [output(name, "String"), output(secondName.text, "String")]}]
+        if (kind === "text_combine")
+            return [selected, {separator: separator.text, null_policy: nullPolicy.currentIndex === 0 ? "propagate" : "skip", output: output(name, "String")}]
+        if (kind === "country_iso")
+            return [one, {output: output(name, "String")}]
+        if (kind === "date_parts")
+            return [one, {timezone: zone.currentValue === "other" ? zoneName.text.trim() : zone.currentValue, parts: [{part: ["year", "month", "day", "weekday", "week", "quarter", "hour", "minute"][datePart.currentIndex], output: output(name, "Int64")}]}]
+        if (kind === "window") {
+            let fn = ["lag", "diff", "rolling_mean", "rolling_median"][windowFunction.currentIndex], type = col(column.currentValue).type || ""
+            let outType = fn === "lag" ? typeText(descriptor(type)) : fn === "diff" ? (type.toLowerCase().indexOf("float") === 0 ? "Float64" : "Int64") : "Float64"
+            let ordered = windowOrder.currentIndex === 1
+            return [ordered ? one.concat([windowOrderColumn.currentValue]) : one, {function: fn, periods: windowPeriods.value, order: ordered ? "column" : "row", output: output(name, outType)}]
+        }
+        if (kind === "aggregate") {
+            let list = metrics.length ? metrics : [metric()]
+            let ids = groups.concat(list.map(m => m.column_id).filter(i => i !== null && groups.indexOf(i) < 0))
+            return [Array.from(new Set(ids)), {group_columns: groups, metrics: list, equality: equality, max_output_rows: limit}]
+        }
+        if (kind === "pivot") {
+            let agg = ["reject", "count", "sum", "mean", "min", "max"][aggregation.currentIndex]
+            let dt = agg === "count" ? {kind: "Int64"} : ["reject", "min", "max"].indexOf(agg) >= 0 ? descriptor(col(column.currentValue).type) : t
+            return [Array.from(new Set(groups.concat([header.currentValue, column.currentValue]))), {group_columns: groups, header_column: header.currentValue, value_column: column.currentValue, aggregation: agg, target: dt, equality: equality, max_output_rows: limit}]
+        }
+        if (kind === "unpivot") {
+            if (!selected.length)
+                throw new Error(qsTr("Alt alta gelecek değer sütunlarını ekle."))
+            return [Array.from(new Set(groups.concat(selected))), {index_columns: groups, value_columns: selected, variable_output: output(name, "String"), value_output: output(secondName.text, typeText(descriptor(col(selected[0]).type))), max_output_rows: limit}]
+        }
+        if (kind === "join") {
+            let keys = pairs(), names = joinedNames()
+            return [keys.map(k => k.left), {secondary_version_id: other.version_id, left_keys: keys.map(k => k.left), right_keys: keys.map(k => k.right), how: ["inner", "left", "right", "full"][joinType.currentIndex], nulls_equal: nullJoin.checked, right_outputs: rightColumns.map((c, i) => ({column_id: c.id, output: output(names[i], typeText(descriptor(c.type)))})), max_output_rows: limit, equality: equality}]
+        }
+        if (!mapping.length)
+            throw new Error(qsTr("Önce “Sütunları eşleştir”e bas."))
+        if (!approved.checked)
+            throw new Error(qsTr("Eşleşmeyi gözden geçir, sonra altındaki kutuyu işaretle."))
+        return [columns.map(c => c.id), {secondary_version_id: other.version_id, mapping: mapping, max_output_rows: limit}]
     }
     function preview() {
-        let p = {}, ids = [], t = target(), limit = maxRows.value
-        if (kind === "computed") {
-            ids = operations.transformColumns.filter(c => expression.text.indexOf(c.id)>=0).map(c=>c.id)
-            p = {expression:expression.text,target:t,output:output(outputName.text,typeText(t)),zero_policy:zeroPolicy.currentIndex === 0 ? "reject" : "null"}
-        } else if (kind === "text_split") { ids=[column.currentValue]; p={delimiter:separator.text,from_end:fromEnd.checked,outputs:[output(outputName.text, "String"),output(secondName.text,"String")]} }
-        else if (kind === "text_combine") { ids=selected; p={separator:separator.text,null_policy:nullPolicy.currentIndex===0 ? "propagate" : "skip",output:output(outputName.text,"String")} }
-        else if (kind === "country_iso") { ids=[column.currentValue]; p={output:output(outputName.text,"String")} }
-        else if (kind === "date_parts") { ids=[column.currentValue]; p={timezone:timezone.text || "preserve",parts:[{part:["year","month","day","weekday","week","quarter","hour","minute"][datePart.currentIndex],output:output(outputName.text,"Int64") }]} }
-        else if (kind === "window") {
-            let fn = ["lag","diff","rolling_mean","rolling_median"][windowFunction.currentIndex], source = col(column.currentValue), kindOfSource = (source.type || "")
-            let isFloat = kindOfSource.indexOf("Float") === 0
-            let outType = fn === "lag" ? typeText(descriptor(kindOfSource)) : (fn === "diff" ? (isFloat ? "Float64" : "Int64") : "Float64")
-            ids = [column.currentValue]
-            if (windowOrder.currentIndex === 1) ids.push(windowOrderColumn.currentValue)
-            p = {function:fn,periods:windowPeriods.value,order:windowOrder.currentIndex === 1 ? "column" : "row",output:output(outputName.text,outType)}
+        warning.text = ""
+        try {
+            let made = parameters()
+            operations.previewTransform(kind, JSON.stringify(made[0]), JSON.stringify(made[1]), destination.currentIndex === 0 ? "chain" : "copy")
+        } catch (error) {
+            warning.text = error.message
         }
-        else if (kind === "aggregate") { ids=groups.concat(metrics.map(m=>m.column_id).filter(i=>i!==null && groups.indexOf(i)<0)); ids=Array.from(new Set(ids)); p={group_columns:groups,metrics:metrics,equality:equality,max_output_rows:limit} }
-        else if (kind === "pivot") { ids=Array.from(new Set(groups.concat([header.currentValue,column.currentValue]))); let agg=["reject","count","sum","mean","min","max"][aggregation.currentIndex]; let dt=agg==="count" ? {kind:"Int64"} : ["reject","min","max"].indexOf(agg)>=0 ? descriptor(col(column.currentValue).type) : t; p={group_columns:groups,header_column:header.currentValue,value_column:column.currentValue,aggregation:agg,target:dt,equality:equality,max_output_rows:limit} }
-        else if (kind === "unpivot") { ids=Array.from(new Set(groups.concat(selected))); p={index_columns:groups,value_columns:selected,variable_output:output(outputName.text,"String"),value_output:output(secondName.text,typeText(descriptor(col(selected[0]).type))),max_output_rows:limit} }
-        else if (kind === "join") { ids=keyPairs.map(k=>k.left); p={secondary_version_id:other.version_id,left_keys:ids,right_keys:keyPairs.map(k=>k.right),how:["inner","left","right","full"][joinType.currentIndex],nulls_equal:nullJoin.checked,right_outputs:rightColumns.map(c=>({column_id:c.id,output:output(c.name+suffix.text,typeText(descriptor(c.type)))})),max_output_rows:limit,equality:equality} }
-        else if (kind === "append") { if (!approved.checked) return; ids=operations.transformColumns.map(c=>c.id); p={secondary_version_id:other.version_id,mapping:mapping,max_output_rows:limit} }
-        operations.previewTransform(kind,JSON.stringify(ids),JSON.stringify(p),destination.currentIndex===0 ? "chain" : "copy")
     }
-    UiCombo { accessibleLabel: "Dönüşüm yöntemi"; id: method; objectName: "transformMethod"; Layout.fillWidth: true; model: ["Hesaplanmış kolon", "Metin böl", "Metin birleştir", "Tarih parçası", "Grupla / toplulaştır", "Pivot — geniş veri", "Unpivot — uzun veri", "Alt alta ekle — append", "Anahtarla birleştir — join", "Ülke adından ISO3 kodu", "Gecikme / fark / hareketli ortalama"]; onActivated: { selected=[]; groups=[]; metrics=[]; keyPairs=[]; mapping=[]; root.invalidate() } }
-    UiLabel { text: root.advice[root.kind]; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.secondary }
-    UiCombo { accessibleLabel: "Yeni sürümün yeri"; id: destination; objectName: "transformDestination"; Layout.fillWidth: true; model: ["Mevcut işlem zincirinde yeni sürüm", "Ayrı kopya dataset'te yeni zincir"]; onActivated: root.invalidate() }
-    UiLabel { visible: ["computed","text_split","date_parts","window","aggregate","pivot","country_iso"].indexOf(root.kind)>=0; text: "Giriş sütunu / ölçüm alanı" }
-    UiCombo { accessibleLabel: "Giriş sütunu"; id: column; objectName: "transformColumn"; Layout.fillWidth: true; model: operations.transformColumns; textRole:"name"; valueRole:"id"; visible: ["computed","text_split","date_parts","window","aggregate","pivot","country_iso"].indexOf(root.kind)>=0; onActivated: root.invalidate() }
-    ColumnLayout {
-        visible: root.kind === "computed"; Layout.fillWidth: true
-        UiButton { objectName:"formulaInsertColumn"; text:"Seçili sütunu formüle ekle"; onClicked: { expression.insert(expression.cursorPosition,'col("'+column.currentValue+'")'); root.invalidate() } }
-        UiTextArea { id: expression; objectName:"formulaExpression"; Layout.fillWidth:true; wrapMode:TextEdit.Wrap; placeholderText:"Örn. col(\"kalıcı kimlik\") * 2"; Accessible.name:"Güvenli formül"; onTextChanged: root.invalidate() }
-        UiLabel { text:"Okunabilir formül: " + root.readableFormula(expression.text); Layout.fillWidth:true; wrapMode:Text.WordWrap }
-        UiLabel { text:"Formül sütunları: "+operations.transformColumns.filter(c=>expression.text.indexOf(c.id)>=0).map(c=>c.name+" = "+c.id).join("; "); Layout.fillWidth:true; wrapMode:Text.WrapAnywhere }
-        UiCombo { accessibleLabel: "Sıfıra bölme politikası"; id: zeroPolicy; objectName:"formulaZeroPolicy"; Layout.fillWidth:true; model:["Sıfıra bölmede bütün işlemi durdur", "Sıfıra bölmeyi yeni null yap ve say"]; onActivated:root.invalidate() }
+
+    SettingGrid {
+        UiCombo {
+            id: method
+            objectName: "transformMethod"
+            accessibleLabel: qsTr("Ne yapılsın?")
+            Layout.fillWidth: true
+            model: [qsTr("Hesapla"), qsTr("Metni böl"), qsTr("Metinleri birleştir"), qsTr("Tarihten yıl, ay, gün çıkar"), qsTr("Grupla ve özetle"), qsTr("Satırları sütuna çevir (pivot)"), qsTr("Sütunları satıra çevir (unpivot)"), qsTr("İkinci veriyi altına ekle"), qsTr("İkinci veriyle birleştir (join)"), qsTr("Ülke adından ülke kodu"), qsTr("Önceki değer, fark, hareketli ortalama")]
+            onActivated: root.reset()
+        }
+        UiCombo {
+            id: destination
+            objectName: "transformDestination"
+            accessibleLabel: qsTr("Sonuç nereye yazılsın?")
+            Layout.fillWidth: true
+            model: [qsTr("Bu verinin yeni sürümü"), qsTr("Ayrı bir kopya")]
+            onActivated: root.invalidate()
+        }
     }
-    UiLabel { visible:["computed","text_split","text_combine","date_parts","window","unpivot","country_iso"].indexOf(root.kind)>=0; text:root.kind==="unpivot" ? "Değişken alanının adı" : "Yeni alan adı" }
-    UiTextField { Accessible.name: "Formül sütunları: "; id:outputName; objectName:"transformOutputName"; text:"Yeni_alan"; maximumLength:200; Layout.fillWidth:true; visible:["computed","text_split","text_combine","date_parts","window","unpivot","country_iso"].indexOf(root.kind)>=0; onTextEdited:root.invalidate() }
-    UiTextField { Accessible.name: "Formül sütunları: "; id:secondName; objectName:"transformSecondName"; text:"Yeni_değer"; placeholderText:"İkinci alan adı"; maximumLength:200; Layout.fillWidth:true; visible:root.kind==="text_split" || root.kind==="unpivot"; onTextEdited:root.invalidate() }
-    UiCheckBox { id:fromEnd; objectName:"transformFromEnd"; text:qsTr("Sondan böl (son bölümü ikinci alana al)"); visible:root.kind==="text_split"; onToggled:root.invalidate() }
-    UiTextField { id:separator; objectName:"transformSeparator"; text:"-"; placeholderText:"Literal ayraç / birleştirme metni"; Accessible.name:qsTr("Ayraç"); Layout.fillWidth:true; visible:root.kind==="text_split" || root.kind==="text_combine"; onTextEdited:root.invalidate() }
-    UiCombo { accessibleLabel: "Eksik değer politikası"; id:nullPolicy; Layout.fillWidth:true; visible:root.kind==="text_combine"; model:["Null varsa sonuç null", "Null alanları atla"]; onActivated:root.invalidate() }
-    UiCombo { accessibleLabel: "Tarih parçası"; id:datePart; objectName:"transformDatePart"; Layout.fillWidth:true; visible:root.kind==="date_parts"; model:["Yıl","Ay","Gün","Haftanın günü — ISO 1–7","Hafta — ISO","Çeyrek","Saat","Dakika"]; onActivated:root.invalidate() }
-    UiTextField { Accessible.name: "Formül sütunları: "; id:timezone; visible:root.kind==="date_parts"; Layout.fillWidth:true; placeholderText:"preserve veya aware veride IANA timezone"; text:"preserve"; maximumLength:100; onTextEdited:root.invalidate() }
+    HintText { text: root.advice[root.kind] }
+
+    // --- Hesapla ---
     ColumnLayout {
-        visible:root.kind==="window"; Layout.fillWidth:true
-        UiCombo { accessibleLabel: "Pencere işlevi"; id:windowFunction; objectName:"transformWindowFunction"; Layout.fillWidth:true; model:["Gecikme — n satır önceki değer","Fark — şimdiki eksi n satır önceki","Hareketli ortalama","Hareketli medyan"]; onActivated:root.invalidate() }
-        UiLabel { text:"Satır sayısı (gecikme / pencere genişliği)" }
-        UiSpinBox { Accessible.name: "Satır sayısı"; id:windowPeriods; objectName:"transformWindowPeriods"; from:1; to:10000; value:1; onValueModified:root.invalidate() }
-        UiCombo { accessibleLabel: "Sıra"; id:windowOrder; objectName:"transformWindowOrder"; Layout.fillWidth:true; model:["Mevcut tablo sırasını kullan","Bir sıralama sütunu seç"]; onActivated:root.invalidate() }
-        UiCombo { accessibleLabel: "Sıralama sütunu"; id:windowOrderColumn; objectName:"transformWindowOrderColumn"; Layout.fillWidth:true; visible:windowOrder.currentIndex===1; model:operations.transformColumns; textRole:"name"; valueRole:"id"; onActivated:root.invalidate() }
+        visible: root.kind === "computed"
+        Layout.fillWidth: true
+        spacing: Theme.sm
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            ChoiceCombo { id: formulaColumn; objectName: "formulaColumn"; label: qsTr("Sütun"); model: root.columns }
+            UiButton {
+                objectName: "formulaInsertColumn"
+                text: qsTr("Formüle ekle")
+                leadIcon: "plus"
+                onClicked: { expression.insert(expression.cursorPosition, "[" + formulaColumn.currentText + "]"); expression.forceActiveFocus(); root.invalidate() }
+            }
+        }
+        LabeledField {
+            label: qsTr("Formül")
+            hint: qsTr("Sütun adını köşeli ayraçla yaz. + − * / ve karşılaştırma kullanabilirsin; abs, round, lower, upper, length, ifelse ve coalesce işlevleri de var.")
+            Layout.maximumWidth: Infinity
+            UiTextArea {
+                id: expression
+                objectName: "formulaExpression"
+                Layout.fillWidth: true
+                wrapMode: TextEdit.Wrap
+                placeholderText: root.columns.length ? "[" + root.columns[root.columns.length - 1].name + "] * 2" : ""
+                Accessible.name: qsTr("Formül")
+                onTextChanged: root.invalidate()
+            }
+        }
     }
-    ColumnLayout {
-        visible:root.kind==="text_combine" || root.kind==="unpivot"; Layout.fillWidth:true
-        UiLabel { text:"Değer alanları (seçim sırası korunur)" }
-        Repeater { model:root.kind==="text_combine" || root.kind==="unpivot" ? operations.transformColumns : []; delegate:UiCheckBox { required property var modelData; text:modelData.name; checked:root.selected.indexOf(modelData.id)>=0; onToggled:{root.selected=root.toggle(root.selected,modelData.id,checked);root.invalidate()} } }
+
+    // --- Birden çok sütun ---
+    ColumnPicker {
+        visible: root.uses(["aggregate", "pivot", "unpivot"])
+        label: root.kind === "unpivot" ? qsTr("Olduğu gibi kalacak sütun") : qsTr("Gruplanacak sütun")
+        fieldName: "transformGroupColumn"
+        buttonName: "transformAddGroup"
+        emptyText: root.kind === "unpivot" ? qsTr("Eklemezsen yalnız adlar ve değerler kalır.") : root.kind === "pivot" ? qsTr("Eklemezsen sonuç tek satır olur.") : qsTr("Henüz grup sütunu eklenmedi.")
+        columns: root.choices
+        selected: root.groups
+        maximum: 64
+        onEdited: function(values) { root.groups = values; root.invalidate() }
     }
-    ColumnLayout {
-        visible:["aggregate","pivot","unpivot"].indexOf(root.kind)>=0; Layout.fillWidth:true
-        UiLabel { text:root.kind==="unpivot" ? "Korunacak kimlik alanları" : "Grup alanları (toplulaştırmada boş: tüm veri)" }
-        Repeater { model:["aggregate","pivot","unpivot"].indexOf(root.kind)>=0 ? operations.transformColumns : []; delegate:UiCheckBox { required property var modelData; text:modelData.name; checked:root.groups.indexOf(modelData.id)>=0; onToggled:{root.groups=root.toggle(root.groups,modelData.id,checked);root.invalidate()} } }
+    ColumnPicker {
+        visible: root.uses(["text_combine", "unpivot"])
+        label: root.kind === "unpivot" ? qsTr("Alt alta gelecek değer sütunu") : qsTr("Birleştirilecek sütun")
+        fieldName: "transformValueColumn"
+        buttonName: "transformAddValue"
+        columns: root.choices
+        selected: root.selected
+        maximum: 64
+        onEdited: function(values) { root.selected = values; root.invalidate() }
     }
-    ColumnLayout {
-        visible:root.kind==="computed" || root.kind==="aggregate" || root.kind==="pivot"; Layout.fillWidth:true
-        UiLabel { text:"Sonuç türü (sum/mean için de açık seçim)" }
-        UiCombo { accessibleLabel: "Sonuç veri türü"; id:targetType; objectName:"transformTarget"; model:["Kesin Decimal", "Tam sayı Int64", "Yaklaşık Float64", "Metin", "Boolean"]; Layout.fillWidth:true; onActivated:root.invalidate() }
-        UiSpinBox { Accessible.name: "Sonuç türü (sum/mean için de açık seçim)"; id:scale; from:0; to:38; value:6; visible:targetType.currentIndex===0; onValueModified:root.invalidate() }
+
+    // --- Tek seçimler ---
+    SettingGrid {
+        ChoiceCombo {
+            id: header
+            objectName: "pivotHeader"
+            visible: root.kind === "pivot"
+            label: qsTr("Değerleri başlık olacak sütun")
+            model: root.columns
+            onActivated: root.invalidate()
+        }
+        UiCombo {
+            id: metricMethod
+            objectName: "transformMetric"
+            visible: root.kind === "aggregate"
+            accessibleLabel: qsTr("Nasıl özetlensin?")
+            Layout.fillWidth: true
+            model: [qsTr("Satır sayısı"), qsTr("Dolu hücre sayısı"), qsTr("Toplam"), qsTr("Ortalama"), qsTr("En küçük"), qsTr("En büyük")]
+            onActivated: root.invalidate()
+        }
+        ChoiceCombo {
+            id: column
+            objectName: "transformColumn"
+            visible: root.usesColumn
+            label: root.kind === "aggregate" ? qsTr("Özetlenecek sütun") : root.kind === "pivot" ? qsTr("Hücrelere yazılacak sütun") : root.kind === "date_parts" ? qsTr("Tarih sütunu") : root.kind === "country_iso" ? qsTr("Ülke adı sütunu") : qsTr("Kullanılacak sütun")
+            model: root.columns
+            onActivated: root.invalidate()
+        }
+        UiCombo {
+            id: aggregation
+            objectName: "pivotAggregation"
+            visible: root.kind === "pivot"
+            accessibleLabel: qsTr("Aynı hücreye birden çok satır düşerse")
+            Layout.fillWidth: true
+            model: [qsTr("Durdur ve bildir"), qsTr("Satır sayısını yaz"), qsTr("Topla"), qsTr("Ortalamasını al"), qsTr("En küçüğünü al"), qsTr("En büyüğünü al")]
+            onActivated: root.invalidate()
+        }
+        UiCombo {
+            id: datePart
+            objectName: "transformDatePart"
+            visible: root.kind === "date_parts"
+            accessibleLabel: qsTr("Hangi parça?")
+            Layout.fillWidth: true
+            model: [qsTr("Yıl"), qsTr("Ay"), qsTr("Gün"), qsTr("Haftanın günü (1–7)"), qsTr("Yılın haftası"), qsTr("Çeyrek"), qsTr("Saat"), qsTr("Dakika")]
+            onActivated: root.invalidate()
+        }
+        ChoiceCombo {
+            id: zone
+            objectName: "transformZone"
+            visible: root.kind === "date_parts"
+            label: qsTr("Saat dilimi")
+            model: [
+                {id: "preserve", name: qsTr("Verideki gibi kalsın")},
+                {id: "Europe/Istanbul", name: qsTr("Türkiye")},
+                {id: "UTC", name: "UTC"},
+                {id: "Europe/Berlin", name: qsTr("Orta Avrupa")},
+                {id: "Europe/London", name: qsTr("Birleşik Krallık")},
+                {id: "America/New_York", name: "New York"},
+                {id: "other", name: qsTr("Başka: adını yaz")}
+            ]
+            onActivated: root.invalidate()
+        }
+        UiTextField {
+            id: zoneName
+            objectName: "transformZoneName"
+            visible: root.kind === "date_parts" && zone.currentValue === "other"
+            label: qsTr("Saat diliminin adı")
+            placeholderText: "Asia/Tokyo"
+            maximumLength: 100
+            Layout.fillWidth: true
+            onTextEdited: root.invalidate()
+        }
+        UiCombo {
+            id: windowFunction
+            objectName: "transformWindowFunction"
+            visible: root.kind === "window"
+            accessibleLabel: qsTr("Ne hesaplansın?")
+            Layout.fillWidth: true
+            model: [qsTr("Önceki değer"), qsTr("Öncekiyle fark"), qsTr("Hareketli ortalama"), qsTr("Hareketli ortanca")]
+            onActivated: root.invalidate()
+        }
+        UiCombo {
+            id: windowOrder
+            objectName: "transformWindowOrder"
+            visible: root.kind === "window"
+            accessibleLabel: qsTr("Satırların sırası")
+            Layout.fillWidth: true
+            model: [qsTr("Tablodaki sıra"), qsTr("Bir sütuna göre")]
+            onActivated: root.invalidate()
+        }
+        ChoiceCombo {
+            id: windowOrderColumn
+            objectName: "transformWindowOrderColumn"
+            visible: root.kind === "window" && windowOrder.currentIndex === 1
+            label: qsTr("Sıralama sütunu")
+            model: root.columns
+            onActivated: root.invalidate()
+        }
+        UiTextField {
+            id: separator
+            objectName: "transformSeparator"
+            visible: root.uses(["text_split", "text_combine"])
+            label: root.kind === "text_split" ? qsTr("Nereden bölünsün? (ayraç)") : qsTr("Araya ne konsun?")
+            text: "-"
+            Layout.fillWidth: true
+            onTextEdited: root.invalidate()
+        }
+        UiCombo {
+            id: nullPolicy
+            objectName: "transformNullPolicy"
+            visible: root.kind === "text_combine"
+            accessibleLabel: qsTr("Boş hücre varsa")
+            Layout.fillWidth: true
+            model: [qsTr("Sonuç da boş kalsın"), qsTr("Boş olanı atla")]
+            onActivated: root.invalidate()
+        }
+        UiTextField {
+            id: outputName
+            objectName: "transformOutputName"
+            visible: root.uses(["computed", "text_split", "text_combine", "date_parts", "window", "unpivot", "country_iso"])
+            label: root.kind === "unpivot" ? qsTr("Eski sütun adlarının yazılacağı sütun") : root.kind === "text_split" ? qsTr("İlk parçanın sütun adı") : qsTr("Yeni sütunun adı")
+            text: "yeni_sutun"
+            maximumLength: 200
+            Layout.fillWidth: true
+            onTextEdited: root.invalidate()
+        }
+        UiTextField {
+            id: secondName
+            objectName: "transformSecondName"
+            visible: root.uses(["text_split", "unpivot"])
+            label: root.kind === "unpivot" ? qsTr("Değerlerin yazılacağı sütun") : qsTr("İkinci parçanın sütun adı")
+            text: root.kind === "unpivot" ? "deger" : "yeni_sutun_2"
+            maximumLength: 200
+            Layout.fillWidth: true
+            onTextEdited: root.invalidate()
+        }
+        UiTextField {
+            id: metricName
+            objectName: "transformMetricName"
+            visible: root.kind === "aggregate"
+            label: qsTr("Sonucun sütun adı")
+            placeholderText: metricMethod.currentIndex === 0 ? "satir_sayisi" : (column.currentText || "") + ["", "_dolu", "_toplam", "_ortalama", "_en_kucuk", "_en_buyuk"][metricMethod.currentIndex]
+            maximumLength: 200
+            Layout.fillWidth: true
+        }
+        UiCombo {
+            id: targetType
+            objectName: "transformTarget"
+            visible: root.kind === "computed" || (root.kind === "aggregate" && [2, 3].indexOf(metricMethod.currentIndex) >= 0) || (root.kind === "pivot" && [2, 3].indexOf(aggregation.currentIndex) >= 0)
+            accessibleLabel: qsTr("Sonucun türü")
+            Layout.fillWidth: true
+            model: [qsTr("Kesin ondalık"), qsTr("Tam sayı"), qsTr("Ondalık sayı"), qsTr("Metin"), qsTr("Doğru / yanlış")]
+            onActivated: root.invalidate()
+        }
+        UiCombo {
+            id: zeroPolicy
+            objectName: "formulaZeroPolicy"
+            visible: root.kind === "computed"
+            accessibleLabel: qsTr("Sıfıra bölme olursa")
+            Layout.fillWidth: true
+            model: [qsTr("İşlemi durdur"), qsTr("O hücreyi boş bırak")]
+            onActivated: root.invalidate()
+        }
+        LabeledField {
+            visible: targetType.visible && targetType.currentIndex === 0
+            label: qsTr("Virgülden sonra kaç basamak?")
+            UiSpinBox { id: scale; objectName: "transformScale"; from: 0; to: 38; value: 6; Layout.fillWidth: true; Accessible.name: qsTr("Virgülden sonra kaç basamak?"); onValueModified: root.invalidate() }
+        }
+        LabeledField {
+            visible: root.kind === "window"
+            label: windowFunction.currentIndex < 2 ? qsTr("Kaç satır geriye bakılsın?") : qsTr("Kaç satırın ortası alınsın?")
+            UiSpinBox { id: windowPeriods; objectName: "transformWindowPeriods"; from: 1; to: 10000; value: 1; editable: true; Layout.fillWidth: true; Accessible.name: qsTr("Satır sayısı"); onValueModified: root.invalidate() }
+        }
     }
+    UiCheckBox { id: fromEnd; objectName: "transformFromEnd"; text: qsTr("Sondan böl: “…, Florida, USA” içinden son parçayı ayırır"); visible: root.kind === "text_split"; onToggled: root.invalidate() }
+
+    // --- Birden çok ölçüm ---
     ColumnLayout {
-        visible:root.kind==="aggregate"; Layout.fillWidth:true
-        UiCombo { accessibleLabel: "Özetleme yöntemi"; id:metricMethod; objectName:"transformMetric"; model:["Kayıt sayısı","Geçerli değer sayısı","Toplam","Ortalama","En küçük","En büyük"]; Layout.fillWidth:true; onActivated:root.invalidate() }
-        UiTextField { Accessible.name: "Sonuç türü (sum/mean için de açık seçim)"; id:metricName; text:"Ölçüm"; maximumLength:200; Layout.fillWidth:true }
-        UiButton { objectName:"transformAddMetric"; text:"Ölçümü ekle"; onClicked:{ let m=["count","count_valid","sum","mean","min","max"][metricMethod.currentIndex]; let dt=["count","count_valid"].indexOf(m)>=0 ? {kind:"Int64"} : ["min","max"].indexOf(m)>=0 ? root.descriptor(root.col(column.currentValue).type) : root.target(); root.metrics=root.metrics.concat([{column_id:m==="count" ? null : column.currentValue,method:m,target:dt,output:root.output(metricName.text,root.typeText(dt))}]); root.invalidate() } }
-        Repeater { model:root.metrics; delegate:UiLabel { required property var modelData; text:modelData.output.name+" · "+modelData.method+" · "+(root.col(modelData.column_id).name || "tüm kayıtlar"); Layout.fillWidth:true; wrapMode:Text.WordWrap } }
-        UiButton { text:"Ölçüm listesini temizle"; onClicked:{root.metrics=[];root.invalidate()} }
+        visible: root.kind === "aggregate"
+        Layout.fillWidth: true
+        spacing: Theme.sm
+        UiButton {
+            objectName: "transformAddMetric"
+            text: qsTr("Bir özet daha ekle")
+            leadIcon: "plus"
+            onClicked: { root.metrics = root.metrics.concat([root.metric()]); metricName.text = ""; root.invalidate() }
+        }
+        Flow {
+            visible: root.metrics.length > 0
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            Repeater {
+                model: root.metrics
+                UiButton {
+                    required property var modelData
+                    required property int index
+                    text: modelData.output.name + ": " + (modelData.column_id ? root.col(modelData.column_id).name + ", " : "") + root.metricNames[modelData.method]
+                    trailIcon: "x"
+                    Accessible.name: qsTr("%1 özetini çıkar").arg(modelData.output.name)
+                    onClicked: { root.metrics = root.metrics.filter((m, i) => i !== index); root.invalidate() }
+                }
+            }
+        }
+        HintText { visible: root.metrics.length > 0; text: qsTr("Önizleme yalnız eklediğin özetleri hesaplar.") }
     }
-    UiCombo { accessibleLabel: "Geniş tablo başlık sütunu"; id:header; objectName:"pivotHeader"; visible:root.kind==="pivot"; model:operations.transformColumns; textRole:"name"; valueRole:"id"; Layout.fillWidth:true; onActivated:root.invalidate() }
-    UiCombo { accessibleLabel: "Özetleme yöntemi"; id:aggregation; objectName:"pivotAggregation"; visible:root.kind==="pivot"; Layout.fillWidth:true; model:["Çakışmada durdur — agregasyon seçilmedi","Kayıt sayısı","Toplam","Ortalama","En küçük","En büyük"]; onActivated:root.invalidate() }
+
+    // --- İkinci veri ---
     ColumnLayout {
-        visible:root.kind==="join" || root.kind==="append"; Layout.fillWidth:true
-        UiLabel { text:"İkinci verinin değişmez sürümü" }
-        UiCombo { accessibleLabel: "İkinci veri kümesi"; id:secondary; objectName:"transformSecondary"; model:operations.secondaryDatasets; textRole:"label"; valueRole:"version_id"; Layout.fillWidth:true; onActivated:{root.keyPairs=[];root.mapping=[];root.invalidate()} }
+        visible: root.usesOther
+        Layout.fillWidth: true
+        spacing: Theme.sm
+        HintText {
+            visible: operations.secondaryDatasets.length < 2
+            text: qsTr("Projede tek veri var. Aktar sayfasından ikinci dosyayı ekleyince burada görünür.")
+        }
+        SettingGrid {
+            ChoiceCombo {
+                id: secondary
+                objectName: "transformSecondary"
+                label: qsTr("İkinci veri")
+                textRole: "label"
+                valueRole: "version_id"
+                model: operations.secondaryDatasets
+                onActivated: { root.keyPairs = []; root.mapping = []; root.guessKey(); root.invalidate() }
+            }
+            UiCombo {
+                id: joinType
+                objectName: "joinType"
+                visible: root.kind === "join"
+                accessibleLabel: qsTr("Hangi satırlar kalsın?")
+                Layout.fillWidth: true
+                model: [qsTr("Yalnız eşleşenler (inner)"), qsTr("Bu verinin hepsi (left)"), qsTr("İkinci verinin hepsi (right)"), qsTr("İkisinin de hepsi (full)")]
+                onActivated: root.invalidate()
+            }
+            ChoiceCombo {
+                id: leftKey
+                objectName: "joinLeftKey"
+                visible: root.kind === "join"
+                label: qsTr("Bu verideki ortak sütun")
+                model: root.columns
+                onActivated: { root.guessKey(); root.invalidate() }
+            }
+            ChoiceCombo {
+                id: rightKey
+                objectName: "joinRightKey"
+                visible: root.kind === "join"
+                label: qsTr("İkinci verideki ortak sütun")
+                model: root.rightColumns
+                onActivated: root.invalidate()
+            }
+            UiTextField {
+                id: suffix
+                objectName: "joinRightSuffix"
+                visible: root.kind === "join"
+                label: qsTr("Aynı adlı sütuna eklenecek son ek")
+                text: "_sağ"
+                Layout.fillWidth: true
+                onTextEdited: root.invalidate()
+            }
+        }
         ColumnLayout {
-            visible:root.kind==="join"; Layout.fillWidth:true
-            UiLabel { text:"Join sihirbazı · " + (root.joinStep + 1) + "/3: " + ["Anahtar çiftleri", "Eşleşme ve kolon adları", "Tam etkiyi incele"][root.joinStep]; Layout.fillWidth:true; wrapMode:Text.WordWrap }
-            RowLayout {
-                UiButton { objectName:"joinPreviousStep"; text:"Önceki adım"; enabled:root.joinStep>0; onClicked:root.joinStep-- }
-                UiButton { objectName:"joinNextStep"; text:"Sonraki adım"; enabled:root.joinStep<2; onClicked:root.joinStep++ }
+            visible: root.kind === "join"
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            UiCheckBox { id: nullJoin; objectName: "joinNullEqual"; text: qsTr("Boş hücreler de birbiriyle eşleşsin"); onToggled: root.invalidate() }
+            UiButton {
+                objectName: "joinAddKey"
+                text: qsTr("Birden çok ortak sütun kullan")
+                leadIcon: "plus"
+                onClicked: {
+                    let pair = {left: leftKey.currentValue, right: rightKey.currentValue}
+                    if (!root.keyPairs.some(k => k.left === pair.left || k.right === pair.right)) root.keyPairs = root.keyPairs.concat([pair])
+                    root.invalidate()
+                }
             }
-            ColumnLayout { visible:root.joinStep===0; Layout.fillWidth:true
-            UiLabel { text:"Anahtar çifti: sol → sağ (türleri tam aynı olmalı)" }
-            UiCombo { accessibleLabel: "Sol eşleme anahtarı"; id:leftKey; objectName:"joinLeftKey"; model:operations.transformColumns; textRole:"name"; valueRole:"id"; Layout.fillWidth:true }
-            UiCombo { accessibleLabel: "Sağ eşleme anahtarı"; id:rightKey; objectName:"joinRightKey"; model:root.rightColumns; textRole:"name"; valueRole:"id"; Layout.fillWidth:true }
-            UiButton { objectName:"joinAddKey"; text:"Anahtar çiftini ekle"; onClicked:{root.keyPairs=root.keyPairs.concat([{left:leftKey.currentValue,right:rightKey.currentValue}]);root.invalidate()} }
-            Repeater { model:root.keyPairs; delegate:UiLabel { required property var modelData; text:root.col(modelData.left).name+" → "+(root.rightColumns.find(c=>c.id===modelData.right) || {}).name; Layout.fillWidth:true; wrapMode:Text.WordWrap } }
-            UiButton { text:"Anahtarları temizle"; onClicked:{root.keyPairs=[];root.invalidate()} }
+            Flow {
+                visible: root.keyPairs.length > 0
+                Layout.fillWidth: true
+                spacing: Theme.sm
+                Repeater {
+                    model: root.keyPairs
+                    UiButton {
+                        required property var modelData
+                        required property int index
+                        text: root.col(modelData.left).name + " = " + root.rightName(modelData.right)
+                        trailIcon: "x"
+                        Accessible.name: qsTr("%1 eşleşmesini çıkar").arg(text)
+                        onClicked: { root.keyPairs = root.keyPairs.filter((k, i) => i !== index); root.invalidate() }
+                    }
+                }
             }
-            ColumnLayout { visible:root.joinStep===1; Layout.fillWidth:true
-            UiCombo { accessibleLabel: "Tablo eşleme türü"; id:joinType; objectName:"joinType"; model:["Inner — yalnız eşleşen","Left — tüm sol kayıtlar","Right — tüm sağ kayıtlar","Full — iki taraftaki tüm kayıtlar"]; Layout.fillWidth:true; onActivated:root.invalidate() }
-            UiCheckBox { id:nullJoin; objectName:"joinNullEqual"; text:"Boş anahtarlar birbirleriyle eşleşsin"; onToggled:root.invalidate() }
-            UiTextField { id:suffix; objectName:"joinRightSuffix"; text:"_sağ"; placeholderText:"Sağ alan adlarının eki (çakışma çözümü)"; Accessible.name:"Sağ kolon adı eki"; Layout.fillWidth:true; onTextEdited:root.invalidate() }
-            UiLabel { text:"Sağ çıktı alanları: "+root.rightColumns.map(c=>c.name+suffix.text).join(", ")+". Eşleşmeyen tarafın değerleri boş olur. Boş eşleşmesi açıkça seçilirse boş tekrarlar da satırları çoğaltabilir."; Layout.fillWidth:true; wrapMode:Text.WordWrap }
-            }
-            UiLabel { visible:root.joinStep===2; text:"Anahtarlar: " + root.keyPairs.map(k=>root.col(k.left).name+" → "+(root.rightColumns.find(c=>c.id===k.right) || {}).name).join(", ")+". " + joinType.currentText + "; boş eşitliği " + (nullJoin.checked ? "açık" : "kapalı") + "; sağ ad eki: " + suffix.text + ". Önizle ile tam ilişki/satır sayısı ve eşleşmeyenleri inceleyin; Uygula ile bu önizlemeyi yayımlayın."; Layout.fillWidth:true; wrapMode:Text.WordWrap }
+            HintText { visible: root.keyPairs.length > 0; text: qsTr("Satırlar bu sütunların hepsi aynıysa eşleşir.") }
         }
         ColumnLayout {
-            visible:root.kind==="append"; Layout.fillWidth:true
-            UiButton { objectName:"appendPrepareMapping"; text:"Alan eşleme önerisini hazırla"; onClicked:root.prepareMapping() }
-            Repeater { model:root.mapping; delegate:ColumnLayout { required property var modelData; required property int index; Layout.fillWidth:true
-                UiLabel { text:(root.col(modelData.left_column).name || "açık boş")+" → "+modelData.output.name+" ← "+((root.rightColumns.find(c=>c.id===modelData.right_column) || {}).name || "açık boş"); Layout.fillWidth:true; wrapMode:Text.WordWrap }
-                UiCombo { accessibleLabel: "Anahtarlar: "; model:[{id:"",name:"Sağ taraf açık null"}].concat(root.rightColumns); textRole:"name"; valueRole:"id"; currentIndex:model.findIndex(c=>c.id===(modelData.right_column || "")); Layout.fillWidth:true; onActivated:{let items=root.mapping.slice();let item=Object.assign({},items[index]);item.right_column=currentValue || null;items[index]=item;root.mapping=items;approved.checked=false;root.invalidate()} }
-            } }
-            UiCheckBox { id:approved; objectName:"appendApproveMapping"; text:"Eşlemeyi ve eksik tarafların boş olmasını onaylıyorum"; onToggled:root.invalidate() }
+            visible: root.kind === "append"
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            UiButton { objectName: "appendPrepareMapping"; text: qsTr("Sütunları eşleştir"); onClicked: root.prepareMapping() }
+            SettingGrid {
+                visible: root.mapping.length > 0
+                Repeater {
+                    model: root.mapping
+                    ChoiceCombo {
+                        required property var modelData
+                        required property int index
+                        label: qsTr("“%1” sütununa gelecek").arg(modelData.output.name)
+                        model: [{id: "", name: qsTr("Karşılığı yok, boş kalsın")}].concat(root.rightColumns)
+                        currentIndex: Math.max(0, model.findIndex(c => c.id === (modelData.right_column || "")))
+                        onActivated: {
+                            let items = root.mapping.slice()
+                            items[index] = Object.assign({}, items[index], {right_column: currentValue || null})
+                            root.mapping = items
+                            approved.checked = false
+                            root.invalidate()
+                        }
+                    }
+                }
+            }
+            UiCheckBox { id: approved; objectName: "appendApproveMapping"; visible: root.mapping.length > 0; text: qsTr("Eşleşmeyi kontrol ettim"); onToggled: root.invalidate() }
         }
     }
-    UiLabel { text:"En fazla üretilecek kayıt (bütçe; aşılırsa eski veri korunur)"; visible:["aggregate","pivot","unpivot","append","join"].indexOf(root.kind)>=0; Layout.fillWidth:true; wrapMode:Text.WordWrap }
-    UiSpinBox { Accessible.name: "En fazla üretilecek kayıt (bütçe; aşılırsa eski veri korunur)"; id:maxRows; objectName:"transformMaxRows"; from:1; to:10000000; value:1000000; editable:true; visible:["aggregate","pivot","unpivot","append","join"].indexOf(root.kind)>=0; onValueModified:root.invalidate() }
-    UiButton { visible: false; text:"Yöntem ve küçük örnek"; property string helpContext:"transform.methods"; onClicked:root.helpRequested(this, "transform."+root.kind.replace(/_/g,"-")) }
+    LabeledField {
+        visible: root.makesTable
+        label: qsTr("En çok kaç satır üretilsin?")
+        hint: qsTr("Sonuç bunu aşarsa işlem durur.")
+        UiSpinBox { id: maxRows; objectName: "transformMaxRows"; from: 1; to: 10000000; value: 1000000; editable: true; Layout.fillWidth: true; Accessible.name: qsTr("En çok kaç satır üretilsin?"); onValueModified: root.invalidate() }
+    }
+    StateNotice {
+        objectName: "transformWarning"
+        visible: warning.text.length > 0
+        Layout.fillWidth: true
+        kind: "error"
+        detail: warning.text
+    }
+    QtObject { id: warning; property string text: "" }
 }

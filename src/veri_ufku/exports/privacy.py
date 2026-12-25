@@ -32,10 +32,12 @@ def verified(request, control):
         or len(ref["columns"]) > 64
     ):
         raise ProjectError(
-            "Privacy snapshot32MiB/10000row/64column sınırı; daha dar kaynak seçin."
+            "Gizlilik adımı en çok 10.000 satır ve 64 sütunla çalışır. Veriyi daralt."
         )
     if file_hash(Path(ref["path"])) != ref["fingerprint"]:
-        raise ProjectError("Privacy kaynak hash değişmiş.")
+        raise ProjectError(
+            "Bu gizlilik sonucunun dayandığı veri değişmiş; sonuç açılmadı."
+        )
     control.check()
     return ref
 
@@ -110,10 +112,10 @@ def project_policy(request, raw, key, control):
     s = policy(raw)
     ref = verified(request, control)
     if s["version"] != ref["version_id"]:
-        raise ProjectError("Privacy review başka dataset sürümüne ait.")
+        raise ProjectError("Kararlar bu tablonun başka bir sürümüne ait.")
     cols = {c["id"]: c for c in ref["columns"]}
     if not {r["column"] for r in s["rules"]} <= set(cols):
-        raise ProjectError("Privacy ColumnId mevcut değil.")
+        raise ProjectError("Kararlardaki bir sütun tabloda yok. Tabloyu yeniden tara.")
     pf = pq.ParquetFile(ref["path"])
     rules = [r for r in s["rules"] if r["strategy"] != "drop"]
     records = []
@@ -136,7 +138,7 @@ def project_policy(request, raw, key, control):
             )
         ):
             raise ProjectError(
-                "Keep yalnız taranabilir scalar kolonlar; nested/binary için mask/drop seçin."
+                "Liste ya da dosya içeren sütun olduğu gibi bırakılamaz. Gizle ya da dosyaya yazma."
             )
         schema.append(
             pa.field(
@@ -158,16 +160,14 @@ def project_policy(request, raw, key, control):
                         cols[r["column"]]["name"]
                     ):
                         raise ProjectError(
-                            "Secret deseni keep ile dışa aktarılamaz; mask/drop seçin."
+                            "Parola ya da anahtar gibi görünen bir sütun olduğu gibi yazılamaz. Gizle ya da dosyaya yazma."
                         )
                     output["column_" + str(i + 1)] = v
                 elif strategy == "mask":
                     output["column_" + str(i + 1)] = None if v is None else "[redacted]"
                 else:
                     if not key:
-                        raise ProjectError(
-                            "Pseudonym key yalnız keyring/worker memory üzerinden gerekli."
-                        )
+                        raise ProjectError("Takma ad için gereken anahtar bulunamadı.")
                     canonical = (
                         str(v) if isinstance(v, float) and not math.isfinite(v) else v
                     )
@@ -257,16 +257,16 @@ def export(request, params, workspace, control, key=None, seal_key=None):
         or params["preview_hash"] != preview["preview_hash"]
     ):
         raise ProjectError(
-            "Privacy export için aynı review/source/key önizlemesini açıkça inceleyin."
+            "Kaydetmeden önce aynı kararların önizlemesini göster ve incele."
         )
     fmt = params["format"]
     if fmt not in ("zip", "sealed"):
-        raise ProjectError(
-            "Privacy format zip/sealed; raw export burada desteklenmiyor."
-        )
+        raise ProjectError("Dosya türü ZIP ya da şifreli paket olabilir.")
     dest = Path(params["destination"])
     if dest.suffix.lower() != (".vupseal" if fmt == "sealed" else ".zip"):
-        raise ProjectError("Privacy çıktı uzantısı formatla uyumlu olmalı.")
+        raise ProjectError(
+            "Dosya adı ZIP paketi için .zip, şifreli paket için .vupseal ile bitmeli."
+        )
     out = io.BytesIO()
     pq.write_table(table, out)
     pq.read_table(io.BytesIO(out.getvalue()))
@@ -313,17 +313,17 @@ def export(request, params, workspace, control, key=None, seal_key=None):
         "manifest.json": encode(manifest),
     }
     if sum(map(len, members.values())) > MAX_BYTES:
-        raise ProjectError("Privacy expanded export32MiB sınırı.")
+        raise ProjectError("Dosya 32 MB’ı aşıyor. Veriyi daralt.")
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as z:
         for n, raw in members.items():
             z.writestr(n, raw)
     raw = buffer.getvalue()
     if len(raw) > MAX_BYTES:
-        raise ProjectError("Privacy export32MiB sınırı.")
+        raise ProjectError("Dosya 32 MB’ı aşıyor. Veriyi daralt.")
     if fmt == "sealed":
         if not seal_key:
-            raise ProjectError("Fernet key yok; plaintext fallback yapılmadı.")
+            raise ProjectError("Şifreleme anahtarı bulunamadı; dosya yazılmadı.")
         raw = encrypt(raw, seal_key)
     path = Path(workspace) / ("sealed.vupseal" if fmt == "sealed" else "payload.zip")
     path.write_bytes(raw)
@@ -344,11 +344,11 @@ def inspect_sealed(path, key, control=None):
     control = control or Control()
     path = Path(path)
     if path.is_symlink() or path.stat().st_size > 48 * 1024**2:
-        raise ProjectError("Encrypted export48MiB/symlink sınırı.")
+        raise ProjectError("Şifreli dosya 48 MB’ı aşıyor ya da gerçek bir dosya değil.")
     control.check()
     raw = decrypt(path.read_bytes(), key)
     if len(raw) > MAX_BYTES:
-        raise ProjectError("Decrypted export32MiB sınırı.")
+        raise ProjectError("Açılan dosya 32 MB’ı aşıyor.")
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
             if (
@@ -356,7 +356,9 @@ def inspect_sealed(path, key, control=None):
                 or set(z.namelist()) != {"manifest.json", "data.parquet", "data.csv"}
                 or sum(i.file_size for i in z.infolist()) > MAX_BYTES
             ):
-                raise ProjectError("Encrypted export closed members/sizes uyuşmuyor.")
+                raise ProjectError(
+                    "Şifreli paketin içindeki dosyalar eksik ya da çok büyük."
+                )
             from veri_ufku.storage.project_model import decode
 
             manifest = decode(z.read("manifest.json"))
@@ -380,7 +382,9 @@ def inspect_sealed(path, key, control=None):
                 }
                 or manifest["schema"] != "PrivacyExport/v1"
             ):
-                raise ProjectError("Encrypted export şema desteklenmiyor.")
+                raise ProjectError(
+                    "Bu şifreli paketi Veri_Ufku'nun bu sürümü okuyamıyor."
+                )
             from veri_ufku.exports.privacy_contracts import reference
 
             for k in ("key_ref", "encryption_key_ref"):
@@ -392,19 +396,21 @@ def inspect_sealed(path, key, control=None):
                 or manifest["encrypted"] is not True
                 or manifest["limitations"] != LIMITATIONS
             ):
-                raise ProjectError("Encrypted export metadata sınırı geçersiz.")
+                raise ProjectError("Şifreli paketin açıklama dosyası bozuk.")
             if set(manifest["members"]) != {"data.parquet", "data.csv"} or any(
                 hashlib.sha256(z.read(n)).hexdigest() != h
                 for n, h in manifest["members"].items()
             ):
-                raise ProjectError("Encrypted export member hash bozuk.")
+                raise ProjectError("Şifreli paketteki veri değişmiş ya da bozuk.")
             import pyarrow.parquet as pq
 
             if (
                 pq.ParquetFile(io.BytesIO(z.read("data.parquet"))).metadata.num_rows
                 != manifest["rows"]
             ):
-                raise ProjectError("Encrypted export row count bozuk.")
+                raise ProjectError(
+                    "Şifreli paketteki satır sayısı tutmuyor; dosya bozuk."
+                )
         return dict(
             action="sealed-inspection",
             status="authenticated; not extracted or executed",
@@ -412,4 +418,4 @@ def inspect_sealed(path, key, control=None):
             limitations=LIMITATIONS,
         )
     except (KeyError, zipfile.BadZipFile, ValueError, TypeError):
-        raise ProjectError("Şifreli export safe içerik doğrulanamadı.") from None
+        raise ProjectError("Şifreli paketin içeriği bozuk; açılmadı.") from None

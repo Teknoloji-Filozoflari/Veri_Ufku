@@ -112,7 +112,7 @@ def detect(snapshot):
         ):
             return "arrow_dataset"
         raise ProjectError(
-            "Çok dosyalı dataset yalnız aynı format Parquet/Arrow parçaları destekler."
+            "Çok dosyalı veri yalnız aynı format Parquet/Arrow parçaları destekler."
         )
     snapshot = input_snapshot(snapshot)
     with open(snapshot["path"], "rb") as stream:
@@ -182,7 +182,7 @@ def detect(snapshot):
     if suffix in hints:
         return hints[suffix]
     raise ProjectError(
-        "Format algılanamadı. Formatı elle seçin; CSV/TSV, JSON/JSONL, XLSX ve Parquet desteklenir."
+        "Dosya türü anlaşılamadı. CSV, Excel, JSON ya da Parquet dosyası seç."
     )
 
 
@@ -309,7 +309,7 @@ def validate_native_metadata(metadata, artifact):
     settings = StructuredSettings.from_dict(metadata["settings"])
     expected = {n: str(restore(t)) for n, t in settings.native_schema.items()}
     if not expected or expected != artifact["schema"]:
-        raise ProjectError("Native dataset şeması metadata ile uyuşmuyor.")
+        raise ProjectError("Native veri şeması metadata ile uyuşmuyor.")
     columns = metadata["columns"]
     for c in columns:
         if c["name"] not in expected or c["type"] != expected[c["name"]]:

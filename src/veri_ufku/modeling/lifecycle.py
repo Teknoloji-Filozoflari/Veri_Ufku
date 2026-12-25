@@ -67,7 +67,9 @@ class Measurements(BaseEstimator, TransformerMixin):
     def transform(self, X):
         values = X.select(self.names).to_numpy().astype(float)
         if not np.isfinite(values).all():
-            raise ProjectError("Etiketsiz tahminde eksik/sonlu olmayan ölçüm var.")
+            raise ProjectError(
+                "Bu modelin kullandığı sütunlarda boş değer olamaz. Temizle adımında doldur ya da satırları çıkar."
+            )
         return self.scaler.transform(values) if self.scaler is not None else values
 
 
@@ -76,7 +78,7 @@ class IQRBounds(BaseEstimator):
         self.lower, self.upper = lower, upper
 
     def fit(self, X, y=None):
-        raise ProjectError("IQR paketi eğitim eşiklerini korur; yeni fit engellendi.")
+        raise ProjectError("Kayıtlı model yeniden eğitilemez; yeni bir model eğit.")
 
     def __sklearn_is_fitted__(self):
         return True
@@ -149,7 +151,7 @@ def versions():
 
 def archive(raw, names=None):
     if len(raw) > MAX_BYTES:
-        raise ProjectError("Model paketi 128MiB sınırını aşıyor.")
+        raise ProjectError("Model dosyası en çok 128 MB olabilir.")
     try:
         z = zipfile.ZipFile(io.BytesIO(raw))
         items = z.infolist()
@@ -168,11 +170,11 @@ def archive(raw, names=None):
             or names is not None
             and set(z.namelist()) != set(names)
         ):
-            raise ProjectError("Paket üye/boyut/yol sözleşmesi reddedildi.")
+            raise ProjectError("Bu dosya bir Veri_Ufku model dosyası değil.")
         return z
     except (zipfile.BadZipFile, OSError) as error:
         raise ProjectError(
-            "Yalnız Veri_Ufku güvenli model paketi açılabilir; pickle/joblib açılmaz."
+            "Yalnız Veri_Ufku'nun kaydettiği model dosyaları (.vumodel) açılır."
         ) from error
 
 
@@ -181,15 +183,13 @@ def validate_pipeline(model, card):
         "prepare",
         "baseline",
     ]:
-        raise ProjectError("Desteklenmeyen pipeline engellendi.")
+        raise ProjectError("Dosyadaki model türü bu sürümde açılamıyor.")
     prep, estimator = (s[1] for s in model.steps)
     if (
         type(estimator) not in ESTIMATORS
         or type(estimator).__name__ != card["estimator"]
     ):
-        raise ProjectError(
-            "Desteklenmeyen estimator kaydı/açılması engellendi; DBSCAN predict yok."
-        )
+        raise ProjectError("Bu yöntem yeni satıra uygulanamaz; model olarak saklanmaz.")
     if type(prep) is FamilyScope:
         if (
             prep.spec.data() != card["preparation_spec"]
@@ -198,7 +198,7 @@ def validate_pipeline(model, card):
             or prep.fit_row_ids_ != card["fit_row_ids"]
             or prep.summary_ != card["fitted_preprocessing"]
         ):
-            raise ProjectError("FamilyScope kart/preprocessing/fit bağı geçersiz.")
+            raise ProjectError("Model dosyasının içeriği birbirini tutmuyor; açılmadı.")
         validate_estimator(estimator, card)
     elif type(prep) is FoldPreparation:
         if (
@@ -210,12 +210,12 @@ def validate_pipeline(model, card):
             or prep.fit_row_ids_ != card["fit_row_ids"]
             or prep.summary_ != card["fitted_preprocessing"]
         ):
-            raise ProjectError("Özellik sırası/fit/preprocessing sözleşmesi uyuşmuyor.")
+            raise ProjectError("Model dosyasının içeriği birbirini tutmuyor; açılmadı.")
         if any(
             type(op) not in TRANSFORMS and type(op) is not tuple
             for op in prep.steps_.values()
         ):
-            raise ProjectError("Desteklenmeyen hazırlama adımı.")
+            raise ProjectError("Dosyadaki hazırlık adımlarından biri bu sürümde yok.")
         for i, step in enumerate(prep.plan["steps"]):
             if step["kind"] != "impute_joint":
                 continue
@@ -244,20 +244,20 @@ def validate_pipeline(model, card):
                 )
             if not valid:
                 raise ProjectError(
-                    "Joint imputasyon kapalı parametre/estimator sözleşmesi uyuşmuyor."
+                    "Model dosyasının içeriği birbirini tutmuyor; açılmadı."
                 )
         if (
             hasattr(prep, "selection_")
             and type(prep.selection_) is not VarianceThreshold
         ):
-            raise ProjectError("Desteklenmeyen özellik seçimi.")
+            raise ProjectError("Dosyadaki sütun seçme yöntemi bu sürümde yok.")
     elif type(prep) is Measurements:
         if (
             prep.names != [f["name"] for f in card["features"]]
             or prep.scaler is not None
             and type(prep.scaler) is not StandardScaler
         ):
-            raise ProjectError("Etiketsiz ölçüm sırası/ölçek sözleşmesi geçersiz.")
+            raise ProjectError("Model dosyasının içeriği birbirini tutmuyor; açılmadı.")
         state = (
             None
             if prep.scaler is None
@@ -266,18 +266,20 @@ def validate_pipeline(model, card):
             )
         )
         if state != card["fitted_preprocessing"]:
-            raise ProjectError("Etiketsiz ölçek durumu uyuşmuyor.")
+            raise ProjectError("Model dosyasının içeriği birbirini tutmuyor; açılmadı.")
     else:
-        raise ProjectError("Desteklenmeyen preprocessing engellendi.")
+        raise ProjectError("Dosyadaki hazırlık adımları bu sürümde açılamıyor.")
     if type(estimator) in (ProbabilityModel, IntervalModel):
         validate_model(estimator, card)
     elif card.get("uncertainty"):
-        raise ProjectError("Belirsizlik kartı uygun estimator gerektirir.")
+        raise ProjectError("Model dosyasının içeriği birbirini tutmuyor; açılmadı.")
     classes = estimator.classes_.tolist() if hasattr(estimator, "classes_") else []
     if classes != card["label_order"]:
-        raise ProjectError("Label sırası uyuşmuyor.")
+        raise ProjectError(
+            "Model dosyasındaki kategoriler birbirini tutmuyor; açılmadı."
+        )
     if bool(hasattr(model, "predict_proba")) != card["probability_supported"]:
-        raise ProjectError("Olasılık desteği sözleşmesi uyuşmuyor.")
+        raise ProjectError("Model dosyasının içeriği birbirini tutmuyor; açılmadı.")
 
 
 def validate_card(card):
@@ -323,11 +325,9 @@ def validate_card(card):
         )
         or card["schema"] != "ModelCard/v1"
     ):
-        raise ProjectError("Model kartı şeması/sürümü desteklenmiyor.")
+        raise ProjectError("Model dosyası başka bir sürümle kaydedilmiş; açılmadı.")
     if card["estimator"] not in [t.__name__ for t in ESTIMATORS]:
-        raise ProjectError(
-            "Desteklenmeyen estimator kaydı/açılması engellendi; DBSCAN predict yok."
-        )
+        raise ProjectError("Bu yöntem yeni satıra uygulanamaz; model olarak saklanmaz.")
     features = card["features"]
     if (
         not isinstance(features, list)
@@ -340,17 +340,17 @@ def validate_card(card):
         or card["estimator"] not in [t.__name__ for t in ESTIMATORS]
         or not isinstance(card["label_order"], list)
     ):
-        raise ProjectError("Model kartı özellik/etiket/fit sözleşmesi geçersiz.")
+        raise ProjectError("Model dosyasının içeriği birbirini tutmuyor; açılmadı.")
     by_id = {c["id"]: c for c in card["columns"]}
     if any(
         f["id"] not in by_id
         or any(f[k] != by_id[f["id"]][k] for k in ("id", "name", "type"))
         for f in features
     ):
-        raise ProjectError("Özellik şeması model kolon sözleşmesiyle uyuşmuyor.")
+        raise ProjectError("Model dosyasındaki sütunlar birbirini tutmuyor; açılmadı.")
     if card["versions"] != versions():
         raise ProjectError(
-            "Model paketi sürüm uyumsuzluğu; otomatik migrasyon/refit yok."
+            "Model başka bir Veri_Ufku sürümüyle kaydedilmiş. Bu sürümde yeniden eğit."
         )
     return card
 
@@ -362,9 +362,7 @@ def save_package(path, model, card):
     validate_pipeline(model, card)
     payload = sio.dumps(model)
     if set(sio.get_untrusted_types(data=payload)) - set(TRUSTED):
-        raise ProjectError(
-            "Güvenli destek matrisi dışındaki estimator/tip kaydedilemez."
-        )
+        raise ProjectError("Bu model türü dosyaya kaydedilemiyor.")
     contents = {"card.json": raw_json(card), "pipeline.skops": payload}
     contents["integrity.json"] = raw_json({n: sha(v) for n, v in contents.items()})
     stream = io.BytesIO()
@@ -373,7 +371,7 @@ def save_package(path, model, card):
             z.writestr(n, value)
     raw = stream.getvalue()
     if len(raw) > MAX_BYTES or sum(map(len, contents.values())) > MAX_BYTES:
-        raise ProjectError("Model paketi boyut sınırını aşıyor.")
+        raise ProjectError("Model dosyası en çok 128 MB olabilir.")
     with open(path, "xb") as output:
         output.write(raw)
         output.flush()
@@ -393,13 +391,13 @@ def load_package(path):
             parts = {n: z.read(n) for n in z.namelist()}
         integrity = parse(parts["integrity.json"])
         if integrity != {n: sha(parts[n]) for n in ("card.json", "pipeline.skops")}:
-            raise ProjectError("Model paketi hash/bütünlük kontrolü başarısız.")
+            raise ProjectError("Model dosyası bozulmuş ya da değiştirilmiş; açılmadı.")
         card = validate_card(parse(parts["card.json"]))
         with archive(parts["pipeline.skops"]):
             pass
         if set(sio.get_untrusted_types(data=parts["pipeline.skops"])) - set(TRUSTED):
             raise ProjectError(
-                "Paket izin verilmeyen tip içeriyor; yerel dosya güvenilir sayılmaz."
+                "Model dosyasında tanınmayan bir parça var; güvenlik için açılmadı."
             )
         model = sio.loads(parts["pipeline.skops"], trusted=TRUSTED)
         validate_pipeline(model, card)
@@ -408,7 +406,7 @@ def load_package(path):
         raise
     except Exception as error:
         raise ProjectError(
-            "Güvenli model paketi bozuk veya uyumsuz; açılmadı."
+            "Model dosyası bozuk ya da bu sürümle uyumsuz; açılmadı."
         ) from error
 
 
@@ -565,8 +563,40 @@ def checked_transform(model, batch):
         return np.ones((len(batch), 1))
     values = model.named_steps["prepare"].transform(batch)
     if not np.isfinite(values).all():
-        raise ProjectError("Dönüşüm sonlu değil.")
+        raise ProjectError("Bir satırın değerleri modele çevrilemedi.")
     return values
+
+
+# Delimited import uses fixed primitive aliases; native import uses Polars names.
+STORED_TYPES = {
+    "text": "String",
+    "int64": "Int64",
+    "float64": "Float64",
+    "boolean": "Boolean",
+    "date": "Date",
+}
+
+
+def stored_as(dtype, declared):
+    """Whether a column's data really has the type written in its record."""
+    # Precision, scale and time zone are not part of an imported column's record.
+    if declared in ("decimal", "datetime"):
+        return str(dtype).lower().startswith(declared + "(")
+    return str(dtype) == STORED_TYPES.get(declared, declared)
+
+
+def compatible(series, expected_type):
+    """Return the column as the model can read it, or None when it holds another kind of data.
+
+    The same measurement may arrive as 12, 12.5 or 12.50 in a new file; only its storage differs.
+    """
+    if stored_as(series.dtype, expected_type):
+        return series.cast(pl.Float64) if series.dtype.is_decimal() else series
+    if series.dtype.is_numeric() and expected_type.lower().startswith(
+        ("decimal", "float", "int", "uint")
+    ):
+        return series.cast(pl.Float64)
+    return None
 
 
 def preview(model, card, frame, columns, mapping=None, semantics=None, control=None):
@@ -575,12 +605,14 @@ def preview(model, card, frame, columns, mapping=None, semantics=None, control=N
         or frame["__vu_row_id"].null_count()
         or frame["__vu_row_id"].n_unique() != len(frame)
     ):
-        raise ProjectError("Tahmin girişi benzersiz, eksiksiz RowId gerektirir.")
+        raise ProjectError(
+            "Verinin satır numaraları (RowId) eksik ya da yineleniyor. Veriyi yeniden aktar."
+        )
     if not 1 <= len(frame) <= 100000:
-        raise ProjectError("Yeni veri 1–100.000 kayıt olmalı.")
+        raise ProjectError("Yeni veri 1 ile 100.000 satır arasında olmalı.")
     mapping = mapping or {}
     if set(mapping) - {f["id"] for f in card["features"]}:
-        raise ProjectError("Eşleme bilinmeyen eğitim özelliği içeriyor.")
+        raise ProjectError("Sütun eşlemesi bu modele ait değil. Modeli yeniden seç.")
     semantics = semantics or {}
     reports, selected, blockers = [], [], []
     for feature in card["features"]:
@@ -590,7 +622,7 @@ def preview(model, card, frame, columns, mapping=None, semantics=None, control=N
             candidates = [c for c in columns if c["name"] == feature["name"]]
         if len(candidates) != 1:
             blockers.append(
-                feature["name"] + ": eksik/belirsiz kolon; açık eşleme gerekli"
+                feature["name"] + ": yeni veride bu adda sütun yok. Karşılığını seç."
             )
             continue
         c = candidates[0]
@@ -598,21 +630,17 @@ def preview(model, card, frame, columns, mapping=None, semantics=None, control=N
         series = frame[c["name"]]
         unit = semantics.get(c["id"], {}).get("unit", "")
         reason = []
-        # Delimited import uses fixed primitive aliases; native import uses
-        # Polars names. Normalize only exact storage-equivalent primitive types.
-        aliases = {
-            "text": "String",
-            "int64": "Int64",
-            "float64": "Float64",
-            "boolean": "Boolean",
-            "date": "Date",
-        }
-        expected_type = aliases.get(feature["type"], feature["type"])
-        declared_type = aliases.get(c["type"], c["type"])
-        if str(series.dtype) != expected_type or declared_type != expected_type:
-            reason.append("Veri tipi uyuşmuyor; açık dönüşüm sonrası yeniden seçin")
+        if (
+            not stored_as(series.dtype, c["type"])
+            or compatible(series, feature["type"]) is None
+        ):
+            reason.append(
+                "veri türü eğitimdekinden farklı. Temizle adımında türünü değiştir ya da başka sütun seç."
+            )
         if unit != feature["unit"]:
-            reason.append("Birim uyuşmuyor veya bilinmiyor; metadata ile doğrulayın")
+            reason.append(
+                "birimi eğitimdekinden farklı ya da yazılmamış. İlk bakış adımında birimini yaz."
+            )
         unknown = 0
         prep = model.named_steps["prepare"]
         if type(prep) is FoldPreparation:
@@ -665,13 +693,16 @@ def preview(model, card, frame, columns, mapping=None, semantics=None, control=N
             )
         )
     if len({c["id"] for c in selected}) != len(selected):
-        blockers.append("Aynı giriş kolonu birden çok özelliğe eşlenemez")
+        blockers.append("Aynı sütun iki ayrı sütunun yerine seçilmiş. Birini değiştir.")
     invalid_ids = []
     if not blockers:
         names = {c["id"]: c["name"] for c in columns}
-        aligned = frame.select(
-            "__vu_row_id",
-            *[pl.col(names[r["column_id"]]).alias(r["feature_name"]) for r in reports],
+        kinds = {f["id"]: f["type"] for f in card["features"]}
+        aligned = frame.select("__vu_row_id").with_columns(
+            compatible(frame[names[r["column_id"]]], kinds[r["feature_id"]]).alias(
+                r["feature_name"]
+            )
+            for r in reports
         )
 
         for batch in aligned.iter_slices(512):
@@ -726,22 +757,22 @@ def predict(
         or type(batch_size) is not int
         or not 1 <= batch_size <= 4096
     ):
-        raise ProjectError("Kayıt politikası/batch boyutu geçersiz.")
+        raise ProjectError("Parti boyu 1 ile 4096 arasında olmalı.")
     report = preview(model, card, frame, columns, mapping, semantics, control)
     if invalid == "reject" and report["invalid_rows"]:
         raise ProjectError(
-            "Geçersiz yeni kayıt; tahmin durdu. Açık drop politikasıyla yeniden önizleyin."
+            "Bazı satırlar tahmin edilemiyor. “O satırları boş bırak”ı seçip yeniden “Ön kontrol yap”a bas."
         )
     if report["blockers"]:
         raise ProjectError("; ".join(report["blockers"]))
     # Select aliases in TRAINING feature order; never join by values or row position.
     names = {c["id"]: c["name"] for c in columns}
-    data = frame.select(
-        "__vu_row_id",
-        *[
-            pl.col(names[report["mapping"][f["id"]]]).alias(f["name"])
-            for f in card["features"]
-        ],
+    data = frame.select("__vu_row_id").with_columns(
+        compatible(
+            frame[names[report["mapping"][f["id"]]]],
+            f["type"],
+        ).alias(f["name"])
+        for f in card["features"]
     )
     accepted, dropped = [], []
     for batch in data.iter_slices(batch_size):
@@ -754,7 +785,7 @@ def predict(
         except (ValueError, TypeError, ProjectError, OverflowError):
             if invalid == "reject":
                 raise ProjectError(
-                    "Geçersiz yeni kayıt; tahmin durdu. Açık drop politikasıyla yeniden önizleyin."
+                    "Bazı satırlar tahmin edilemiyor. “O satırları boş bırak”ı seçip yeniden “Ön kontrol yap”a bas."
                 ) from None
             for row in batch.iter_slices(1):
                 control.check()
@@ -884,7 +915,7 @@ def predict(
         )
     )
     if result["__vu_row_id"].to_list() != frame["__vu_row_id"].to_list():
-        raise ProjectError("Tahmin RowId eşleşmesi bozuk; çıktı verilmedi.")
+        raise ProjectError("Tahminler satırlarla eşleşmedi; dosya yazılmadı.")
     return result, dict(
         preview=report,
         predicted_rows=len(valid),

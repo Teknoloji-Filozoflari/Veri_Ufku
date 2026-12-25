@@ -12,7 +12,7 @@ from scipy import stats
 
 from veri_ufku.addons.lazy import require
 from veri_ufku.analytics.contracts import ViewSpec
-from veri_ufku.analytics.dataset import checked, filtered
+from veri_ufku.analytics.dataset import checked, filtered, measured
 from veri_ufku.importers.delimited import hash_artifact
 from veri_ufku.statistics.bayes_contracts import BAYES_LABELS
 from veri_ufku.storage.project_model import ProjectError, uid
@@ -29,11 +29,11 @@ def backend():
         pm = require("pymc")
     except ImportError:
         raise ProjectError(
-            "Bayes analizi eklentisi kurulu değil (yaklaşık 50 MB). Modüller ekranından “Bayes analizi” eklentisini indirin."
+            "Bayes analizi eklentisi kurulu değil (yaklaşık 50 MB). Modüller ekranından “Bayes analizi” eklentisini indir."
         ) from None
     if pm.__version__ != "5.28.5" or az.__version__ != "0.23.4":
         raise ProjectError(
-            "Bu backend sürümü doğrulanmadı; kilitli PyMC5.28.5/ArviZ0.23.4 gerekli."
+            "Bayes eklentisinin sürümü uygun değil. Modüller ekranından eklentiyi yeniden indir."
         )
     return pm, az
 
@@ -43,6 +43,7 @@ def prepare(request, spec, control):
     query, schema, names = filtered(
         request, ViewSpec.from_dict(spec.view) if spec.scope == "view" else ViewSpec()
     )
+    query, schema = measured(query, schema)
     chosen = [spec.x] + spec.features + ([spec.group] if spec.group else [])
     n = query.select(pl.len()).collect(engine="streaming").item()
     p = spec.bayes_plan
@@ -57,7 +58,7 @@ def prepare(request, spec, control):
         and required > control.budget.ram_bytes // 2
     ):
         raise ProjectError(
-            "Bayes bütçesi:4–1000 satır;2M likelihood hücresi/8M iki-prior iş; RAM önkontrolü. Kolon veya draws azaltın, açık yeni örneklem kullanın."
+            "Bu ayarlar hesap sınırını aşıyor. En fazla 1.000 satır kullan ya da örnek sayısını azalt."
         )
     for c in [spec.x] + spec.features:
         dtype = schema[names[c]]
@@ -67,15 +68,13 @@ def prepare(request, spec, control):
             or c == spec.x
             and dtype == pl.Boolean
         ):
-            raise ProjectError(
-                "Bayes sayısal kolon ister; Decimal/nested/time sessiz çevrilmez."
-            )
+            raise ProjectError("Sonuç ve açıklayıcı sütunlar sayı olmalı.")
     f = query.select(
         [pl.col("__vu_row_id")] + [pl.col(names[c]).alias(c) for c in chosen]
     ).collect(engine="streaming")
     if any(f[c].null_count() for c in chosen):
         raise ProjectError(
-            "Eksik gözlem/predictor/grup var; otomatik drop veya imputasyon yok."
+            "Seçili sütunlarda boş ya da sonsuz değer var. Önce Temizle adımında düzelt."
         )
     for c in [spec.x] + spec.features:
         a = f[c].to_numpy().astype(float)
@@ -86,12 +85,12 @@ def prepare(request, spec, control):
             and any(abs(int(v)) > 2**53 for v in f[c])
         ):
             raise ProjectError(
-                "Sonlu olmayan veya hassasiyet kaybı yaratan ölçüm reddedildi."
+                "Seçili sütunlarda aşırı büyük değer var. Birimi küçültüp yeniden dene."
             )
     y = f[spec.x].to_numpy().astype(float)
     if spec.method == "bayes_beta_binomial" and not np.isin(y, [0, 1]).all():
         raise ProjectError(
-            "Beta-binomial bu şablonda bir satır bir bağımsız Bernoulli0/1 gözlem ister; toplam başarı/deneme sütunu değildir."
+            "Oran tahmini için sonuç sütunu 0 ve 1 içermeli. Toplam sayı sütunu kullanılamaz."
         )
     X = (
         f.select(spec.features).to_numpy().astype(float)
@@ -102,19 +101,17 @@ def prepare(request, spec, control):
         np.linalg.matrix_rank(np.column_stack([np.ones(n), X])) != X.shape[1] + 1
     ):
         raise ProjectError(
-            "Sabit veya doğrusal bağımlı predictor; tasarım tam rank olmalı."
+            "Açıklayıcı sütunlar değişken olmalı ve birbirinin tekrarı olmamalı."
         )
     groups, gi = [], None
     if spec.group:
         if schema[names[spec.group]] not in (pl.String, pl.Int64, pl.Int32):
-            raise ProjectError(
-                "Grup kimliği String/Int32/Int64 olmalı; sürekli grup mesafesi kullanılmaz."
-            )
+            raise ProjectError("Grup sütunu metin ya da tam sayı olmalı.")
         labels = list(map(str, f[spec.group].to_list()))
         groups = sorted(set(labels))
         if not 3 <= len(groups) <= 30 or any(labels.count(g) < 2 for g in groups):
             raise ProjectError(
-                "Random intercept:3–30 grup ve her grupta en az2 gözlem gerekli."
+                "Grup sütununda 3–30 farklı grup ve her grupta en az 2 satır olmalı."
             )
         gi = np.array([groups.index(g) for g in labels])
     control.check()
@@ -230,7 +227,7 @@ def fit(y, X, gi, groups, spec, p, control, label, row_ids=None):
             control.check()
             if draw.draw_idx % 25 == 0:
                 control.progress(
-                    label + " · NUTS chain " + str(draw.chain),
+                    f"{label} · {draw.chain + 1}. deneme",
                     draw.draw_idx,
                     p["draws"] + p["warmup"],
                 )
@@ -441,11 +438,11 @@ def compare_results(a, b):
         or ("beta_binomial" in a["method"]) != ("beta_binomial" in b["method"])
     ):
         raise ProjectError(
-            "LOO/WAIC aynı veri sürümü, outcome/ölçü birimi, likelihood ailesi ve sıralı RowId evreni ister."
+            "Karşılaştırma için iki analiz de aynı satırları ve aynı sonuç sütununu kullanmalı."
         )
     if not all(r["criteria"].get("ranking_allowed") for r in (a, b)):
         raise ProjectError(
-            "LOO/WAIC veya sampling diagnostic uyarısı var; otomatik model ranking yok."
+            "Analizlerden birinin güvenilirlik kontrolü başarısız. Örnek sayısını artırıp yeniden çalıştır."
         )
     out = {}
     for name in ("loo", "waic"):
@@ -482,7 +479,15 @@ def calculate(request, spec, workspace, control, preflight=False):
     if preflight:
         return common
     idata, w, pmv, azv = fit(
-        y, X, gi, groups, spec, p, control, "Ana prior", f["__vu_row_id"].to_list()
+        y,
+        X,
+        gi,
+        groups,
+        spec,
+        p,
+        control,
+        "Önceki bilgiyle hesap",
+        f["__vu_row_id"].to_list(),
     )
     diagnostics = diagnostic_summary(idata, spec)
     criteria = information_criteria(idata, diagnostics)
@@ -502,7 +507,7 @@ def calculate(request, spec, workspace, control, preflight=False):
         spec,
         alternate,
         control,
-        "Alternatif prior",
+        "Karşılaştırma hesabı",
         f["__vu_row_id"].to_list(),
     )
     alt_diag = diagnostic_summary(alternative, spec)
@@ -612,7 +617,18 @@ def calculate(request, spec, workspace, control, preflight=False):
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
 
-    variables = list(idata.posterior.data_vars)
+    # Ekranda okunan ad; "group_z" yalnız örneklemeyi kolaylaştıran iç değişkendir.
+    names = dict(
+        theta="Oran",
+        intercept="Ortalama"
+        if spec.method == "bayes_normal_mean"
+        else "Başlangıç değeri",
+        beta="Açıklayıcı etkileri",
+        noise_sd="Açıklanamayan yayılım",
+        group_sd="Gruplar arası yayılım",
+        group_effect="Grup farkları",
+    )
+    variables = [v for v in idata.posterior.data_vars if v in names]
     fig = Figure(figsize=(10, 2.4 * len(variables)))
     FigureCanvasAgg(fig)
     for i, name in enumerate(variables):
@@ -625,12 +641,12 @@ def calculate(request, spec, workspace, control, preflight=False):
                 lw=0.5,
                 alpha=0.7,
                 color="C" + str(chain),
-                label="chain " + str(chain),
+                label=f"{chain + 1}. deneme",
             )
         ax.set(
-            xlabel="post-warmup draw",
-            ylabel=name,
-            title=diagnostics["status"] + " · " + name + " · all chains/components",
+            xlabel="Örnek sırası",
+            ylabel="Değer",
+            title=names[name],
         )
         handles, labels = ax.get_legend_handles_labels()
         unique = dict(zip(labels, handles))
@@ -663,7 +679,9 @@ def verify_source(path, columns, result, details, members):
         or members["row_id"].to_list() != f["__vu_row_id"].to_list()
         or columns != result["source_columns"]
     ):
-        raise ProjectError("Bayes gözlem/RowId/ColumnId/source eşlemesi uyuşmuyor.")
+        raise ProjectError(
+            "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
+        )
 
 
 def verify_chains(path, result):
@@ -682,7 +700,9 @@ def verify_chains(path, result):
             "sensitivity_sample_stats",
         ):
             if group not in h:
-                raise ProjectError("Bayes numeric chain grupları eksik.")
+                raise ProjectError(
+                    "Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır."
+                )
         for group in ("posterior", "sensitivity_posterior"):
             summary = result[
                 "diagnostics" if group == "posterior" else "prior_sensitivity"
@@ -694,7 +714,9 @@ def verify_chains(path, result):
                 name = label.split("(")[0]
                 ds = h[group].get(name)
                 if ds is None or ds.shape[:2] != shape or ds.dtype.kind not in "fiu":
-                    raise ProjectError("Bayes draw boyutu/türü uyuşmuyor.")
+                    raise ProjectError(
+                        "Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır."
+                    )
                 array = ds[:]
                 index = label[len(name) :]
                 if index:
@@ -708,7 +730,9 @@ def verify_chains(path, result):
                 if not np.isfinite(array).all() or not math.isclose(
                     float(array.mean()), item["mean"], rel_tol=1e-12, abs_tol=1e-12
                 ):
-                    raise ProjectError("Bayes summary/chain uyuşmuyor.")
+                    raise ProjectError(
+                        "Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır."
+                    )
         for group in ("log_likelihood", "posterior_predictive"):
             ds = h[group]["outcome"]
             if (
@@ -716,8 +740,10 @@ def verify_chains(path, result):
                 or not np.isfinite(ds[:]).all()
             ):
                 raise ProjectError(
-                    "Bayes likelihood/predictive boyutu/sonluluk hatası."
+                    "Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır."
                 )
             ids = h[group]["observation"].asstr()[:].tolist()
             if ids != result["observation_ids"]:
-                raise ProjectError("Bayes chain Source RowId koordinatı uyuşmuyor.")
+                raise ProjectError(
+                    "Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır."
+                )

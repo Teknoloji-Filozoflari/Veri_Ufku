@@ -44,9 +44,7 @@ def workflow_projection(data, resolve):
             "already_published",
             "ready_export",
         ):
-            raise ProjectError(
-                "Başarısız/eksik workflow karşılaştırması desteklenmiyor."
-            )
+            raise ProjectError("Yarım kalan iş akışı karşılaştırılamaz.")
         value = n.get("value") or {}
         report = value.get("report", {})
         kind = n["kind"]
@@ -68,7 +66,9 @@ def workflow_projection(data, resolve):
             path = resolve(request["path"])
             frame = pl.read_parquet(path)
             if frame.height > 10000:
-                raise ProjectError("Workflow projection10000row sınırı.")
+                raise ProjectError(
+                    "İş akışı en çok 10.000 satırla yeniden çalıştırılabilir."
+                )
             out.update(
                 row_ids=frame["__vu_row_id"].to_list(),
                 source_record_ids=frame["__vu_source_record_id"].to_list(),
@@ -83,7 +83,7 @@ def workflow_projection(data, resolve):
 
 def policy(replay, mode):
     if mode not in ("exact", "numeric"):
-        raise ProjectError("Exact veya numeric policy seçin.")
+        raise ProjectError("Exact veya numeric policy seç.")
     return dict(
         schema="ReproTolerance/v1",
         mode=mode,
@@ -177,9 +177,7 @@ def resolve_reference(ref, store, archive, work, control):
             None,
         )
         if not d:
-            raise ProjectError(
-                "Reference DatasetVersion projede yok; otomatik remap yok."
-            )
+            raise ProjectError("Paketin kullandığı tablo açık projede yok.")
         columns = d["import_metadata"]["columns"]
         semantics = d.get("semantic_metadata", {})
         if (
@@ -187,16 +185,14 @@ def resolve_reference(ref, store, archive, work, control):
             or digest(columns) != ref["column_schema_hash"]
             or digest(semantics) != ref["semantic_hash"]
         ):
-            raise ProjectError("Reference version/schema/semantic metadata değişti.")
+            raise ProjectError("Tablonun sütunları değişmiş; paketle aynı değil.")
         path = store.path(d["snapshot_uri"])
     else:
         import zipfile
 
         member = ref.get("included_member")
         if not member:
-            raise ProjectError(
-                "Reference-only bundle; açık yerel proje erişimi gerekir. Ağ otomatik açılmaz."
-            )
+            raise ProjectError("Bu pakette veri yok. Açık projedeki veriye izin ver.")
         path = Path(work) / (ref["version_id"].removeprefix("dv:") + ".parquet")
         with (
             zipfile.ZipFile(archive) as z,
@@ -224,7 +220,7 @@ def resolve_reference(ref, store, archive, work, control):
     current_fingerprint = hash_artifact(path, control)
     if current_fingerprint != ref["fingerprint"]:
         raise ProjectError(
-            "Dataset fingerprint değişti; beklenen SHA256="
+            "Veri değişmiş; paketin beklediği SHA-256: "
             + ref["fingerprint"]["sha256"]
             + "; yeni SHA256="
             + current_fingerprint["sha256"]
@@ -255,14 +251,14 @@ def rerun(archive, project, mode, workspace, control=None, *, project_view=None)
     replay = payload["config.json"]["replay"]
     if not replay or not manifest["rerun_supported"]:
         raise ProjectError(
-            "Bu kaydın re-run adapter/recipe/provenance bilgisi desteklenmiyor."
+            "Bu kayıt yeniden hesaplanamıyor. Yalnız özet tablolar ve iş akışları yeniden hesaplanır."
         )
     validate_replay(replay)
     policy(replay, mode)
     expected = payload["environment.lock.json"]
     if environment() != expected:
         raise ProjectError(
-            "Environment/backend/code/platform sürümü farklı; safe failure. Otomatik migration/model import yok."
+            "Bu bilgisayarın ya da uygulamanın sürümü pakettekinden farklı; aynı sonuç beklenemez, hesap başlamadı."
         )
     from veri_ufku.jobs.limits import configure_threads
 
@@ -288,7 +284,7 @@ def rerun(archive, project, mode, workspace, control=None, *, project_view=None)
 
             if replay["recorded_signature"] != signature():
                 raise ProjectError(
-                    "Historical workflow backend signature differs; unsafe migration refused."
+                    "İş akışı eski bir sürümle hesaplanmış; bu sürümde karşılaştırılamaz."
                 )
             source = next(n for n in replay["spec"]["nodes"] if n["kind"] == "source")
             request = copy.deepcopy(requests[source["params"]["version_id"]])
@@ -314,7 +310,7 @@ def rerun(archive, project, mode, workspace, control=None, *, project_view=None)
     if reference != replay["reference"]:
         raise ProjectError("Reference report/config uyuşmuyor.")
     if hash_artifact(archive, control) != opened["bundle_fingerprint"]:
-        raise ProjectError("Bundle re-run sırasında değişti; çıktı yayınlanmadı.")
+        raise ProjectError("Paket hesap sırasında değişti; sonuç kaydedilmedi.")
     result = compare(reference, actual, replay, mode)
     result.update(
         bundle_fingerprint=opened["bundle_fingerprint"],

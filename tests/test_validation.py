@@ -498,7 +498,7 @@ def test_same_entity_future_requires_entities_seen_in_training():
     for a, b in [(train, val), (dev, test)] + folds:
         assert set(groups[b]) <= set(groups[a])
         assert max(times[a]) < min(times[b])
-    with pytest.raises(ProjectError, match="yeni varlık"):
+    with pytest.raises(ProjectError, match="hiç görülmemiş"):
         split_plan(
             ids,
             y,

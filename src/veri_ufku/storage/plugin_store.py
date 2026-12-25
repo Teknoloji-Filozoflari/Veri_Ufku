@@ -24,7 +24,7 @@ def request_for(store, state, p):
         "trusted",
         "network_confirmed",
     }:
-        raise ProjectError("PluginRun recipe kapalı şema gerekli.")
+        raise ProjectError("Eklenti ayarları eksik ya da tanınmıyor.")
     inspected, code = inspect(p["manifest_path"])
     if (
         p["trusted"] is not True
@@ -33,18 +33,18 @@ def request_for(store, state, p):
         or not inspected["compatible"]
     ):
         raise ProjectError(
-            "Uyumluluk, bağımlılık ve aynı hash için explicit trust onayı gerekli."
+            "Eklenti bu bilgisayarla uyumlu olmalı ve yazana güvendiğini işaretlemelisin."
         )
     if type(p["seed"]) is not int or not 0 <= p["seed"] <= 2**32 - 1:
         raise ProjectError("Plugin seed uint32 gerekli.")
     parameters(inspected["manifest"], p["params"])
     refs = references(store, state)
     if p["version"] not in refs:
-        raise ProjectError("Plugin dataset version yok.")
+        raise ProjectError("Seçilen tablo projede yok.")
     if not isinstance(p["columns"], list) or any(
         not isinstance(c, str) for c in p["columns"]
     ):
-        raise ProjectError("Plugin ColumnId listesi gerekli.")
+        raise ProjectError("En az bir sütun seç.")
     req = copy.deepcopy(p)
     req.pop("manifest_path")
     req.update(
@@ -85,12 +85,12 @@ def validate(v):
         or v["result_hash"]
         != digest({k: x for k, x in v.items() if k != "result_hash"})
     ):
-        raise ProjectError("Plugin result hash/schema geçersiz.")
+        raise ProjectError("Kayıtlı eklenti dosyası değişmiş ya da bozuk; açılmadı.")
     m = manifest(v["manifest"])
     parameters(m, v["params"])
     output(v["output"], m["capability"]["kind"], v["output"]["used_row_ids"])
     if v["package_hash"] != digest(dict(manifest=m, code_sha256=m["code_sha256"])):
-        raise ProjectError("Plugin manifest provenance hash geçersiz.")
+        raise ProjectError("Kayıtlı eklenti dosyası değişmiş ya da bozuk; açılmadı.")
     if (
         v["provenance"]["capability_id"]
         != "plugin." + m["id"] + "." + m["capability"]["id"]
@@ -127,7 +127,7 @@ def publish(store, state, value, control=None):
         or ref["fingerprint"] != value["source_fingerprint"]
         or file_hash(Path(ref["path"])) != ref["fingerprint"]
     ):
-        raise ProjectError("Plugin kaynak yayından önce değişmiş.")
+        raise ProjectError("Eklenti dosyası değişti. Yeniden incele.")
     import pyarrow.parquet as pq
 
     ids = set(pq.read_table(ref["path"], columns=["__vu_row_id"]).column(0).to_pylist())
@@ -178,7 +178,7 @@ def load(store, record):
     s = record["plugin_result"]
     path = store.path(s["details_uri"])
     if file_hash(path) != s["details_fingerprint"]:
-        raise ProjectError("Plugin artifact hash bozuk.")
+        raise ProjectError("Kayıtlı eklenti dosyası değişmiş ya da bozuk; açılmadı.")
     v = decode(path.read_bytes())
     validate(v)
     if (
@@ -186,7 +186,7 @@ def load(store, record):
         or v["run_id"] != s["run_id"]
         or v["provenance"] != s["provenance"]
     ):
-        raise ProjectError("Plugin summary/artifact farklı.")
+        raise ProjectError("Kayıtlı eklenti dosyası değişmiş ya da bozuk; açılmadı.")
     return v
 
 

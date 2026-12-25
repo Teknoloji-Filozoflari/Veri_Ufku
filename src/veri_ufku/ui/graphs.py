@@ -14,7 +14,16 @@ from veri_ufku.modeling.worker import graph_entry
 from veri_ufku.storage.experiment_store import capture
 from veri_ufku.storage.project_model import ProjectError, uid
 from veri_ufku.storage.validation_store import choice, prior_uses
-from veri_ufku.ui.neural import NeuralController
+from veri_ufku.ui.neural import STATUS_NAMES, NeuralController
+
+TASK_NAMES = {
+    "degree": "Bağlantı sayısı",
+    "centrality": "Merkezilik",
+    "components": "Ayrı parçalar",
+    "shortest": "En kısa yol",
+    "community": "Topluluklar",
+    "layout": "Çizim",
+}
 
 
 class GraphController(NeuralController):
@@ -25,7 +34,7 @@ class GraphController(NeuralController):
         super().__init__(data, projects, preparation, cache, budget, parent)
         self.changed.connect(self.graphChanged)
         self.node_version = ""
-        self._message = "Yerel graph; yön, ağırlık anlamı ve görsel bütçe açık seçilir."
+        self._message = ""
 
     def summary(self, data):
         # QML does not need thousands of lineage objects for a status caption.
@@ -42,9 +51,9 @@ class GraphController(NeuralController):
         if not self.busy and self.active:
             status = self.active["status"]
             messages = {
-                "completed": "Graph sonucu hazır; yön, weight anlamı ve görünüm kapsamını inceleyin.",
-                "canceled": "Keşif iptal edildi; kalıcı kaynak ve önceki sonuçlar korundu.",
-                "failed": "Keşif tamamlanmadı; bütçe veya şema nedenini inceleyin.",
+                "completed": "Sonuç hazır ve projene kaydedildi.",
+                "canceled": "Vazgeçtin. Verin ve önceki sonuçların duruyor.",
+                "failed": "Hesap tamamlanamadı.",
             }
             message = messages.get(status, self._message)
             reason = self.active["warnings"][-1] if status == "failed" else self._error
@@ -74,11 +83,9 @@ class GraphController(NeuralController):
         return [
             dict(
                 id=r["id"],
-                label=r["neural"]["graph_spec"]["task"]
+                label=TASK_NAMES[r["neural"]["graph_spec"]["task"]]
                 + " · "
-                + r["neural"]["status"]
-                + " · "
-                + r["neural"].get("mode", ""),
+                + STATUS_NAMES.get(r["neural"]["status"], r["neural"]["status"]),
             )
             for r in self.projects.draft["results"]
             if r.get("neural", {}).get("schema") == "GraphRun/v1"
@@ -89,7 +96,7 @@ class GraphController(NeuralController):
         if not self.canGraphRun:
             return self.fail(
                 ProjectError(
-                    "Önce etkileşim tablosunu import edin; yazılabilir proje gerekli."
+                    "Önce bağlantı tablosunu aç. Proje salt okunur da olmamalı."
                 )
             )
         try:
@@ -117,7 +124,7 @@ class GraphController(NeuralController):
                 if nd is None:
                     self.node_version = ""
                     raise ProjectError(
-                        "Node dataset sürümü bu projede yok; node kaynağını yeniden seçin."
+                        "Düğüm listesi bu projede yok. Listeyi yeniden seç."
                     )
                 self.request["node_request"] = self.request_for(nd)
                 self.request["origin_version"] = nd["version_id"]
@@ -185,11 +192,11 @@ class GraphController(NeuralController):
     nodeSources = Property(
         "QVariantList",
         lambda self: (
-            [dict(id="", label="Birleşik tablo veya edge endpoint'leri")]
+            [dict(id="", label="Ayrı liste yok")]
             + [
                 dict(
                     id=d["version_id"],
-                    label=d.get("name", d["dataset_id"]) + " · " + d["version_id"][-8:],
+                    label=d.get("name", d["dataset_id"]),
                 )
                 for d in self.projects.draft["datasets"]
             ]
@@ -221,11 +228,11 @@ class GraphController(NeuralController):
         from veri_ufku.storage.graph_store import export_graph
 
         if self.busy or not self.active or self.active["status"] != "completed":
-            return self.fail(ProjectError("Önce tamamlanmış graph snapshot açın."))
+            return self.fail(ProjectError("Önce tamamlanmış bir ağ sonucu aç."))
         try:
             export_graph(self.active, destination, fmt)
             self._error = ""
-            self._message = "Tam kaynak graph kimlikleriyle yeni yerel dosyaya yazıldı; view sample export edilmedi."
+            self._message = "Ağın tamamı dosyaya kaydedildi."
             self.changed.emit()
         except (ValueError, TypeError, KeyError, OSError) as error:
             self.fail(error)

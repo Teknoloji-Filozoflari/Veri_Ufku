@@ -53,10 +53,10 @@ class TextSpec:
             result = cls(**value)
             result.validate()
             return result
+        except ProjectError:
+            raise
         except (TypeError, ValueError) as error:
-            raise ProjectError(
-                "Metin ayarları geçersiz; içerik hata/log mesajına eklenmez."
-            ) from error
+            raise ProjectError("Metin ayarları okunamadı. Ayarları denetle.") from error
 
     def data(self):
         data = asdict(self)
@@ -75,17 +75,17 @@ class TextSpec:
             or self.normalization not in ("NFC", "NFKC")
             or self.stopwords not in STOPWORDS
         ):
-            raise ProjectError("Metin sütunu/dil/Unicode/durak sözcük seçimi geçersiz.")
+            raise ProjectError("Metin sütununu ve dilini seç.")
         if any(
             type(getattr(self, k)) is not bool
             for k in ("lowercase", "numbers", "preview", "similarity")
         ):
-            raise ProjectError("Metin onayları geçersiz.")
+            raise ProjectError("Metin ayarları okunamadı. Ayarları denetle.")
         if (
             not isinstance(self.custom_stopwords, str)
             or len(self.custom_stopwords) > 4000
         ):
-            raise ProjectError("Özel durak sözcükleri en fazla4000 karakter olabilir.")
+            raise ProjectError("Atlanacak sözcükler en çok 4.000 karakter olabilir.")
         if (
             any(
                 type(getattr(self, k)) is not int
@@ -94,4 +94,4 @@ class TextSpec:
             or not 1 <= self.ngram_min <= self.ngram_max <= 3
             or not 1 <= self.max_features <= 10000
         ):
-            raise ProjectError("N-gram1–3; seçili vocab sınırı1–10000 olmalı.")
+            raise ProjectError("Tutulacak sözcük sayısı 1 ile 10.000 arasında olmalı.")

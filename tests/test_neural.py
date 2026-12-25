@@ -121,13 +121,13 @@ def test_full_pause_resume_bitwise_cpu(tmp_path, optimizer, template):
         assert resumed["curves"] == original["curves"]
         assert resumed["model_weights"] == original["model_weights"]
         assert paused == saved
-        with pytest.raises(ProjectError, match="Resume uyumsuz"):
+        with pytest.raises(ProjectError, match="veri, bölme ya da ayarlar"):
             calculate(r, p.data(), replace(s, lr=0.1).data(), work, resume=paused)
         broken = copy.deepcopy(paused)
         broken["runtime"]["pairs"] = [
             pair for pair in broken["runtime"]["pairs"] if pair[0] != "optimizer"
         ]
-        with pytest.raises(ProjectError, match="Tam resume"):
+        with pytest.raises(ProjectError, match="ara durumu eksik"):
             calculate(r, p.data(), s.data(), work, resume=broken)
 
 
@@ -305,7 +305,7 @@ def test_atomic_checkpoint_roundtrip_tamper_and_journal(tmp_path):
             validate_state(changed)
         path = store.path(record["neural"]["details_uri"])
         path.write_bytes(b'{"schema":"pickle"}')
-        with pytest.raises(ProjectError, match="hash"):
+        with pytest.raises(ProjectError, match="bozuk"):
             load(store, record)
 
 

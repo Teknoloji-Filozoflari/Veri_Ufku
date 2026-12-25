@@ -84,10 +84,7 @@ def test_resampling_qml_unit_fit_save_reopen_export_help(
         field("Expanded", "checked", True)
         field("Method", "currentIndex", RESAMPLING_METHODS.index(method))
         cols = {c["name"]: i for i, c in enumerate(controller.columns)}
-        field("X", "currentIndex", cols["x"])
-        field(
-            "Unit", "currentIndex", ["observation", "cluster", "time_block"].index(unit)
-        )
+        field("X", "currentIndex", cols["x"] + 1)
         field(
             "Dependence",
             "currentIndex",
@@ -143,7 +140,8 @@ def test_resampling_qml_unit_fit_save_reopen_export_help(
         spin(app, lambda: not controller.busy)
         assert not controller.errorText, (method, unit, controller.errorText)
         assert controller.current and controller.result["worker_pid"] != os.getpid()
-        assert "seed=42" in get("Result").property("text")
+        if controller.result.get("bootstrap") or controller.result.get("permutation"):
+            assert "Rastgelelik numarası: 42" in get("Result").property("text")
         assert "nedensellik" in get("Result").property("text")
         get("Help").clicked.emit()
         assert window.property("infoOpen")
@@ -192,7 +190,7 @@ def test_resampling_qml_unit_fit_save_reopen_export_help(
         assert get("Expanded").property("checked")
         controller.invalidate()
         assert not controller.current
-        assert "ESKİ" in get("Status").property("text")
+        assert "Eski sonuç" in get("Result").property("text")
         controller.exportAdvanced(str(tmp_path / "stale-export"))
         assert controller.errorText and not (tmp_path / "stale-export").exists()
         assert source.read_bytes() == before
@@ -222,6 +220,7 @@ def test_gui_rejects_dependent_row_sampling_and_cancels_without_publish(
             )
 
         get("Expanded").setProperty("checked", True)
+        get("X").setProperty("currentIndex", 1)
         get("Dependence").setProperty("currentIndex", 1)
         for name, text in [
             ("Question", "Önceden plan"),
@@ -233,7 +232,7 @@ def test_gui_rejects_dependent_row_sampling_and_cancels_without_publish(
         get("Measurement").setProperty("checked", True)
         get("Independent").setProperty("checked", True)
         get("Preflight").clicked.emit()
-        assert c.errorText and "tek satır" in c.errorText
+        assert c.errorText and "küme" in c.errorText
         get("Dependence").setProperty("currentIndex", 0)
         get("Preflight").clicked.emit()
         spin(app, lambda: not c.busy)

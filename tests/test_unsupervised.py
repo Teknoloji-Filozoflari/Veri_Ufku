@@ -129,7 +129,6 @@ def test_hand_iqr_linear_fences_strict_equality_and_zero_width(tmp_path):
         [1.0, float("nan"), 3.0],
         [1.0, float("inf"), 3.0],
         [2**53, 2**53 + 1, 2**53 + 2],
-        [Decimal("0.1"), Decimal("0.2"), Decimal("0.3")],
         ["A", "B", "A"],
     ],
 )
@@ -142,6 +141,14 @@ def test_missing_nonfinite_precision_and_categories_rejected_without_mutation(
         with pytest.raises(ProjectError):
             calculate(r, spec(r), work)
         assert store.state == before
+
+
+def test_decimal_column_from_a_csv_is_clustered(tmp_path):
+    values = [Decimal(v) for v in ("0.1", "0.2", "0.3", "7.925", "8.05", "8.1")]
+    store, r, work = prepare(tmp_path, pl.DataFrame(dict(x=values)))
+    with closing(store):
+        result = calculate(r, spec(r, clusters=2), work)
+        assert sorted(c["count"] for c in result["profiles"]) == [3, 3]
 
 
 @pytest.mark.parametrize(

@@ -29,12 +29,12 @@ def main():
     try:
         path = Path(args.dag)
         if path.stat().st_size > 65536:
-            raise ProjectError("DAG64KiB sınırı.")
+            raise ProjectError("İş akışı tarifi çok uzun.")
         spec = json.loads(path.read_text())
         with closing(ProjectStore.open(args.project)) as store:
             if store.read_only:
                 raise ProjectError(
-                    "CLI yayın için yazılabilir proje gerekir; başka GUI writer varsa kapatın."
+                    "CLI yayın için açık bir proje gerekir; başka GUI writer varsa kapat."
                 )
             cancel = mp.get_context("spawn").Event()
             previous = {

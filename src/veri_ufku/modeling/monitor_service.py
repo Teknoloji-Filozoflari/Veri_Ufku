@@ -55,7 +55,7 @@ def run_headless(store, spec, cache, budget=None, cancel=None):
     cancel = cancel or ctx.Event()
     if store.read_only:
         raise ProjectError(
-            "Batch scoring için yazılabilir proje gerekli; başka writer kapatılmalı."
+            "Önce bir proje aç ve başka yerde açık olmadığından emin ol."
         )
     cache = Path(cache).absolute()
     if cache.resolve().is_relative_to(Path(store.root).resolve()):
@@ -76,13 +76,15 @@ def run_headless(store, spec, cache, budget=None, cancel=None):
                 if cancel.is_set():
                     raise Canceled()
                 if not process.is_alive():
-                    raise ProjectError("Monitoring worker eksik sonuçla durdu.")
+                    raise ProjectError("Hesap yarıda kesildi. Yeniden dene.")
                 if (
                     time.monotonic() - started > budget.max_wall_seconds
                     or rss_bytes(os.getpid()) + rss_bytes(process.pid)
                     > budget.ram_bytes
                 ):
-                    raise ProjectError("Monitoring toplam süre/RAM bütçesini aştı.")
+                    raise ProjectError(
+                        "Hesap süre ya da bellek sınırını aştı. Daha az satır ya da sütunla dene."
+                    )
                 guard.disk(workspace)
             kind, value = receiver.recv()
             if kind == "canceled" or cancel.is_set():

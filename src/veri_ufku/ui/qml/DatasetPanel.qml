@@ -280,13 +280,18 @@ ColumnLayout {
         UiButton { objectName: "datasetResetWidths"; text: qsTr("Sütun genişliklerini sıfırla"); onClicked: { table.clearColumnWidths(); table.forceLayout() } width: Math.min(implicitWidth, parent.width) }
     }
     UiLabel { visible: false; text: qsTr("Başlık kenarını sürükleyerek sütunu boyutlandırın. ∅ eksik değerdir; kopyalama yalnız bu sayfadaki görünen metni içerir."); color: Theme.secondary; font.pixelSize: Theme.small; Layout.fillWidth: true; wrapMode: Text.Wrap }
+    // Tablo kartın kenarına dayanır; düğmeler kartın iç boşluğunu kendisi bırakır.
     RowLayout {
         visible: dataView.totalRows > 200 || dataView.busy
         Layout.fillWidth: true
+        Layout.leftMargin: Theme.lg
+        Layout.rightMargin: Theme.lg
+        Layout.topMargin: Theme.sm
+        Layout.bottomMargin: Theme.md
         spacing: Theme.sm
         UiButton { tone: "cyan"; objectName: "datasetPreviousPage"; visible: dataView.totalRows > 200; text: qsTr("Önceki 200"); enabled: !projects.busy && dataView.pageOffset > 0; onClicked: dataView.goPage(Math.max(0, dataView.pageOffset - 200)); multiline: false }
         UiButton { tone: "cyan"; objectName: "datasetNextPage"; visible: dataView.totalRows > 200; text: qsTr("Sonraki 200"); enabled: !projects.busy && dataView.pageOffset + 200 < dataView.totalRows; onClicked: dataView.goPage(dataView.pageOffset + 200); multiline: false }
-        UiButton { tone: "cyan"; objectName: "datasetCancel"; visible: dataView.busy; text: qsTr("İptal"); enabled: dataView.busy; onClicked: dataView.cancel(); multiline: false }
+        UiButton { tone: "cyan"; objectName: "datasetCancel"; visible: dataView.busy; text: qsTr("Vazgeç"); enabled: dataView.busy; onClicked: dataView.cancel(); multiline: false }
     }
     UiLabel {
         visible: panel.pane === "rows" && dataView.selectedRowIds.length > 0

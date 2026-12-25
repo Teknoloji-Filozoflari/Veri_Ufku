@@ -47,7 +47,7 @@ def calculate(action, request, work, control, opened_store=None):
     if action == "rerun":
         opened = open_bundle(request["archive"], control)
         if opened["bundle_fingerprint"] != request["fingerprint"]:
-            raise ProjectError("Seçili bundle değişti; yeniden açın.")
+            raise ProjectError("Paket dosyası değişti. Yeniden aç.")
         result = rerun(
             request["archive"],
             request.get("data_project", ""),
@@ -72,9 +72,7 @@ def calculate(action, request, work, control, opened_store=None):
         else closing(ProjectStore.open(request["project"], writable=False)) as store
     ):
         if store.commit_id != request["commit_id"]:
-            raise ProjectError(
-                "Proje commit değişti; lineage/redaction önizlemesini yenileyin."
-            )
+            raise ProjectError("Proje değişti. Paketi yeniden önizle.")
         if action == "preview":
             return preview(store, request["focus"], request["include_data"])
         if action == "bundle":

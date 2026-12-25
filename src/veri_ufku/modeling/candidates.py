@@ -39,7 +39,7 @@ def suggest_candidates(
                 "Doğrusal (OLS)",
                 "Özelliklerin doğrusal katkısı yorumlanabilir; az parametre.",
                 "Güçlü doğrusal olmayan ilişkide zayıf kalır; çok ortak özellikte kararsız.",
-                "Ölçekleme önerilir; eksik doldurma yalnız eğitim fold'unda.",
+                "Sayıları ölçeklemek iyi olur; doldurma yalnız eğitim satırlarından öğrenilir.",
                 ["mae", "rmse", "r2"],
             ),
             _candidate(
@@ -47,7 +47,7 @@ def suggest_candidates(
                 "Ridge (düzenlileştirilmiş doğrusal)",
                 "Çok özellikte katsayıları küçültür; gürültüye daha dayanıklı.",
                 "Seyrek özellik seçimi gerekirse Lasso/ElasticNet ayrı yolda.",
-                "Standard scaling eğitim fold'unda; alpha kullanıcı seçer.",
+                "Sayılar ölçeklenir; düzenleme gücünü sen seçersin.",
                 ["mae", "rmse", "r2"],
             ),
             _candidate(
@@ -55,12 +55,12 @@ def suggest_candidates(
                 "RandomForest",
                 "Doğrusal olmayan ve etkileşimli ilişkiler için sınırlı ağaçlar.",
                 "Çok pahalı; küçük n veya yorum zorunluluğunda uygun olmayabilir.",
-                "Ağaçta scaling genelde gerekmez; eksik doldurma yine train-fold.",
+                "Ağaçlarda ölçekleme genelde gerekmez; doldurma yalnız eğitim satırlarından öğrenilir.",
                 ["mae", "rmse", "r2"],
             ),
         ]
         starter = "baseline"
-        plan = "train / validation / CV fold'ları / tek final test"
+        plan = "eğitim, doğrulama ve bir kez açılan son sınav (test) kısmı"
     elif purpose == "classification":
         methods = [
             _candidate(
@@ -76,7 +76,7 @@ def suggest_candidates(
                 "LogisticRegression",
                 "Doğrusal karar sınırı; olasılık çıktısı; düzenlileştirme ile kararlı.",
                 "Doğrusal ayrılamayan desenlerde zayıf; scaling önerilir.",
-                "One-hot/imputasyon yalnız eğitim fold'unda öğrenilir.",
+                "Kategoriler sütunlara açılır; doldurma yalnız eğitim satırlarından öğrenilir.",
                 ["f1", "precision", "recall", "roc_auc"],
             ),
             _candidate(
@@ -84,12 +84,12 @@ def suggest_candidates(
                 "RandomForest",
                 "Doğrusal olmayan kararlar ve etkileşimler için.",
                 "Olasılık kalibrasyonu bu yolda garanti değil; pahalı olabilir.",
-                "Ağaç native kategorik yolları ayrı ailelerde; burada train-fold hazırlık.",
+                "Kategoriler sayıya çevrilir; bunu yalnız eğitim satırlarından öğrenir.",
                 ["f1", "precision", "recall", "roc_auc"],
             ),
         ]
         starter = "baseline"
-        plan = "train / validation / stratified veya yapısal CV / tek final test"
+        plan = "kategori oranlarını koruyan eğitim, doğrulama ve bir kez açılan son sınav (test) kısmı"
     elif purpose in ("clustering", "anomaly"):
         methods = [
             _candidate(
@@ -102,11 +102,11 @@ def suggest_candidates(
             )
         ]
         starter = purpose
-        plan = "etiketsiz inceleme; train/test ayrımı zorunlu değil"
+        plan = "tahmin edilecek sütun yok; veriyi bölmek gerekmez"
     else:
         methods = []
         starter = ""
-        plan = "Önce amaç (sayısal/kategori/küme/aykırı) seçin."
+        plan = "Önce ne yapmak istediğini seç."
 
     return {
         "purpose": purpose or "",
@@ -120,11 +120,11 @@ def suggest_candidates(
         "structure_note": structure_note,
         "structure_preserved": True,
         "test_policy": "Final test yalnız açık kullanıcı onayıyla bir kez; ayar seçiminde kullanılmaz.",
-        "leakage_policy": "İmputasyon, scaling, encoding ve seçim yalnız eğitim fold'unda öğrenilir.",
+        "leakage_policy": "Doldurma, ölçekleme ve kodlama yalnız eğitim satırlarından öğrenilir.",
         "candidates": methods,
         "disclaimer": (
-            "Bunlar adaydır; kesin en iyi yöntem değildir. "
-            "Kullanıcı seçmeden model fit edilmez."
+            "Bunlar denenebilecek yöntemlerdir; en iyisi denenince belli olur. "
+            "Sen seçmeden model eğitilmez."
         ),
     }
 

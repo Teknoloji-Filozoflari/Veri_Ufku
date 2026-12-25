@@ -17,7 +17,7 @@ FILES = {"marker.json", "payload.zip", "sealed.vupseal"}
 def preview(cache, project_root, days=1, control=None):
     control = control or Control()
     if type(days) is not int or not 1 <= days <= 3650:
-        raise ProjectError("Cleanup retention1..3650gün gerekli.")
+        raise ProjectError("Gün sayısı 1 ile 3.650 arasında olmalı.")
     root = Path(cache)
     project = Path(project_root).resolve()
     if (
@@ -26,7 +26,7 @@ def preview(cache, project_root, days=1, control=None):
         or project.is_relative_to(root.resolve())
     ):
         raise ProjectError(
-            "Privacy cache proje kökünden ayrı olmalı; symlink kabul edilmez."
+            "Geçici dosya klasörü projenin dışında, gerçek bir klasör olmalı."
         )
     root.mkdir(parents=True, exist_ok=True)
     root = root.resolve()
@@ -36,7 +36,7 @@ def preview(cache, project_root, days=1, control=None):
     protected = []
     children = list(root.iterdir())
     if len(children) > 128:
-        raise ProjectError("Cleanup128scratch dizini sınırı.")
+        raise ProjectError("128’den çok geçici klasör var; burada silinemiyor.")
     total = 0
     for d in children:
         control.check()
@@ -63,7 +63,7 @@ def preview(cache, project_root, days=1, control=None):
             total += sum(p.stat().st_size for p in entries)
             if total > 32 * 1024**2:
                 raise ProjectError(
-                    "Cleanup toplam32MiB sınırı; daha küçük cache için manuel yönetim gerekli."
+                    "Geçici dosyalar 32 MB’ı aşıyor; burada silinemiyor."
                 )
             marker = d / "marker.json"
             if marker.stat().st_size > 1024:
@@ -118,10 +118,10 @@ def apply(cache, project_root, plan, confirmed, control=None):
     if confirmed is not True or plan.get("preview_hash") != digest(
         {k: v for k, v in plan.items() if k != "preview_hash"}
     ):
-        raise ProjectError("Cleanup için aynı scope/hash açık onayı gerekli.")
+        raise ProjectError("Önce silinecek dosyaları göster, sonra listeyi onayla.")
     fresh = preview(cache, project_root, plan["days"], control)
     if fresh != plan:
-        raise ProjectError("Cleanup cache değişmiş; yeni önizleme gerekli.")
+        raise ProjectError("Geçici dosyalar değişmiş. Listeyi yeniden göster.")
     removed = []
     # All candidates validated before unlink. Same-user hostile races are outside this local cleanup contract.
     for item in plan["candidates"]:
@@ -134,7 +134,7 @@ def apply(cache, project_root, plan, confirmed, control=None):
                 item["device"],
                 item["inode"],
             ):
-                raise ProjectError("Cleanup dizin kimliği değişmiş.")
+                raise ProjectError("Geçici klasör değişmiş. Listeyi yeniden göster.")
             for f in item["files"]:
                 st = os.stat(d / f["name"], follow_symlinks=False)
                 if (
@@ -142,7 +142,7 @@ def apply(cache, project_root, plan, confirmed, control=None):
                     or st.st_nlink != 1
                     or (st.st_dev, st.st_ino) != (f["device"], f["inode"])
                 ):
-                    raise ProjectError("Cleanup dosya kimliği değişmiş.")
+                    raise ProjectError("Geçici dosya değişmiş. Listeyi yeniden göster.")
             for f in item["files"]:
                 os.unlink(d / f["name"])
             d.rmdir()
@@ -152,7 +152,7 @@ def apply(cache, project_root, plan, confirmed, control=None):
         try:
             st = os.fstat(fd)
             if (st.st_dev, st.st_ino) != (item["device"], item["inode"]):
-                raise ProjectError("Cleanup dizin kimliği değişmiş.")
+                raise ProjectError("Geçici klasör değişmiş. Listeyi yeniden göster.")
             for f in item["files"]:
                 st = os.stat(f["name"], dir_fd=fd, follow_symlinks=False)
                 if (
@@ -160,7 +160,7 @@ def apply(cache, project_root, plan, confirmed, control=None):
                     or st.st_nlink != 1
                     or (st.st_dev, st.st_ino) != (f["device"], f["inode"])
                 ):
-                    raise ProjectError("Cleanup dosya kimliği değişmiş.")
+                    raise ProjectError("Geçici dosya değişmiş. Listeyi yeniden göster.")
             for f in item["files"]:
                 os.unlink(f["name"], dir_fd=fd)
         finally:

@@ -28,30 +28,34 @@ def parameters(request, kind, columns, params):
         "export": {"format"},
     }
     if k not in expected or set(params) != expected[k]:
-        raise ProjectError("Workflow operation kapalı parametre şeması geçersiz.")
+        raise ProjectError("Akışın bir adımında eksik ya da fazla ayar var.")
     for key in ("column", "feature", "target"):
         if key in params and params[key] not in ids:
-            raise ProjectError("Workflow ColumnId giriş şemasında yok.")
+            raise ProjectError(
+                "Adımda seçilen sütun gelen veride yok. Sütunu yeniden seç."
+            )
     if k == "source":
         entity_id(params["version_id"], "dv")
     if k == "quality" and type(params["fail_on_null"]) is not bool:
-        raise ProjectError("Quality explicit fail_on_null boolean gerekir.")
+        raise ProjectError("Kalite denetiminde boş değer varsa ne olacağını seç.")
     if k == "analysis" and (
         type(params["ddof"]) is not int or params["ddof"] not in (0, 1)
     ):
-        raise ProjectError("Analysis ddof0/1 gerekir.")
+        raise ProjectError("İnceleme adımının standart sapma ayarı geçersiz.")
     if k == "train" and (
         params["confirmed"] is not True or params["feature"] == params["target"]
     ):
         raise ProjectError(
-            "OLS feature/target farklı ve assumptions explicit confirmed olmalı."
+            "Model için iki ayrı sütun seç ve bilgilendirme kutusunu işaretle."
         )
     if k == "predict":
         entity_id(params["prediction_column"], "col")
         if params["prediction_column"] in ids or any(
             c["name"] == "prediction" for c in columns
         ):
-            raise ProjectError("Prediction kolonu var; sessiz overwrite yok.")
+            raise ProjectError(
+                "Gelen veride zaten “prediction” adlı bir tahmin sütunu var."
+            )
         return columns + [
             dict(
                 id=params["prediction_column"],
@@ -61,7 +65,7 @@ def parameters(request, kind, columns, params):
             )
         ]
     if k == "export" and params["format"] != "parquet":
-        raise ProjectError("Workflow export yalnız native Parquet.")
+        raise ProjectError("Akış yalnız Parquet dosyası yazabilir.")
     return columns if k in ("source", "quality") else []
 
 
@@ -79,7 +83,9 @@ class DAGSpec:
         try:
             s = cls(**copy.deepcopy(raw))
         except (TypeError, ValueError):
-            raise ProjectError("TypedDAG kapalı şema geçersiz.") from None
+            raise ProjectError(
+                "Akış metni okunamadı. Eksik ya da fazla bir alan var."
+            ) from None
         if (
             s.schema != "TypedDAG/v1"
             or not isinstance(s.nodes, list)
@@ -89,7 +95,9 @@ class DAGSpec:
             or type(s.seed) is not int
             or not 0 <= s.seed < 2**32
         ):
-            raise ProjectError("DAG24node/retry0–2/seed sınırı.")
+            raise ProjectError(
+                "Akışta 1 ile 24 arası adım olabilir; yeniden deneme en çok 2'dir."
+            )
         from veri_ufku.domain.capabilities import get_capability
 
         nodes = {}
@@ -119,17 +127,19 @@ class DAGSpec:
                 or len(set(n["after"])) != len(n["after"])
                 or not isinstance(n["params"], dict)
             ):
-                raise ProjectError("DAG node kimlik/kind/version şeması geçersiz.")
+                raise ProjectError(
+                    "Akıştaki bir adımın adı, türü ya da alanları geçersiz."
+                )
             cap = get_capability("workflow." + n["kind"])
             if set(n["inputs"]) != {r.name for r in cap.inputs.roles}:
-                raise ProjectError("DAG required input port eksik/fazla.")
+                raise ProjectError("Akıştaki bir adımın bağlantısı eksik ya da fazla.")
             for edge in n["inputs"].values():
                 if (
                     not isinstance(edge, dict)
                     or set(edge) != {"node", "port"}
                     or not all(isinstance(v, str) for v in edge.values())
                 ):
-                    raise ProjectError("DAG edge node/port şeması geçersiz.")
+                    raise ProjectError("Akıştaki bir bağlantının yazımı geçersiz.")
             nodes[n["id"]] = n
         for n in s.nodes:
             cap = get_capability("workflow." + n["kind"])
@@ -137,28 +147,34 @@ class DAGSpec:
                 edge = n["inputs"][role.name]
                 parent = nodes.get(edge["node"])
                 if not parent:
-                    raise ProjectError("DAG dependency node bulunamadı.")
+                    raise ProjectError(
+                        "Bir adım, akışta olmayan bir adımdan veri bekliyor."
+                    )
                 output = get_capability("workflow." + parent["kind"]).output_type
                 port = "data" if output == "dataset" else output
                 if edge["port"] != port or output not in role.dtypes:
-                    raise ProjectError("DAG port/type uyuşmuyor.")
+                    raise ProjectError(
+                        "Bu iki adım birbirine bağlanamaz; biri ötekinin beklediğini vermiyor."
+                    )
             if any(p not in nodes for p in n["after"]):
-                raise ProjectError("DAG after dependency bilinmiyor.")
+                raise ProjectError("Beklenecek adım akışta yok.")
             if any(nodes[p]["kind"] == "export" for p in n["after"]):
                 raise ProjectError(
-                    "Export terminal side effect; after dependency olarak kullanılamaz."
+                    "Dosyaya kaydetme adımından sonra başka adım bekletilemez."
                 )
         remaining = set(nodes)
         order = []
         while remaining:
             ready = sorted(k for k in remaining if dependencies(nodes[k]) <= set(order))
             if not ready:
-                raise ProjectError("DAG cycle reddedildi.")
+                raise ProjectError(
+                    "Adımlar birbirini bekliyor; akış bir döngüye girerdi."
+                )
             order += ready
             remaining -= set(ready)
         s.expanded()
         if len(json.dumps(raw, allow_nan=False).encode()) > 65536:
-            raise ProjectError("DAG64KiB sınırı.")
+            raise ProjectError("İş akışı tarifi çok uzun.")
         return s
 
     def expanded(self):
@@ -168,7 +184,9 @@ class DAGSpec:
             or len(self.cases) > 8
             or len(self.sweep) > 3
         ):
-            raise ProjectError("Batch8case/sweep3 sınırı.")
+            raise ProjectError(
+                "Toplu çalıştırma en çok 8 durum ve 3 değişken ayar alır."
+            )
         sources = {n["id"] for n in self.nodes if n["kind"] == "source"}
         ids = {n["id"] for n in self.nodes}
         seen = set()
@@ -185,7 +203,7 @@ class DAGSpec:
                 or not set(c["columns"]) <= sources
             ):
                 raise ProjectError(
-                    "Batch explicit source/ColumnId mapping şeması geçersiz."
+                    "Toplu çalıştırmanın veri ya da sütun eşlemesi geçersiz."
                 )
             seen.add(c["id"])
             for v in c["sources"].values():
@@ -194,7 +212,9 @@ class DAGSpec:
                 if not isinstance(mapping, dict) or len(set(mapping.values())) != len(
                     mapping
                 ):
-                    raise ProjectError("Batch bijective ColumnId mapping gerekir.")
+                    raise ProjectError(
+                        "Toplu çalıştırmada her sütun tek bir sütunla eşleşmeli."
+                    )
                 for a, b in mapping.items():
                     entity_id(a, "col")
                     entity_id(b, "col")
@@ -212,15 +232,15 @@ class DAGSpec:
                 or any(type(v) is not int or v not in (0, 1) for v in sweep["values"])
             ):
                 raise ProjectError(
-                    "Sweep yalnız analysis.ddof0/1; açık bounded değer listesi."
+                    "Değişken ayar yalnız inceleme adımının standart sapma ayarı olabilir."
                 )
             key = (sweep["node"], sweep["parameter"])
             if key in sweep_keys or len(set(sweep["values"])) != len(sweep["values"]):
-                raise ProjectError("Sweep duplicate parameter/value reddi.")
+                raise ProjectError("Değişken ayar listesinde aynı değer iki kez var.")
             sweep_keys.add(key)
         count = len(cases) * math.prod(len(v["values"]) for v in self.sweep)
         if count > 8:
-            raise ProjectError("Batch×sweep8run bütçesi.")
+            raise ProjectError("Akış bir seferde en çok 8 kez çalışabilir.")
         result = []
         for case in cases:
             for i, values in enumerate(
@@ -256,7 +276,7 @@ def order(nodes):
             k for k, n in remaining.items() if dependencies(n) <= set(result)
         )
         if not ready:
-            raise ProjectError("DAG cycle.")
+            raise ProjectError("Adımlar birbirini bekliyor; akış bir döngüye girerdi.")
         for k in ready:
             result.append(k)
             del remaining[k]

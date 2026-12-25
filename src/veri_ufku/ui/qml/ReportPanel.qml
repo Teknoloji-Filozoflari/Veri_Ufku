@@ -15,7 +15,7 @@ Card {
     property var formats:["csv","json","jsonl","parquet","xlsx"]
     property var description:({})
     property string describedBinding:""
-    Connections { target:dataView; function onChanged(){ var binding=dataView.viewSummary; if(binding!==panel.describedBinding){ panel.describedBinding=binding; panel.description=({}); loss.checked=false } } }
+    Connections { target:dataView; function onChanged(){ var binding=(dataView.dataContent.version || "")+dataView.viewSummary; if(binding!==panel.describedBinding){ panel.describedBinding=binding; panel.description=({}); loss.checked=false } } }
     property string pendingKind:"data"
     property string pendingFormat:"csv"
     function describe(){ description=exports.describe(formats[format.currentIndex],scope.currentIndex===0 ? "view":"full",safe.checked,nullMarker.text) }
@@ -133,7 +133,7 @@ Card {
         UiButton { objectName:"reportHTML"; text:"HTML raporu kaydet"; enabled:!projects.busy && dataView.datasets.length>0 && privacyAck.checked; onClicked:panel.choose("report","html") }
         UiButton { objectName:"reportPDF"; text:"PDF raporu kaydet"; enabled:!projects.busy && dataView.datasets.length>0 && privacyAck.checked; onClicked:panel.choose("report","pdf") }
         UiButton { objectName:"reportPackage"; text:"Yerel paket kaydet"; enabled:!projects.busy && dataView.datasets.length>0 && privacyAck.checked; onClicked:panel.choose("package","zip") }
-        UiButton { text:qsTr("İptal"); enabled:exports.busy; onClicked:exports.cancel() }
+        UiButton { text:qsTr("Vazgeç"); enabled:exports.busy; onClicked:exports.cancel() }
         UiButton { visible: false; tone: "mint"; text:qsTr("Bu ne işe yarar?"); helpContext:"report"; onClicked:panel.helpRequested(this,"report") }
     }
     StateNotice { Layout.fillWidth:true; kind:exports.errorText ? "error":exports.busy ? "loading":"info"; heading:"Çıktı durumu"; detail:exports.errorText||exports.message }

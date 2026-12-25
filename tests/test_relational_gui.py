@@ -4,7 +4,7 @@ from datetime import date
 
 import polars as pl
 from PySide6.QtCore import QObject
-from test_gui import open_prepare_tool
+from test_gui import open_prepare_tool, visual_item
 from test_import_gui import setup, spin, teardown
 
 
@@ -85,8 +85,6 @@ def test_all_transform_forms_publish_undo_redo_reopen(tmp_path, monkeypatch):
                 field("joinLeftKey", "currentIndex", 0)
                 field("joinRightKey", "currentIndex", 0)
                 click("joinAddKey")
-                click("joinNextStep")
-                click("joinNextStep")
             spin(app, idle)
             click("operationPreview")
             spin(app, idle)
@@ -108,6 +106,58 @@ def test_all_transform_forms_publish_undo_redo_reopen(tmp_path, monkeypatch):
             ops.historyAction("undo")
             spin(app, idle)
         assert source.read_bytes() == original
+    finally:
+        teardown(app, window)
+
+
+def test_formula_uses_column_names_and_map_tools_open(tmp_path, monkeypatch):
+    app, window, _, projects, imports = setup(tmp_path, monkeypatch)
+    source = tmp_path / "satis.csv"
+    source.write_text("adet,birim fiyat\n2,10\n3,20\n", encoding="utf-8")
+    try:
+        imports.choose(str(source))
+        spin(app, lambda: not imports.busy)
+        imports.importData()
+        spin(app, lambda: not imports.busy)
+        engine = app._veri_ufku_resources[0]
+        data, ops = engine._dataset_resources, engine._operations_resources
+        idle = lambda: not ops.busy and not data.busy and not projects.busy  # noqa: E731
+        spin(app, idle)
+        open_prepare_tool(app, window)
+
+        def item(name):
+            return window.findChild(QObject, name) or visual_item(
+                window.contentItem(), name
+            )
+
+        def click(name):
+            item(name).clicked.emit()
+            app.processEvents()
+
+        click("prepareCatalogChip_5")
+        assert item("transformationOptions").property("visible")
+        # Tek hedef varken "Ne zaman uygulansın?" sorulmaz.
+        assert not item("prepareScopeModeCombo").property("visible")
+        item("transformOutputName").setProperty("text", "tutar")
+        item("formulaExpression").setProperty("text", "[adet] * [birim fyat]")
+        click("operationPreview")
+        spin(app, idle)
+        warning = item("transformWarning")
+        assert warning.property("visible") and "birim fyat" in warning.property(
+            "detail"
+        )
+        assert not ops.canApply
+        item("formulaExpression").setProperty("text", "[adet] * [birim fiyat]")
+        click("operationPreview")
+        spin(app, idle)
+        assert ops.canApply, ops.errorText
+        assert not warning.property("visible")
+        assert ops.previewDiff["columns"][-1]["title"] == "tutar (yeni)"
+        assert [r["cells"][-1]["text"] for r in ops.previewDiff["rows"]] == ["20", "60"]
+
+        click("prepareCatalogChip_11")
+        assert item("geoOperationKind").property("visible")
+        assert not item("transformationOptions").property("visible")
     finally:
         teardown(app, window)
 

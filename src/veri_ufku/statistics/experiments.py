@@ -11,7 +11,7 @@ from scipy import stats
 
 from veri_ufku.addons.lazy import lazy
 from veri_ufku.analytics.contracts import ViewSpec
-from veri_ufku.analytics.dataset import checked, filtered
+from veri_ufku.analytics.dataset import checked, filtered, measured
 from veri_ufku.importers.delimited import hash_artifact
 from veri_ufku.statistics.experiment_contracts import EXPERIMENT_LABELS
 from veri_ufku.storage.project_model import ProjectError, uid
@@ -49,11 +49,11 @@ def power_plan(p):
     )
     if not math.isfinite(raw) or raw < 2 or raw > 1e8:
         raise ProjectError(
-            "Örneklem çözümü sonlu veya uygulama plan bütçesi içinde değil."
+            "Bu ayarlarla kişi sayısı hesaplanamadı. Aradığın en küçük farkı büyüt."
         )
     na, nb = math.ceil(raw), math.ceil(raw * ratio)
     if min(na, nb) < 2:
-        raise ProjectError("Her kol en az2 planlanan birim ister.")
+        raise ProjectError("Her grupta en az 2 kişi olmalı.")
     achieved = float(
         backend.power(
             effect_size=effect,
@@ -64,7 +64,9 @@ def power_plan(p):
         )
     )
     if not math.isfinite(achieved) or achieved < p["power"] - 1e-6:
-        raise ProjectError("Yuvarlanan örneklem güç çözümü doğrulanamadı.")
+        raise ProjectError(
+            "Kişi sayısı doğrulanamadı. Aradığın farkı ya da gücü değiştir."
+        )
     return dict(
         assumptions=p,
         standardized_effect=effect,
@@ -87,9 +89,12 @@ def power_plan(p):
 
 def load(request, spec, control):
     q, schema, names = filtered(request, ViewSpec())
+    q, schema = measured(q, schema)
     n = q.select(pl.len()).collect(engine="streaming").item()
     if not n or n > 100000 or n * 2048 > control.budget.ram_bytes // 2:
-        raise ProjectError("Deney tam rosterı boş veya100000 kayıt/RAM bütçesi aşıldı.")
+        raise ProjectError(
+            "Bu analiz 1–100.000 satırla çalışır. Veriyi filtreleyip yeniden dene."
+        )
     p = spec.experiment_plan
     columns = list(
         dict.fromkeys(
@@ -109,21 +114,16 @@ def load(request, spec, control):
     )
     for c in columns:
         d = schema[names[c]]
-        if (
-            d.is_nested()
-            or d.is_temporal()
-            or d == pl.Binary
-            or isinstance(d, pl.Decimal)
-        ):
+        if d.is_nested() or d.is_temporal() or d == pl.Binary:
             raise ProjectError(
-                "Deney alanları skaler sayı/kimlik olmalı; decimal/nested/tarih/binary sessiz dönüştürülmez."
+                "Seçtiğin sütunlar sayı ya da metin olmalı; tarih kullanılamaz."
             )
         if (
             d.is_integer()
             and q.select(pl.col(names[c]).abs().max()).collect().item() > 2**53
         ):
             raise ProjectError(
-                "Float64 için kayıpsız olmayan büyük integer reddedildi."
+                "Bir sütunda çok büyük tam sayı var; hassas hesaplanamaz. Sütunu daha küçük bir birime çevir."
             )
     frame = q.select(
         "__vu_row_id", *[pl.col(names[c]).alias(c) for c in columns]
@@ -140,15 +140,17 @@ def load(request, spec, control):
             for v in vals
         ):
             raise ProjectError(
-                "Randomizasyon birimi/assigned arm eksik veya sonlu değil."
+                "Kişi ya da grup sütununda boş değer var. Önce Temizle adımında düzelt."
             )
     ids = list(map(str, frame[spec.key].to_list()))
     if len(set(ids)) != n:
         raise ProjectError(
-            "Bir randomizasyon/analiz birimi bir satır olmalı; tekrar/cluster satırlarını bağımsız saymayın."
+            "Her kişi tek satırda olmalı. Kişi sütununda yinelenen değerler var."
         )
     if any(len(i) > 500 for i in ids):
-        raise ProjectError("Birim kimliği500 karakter sınırını aşıyor.")
+        raise ProjectError(
+            "Kişi sütunundaki bazı değerler çok uzun (500 harften fazla)."
+        )
     for c in [
         v
         for v in [
@@ -168,7 +170,7 @@ def load(request, spec, control):
             c in binary_roles and schema[names[c]] == pl.Boolean
         ):
             raise ProjectError(
-                "Outcome, baseline, guardrail ve protocol fiziksel sayı olmalı."
+                "Sonuç, başlangıç, uyum ve koruma ölçüsü sütunları sayı olmalı."
             )
         vals = frame[c].to_list()
         if any(
@@ -176,26 +178,24 @@ def load(request, spec, control):
             for v in vals
         ):
             raise ProjectError(
-                "NaN/sonsuz veya1e50 üzeri ölçüm ret; eksik yalnız null ile açık raporlanır."
+                "Ölçümlerde sonsuz ya da aşırı büyük değer var. Temizle adımında düzelt."
             )
     if spec.group and set(map(str, frame[spec.group].to_list())) != {
         spec.before,
         spec.after,
     }:
         raise ProjectError(
-            "Tam iki assigned arm etiketi gerekli; alınan tedaviyle assigned kolu değiştirmeyin."
+            "Grup sütununda tam iki grup olmalı ve yazdığın adlarla eşleşmeli."
         )
     if p["protocol_column"] and any(
         v not in (0, 1) for v in frame[p["protocol_column"]].to_list()
     ):
-        raise ProjectError("Protokol uygunluğu eksiksiz0/1 olmalı.")
+        raise ProjectError("Plana uyum sütunu her satırda 0 ya da 1 olmalı.")
     binary = [spec.x] if spec.method == "experiment_proportion" else []
     binary += [g["column_id"] for g in p["guardrails"] if g["metric"] == "proportion"]
     for c in binary:
         if any(v is not None and v not in (0, 1) for v in frame[c].to_list()):
-            raise ProjectError(
-                "Oran metriği kişi başına0/1 event ister; agregat yüzde veya denominator sütunu otomatik tahmin edilmez."
-            )
+            raise ProjectError("Oran için sonuç sütunu her kişide 0 ya da 1 olmalı.")
     control.check()
     return frame
 
@@ -206,7 +206,9 @@ def contrast(a, b, metric, alpha):
     na = len(a)
     nb = len(b)
     if min(na, nb) < 2:
-        return dict(status="unavailable: her kolda en az2 gözlenen birim", p_value=None)
+        return dict(
+            status="unavailable: her kolda en az 2 gözlenen birim", p_value=None
+        )
     ma = float(a.mean())
     mb = float(b.mean())
     delta = mb - ma
@@ -248,7 +250,9 @@ def contrast(a, b, metric, alpha):
         pv = float(stats.ttest_ind(b, a, equal_var=False).pvalue)
         method = "Welch t; two-sided absolute mean-difference CI"
     if any(not math.isfinite(float(v)) for v in [ma, mb, delta, pv, *ci]):
-        raise ProjectError("Etki/CI numeric overflow; sahte sonuç üretilmedi.")
+        raise ProjectError(
+            "Etki hesaplanamadı; değerler çok büyük. Birimi küçültüp yeniden dene."
+        )
     return dict(
         status="available",
         control=ma,
@@ -546,11 +550,15 @@ def verify_source(path, columns, result, details, members):
             )
         )
         if members.height or details.height or expected != result["power_plan"]:
-            raise ProjectError("Power plan/source artifact uyuşmuyor.")
+            raise ProjectError(
+                "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
+            )
         return
     frame = load(dict(path=str(path), columns=columns), spec, Control())
     if set(members["row_id"].to_list()) != set(frame["__vu_row_id"].to_list()):
-        raise ProjectError("Deney roster RowId source bağı uyuşmuyor.")
+        raise ProjectError(
+            "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
+        )
     if spec.method == "random_assignment":
         ordered = sorted(
             zip(map(str, frame[spec.key].to_list()), frame["__vu_row_id"].to_list())
@@ -571,6 +579,10 @@ def verify_source(path, columns, result, details, members):
     else:
         expected = frame.rename({"__vu_row_id": "row_id"})
         if experiment(frame, spec) != result["experiment_analysis"]:
-            raise ProjectError("Deney hesap/original source bağı uyuşmuyor.")
+            raise ProjectError(
+                "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
+            )
     if not expected.equals(details):
-        raise ProjectError("Deney/assignment details source veya seed ile uyuşmuyor.")
+        raise ProjectError(
+            "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
+        )

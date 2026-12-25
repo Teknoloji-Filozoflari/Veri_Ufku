@@ -33,7 +33,7 @@ def settings(value):
         "explicit_model",
         "uncertainty",
     }:
-        raise ProjectError("Regresyon aday ayarları geçersiz.")
+        raise ProjectError("Sayı tahmini ayarları okunamadı.")
     out = dict(
         candidates=["baseline", "linear", "ridge", "forest"],
         alpha=1.0,
@@ -49,26 +49,24 @@ def settings(value):
         or any(c not in CATALOG for c in out["candidates"])
         or "baseline" not in out["candidates"]
     ):
-        raise ProjectError("Baseline ve en fazla dört desteklenen aday seçin.")
+        raise ProjectError("En az bir model seç; aynı modeli iki kez ekleme.")
     if type(out["alpha"]) not in (int, float) or out["alpha"] not in (0.1, 1.0, 10.0):
-        raise ProjectError("Ridge alpha yalnız 0.1, 1 veya 10 olabilir.")
+        raise ProjectError("Ridge gücü (alfa) 0,1, 1 ya da 10 olabilir.")
     if type(out["trees"]) is not int or out["trees"] not in (25, 50, 100):
-        raise ProjectError("Forest ağaç sayısı yalnız 25, 50 veya 100 olabilir.")
+        raise ProjectError("Ağaç sayısı 25, 50 ya da 100 olabilir.")
     if type(out["depth"]) is not int or out["depth"] not in (4, 8, 12):
-        raise ProjectError("Forest derinliği yalnız 4, 8 veya 12 olabilir.")
+        raise ProjectError("Ağaç derinliği 4, 8 ya da 12 olabilir.")
     if not isinstance(out["unit"], str) or not 1 <= len(out["unit"].strip()) <= 80:
-        raise ProjectError("Hedef ölçüm birimini 1..80 karakterle belirtin.")
+        raise ProjectError("Ölçü birimi en çok 80 karakter olabilir.")
     if "family_options" in out:
         out["family_options"] = FamilyOptions.from_dict(out["family_options"]).data()
         if (
             out.get("explicit_model") not in out["candidates"]
             or out.get("explicit_model") not in REGRESSION_FAMILIES
         ):
-            raise ProjectError(
-                "Faz48 explicit model seçilmeli; tek en iyi aday önerilmez."
-            )
+            raise ProjectError("Önce kullanacağın modeli seç.")
     elif any(m in REGRESSION_FAMILIES for m in out["candidates"]):
-        raise ProjectError("Faz48 family_options ve explicit_model gerekli.")
+        raise ProjectError("Bu model için önce model ayarlarını seç.")
     if "uncertainty" in out:
         from veri_ufku.modeling.uncertainty import UncertaintySpec
 

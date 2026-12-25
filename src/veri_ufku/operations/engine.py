@@ -28,9 +28,7 @@ def calculate(request, specification, workspace, control=None):
     checked(request, control)
     spec = validate(specification, request)
     if spec.kind.startswith("workflow_"):
-        raise ProjectError(
-            "Workflow OperationSpec yalnız typed DAG runner içinde çalışır."
-        )
+        raise ProjectError("Bu adım yalnız İşlem akışı kartından çalıştırılabilir.")
     diagnostics = {}
     relation = None
     prepared_output = None
@@ -89,7 +87,7 @@ def calculate(request, specification, workspace, control=None):
             query = query.filter(pl.col("__vu_row_id").is_in(requested))
             if query.select(pl.len()).collect().item() != len(requested):
                 raise ProjectError(
-                    "Grafik seçimi mevcut kaynakta olmayan RowId içeriyor; filtre uygulanmadı."
+                    "Grafikte seçilen satırlar bu veride yok. Grafiği yeniden çiz."
                 )
         else:
             query, _, _ = filtered(request, filter_view(spec))
@@ -267,6 +265,7 @@ def transformed_dataset(parent, result, uri, secondary=None):
     spec = validate(
         result["spec"],
         {
+            "recorded": True,
             "columns": parent["import_metadata"]["columns"],
             "settings": parent["import_metadata"]["settings"],
             "version_id": parent["version_id"],

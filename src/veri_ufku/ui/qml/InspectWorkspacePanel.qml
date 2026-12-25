@@ -118,7 +118,7 @@ StepLayout {
         return q.scope === "sample" ? qsTr("Örneklemden tarandı") : qsTr("Tüm veri tarandı")
     }
     readonly property string primaryLabel: {
-        if (dataView.busy) return qsTr("İptal")
+        if (dataView.busy) return qsTr("Vazgeç")
         if (dataView.qualityResult.dataset_version) return qsTr("Tarama sonucunu kaydet")
         return qsTr("Taramayı çalıştır")
     }
@@ -475,7 +475,7 @@ StepLayout {
             Layout.fillWidth: true
             spacing: Theme.md
             UiLabel {
-                text: qsTr("Kurulu değilse durumu gösterilir; bu ekrandan indirme başlatılmaz.")
+                text: qsTr("Verin resim, ses, metin ya da zaman ölçümü içeriyorsa türünü seç.")
                 color: Theme.secondary
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
@@ -508,8 +508,17 @@ StepLayout {
                 source: panel.specialKind === "vision" ? "VisionPanel.qml"
                       : panel.specialKind === "audio" ? "AudioPanel.qml"
                       : panel.specialKind === "text" ? "TextPanel.qml"
-                      : panel.specialKind === "temporal" ? "TemporalPanel.qml"
-                      : panel.specialKind === "signal" ? "SignalPanel.qml" : ""
+                      : ["temporal", "signal"].includes(panel.specialKind) ? "TimeSeriesPanel.qml" : ""
+                // Zaman serisi ve sinyal aynı kartta; düğme yalnız başlangıç amacını seçer.
+                function open() {
+                    if (item && ["temporal", "signal"].includes(panel.specialKind))
+                        item.start(panel.specialKind === "signal" ? "signal" : "diagnostics")
+                }
+                onLoaded: open()
+                Connections {
+                    target: panel
+                    function onSpecialKindChanged() { Qt.callLater(specialLoader.open) }
+                }
             }
         }
     }

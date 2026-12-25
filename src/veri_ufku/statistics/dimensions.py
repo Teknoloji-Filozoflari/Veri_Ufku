@@ -30,7 +30,7 @@ from sklearn.preprocessing import StandardScaler
 from threadpoolctl import threadpool_limits
 
 from veri_ufku.analytics.contracts import ViewSpec
-from veri_ufku.analytics.dataset import checked, filtered
+from veri_ufku.analytics.dataset import checked, column_names, filtered, measured
 from veri_ufku.importers.delimited import Control, hash_artifact
 from veri_ufku.modeling.classification import estimator as classification_estimator
 from veri_ufku.modeling.contracts import identifier
@@ -44,6 +44,7 @@ CAUTION = "Latent boyut gerçek sınıf/kişi/temel neden değildir. t-SNE/UMAP 
 
 def load(request, spec, control):
     q, schema, names = filtered(request, ViewSpec())
+    q, schema = measured(q, schema)
     p = spec.dimension_plan
     n = q.select(pl.len()).collect(engine="streaming").item()
     limit = (
@@ -58,7 +59,7 @@ def load(request, spec, control):
         or n * len(spec.features) * 256 > control.budget.ram_bytes // 2
     ):
         raise ProjectError(
-            "Boyut/selection satır veya dense/CSR peak RAM bütçesi aşıldı; sessiz örnekleme yok."
+            "Bu yöntem bu kadar satır ve sütunla çalışmıyor. Veriyi filtrele ya da sütun sayısını azalt."
         )
     fields = spec.features + ([spec.y] if spec.y else [])
     semantics = request.get("semantic_metadata", {})
@@ -67,7 +68,6 @@ def load(request, spec, control):
         dt = schema[names[c]]
         if (
             not dt.is_numeric()
-            or isinstance(dt, pl.Decimal)
             or c in spec.features
             and (
                 identifier(column, semantics)
@@ -76,14 +76,16 @@ def load(request, spec, control):
             )
         ):
             raise ProjectError(
-                "Bu şema fiziksel numeric ölçüm ister; kimlik/nominal/ordinal/Decimal ölçüm diye dönüştürülmez."
+                "Yalnız ölçüm sütunları seçilebilir; kimlik ve kategori sütunlarını çıkar."
             )
         if dt.is_integer():
             maximum = (
                 q.select(pl.col(names[c]).cast(pl.Float64).abs().max()).collect().item()
             )
             if maximum is not None and maximum > 2**53:
-                raise ProjectError("Kayıpsız Float64 integer sınırı aşıldı.")
+                raise ProjectError(
+                    "Bir sütunda çok büyük tam sayı var; hassas hesaplanamaz. Sütunu daha küçük bir birime çevir."
+                )
     internal = [
         c
         for c in (
@@ -99,24 +101,24 @@ def load(request, spec, control):
         .sort("__vu_row_id")
     )
     if frame.height != n or frame["__vu_row_id"].n_unique() != n:
-        raise ProjectError(
-            "Snapshot RowId/kapsamı uyuşmuyor; yinelenen kayıt kimliği ret."
-        )
+        raise ProjectError("Satır kimlikleri uyuşmuyor. Veriyi yeniden içe aktar.")
     x = frame.select(spec.features).to_numpy().astype(float)
     if np.isinf(x).any() or np.nanmax(np.abs(x)) > 1e12:
-        raise ProjectError("Sonsuz/taşan numeric feature reddi.")
+        raise ProjectError(
+            "Seçili sütunlarda aşırı büyük değer var. Birimi küçültüp yeniden dene."
+        )
     if p["missing"] == "reject" and np.isnan(x).any():
         raise ProjectError(
-            "Eksik/NaN feature: reject seçili; açık fold-içi mean planını seçin, sessiz drop yok."
+            "Eksik değer var. Eksikler için “Ortalamayla doldur”u seç ya da veriyi temizle."
         )
     if np.any(np.all(np.isnan(x), axis=0)):
-        raise ProjectError("Tümü eksik feature doldurulamaz.")
+        raise ProjectError("Bir sütun tamamen boş. Onu listeden çıkar.")
     if spec.method == "dimension_nmf" and np.nanmin(x) < 0:
         raise ProjectError(
-            "NMF non-negative gereksinimi; negatif değer clip/shift edilmez."
+            "Parçalara ayırma (NMF) negatif değerle çalışmaz. Negatif değerli sütunları çıkar."
         )
     if spec.method in VISUAL and (p["perplexity"] >= n or p["neighbors"] >= n):
-        raise ProjectError("Perplexity/neighbors gözlenen n değerinden küçük olmalı.")
+        raise ProjectError("Komşu sayısı satır sayısından küçük olmalı.")
     y = frame[spec.y].to_numpy().astype(float) if spec.y else None
     if y is not None and (
         not np.isfinite(y).all()
@@ -125,7 +127,7 @@ def load(request, spec, control):
         and set(y) != {0, 1}
     ):
         raise ProjectError(
-            "Target eksiksiz sonlu regression veya explicit0/1 binary olmalı; target impute edilmez."
+            "Tahmin edilecek sütun boş değer içeremez. İki sonuçlu hedef 0 ve 1 olmalı."
         )
     control.check()
     return frame, x, y
@@ -152,7 +154,9 @@ def inner_splits(x, y, p, seed):
     count = p["inner_folds"]
     if p["target_kind"] == "binary":
         if min(np.sum(y == a) for a in (0, 1)) < count:
-            raise ProjectError("Inner fold sınıf örneklemi yetersiz.")
+            raise ProjectError(
+                "Sınıflardan birinde bu kadar parça için yeterli satır yok."
+            )
         return list(StratifiedKFold(count, shuffle=True, random_state=seed).split(x, y))
     return list(KFold(count, shuffle=True, random_state=seed).split(x))
 
@@ -179,7 +183,9 @@ class FoldSelector(TransformerMixin, BaseEstimator):
         self.fit_row_ids_ = list(row_ids or [])
         self.inner_audit_ = []
         if np.any(np.all(np.isnan(X), axis=0)):
-            raise ProjectError("Selection train fold içinde tümü eksik sütun var.")
+            raise ProjectError(
+                "Bir sütun, verinin bir bölümünde tamamen boş. Onu listeden çıkar."
+            )
         k = p["components"]
         if self.method == "dimension_sequential":
             selected = []
@@ -266,9 +272,7 @@ class FoldSelector(TransformerMixin, BaseEstimator):
                 ).fit(data, y)
             self.support_ = fitted.get_support()
         if not self.support_.any():
-            raise ProjectError(
-                "Selection hiçbir feature bırakmadı; eşik/ölçümleri inceleyin."
-            )
+            raise ProjectError("Eşik hiçbir sütunu bırakmadı. Eşiği düşür.")
         self.n_features_in_ = X.shape[1]
         self.control.check()
         return self
@@ -326,7 +330,7 @@ def umap_backend(p, seed, iterations):
         from umap import UMAP
     except ImportError:
         raise ProjectError(
-            "Optional UMAP backend yok; kurulu/uygun ortam olmadan UMAP tested sayılmaz."
+            "UMAP eklentisi kurulu değil. t-SNE yöntemini seçebilirsin."
         ) from None
     return UMAP(
         n_components=2,
@@ -357,7 +361,7 @@ def build_pipeline(spec, control, predictive=False):
 def fit(pipe, x, y, ids, spec, control):
     if np.any(np.all(np.isnan(x), axis=0)):
         raise ProjectError(
-            "Training fold içinde tümü eksik feature: zero fill yapılmaz."
+            "Bir sütun, verinin bir bölümünde tamamen boş. Onu listeden çıkar."
         )
     args = {"select__row_ids": ids} if spec.method in SELECTORS else {}
     with warnings.catch_warnings(record=True) as caught:
@@ -368,7 +372,7 @@ def fit(pipe, x, y, ids, spec, control):
             raise
         except (ValueError, FloatingPointError, np.linalg.LinAlgError):
             raise ProjectError(
-                "Pipeline fit tanımlanamadı: inner train örneklemi/rank/k, tümü sabit feature veya variance eşiğini inceleyin; sessiz düzeltme yok."
+                "Bu ayarlarla model kurulamadı. Bileşen sayısını ya da eşiği düşür."
             ) from None
     dangerous = [
         str(w.message)
@@ -491,7 +495,7 @@ def summarize(pipe, x, spec):
     if spec.method == "dimension_tsne":
         info["kl_divergence"] = float(rep.kl_divergence_)
     if not np.isfinite(scores).all():
-        raise ProjectError("Sonlu olmayan latent representation reddi.")
+        raise ProjectError("Sonuç hesaplanamadı. Aşırı büyük değerleri kontrol et.")
     return model, info, np.asarray(scores)
 
 
@@ -634,9 +638,7 @@ def transform(model, rows, inverse=False):
         }
         or model["schema"] != "RepresentationModel/v1"
     ):
-        raise ProjectError(
-            "Safe representation model şeması geçersiz; user code/import yok."
-        )
+        raise ProjectError("Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır.")
     from veri_ufku.statistics.dimension_contracts import DIMENSION_METHODS
 
     if (
@@ -646,16 +648,14 @@ def transform(model, rows, inverse=False):
         or any(not isinstance(f, str) for f in model["features"])
         or len(set(model["features"])) != len(model["features"])
     ):
-        raise ProjectError("Safe model method/features şeması geçersiz.")
+        raise ProjectError("Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır.")
     if (
         model["transform_supported"] != (model["method"] not in VISUAL)
         or model["inverse_supported"] != (model["method"] not in VISUAL + SELECTORS)
         or model["fit_scope"] not in ("full", "development")
         or model["storage"] not in ("dense", "csr")
     ):
-        raise ProjectError(
-            "Safe transform/inverse support flagları yöntemle uyuşmuyor."
-        )
+        raise ProjectError("Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır.")
     pre = model["preprocess"]
     if (
         not isinstance(pre, dict)
@@ -664,7 +664,7 @@ def transform(model, rows, inverse=False):
         or len(pre["selected"]) != len(model["features"])
         or any(type(v) is not bool for v in pre["selected"])
     ):
-        raise ProjectError("Safe preprocessing selection şeması geçersiz.")
+        raise ProjectError("Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır.")
     count = sum(pre["selected"])
 
     def numeric_vector(v, n):
@@ -685,10 +685,12 @@ def transform(model, rows, inverse=False):
         or pre["impute"] is not None
         and not numeric_vector(pre["impute"], count)
     ):
-        raise ProjectError("Safe preprocessing array/scale şeması geçersiz.")
+        raise ProjectError("Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır.")
     if model["method"] in SELECTORS + VISUAL:
         if any(model[k] is not None for k in ("components", "mean", "mixing")):
-            raise ProjectError("Bu modelde sahte components/inverse bilgisi olamaz.")
+            raise ProjectError(
+                "Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır."
+            )
     else:
         c = model["components"]
         if (
@@ -697,18 +699,26 @@ def transform(model, rows, inverse=False):
             or any(not numeric_vector(row, count) for row in c)
             or not numeric_vector(model["mean"], count)
         ):
-            raise ProjectError("Safe reducer component boyutu/array şeması geçersiz.")
+            raise ProjectError(
+                "Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır."
+            )
         if model["method"] == "dimension_nmf" and any(v < 0 for row in c for v in row):
-            raise ProjectError("NMF non-negative basis bozulmuş.")
+            raise ProjectError(
+                "Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır."
+            )
         if model["method"] == "dimension_ica":
             if (
                 not isinstance(model["mixing"], list)
                 or len(model["mixing"]) != count
                 or any(not numeric_vector(row, len(c)) for row in model["mixing"])
             ):
-                raise ProjectError("Safe ICA mixing şeması geçersiz.")
+                raise ProjectError(
+                    "Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır."
+                )
         elif model["mixing"] is not None:
-            raise ProjectError("Mixing yalnız ICA için geçerli.")
+            raise ProjectError(
+                "Kayıtlı sonuç bozuk ya da eksik. Analizi yeniden çalıştır."
+            )
     if (
         inverse
         and not model["inverse_supported"]
@@ -716,26 +726,24 @@ def transform(model, rows, inverse=False):
         and not model["transform_supported"]
     ):
         raise ProjectError(
-            "Bu adapter inverse/new-data transform desteklemiyor; t-SNE/UMAP embedding mevcut fit satırları için."
+            "Bu yöntem yeni satır dönüştüremez; yalnız eldeki satırları çizer."
         )
     if (
         not isinstance(rows, list)
         or not 1 <= len(rows) <= 50
         or any(not isinstance(r, list) for r in rows)
     ):
-        raise ProjectError("1–50row numeric JSON matrix gerekli.")
+        raise ProjectError("1–50 satırlık sayı tablosu yaz.")
     try:
         values = np.array(rows, dtype=float)
     except (ValueError, TypeError):
-        raise ProjectError("Numeric profile/matrix geçersiz.") from None
+        raise ProjectError("Her değer geçerli bir sayı olmalı.") from None
     if (
         values.ndim != 2
         or not np.isfinite(values).all()
         or np.max(np.abs(values)) > 1e12
     ):
-        raise ProjectError(
-            "Sonlu bounded profile matrix gerekli; eksik new-data profile bu ilkadapterda ret."
-        )
+        raise ProjectError("Her sütun için geçerli bir sayı yaz.")
     p = model["preprocess"]
     support = np.array(p["selected"], bool)
     center = np.array(p["center"])
@@ -745,15 +753,13 @@ def transform(model, rows, inverse=False):
     )
     if not inverse:
         if values.shape[1] != len(model["features"]):
-            raise ProjectError("Feature order/profile boyutu uyuşmuyor.")
+            raise ProjectError("Her sütun için bir değer yaz.")
         data = (values[:, support] - center) / scale
         if components is None:
             out = data
         elif model["method"] == "dimension_nmf":
             if np.any(data < 0):
-                raise ProjectError(
-                    "NMF new-data non-negative gereksinimi; clip/shift yok."
-                )
+                raise ProjectError("Parçalara ayırma (NMF) negatif değerle çalışmaz.")
             out = np.array(
                 [optimize.nnls(components.T, row, maxiter=1000)[0] for row in data]
             )
@@ -761,9 +767,7 @@ def transform(model, rows, inverse=False):
             out = (data - np.array(model["mean"])) @ components.T
     else:
         if components is None or values.shape[1] != components.shape[0]:
-            raise ProjectError(
-                "Inverse latent boyut uyuşmuyor; selected columns için inverse yok."
-            )
+            raise ProjectError("Her bileşen için bir değer yaz.")
         out = (
             values @ np.array(model["mixing"]).T + np.array(model["mean"])
             if model["method"] == "dimension_ica"
@@ -771,7 +775,7 @@ def transform(model, rows, inverse=False):
         )
         out = out * scale + center
     if not np.isfinite(out).all():
-        raise ProjectError("Transform nonfinite output reddi.")
+        raise ProjectError("Dönüşüm sonucu geçersiz. Daha tipik değerler yaz.")
     return dict(
         values=out.tolist(),
         feature_order=model["features"],
@@ -808,9 +812,7 @@ def _analyze(frame, x, y, spec, request, control):
     ids = frame["__vu_row_id"].to_list()
     fitids = [ids[i] for i in chosen]
     if p["components"] > min(fitx.shape) and spec.method not in SELECTORS:
-        raise ProjectError(
-            "Train fit scope için n_components rank/dimension sınırı aşıldı."
-        )
+        raise ProjectError("Bileşen sayısı sütun sayısından fazla olamaz.")
     pipe = fit(
         build_pipeline(spec, control),
         fitx,
@@ -868,7 +870,7 @@ def analyze(frame, x, y, spec, request, control):
         return _analyze(frame, x, y, spec, request, control)
 
 
-def plot(payload, details, spec, path):
+def plot(payload, details, spec, path, names):
     import matplotlib
 
     matplotlib.use("Agg")
@@ -876,23 +878,18 @@ def plot(payload, details, spec, path):
 
     fig, ax = plt.subplots(figsize=(9, 6), layout="constrained")
     if spec.method in SELECTORS:
+        labels = [names.get(c, c) for c in spec.features]
         if payload["cv"] and payload["cv"]["stability"]:
             freq = payload["cv"]["stability"]["frequency"]
-            ax.bar(range(len(freq)), [v["selected_folds"] / v["folds"] for v in freq])
-            ax.set(
-                ylim=(0, 1.05),
-                ylabel="Outer-fold selection frequency",
-                xlabel="Original feature index (order in companion JSON)",
-            )
+            values = [v["selected_folds"] / v["folds"] for v in freq]
+            ax.set(xlabel="Kaç parçada seçildi (1 = hepsinde)")
         else:
-            mask = payload["model"]["preprocess"]["selected"]
-            ax.set_xticks(range(len(mask)))
-            ax.bar(range(len(mask)), list(map(int, mask)))
-            ax.set(
-                ylim=(0, 1.05),
-                ylabel="Selected original feature",
-                xlabel="Original feature index",
-            )
+            values = list(map(int, payload["model"]["preprocess"]["selected"]))
+            ax.set(xlabel="Seçildi mi? (1 = evet)")
+        ax.barh(range(len(values)), values, color="#4F6FC7")
+        ax.set(xlim=(0, 1.05), yticks=range(len(values)))
+        ax.set_yticklabels(labels[: len(values)])
+        ax.invert_yaxis()
     else:
         ax.scatter(
             details["representation_1"],
@@ -901,23 +898,8 @@ def plot(payload, details, spec, path):
             alpha=0.65,
             color="#4F6FC7",
         )
-        ax.set(xlabel="Representation1", ylabel="Representation2")
-    ax.set_title(
-        spec.method
-        + " · "
-        + payload["purpose"]
-        + " · fit n="
-        + str(details.height)
-        + " · seed="
-        + str(spec.seed)
-    )
-    ax.text(
-        0,
-        -0.2,
-        "Coordinates/selected features are not real classes or causes.\nNo test labels/rows shown. First2 dimensions only if k>2; method/settings in companion JSON.",
-        transform=ax.transAxes,
-        fontsize=9,
-    )
+        ax.set(xlabel="1. bileşen", ylabel="2. bileşen")
+    ax.set_title(f"{DIMENSION_LABELS[spec.method]} · {details.height} satır")
     fig.savefig(path, dpi=150)
     plt.close(fig)
 
@@ -937,9 +919,7 @@ def calculate(request, spec, workspace, control, preflight=False):
     if spec.method == "dimension_sequential":
         maxfits *= len(spec.features) * p["components"] * p["inner_folds"]
     if maxfits > 3000:
-        raise ProjectError(
-            "Nested sequential selection fit maliyeti3000üstünde; feature/k/fold azaltın."
-        )
+        raise ProjectError("Bu arama çok uzun sürer. Sütun ya da parça sayısını azalt.")
     payload, details = analyze(frame, x, y, spec, request, control)
     common = dict(
         source_columns=request["columns"],
@@ -1012,7 +992,7 @@ def calculate(request, spec, workspace, control, preflight=False):
         paths["members"]
     )
     details.rename({"__vu_row_id": "row_id"}).write_parquet(paths["details"])
-    plot(payload, details, spec, paths["diagnostic_png"])
+    plot(payload, details, spec, paths["diagnostic_png"], column_names(request))
     control.check()
     Path(paths["result"]).write_text(
         json.dumps(result, ensure_ascii=False, allow_nan=False, sort_keys=True)
@@ -1034,10 +1014,12 @@ def verify_source(path, columns, result, details, members, semantics):
     control = Control()
     if columns != result["source_columns"]:
         raise ProjectError(
-            "Representation exported ColumnId/name/schema bağı değişmiş."
+            "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
         )
     if semantics != result["provenance"]["semantic_metadata"]:
-        raise ProjectError("Dimension semantic/source ColumnId metadata bağı değişmiş.")
+        raise ProjectError(
+            "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
+        )
     request = dict(
         path=str(path),
         columns=columns,
@@ -1051,7 +1033,9 @@ def verify_source(path, columns, result, details, members, semantics):
         details
     ) or not expected.select(pl.col("__vu_row_id").alias("row_id")).equals(members):
         raise ProjectError(
-            "Representation source/RowId/fit-scope/coordinates artifact uyuşmuyor."
+            "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
         )
     if payload != result["dimension_analysis"]:
-        raise ProjectError("Dimension fit/CV/model/source hesabı değişmiş.")
+        raise ProjectError(
+            "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
+        )

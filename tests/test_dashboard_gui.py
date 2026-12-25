@@ -205,7 +205,9 @@ def test_dashboard_qml_worker_linkage_save_reopen_export_help(
         projects.changed.emit()
         assert all(w["freshness"] == "stale" for w in dashboard.widgets)
         assert all(
-            "güncel veri değildir" in w["status_text"] for w in dashboard.widgets
+            "eski veriyi gösteriyor" in w["status_text"]
+            or "Ayarlar değişti" in w["status_text"]
+            for w in dashboard.widgets
         )
         if capture:
             capture(app, window, dashboard, exports)

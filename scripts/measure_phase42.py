@@ -65,7 +65,7 @@ def main():
                 )
             )
         screenshots = []
-        for name in ("experimentMethod", "experimentPreflightText", "experimentResult"):
+        for name in ("experimentMethod", "experimentPreview", "experimentResult"):
             item = window.findChild(QObject, name) or visual_find(
                 window.contentItem(), name
             )

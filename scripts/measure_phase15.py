@@ -304,7 +304,9 @@ def run(args):
             c.create(json.dumps(spec))
             c.cancel()
             record["cancel_ms"] = wait(c)
-            assert c.result["plan"]["version_id"] == previous and "İptal" in c.message
+            assert (
+                c.result["plan"]["version_id"] == previous and "Vazgeçildi" in c.message
+            )
             record["cancel_previous_plan_preserved"] = True
             c.create(json.dumps(spec))
             c.invalidate()

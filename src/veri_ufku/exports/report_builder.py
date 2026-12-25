@@ -12,6 +12,8 @@ from pathlib import Path
 
 from veri_ufku.domain.contracts import Provenance
 from veri_ufku.exports.report_contracts import LIMITATIONS, recipe, redact
+from veri_ufku.exports.report_view import intro, reading
+from veri_ufku.exports.report_view import sections as readable_sections
 from veri_ufku.importers.delimited import Control
 from veri_ufku.modeling.validation import digest
 from veri_ufku.storage.project_model import ProjectError, encode, uid
@@ -113,7 +115,7 @@ def calculate(request, spec, workspace, control=None):
     for ref in [*request["sources"].values(), *request["artifacts"].values()]:
         control.check()
         if file_hash(Path(ref["path"])) != ref["fingerprint"]:
-            raise ProjectError("Rapor girdisinin hash değeri değişmiş.")
+            raise ProjectError("Kayıtlı rapor dosyası değişmiş ya da bozuk; açılmadı.")
     for i, block in enumerate(spec["blocks"]):
         control.check()
         b = dict(kind=block["kind"], title=block["title"])
@@ -128,7 +130,7 @@ def calculate(request, spec, workspace, control=None):
         elif kind == "findings":
             from veri_ufku.storage.finding_store import STAGE_LABELS
 
-            sections = []
+            sections, entries = [], []
             for ident in block["findings"]:
                 finding = request["findings"].get(ident)
                 if not finding:
@@ -190,7 +192,25 @@ def calculate(request, spec, workspace, control=None):
                     )
                 )
                 sections.append("\n".join(lines))
+                entries.append(
+                    dict(
+                        question=finding["question"],
+                        method=finding["method"],
+                        result=finding["result"],
+                        interpretation=finding["interpretation"],
+                        decision=finding["decision"],
+                        stage=finding["stage"],
+                        stage_label=STAGE_LABELS[finding["stage"]],
+                        counts=[
+                            context[key]
+                            for key in ("used_n", "population_n")
+                            if isinstance(context.get(key), int)
+                        ],
+                        stale=bool(issue),
+                    )
+                )
             b["findings"] = list(block["findings"])
+            b["entries"] = entries
             b["text"] = "\n\n".join(sections)
             b["evidence"] = (
                 "Kullanıcı bulguları; sonuç kayıtlı çalışmadan okundu, "
@@ -308,7 +328,8 @@ def calculate(request, spec, workspace, control=None):
             r = request["records"][block["record"]]
             from veri_ufku.storage.report_builder_store import result_value
 
-            _, value = result_value(r)
+            record_kind, value = result_value(r)
+            b["reading"] = reading(record_kind, kind, value)
             b.update(
                 record_id=r["id"],
                 capability_id=r.get("capability_id"),
@@ -381,7 +402,7 @@ def calculate(request, spec, workspace, control=None):
             b["references"] = refs
         # Bound arbitrary legacy payload size; no silent truncation of results.
         if len(encode(b)) > 128 * 1024:
-            raise ProjectError("Blok128KiB sınırı; daha dar kayıt/kolon seçin.")
+            raise ProjectError("Blok128KiB sınırı; daha dar kayıt/kolon seç.")
         blocks.append(b)
         control.disk(work)
     value = dict(
@@ -438,7 +459,7 @@ def calculate(request, spec, workspace, control=None):
     files["report.pdf"] = (work / "report.pdf").read_bytes()
     from veri_ufku.exports.docx import document as docx_document
 
-    files["report.docx"] = docx_document(value)
+    files["report.docx"] = docx_document(value, images)
     for name, raw in images.items():
         doc = doc.replace(
             'src="' + name + '"',
@@ -482,7 +503,7 @@ def calculate(request, spec, workspace, control=None):
     }
     value["review_hash"] = digest(value)
     if sum(len(v) for v in files.values()) > 32 * 1024**2:
-        raise ProjectError("Rapor32MiB bütçesini aşıyor.")
+        raise ProjectError("Rapor 32 MB’ı aşıyor. Daha az bölüm ya da grafik seç.")
     value["files"] = {
         n: base64.b64encode(raw).decode("ascii") for n, raw in files.items()
     }
@@ -511,25 +532,55 @@ def preflight_lines(preflight):
     return lines
 
 
-def preflight_parts(preflight):
-    """Visible HTML parts of the four pre-report checks."""
-    from veri_ufku.exports.report_preflight import refresh_line
+REPORT_STYLE = (
+    "body{font-family:DejaVu Sans,sans-serif;font-size:10pt;max-width:190mm;"
+    "margin:15mm;color:#1f2933}h1{font-size:18pt}h2{font-size:14pt;"
+    "page-break-after:avoid}h3{font-size:11pt;page-break-after:avoid}"
+    "table{border-collapse:collapse}th{background-color:#eef2f7;text-align:left}"
+    ".meta{color:#5b6675;font-size:9pt}img{max-width:100%}"
+)
 
-    parts = ["<h2>Rapor öncesi kontrol</h2>"]
-    for check in (preflight or {}).get("checks") or []:
-        parts.append("<h3>" + html.escape(check["title"]) + ": " + str(check["count"]))
-        parts.append("</h3>")
-        items = check["items"] or [check["empty"]]
-        parts.append(
-            "<ul>" + "".join("<li>" + html.escape(i) + "</li>" for i in items) + "</ul>"
-        )
-    parts.append(
-        "<p>" + html.escape(refresh_line((preflight or {}).get("refresh"))) + "</p>"
-    )
-    return parts
+
+def readable_html(value):
+    """Paylaşılan HTML ve PDF gövdesi: cümle, tablo ve grafik; ham kayıt yok."""
+
+    def cells(tag, row):
+        return "".join(f"<{tag}>{html.escape(str(c))}</{tag}>" for c in row)
+
+    parts = ["<h1>" + html.escape(value["spec"]["title"]) + "</h1>"]
+    parts.extend("<p>" + html.escape(line) + "</p>" for line in intro(value))
+    for section in readable_sections(value):
+        parts.append("<h2>" + html.escape(section["title"]) + "</h2>")
+        for part in section["parts"]:
+            kind = part[0]
+            if kind == "heading":
+                parts.append("<h3>" + html.escape(part[1]) + "</h3>")
+            elif kind == "list":
+                items = "".join("<li>" + html.escape(i) + "</li>" for i in part[1])
+                parts.append("<ul>" + items + "</ul>")
+            elif kind == "table":
+                rows = "".join("<tr>" + cells("td", r) + "</tr>" for r in part[2])
+                parts.append(
+                    '<table border="1" cellspacing="0" cellpadding="4"><tr>'
+                    + cells("th", part[1])
+                    + "</tr>"
+                    + rows
+                    + "</table>"
+                )
+            elif kind == "image":
+                alt = html.escape(part[2], quote=True)
+                parts.append(f'<p><img width="620" src="{part[1]}" alt="{alt}"></p>')
+            elif kind == "link":
+                line = html.escape(part[1]) + " — " + html.escape(part[2])
+                parts.append("<p>" + line + "</p>")
+            else:
+                mark = ' class="meta"' if kind == "meta" else ""
+                parts.append(f"<p{mark}>" + html.escape(str(part[1])) + "</p>")
+    return "".join(parts)
 
 
 def render(value, files):
+    """Ham kayıt dökümü (Markdown) ile okunur belge (HTML/PDF) çiftini üretir."""
     spec = value["spec"]
     preflight = value.get("preflight") or {}
     lines = [
@@ -548,24 +599,16 @@ def render(value, files):
         "Test kullanım defteri: " + json.dumps(value["test_uses"], ensure_ascii=False),
         "Model seçim protokolü: kayıtlı method/model-card alanlarına bakın; alan yoksa not_recorded.",
     ]
-    header = list(lines)
     lines.extend(preflight_lines(preflight))
-    parts = ["<h1>" + html.escape(spec["title"]) + "</h1>"]
-    for line in header[2:]:
-        parts.append("<p>" + html.escape(line) + "</p>")
-    parts.extend(preflight_parts(preflight))
     for b in value["blocks"]:
         lines.extend(["", "## " + md_literal(b["title"]), ""])
-        parts.append("<h2>" + html.escape(b["title"]) + "</h2>")
         if b["kind"] == "table" and b.get("data"):
             rows = b["data"]
             names = list(rows[0])
 
-            def cell(v):
-                return "null" if v is None else str(v)
-
             def md_cell(v):
-                return html.escape(cell(v)).replace("|", "\\|").replace("\n", " ")
+                text = "null" if v is None else str(v)
+                return html.escape(text).replace("|", "\\|").replace("\n", " ")
 
             lines.extend(
                 [
@@ -576,23 +619,10 @@ def render(value, files):
             lines.extend(
                 "| " + " | ".join(md_cell(row[n]) for n in names) + " |" for row in rows
             )
-            parts.append(
-                '<table border="1" cellspacing="0" cellpadding="4"><tr>'
-                + "".join("<th>" + html.escape(n) + "</th>" for n in names)
-                + "</tr>"
-                + "".join(
-                    "<tr>"
-                    + "".join(
-                        "<td>" + html.escape(cell(row[n])) + "</td>" for n in names
-                    )
-                    + "</tr>"
-                    for row in rows
-                )
-                + "</table>"
-            )
         for k, item in b.items():
             if (
                 k in ("title", "kind", "image", "attachments", "references")
+                or k in ("entries", "reading")
                 or (b["kind"] == "table" and k == "data")
                 or (b["kind"] == "findings" and k == "findings")
             ):
@@ -608,26 +638,10 @@ def render(value, files):
             lines.extend(
                 ["**" + k + "**", "", "```text", text.replace("```", "'''"), "```"]
             )
-            parts.append(
-                "<p><b>"
-                + html.escape(k)
-                + "</b></p><pre>"
-                + html.escape(text)
-                + "</pre>"
-            )
         if "image" in b:
-            name = b["image"]
-            lines.append("![" + b["title"].replace("]", "") + "](" + name + ")")
-            parts.append(
-                '<img width="620" src="'
-                + name
-                + '" alt="'
-                + html.escape(b["title"], quote=True)
-                + '">'
-            )
+            lines.append("![" + b["title"].replace("]", "") + "](" + b["image"] + ")")
         for name in b.get("attachments", []):
             lines.append("[" + name + "](" + name + ")")
-            parts.append('<p><a href="' + name + '">' + name + "</a></p>")
         for ref in b.get("references", []):
             lines.append(
                 "["
@@ -638,23 +652,14 @@ def render(value, files):
                 )
                 + ")"
             )
-            parts.append(
-                "<p>"
-                + html.escape(ref["title"])
-                + " — "
-                + html.escape(ref["url"])
-                + "</p>"
-            )
     lines.extend(["", "## Sınırlamalar", *LIMITATIONS])
-    parts.append(
-        "<h2>Sınırlamalar</h2>"
-        + "".join("<p>" + html.escape(s) + "</p>" for s in LIMITATIONS)
-    )
     doc = (
         '<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\' data:; font-src data:"><title>'
         + html.escape(spec["title"])
-        + "</title><style>body{font-family:DejaVu Sans,sans-serif;font-size:10pt;max-width:190mm;margin:15mm}pre{white-space:pre-wrap;word-wrap:break-word;font-size:8pt}h2{page-break-after:avoid}img{max-width:100%}</style></head><body>"
-        + "".join(parts)
+        + "</title><style>"
+        + REPORT_STYLE
+        + "</style></head><body>"
+        + readable_html(value)
         + "</body></html>"
     )
     # The PDF renderer resolves only explicitly provided images; HTML is self-contained.

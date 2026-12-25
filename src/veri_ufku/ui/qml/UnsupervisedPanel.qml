@@ -1,142 +1,678 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Format.js" as Format
 
+// Gruplama ve sıra dışı satırlar: tahmin edilecek sütun gerekmez, verinin tamamıyla çalışır.
 Card {
     id: panel
     objectName: "unsupervisedPanel"
-    title: panel.clustering ? qsTr("Benzer kayıtları grupla") : qsTr("Sıra dışı kayıtları bul")
+    title: panel.clustering ? qsTr("Benzer satırları grupla") : qsTr("Sıra dışı satırları bul")
     icon: panel.clustering ? "boxes" : "search"
+    // Model planındaki amaç; kullanıcı kartta da değiştirebilir.
     property string purpose: "clustering"
     property var chosenFeatures: []
-    readonly property bool clustering: purpose === "clustering"
-    readonly property var clusterMethods: ["kmeans", "dbscan", "agglomerative", "gmm", "optics", "hdbscan"]
-    readonly property var anomalyMethods: ["isolation_forest", "iqr", "lof", "one_class_svm", "robust_covariance"]
-    readonly property string method: (clustering ? clusterMethods : anomalyMethods)[Math.max(0, methodChoice.currentIndex)] || "kmeans"
+    readonly property bool wide: panel.width > 600 * Theme.scale
+    readonly property bool clustering: goal.currentValue !== "anomaly"
+    readonly property var methods: clustering ? unsupervised.clusterMethods : unsupervised.anomalyMethods
+    readonly property string method: (methods[Math.max(0, methodChoice.currentIndex)] || {}).id || "kmeans"
+    readonly property bool splitMethod: ["lof", "one_class_svm", "robust_covariance"].includes(method)
+    readonly property bool flatOnly: ["kmeans", "gmm", "one_class_svm", "robust_covariance", "isolation_forest", "iqr"].includes(method)
+    // Uzaklık ancak sayılarla ölçülür; metin, tarih ve evet/hayır sütunları listelenmez.
+    readonly property var measures: unsupervised.columns.filter(function(c) { return /Int|Float|Decimal/.test(c.physical_type) })
+    readonly property var labels: [{id: "", name: qsTr("Yok, başarı ölçülmesin")}].concat(measures)
+    readonly property var result: unsupervised.report
+    readonly property var state: result.method_state || {}
+    readonly property bool hasResult: !!result.schema
+    readonly property bool resultClusters: hasResult && !result.score_direction
+    readonly property string methodHelp: ({
+        kmeans: qsTr("Satırları, seçtiğin sayıda merkezin çevresinde toplar. Hızlıdır; yuvarlak gruplar bulur."),
+        dbscan: qsTr("Sık duran satırları grup yapar, seyrek kalanları dışarıda bırakır. Grup sayısını kendi bulur."),
+        agglomerative: qsTr("En benzer satırlardan başlayıp adım adım birleştirir ve birleşme ağacını çizer."),
+        gmm: qsTr("Her satıra, gruplara ait olma olasılığı verir. Gruplar iç içe geçebilir."),
+        optics: qsTr("DBSCAN gibidir; yoğunluğu yer yer değişen verilerde daha iyi çalışır."),
+        hdbscan: qsTr("Yoğunluğa göre gruplar; uzaklık ayarı istemez. Yalnız en küçük grubu sorar."),
+        isolation_forest: qsTr("Rastgele bölmelerle çabuk ayrılan satırları bulur. Çok satır ve sütunda iyi çalışır."),
+        iqr: qsTr("Tek sütunda, orta yarının çok altında ya da üstünde kalan değerleri bulur."),
+        lof: qsTr("Komşularına göre çok daha seyrek yerde duran satırları bulur."),
+        one_class_svm: qsTr("Olağan satırların çevresine bir sınır çizer; dışında kalanları gösterir."),
+        robust_covariance: qsTr("Sütunların birlikte nasıl değiştiğini öğrenir; bu yapıya uymayan satırları gösterir.")
+    })[method] || ""
     signal helpRequested(var origin, string context)
-    signal purposeRequested(string purpose)
-    onPurposeChanged: { methodChoice.currentIndex=0; unsupervised.invalidate() }
+
+    onPurposeChanged: goal.select(purpose === "anomaly" ? "anomaly" : "clustering")
+    Component.onCompleted: goal.select(purpose === "anomaly" ? "anomaly" : "clustering")
+
+    function has(list) { return list.includes(method) }
+    function columnName(id) {
+        const found = unsupervised.columns.find(function(c) { return c.id === id })
+        return found ? found.name : id
+    }
     function spec() {
-        let value={method:method,features:chosenFeatures,scaling:method==="iqr"?"none":scaleChoice.currentIndex===0?"standard":"none",seed:Number(seed.text)}
-        if(["kmeans","agglomerative","gmm"].indexOf(method)>=0)value.clusters=Number(k.text)
-        if(method==="dbscan"){value.eps=Number(eps.text);value.min_samples=Number(neighbors.text)}
-        if(method==="isolation_forest"){
-            value.threshold_mode=thresholdMode.currentIndex===0?"fraction":"score"
-            if(thresholdMode.currentIndex===0)value.contamination=Number(fraction.text)
-            else value.score_threshold=Number(threshold.text)
+        const value = {
+            method: method,
+            features: chosenFeatures,
+            scaling: method === "iqr" ? "none" : scaling.currentValue,
+            seed: seed.value,
+            metric: flatOnly ? "euclidean" : metric.currentValue,
+            linkage: linkage.currentValue,
+            covariance_type: covariance.currentValue,
+            min_samples: neighbors.value,
+            min_cluster_size: minCluster.value,
+            xi: Format.toNumber(xi.text),
+            stability_runs: clustering ? stability.value : 0,
+            compare_methods: clustering && compareAll.checked ? unsupervised.clusterMethods.map(function(m) { return m.id }) : []
         }
-        if(method==="iqr")value.iqr_multiplier=Number(multiplier.text)
-        value.metric=(!clustering&&method!=="lof")||metricChoice.currentIndex===0?"euclidean":"manhattan"
-        value.linkage=["ward","complete","average","single"][linkageChoice.currentIndex]
-        value.covariance_type=["full","tied","diag","spherical"][covarianceChoice.currentIndex]
-        value.min_samples=Number(neighbors.text)
-        value.min_cluster_size=Number(minCluster.text)
-        value.xi=Number(xi.text)
-        value.stability_runs=Number(stability.text)
-        value.compare_methods=compareAll.checked?clusterMethods:[]
-        if(!clustering&&method!=="iqr"&&method!=="isolation_forest") {
-            value.anomaly_mode=noveltyChoice.currentIndex===0?"outlier":"novelty"
-            value.training_fraction=Number(trainFraction.text)
-            value.contamination=Number(fraction.text)
-            value.nu=Number(nu.text)
-            value.label_column=labelChoice.currentValue||""
-            value.false_positive_cost=Number(fpCost.text); value.false_negative_cost=Number(fnCost.text)
+        if (has(["kmeans", "agglomerative", "gmm"])) value.clusters = clusters.value
+        if (method === "dbscan") value.eps = Format.toNumber(eps.text)
+        if (method === "isolation_forest") {
+            value.threshold_mode = thresholdMode.currentValue
+            if (thresholdMode.currentValue === "fraction") value.contamination = Format.toNumber(fraction.text) / 100
+            else value.score_threshold = Format.toNumber(threshold.text)
+        }
+        if (method === "iqr") value.iqr_multiplier = Format.toNumber(multiplier.text)
+        if (splitMethod) {
+            value.anomaly_mode = mode.currentValue
+            value.training_fraction = trainFraction.value / 100
+            value.contamination = Format.toNumber(fraction.text) / 100
+            value.nu = Format.toNumber(nu.text) / 100
+            value.label_column = labelChoice.currentValue || ""
+            value.false_positive_cost = Format.toNumber(fpCost.text)
+            value.false_negative_cost = Format.toNumber(fnCost.text)
         }
         return value
     }
-    Connections { target:unsupervised
-        function onRestoreRequested(value) {
-            let spec=JSON.parse(value)
-            panel.purposeRequested(panel.clusterMethods.indexOf(spec.method)>=0?"clustering":"anomaly")
-            methodChoice.currentIndex=(panel.clustering?panel.clusterMethods:panel.anomalyMethods).indexOf(spec.method)
-            panel.chosenFeatures=spec.features
-            scaleChoice.currentIndex=spec.scaling==="standard"?0:1
-            seed.text=String(spec.seed); k.text=String(spec.clusters); eps.text=String(spec.eps); neighbors.text=String(spec.min_samples)
-            fraction.text=String(spec.contamination); multiplier.text=String(spec.iqr_multiplier)
-            metricChoice.currentIndex=spec.metric==="manhattan"?1:0
-            linkageChoice.currentIndex=["ward","complete","average","single"].indexOf(spec.linkage||"ward")
-            covarianceChoice.currentIndex=["full","tied","diag","spherical"].indexOf(spec.covariance_type||"full")
-            minCluster.text=String(spec.min_cluster_size||5); xi.text=String(spec.xi||0.05)
-            stability.text=String(spec.stability_runs||0); compareAll.checked=(spec.compare_methods||[]).length>0
-            noveltyChoice.currentIndex=spec.anomaly_mode==="novelty"?1:0; trainFraction.text=String(spec.training_fraction||0.7)
-            nu.text=String(spec.nu||0.05); labelChoice.currentIndex=labelChoice.model.findIndex(c=>c.id===(spec.label_column||""))
-            fpCost.text=String(spec.false_positive_cost||1); fnCost.text=String(spec.false_negative_cost||1)
-            thresholdMode.currentIndex=spec.threshold_mode==="fraction"?0:1; threshold.text=String(spec.score_threshold)
+    function restore(s) {
+        const isCluster = unsupervised.clusterMethods.some(function(m) { return m.id === s.method })
+        goal.select(isCluster ? "clustering" : "anomaly")
+        methodChoice.select(s.method)
+        chosenFeatures = s.features
+        scaling.select(s.scaling)
+        metric.select(s.metric || "euclidean")
+        linkage.select(s.linkage || "ward")
+        covariance.select(s.covariance_type || "full")
+        mode.select(s.anomaly_mode || "outlier")
+        thresholdMode.select(s.threshold_mode || "fraction")
+        labelChoice.select(s.label_column || "")
+        seed.value = s.seed
+        clusters.value = s.clusters
+        neighbors.value = s.min_samples
+        minCluster.value = s.min_cluster_size || 5
+        stability.value = s.stability_runs || 0
+        trainFraction.value = Math.round((s.training_fraction || 0.7) * 100)
+        eps.text = Format.plain(s.eps)
+        fraction.text = Format.plain(Number((s.contamination * 100).toFixed(6)))
+        nu.text = Format.plain(Number(((s.nu || 0.05) * 100).toFixed(6)))
+        multiplier.text = Format.plain(s.iqr_multiplier)
+        threshold.text = Format.plain(s.score_threshold)
+        xi.text = Format.plain(s.xi || 0.05)
+        fpCost.text = Format.plain(s.false_positive_cost || 1)
+        fnCost.text = Format.plain(s.false_negative_cost || 1)
+        compareAll.checked = (s.compare_methods || []).length > 0
+    }
+
+    // ---- Sonucun okunuşu ----
+    function groupName(name) {
+        const match = /^Küme (\d+)$/.exec(name)
+        if (match) return qsTr("%1. grup").arg(Number(match[1]) + 1)
+        if (name === "Gürültü noktaları") return qsTr("Grup dışı")
+        if (name === "Anomali adayı") return qsTr("Sıra dışı")
+        if (name === "İşaretlenmeyen kayıtlar") return qsTr("Olağan")
+        return qsTr("Öğrenmede kullanılan")
+    }
+    function methodName(id) {
+        const found = unsupervised.clusterMethods.concat(unsupervised.anomalyMethods).find(function(m) { return m.id === id })
+        return found ? found.name : id
+    }
+    function separationWords(value) {
+        return value >= 0.5 ? qsTr("gruplar birbirinden iyi ayrılıyor")
+            : value >= 0.25 ? qsTr("gruplar kısmen ayrılıyor")
+            : qsTr("gruplar iç içe; belirgin bir ayrım yok")
+    }
+    readonly property var summary: {
+        if (!hasResult) return ({})
+        const profiles = result.profiles || []
+        const rows = [[qsTr("Yöntem"), methodName(result.spec.method)],
+            [qsTr("Sütunlar"), result.spec.features.map(columnName).join(", ")]]
+        const notes = []
+        let headline = ""
+        if (resultClusters) {
+            const groups = profiles.filter(function(p) { return p.label >= 0 }).length
+            headline = groups === 0
+                ? qsTr("Belirgin bir grup bulunamadı.")
+                : groups === 1 ? Format.fill(qsTr("%1 satır tek grupta toplandı."), [Format.integer(result.rows)])
+                : Format.fill(qsTr("%1 satır %2 gruba ayrıldı."), [Format.integer(result.rows), groups])
+            if (result.noise_count > 0)
+                rows.push([qsTr("Hiçbir gruba girmeyen"), qsTr("%1 satır").arg(Format.integer(result.noise_count))])
+            const s = result.silhouette
+            if (s && s.status === "valid")
+                rows.push([qsTr("Gruplar ne kadar ayrı?"), Format.fill(qsTr("%1 (siluet %2; 1'e yakın olması iyi)"), [separationWords(s.value), Format.number(s.value, 2)])])
+            else
+                rows.push([qsTr("Gruplar ne kadar ayrı?"), qsTr("ölçülemedi; en az iki grup gerekir")])
+            notes.push(qsTr("Gruplar bir öneridir; gerçek sınıflar olduğunu kanıtlamaz. Tabloya bakıp anlamını sen ver."))
+        } else {
+            headline = result.flagged_count === 0
+                ? qsTr("Sıra dışı satır bulunamadı.")
+                : Format.fill(qsTr("%1 satırdan %2 tanesi sıra dışı görünüyor."), [Format.integer(result.rows), Format.integer(result.flagged_count)])
+            if (result.spec.method === "iqr")
+                rows.push([qsTr("Olağan aralık"), Format.fill("%1 – %2", [Format.number(state.lower, 2), Format.number(state.upper, 2)])])
+            const e = result.evaluation || {}
+            if (e.labels_available) {
+                rows.push([qsTr("Uyarıların isabeti"), e.precision === null ? qsTr("uyarı yok") : Format.percent(e.precision, 0)])
+                rows.push([qsTr("Yakalanan gerçek sıra dışı"), Format.percent(e.recall, 0)])
+                rows.push([qsTr("Hataların toplam maliyeti"), Format.fill(qsTr("%1 (%2 boşuna uyarı, %3 kaçırılan)"), [Format.number(e.total_cost, 2), e.false_positive, e.false_negative])])
+            } else {
+                notes.push(qsTr("Gerçek durum sütunu verilmediği için isabet ölçülmedi."))
+            }
+            notes.push(qsTr("Sıra dışı olmak hatalı olmak demek değildir. Satırlara tek tek bak; hiçbir satır silinmedi."))
+        }
+        return {headline: headline, rows: rows, notes: notes}
+    }
+    readonly property var profileTable: {
+        const profiles = (result.profiles || []).filter(function(p) { return p.count > 0 })
+        const measures = (profiles.find(function(p) { return p.measurements.length > 0 }) || {measurements: []}).measurements.slice(0, 5)
+        return {
+            headers: [qsTr("Grup"), qsTr("Satır")].concat(measures.map(function(m) { return m.name })),
+            rows: profiles.map(function(p) {
+                return [groupName(p.name), Format.integer(p.count)].concat(measures.map(function(m, i) {
+                    const v = p.measurements[i]
+                    return v && v.mean !== null ? Format.number(v.mean, 2) : "–"
+                }))
+            })
         }
     }
-    UiLabel { text:"Hedef sütun gerekmez. Hesap, tablodaki filtrelere bakmadan verinin tamamıyla yapılır. Kümeler gerçek sınıf değildir, sıra dışı kayıtlar da kesin hata demek değildir. Kaynak veri değişmez; hiçbir kayıt otomatik silinmez.";Layout.fillWidth:true;wrapMode:Text.Wrap;color:Theme.warning }
-    UiCombo { accessibleLabel: qsTr("Veri kümesi"); objectName:"unsupervisedDataset";model:dataView.datasets;textRole:"label";valueRole:"id";currentIndex:dataView.datasets.findIndex(d=>d.id===dataView.selectedDataset);Layout.fillWidth:true;Layout.minimumWidth:0;onActivated:{dataView.selectDataset(currentValue);panel.chosenFeatures=[];unsupervised.invalidate()} }
-    UiCombo { accessibleLabel: "Etiketsiz analiz yöntemi"; id:methodChoice;objectName:"unsupervisedMethod";model:panel.clustering?["KMeans — merkez","DBSCAN — yoğunluk/gürültü","Agglomerative — dendrogram","Gaussian mixture — soft membership","OPTICS — yoğunluk sırası","HDBSCAN — optional sklearn backend"]:["IsolationForest — anomali skoru","Tek sütun IQR","LOF — yerel yoğunluk","OneClassSVM — sınır","Robust covariance — elliptical Gaussian"];Layout.fillWidth:true;onCurrentIndexChanged:unsupervised.invalidate() }
-    UiCombo { id:metricChoice;objectName:"explorationMetric";visible:panel.clustering||panel.method==="lof";accessibleLabel:"Distance metric";model:["Euclidean","Manhattan"];Layout.fillWidth:true;onCurrentIndexChanged:unsupervised.invalidate() }
-    UiCombo { id:linkageChoice;objectName:"explorationLinkage";accessibleLabel:"Linkage";visible:panel.method==="agglomerative";model:["Ward (Euclidean)","Complete","Average","Single"];Layout.fillWidth:true;onCurrentIndexChanged:unsupervised.invalidate() }
-    UiCombo { id:covarianceChoice;objectName:"explorationCovariance";accessibleLabel:"GMM covariance";visible:panel.method==="gmm";model:["Full","Tied","Diag","Spherical"];Layout.fillWidth:true;onCurrentIndexChanged:unsupervised.invalidate() }
-    UiTextField { id:minCluster;objectName:"explorationMinCluster";Accessible.name:"Minimum küme boyutu";visible:panel.method==="hdbscan";text:"5";Layout.fillWidth:true;onTextChanged:unsupervised.invalidate() }
-    UiTextField { id:xi;objectName:"explorationXi";Accessible.name:"OPTICS xi";visible:panel.method==="optics";text:"0.05";Layout.fillWidth:true;onTextChanged:unsupervised.invalidate() }
-    UiTextField { id:stability;objectName:"explorationStability";Accessible.name:"Stabilite yeniden örnekleme sayısı 0–10";visible:panel.clustering;text:"0";Layout.fillWidth:true;onTextChanged:unsupervised.invalidate() }
-    UiCheckBox { id:compareAll;objectName:"explorationCompare";text:"Altı yöntemi aynı kapsam/ölçekte karşılaştır (en fazla 3000 kayıt)";visible:panel.clustering;Layout.fillWidth:true;onClicked:unsupervised.invalidate() }
-    UiCombo { id:noveltyChoice;objectName:"explorationMode";accessibleLabel:"Outlier veya novelty";visible:["lof","one_class_svm","robust_covariance"].indexOf(panel.method)>=0;model:["Outlier — fit kayıtlarındaki adaylar","Novelty — eğitimden ayrılmış kayıtlar"];Layout.fillWidth:true;onCurrentIndexChanged:unsupervised.invalidate() }
-    UiTextField { id:trainFraction;objectName:"explorationTrainFraction";Accessible.name:"Novelty eğitim oranı";visible:noveltyChoice.visible&&noveltyChoice.currentIndex===1;text:"0.7";Layout.fillWidth:true;onTextChanged:unsupervised.invalidate() }
-    UiTextField { id:nu;objectName:"explorationNu";Accessible.name:"OneClassSVM nu";visible:panel.method==="one_class_svm";text:"0.05";Layout.fillWidth:true;onTextChanged:unsupervised.invalidate() }
-    UiCombo { id:labelChoice;objectName:"explorationLabel";accessibleLabel:"Gerçek anomali etiketi 0 normal 1 anomaly";visible:noveltyChoice.visible;model:[{id:"",name:"Etiket yok — başarı ölçülmez"}].concat(unsupervised.columns);textRole:"name";valueRole:"id";Layout.fillWidth:true;onActivated:unsupervised.invalidate() }
-    UiTextField { id:fpCost;objectName:"explorationFPCost";Accessible.name:"False positive maliyeti";visible:noveltyChoice.visible;text:"1";Layout.fillWidth:true;onTextChanged:unsupervised.invalidate() }
-    UiTextField { id:fnCost;objectName:"explorationFNCost";Accessible.name:"False negative maliyeti";visible:noveltyChoice.visible;text:"1";Layout.fillWidth:true;onTextChanged:unsupervised.invalidate() }
-    UiLabel { text:"LOF outlier negative_outlier_factor_ kullanır; novelty score_samples yalnız eğitimde olmayan kayıtlara uygulanır. Skorlar yöntemler arasında aynı ölçekte değildir; büyük değer daha sıra dışıdır. Novelty eğitim kayıtları skorlanmaz. Contamination eşik varsayımıdır; SVM nu gerçek anomali oranı değildir. Robust covariance tam rank ve elliptical dağılım gerektirir.";visible:noveltyChoice.visible;Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiButton { visible: false; objectName:"explorationHelp";text:"Yoğunluk, soft membership, novelty ve stabiliteyi öğren";helpContext:"exploration";onClicked:panel.helpRequested(this,"exploration") }
-    UiButton { objectName:"explorationPreflight";text:"Hesap maliyetini önkontrol et";enabled:!unsupervised.busy;onClicked:unsupervised.preflight(JSON.stringify(panel.spec())) }
-    UiLabel { objectName:"explorationCost";text:JSON.stringify(unsupervised.costPreview);Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiLabel { text:"Ölçümleri açıkça seçin (en fazla 20). Bu başlangıç yolu sayısal ölçümler içindir; kimlik, nominal/sıralı kategori, tarih ve metin desteklenmez. Kategoriyi 1/2/3 diye kodlamak geçerli bir uzaklık oluşturmaz. One-hot kodlama da ağırlık ve boyut etkisini değiştirir; karma kategori uzaklığı bu aşamada sunulmaz. Eksik, geçersiz sayı ya da sonsuz içeren ölçümler reddedilir; sessiz doldurma ya da kayıt dışlama yapılmaz.";Layout.fillWidth:true;wrapMode:Text.Wrap;color:Theme.secondary }
-    Repeater { model:unsupervised.columns
-        UiCheckBox { required property var modelData;objectName:"unsupervisedFeature_"+modelData.name;text:modelData.name+" · "+modelData.physical_type+(modelData.identifier_candidate?" · kimlik adayı":"");Layout.fillWidth:true;checked:panel.chosenFeatures.indexOf(modelData.id)>=0
-            onClicked:{let values=panel.chosenFeatures.slice();let at=values.indexOf(modelData.id);if(checked&&at<0)values.push(modelData.id);if(!checked&&at>=0)values.splice(at,1);panel.chosenFeatures=values;unsupervised.invalidate()}
+    readonly property var exampleTable: {
+        const flagged = (result.profiles || []).find(function(p) { return p.name === "Anomali adayı" })
+        if (!flagged || flagged.examples.length === 0) return {headers: [], rows: []}
+        const names = Object.keys(flagged.examples[0].values).slice(0, 4)
+        return {
+            headers: names.concat([qsTr("Sıra dışılık puanı")]),
+            rows: flagged.examples.map(function(e) {
+                return names.map(function(n) { return Format.number(e.values[n], 2) }).concat([Format.number(e.score, 3)])
+            })
         }
     }
-    UiLabel { text:"Standardizasyon: her ölçümün ortalamasını çıkarıp standart sapmasına böler. Büyük birimler uzaklığı tek başına yönetmesin. Ölçekleme kapalıysa kaynak birimleri baskın olabilir. Ölçek seçimi keşfedilen grupları değiştirebilir. IQR kendi sütununun kaynak biriminde çalışır.";Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiCombo { accessibleLabel: "Ölçekleme yöntemi"; id:scaleChoice;objectName:"unsupervisedScaling";model:["Standardizasyon — tam fit kapsamında öğrenilir","Ölçekleme yok — kaynak birimleri"];enabled:panel.method!=="iqr";Layout.fillWidth:true;onCurrentIndexChanged:unsupervised.invalidate() }
-    UiLabel { text:"Rastgelelik numarası — KMeans, GMM, IsolationForest ve sağlam kovaryans başlangıcı, yenilik ayrımı ve kararlılık örnekleri.";Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiTextField { id:seed;objectName:"unsupervisedSeed";text:"42";maximumLength:10;Layout.fillWidth:true;onTextChanged:unsupervised.invalidate();Accessible.name:qsTr("Rastgelelik numarası") }
-    UiLabel { visible:["kmeans","agglomerative","gmm"].indexOf(panel.method)>=0;text:"Küme sayısı (1–20): kaç merkeze ayıracağınızı siz seçersiniz; doğal ya da gerçek sınıf sayısı garantisi değildir. Tek kümede siluet hesaplanmaz. KMeans tek öğrenmede 100.000; diğer yöntem, karşılaştırma ve kararlılıkta 3.000 kayıt.";Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiTextField { id:k;objectName:"unsupervisedClusters";visible:["kmeans","agglomerative","gmm"].indexOf(panel.method)>=0;text:"3";maximumLength:2;Layout.fillWidth:true;onTextChanged:unsupervised.invalidate();Accessible.name:"Küme sayısı" }
-    UiLabel { visible:panel.method==="dbscan";text:"eps: seçilen ölçekli uzayda Öklid komşuluk yarıçapı. min_samples: noktanın kendisi dahil yoğun çekirdek için gereken komşu sayısı. eps küçüldükçe daha fazla gürültü olabilir. Küme sayısı önceden verilmez. En fazla 3.000 kayıt; yoğun komşuluk belleği sınırlıdır.";Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiTextField { id:eps;objectName:"unsupervisedEps";visible:panel.method==="dbscan";text:"0.5";maximumLength:16;Layout.fillWidth:true;onTextChanged:unsupervised.invalidate();Accessible.name:"DBSCAN mesafe eps" }
-    UiTextField { id:neighbors;objectName:"unsupervisedNeighbors";visible:["dbscan","optics","hdbscan","lof"].indexOf(panel.method)>=0;text:"5";maximumLength:3;Layout.fillWidth:true;onTextChanged:unsupervised.invalidate();Accessible.name:"DBSCAN minimum komşu" }
-    UiLabel { visible:panel.method==="isolation_forest";text:"IsolationForest skoru = negatif score_samples; büyük skor daha sıra dışı demektir, hata olasılığı değildir. Aday oranı eşik seçme varsayımıdır; gerçek anomali oranı değildir. Eşiğe eşit kayıt işaretlenmez. En fazla 100.000 kayıt.";Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiCombo { accessibleLabel: "Anomali eşiği"; id:thresholdMode;objectName:"unsupervisedThresholdMode";visible:panel.method==="isolation_forest";model:["Aday oranından eşik","Açık skor eşiği"];Layout.fillWidth:true;onCurrentIndexChanged:unsupervised.invalidate() }
-    UiTextField { id:fraction;objectName:"unsupervisedFraction";visible:(!panel.clustering&&panel.method!=="iqr")&&thresholdMode.currentIndex===0;text:"0.05";maximumLength:16;Layout.fillWidth:true;onTextChanged:unsupervised.invalidate();Accessible.name:"Anomali aday oranı (0, 0.5]" }
-    UiTextField { id:threshold;objectName:"unsupervisedThreshold";visible:panel.method==="isolation_forest"&&thresholdMode.currentIndex===1;text:"0.6";maximumLength:16;Layout.fillWidth:true;onTextChanged:unsupervised.invalidate();Accessible.name:"Anomali skor eşiği (0, 1]" }
-    UiLabel { visible:panel.method==="iqr";text:"Tek ölçüm seçin. Alt sınır Q1 − çarpan × IQR; üst sınır Q3 + çarpan × IQR. Varsayılan çarpan 1.5; büyük çarpan daha geniş sınır demektir. Skor, sınır dışındaki kaynak birimi uzaklığıdır; >0 aday. IQR sıfırsa eşit sınırların dışı adaydır. Sınır üstündeki kayıt aday değildir.";Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiTextField { id:multiplier;objectName:"unsupervisedMultiplier";visible:panel.method==="iqr";text:"1.5";maximumLength:16;Layout.fillWidth:true;onTextChanged:unsupervised.invalidate();Accessible.name:"IQR çarpanı" }
-    UiButton { objectName:"unsupervisedRun";text:panel.clustering?"Kümeleri hesapla":"Anomali adaylarını hesapla";primary:true;tone:"violet";Layout.fillWidth:true;multiline:true;enabled:!projects.busy&&!projects.readOnly&&panel.chosenFeatures.length>0;onClicked:unsupervised.create(JSON.stringify(panel.spec())) }
-    Flow { Layout.fillWidth:true;spacing:Theme.sm
-        UiButton { visible: false; text:"Küme nedir?";helpContext:"unsupervised.cluster";tone:"mint";onClicked:panel.helpRequested(this,helpContext) }
-        UiButton { visible: false; text:"Uzaklık ve ölçek";helpContext:"unsupervised.distance";tone:"mint";onClicked:panel.helpRequested(this,helpContext) }
-        UiButton { visible: false; text:"Gürültü noktası";helpContext:"unsupervised.noise";tone:"mint";onClicked:panel.helpRequested(this,helpContext) }
-        UiButton { visible: false; text:"Anomali skoru";helpContext:"unsupervised.score";tone:"mint";onClicked:panel.helpRequested(this,helpContext) }
-        UiButton { visible: false; text:"Etiketsiz değerlendirme";helpContext:"unsupervised.evaluation";tone:"mint";onClicked:panel.helpRequested(this,helpContext) }
-        UiButton { text:qsTr("İptal");visible:unsupervised.busy;onClicked:unsupervised.cancel() }
-    }
-    StateNotice { Layout.fillWidth:true;kind:unsupervised.errorText?"error":unsupervised.busy?"loading":"info";heading:"Etiketsiz analiz durumu";detail:unsupervised.errorText||unsupervised.message }
-    ColumnLayout { visible:!!unsupervised.report.schema;Layout.fillWidth:true;spacing:Theme.md
-        UiLabel { objectName:"unsupervisedSummary";text:(unsupervised.current?"Güncel hesap":"Kayıtlı/eski hesap: kaynak/ayar sürümünü inceleyin")+"\nYöntem: "+(unsupervised.report.spec?unsupervised.report.spec.method:"")+" · tüm veride öğrenme: "+(unsupervised.report.rows||0)+" kayıt\nVeri sürümü: "+(unsupervised.report.dataset_version||"")+"\nSeed: "+(unsupervised.report.spec?unsupervised.report.spec.seed:"")+"\n"+(unsupervised.report.warning||"");Layout.fillWidth:true;wrapMode:Text.Wrap;font.bold:true }
-        UiLabel { objectName:"unsupervisedPrediction";text:unsupervised.report.new_data?unsupervised.report.new_data.reason:"";Layout.fillWidth:true;wrapMode:Text.Wrap;color:Theme.warning }
-        UiLabel { objectName:"unsupervisedSilhouette";visible:!!unsupervised.report.silhouette;text:unsupervised.report.silhouette?(unsupervised.report.silhouette.status==="valid"?"Silhouette: "+Number(unsupervised.report.silhouette.value).toFixed(4):"Silhouette hesaplanmadı")+" · "+unsupervised.report.silhouette.reason+"\nGürültü dışlanan: "+unsupervised.report.silhouette.noise_excluded+" · kapsam: "+unsupervised.report.silhouette.used_rows:"";Layout.fillWidth:true;wrapMode:Text.Wrap }
-        UiLabel { objectName:"unsupervisedScore";visible:!!unsupervised.report.score_direction;text:"Aday: "+(unsupervised.report.flagged_count||0)+" · eşik: "+unsupervised.report.threshold+" · skor > eşik\n"+(unsupervised.report.score_units||"")+"\nBüyük skor daha sıra dışı; aday işareti kesin veri hatası değildir. Değerlendirme kapsamı aşağıdaki rapordadır.";Layout.fillWidth:true;wrapMode:Text.Wrap }
-        UiLabel { objectName:"explorationEvaluation";text:JSON.stringify(unsupervised.report.evaluation||{});Layout.fillWidth:true;wrapMode:Text.Wrap }
-        UiLabel { text:"Karşılaştırma: aynı kayıtlar ve ölçek; iç ölçütler gerçek küme sayısını kanıtlamaz. Kararlılık: kayıtların %80'i, her örnekte ölçekleyici yeniden öğrenilir; ARI gürültü olmayan ortak kayıtlar içindir. Yumuşak üyelik model olasılığıdır, gerçek sınıf kanıtı değildir.";visible:panel.clustering;Layout.fillWidth:true;wrapMode:Text.Wrap }
-        Repeater { model:(unsupervised.report.method_state||{}).comparison||[]
-            UiLabel { required property var modelData;text:modelData.method+" · "+JSON.stringify(modelData.metrics)+" · AIC: "+modelData.aic+" · BIC: "+modelData.bic+" · stability: "+JSON.stringify(modelData.stability.map(s=>({status:s.status,adjusted_rand:s.adjusted_rand,noise_agreement:s.noise_agreement,non_noise_overlap:s.non_noise_overlap,reason:s.reason})));Layout.fillWidth:true;wrapMode:Text.Wrap }
+    readonly property var comparisonTable: {
+        const list = state.comparison || []
+        return {
+            headers: [qsTr("Yöntem"), qsTr("Grup"), qsTr("Grup dışı"), qsTr("Ayrışma")].concat(list.some(function(m) { return m.stability.length > 0 }) ? [qsTr("Tekrarlarda benzerlik")] : []),
+            rows: list.map(function(m) {
+                const row = [methodName(m.method), String(m.cluster_count), Format.integer(m.noise_count),
+                    typeof m.metrics.silhouette === "number" ? Format.number(m.metrics.silhouette, 2) : "–"]
+                if (m.stability.length > 0) {
+                    const valid = m.stability.filter(function(s) { return s.status === "valid" })
+                    row.push(valid.length ? Format.percent(valid.reduce(function(sum, s) { return sum + s.adjusted_rand }, 0) / valid.length, 0) : "–")
+                }
+                return row
+            })
         }
-        UiLabel { objectName:"explorationState";text:JSON.stringify({mode:(unsupervised.report.method_state||{}).mode,score_origin:(unsupervised.report.method_state||{}).score_origin,score_geometry:(unsupervised.report.method_state||{}).score_geometry,metric:(unsupervised.report.method_state||{}).metric,linkage:(unsupervised.report.method_state||{}).linkage,covariance_type:(unsupervised.report.method_state||{}).covariance_type,soft_membership_examples:((unsupervised.report.method_state||{}).soft_membership||[]).slice(0,5),membership_strength_examples:((unsupervised.report.method_state||{}).membership_strength||[]).slice(0,5),training_rows:((unsupervised.report.method_state||{}).training_indices||[]).length,scored_rows:((unsupervised.report.method_state||{}).scored_indices||[]).length});Layout.fillWidth:true;wrapMode:Text.Wrap }
-        Image { objectName:"explorationDendrogram";readonly property bool imageReady:status===Image.Ready;visible:unsupervised.treeImage!=="";source:unsupervised.treeImage;sourceSize.width:900;sourceSize.height:350;Layout.fillWidth:true;Layout.preferredHeight:350;fillMode:Image.PreserveAspectFit }
-        Repeater { model:unsupervised.report.profiles||[]
-            ColumnLayout { required property var modelData;Layout.fillWidth:true
-                UiLabel { text:modelData.name+" · "+modelData.count+" kayıt";font.bold:true;Layout.fillWidth:true;wrapMode:Text.Wrap }
-                Repeater { model:modelData.measurements;UiLabel { required property var modelData;text:modelData.name+" · kaynak biriminde ortalama: "+modelData.mean+" · min: "+modelData.min+" · max: "+modelData.max;Layout.fillWidth:true;wrapMode:Text.Wrap } }
-                Repeater { model:modelData.examples;UiLabel { required property var modelData;text:"Örnek satır numarası: "+modelData.row_id+" · "+JSON.stringify(modelData.values)+(typeof modelData.score==="number"?" · skor: "+modelData.score:"");color:Theme.secondary;Layout.fillWidth:true;wrapMode:Text.Wrap } }
+    }
+    Connections {
+        target: unsupervised
+        function onRestoreRequested(value) { panel.restore(JSON.parse(value)) }
+    }
+
+    HintText {
+        text: panel.clustering
+            ? qsTr("Birbirine benzeyen satırları bulur. Tahmin edilecek sütun gerekmez.")
+            : qsTr("Ötekilere benzemeyen satırları bulur. Tahmin edilecek sütun gerekmez.")
+    }
+    UiButton {
+        visible: false
+        objectName: "explorationHelp"
+        text: qsTr("Bu ne işe yarar?")
+        helpContext: "exploration"
+        onClicked: panel.helpRequested(this, "exploration")
+    }
+
+    SectionLabel { text: qsTr("1. Ne aradığını seç") }
+    SettingGrid {
+        wide: panel.wide
+        ChoiceCombo {
+            id: goal
+            objectName: "unsupervisedGoal"
+            label: qsTr("Ne arıyorsun?")
+            model: [
+                {id: "clustering", name: qsTr("Benzer satır grupları")},
+                {id: "anomaly", name: qsTr("Sıra dışı satırlar")}
+            ]
+            onCurrentIndexChanged: {
+                methodChoice.currentIndex = 0
+                unsupervised.invalidate()
             }
         }
-        UiLabel { text:"Profiller tüm kayıtlardan; her grupta ilk 5 gerçek kayıt örnektir. Boyut indirgeme/projeksiyon kullanılmadı. Sonuç ve parametreler otomatik projeye kaydedildi.";Layout.fillWidth:true;wrapMode:Text.Wrap;color:Theme.secondary }
-        UiButton { objectName:"unsupervisedTransfer";text:"Tüm kayıtları koruyarak işaretli yeni veri oluştur";tone:"cyan";multiline:true;Layout.fillWidth:true;enabled:unsupervised.current&&!projects.busy&&!projects.readOnly;onClicked:unsupervised.transfer() }
+        ChoiceCombo {
+            id: methodChoice
+            objectName: "unsupervisedMethod"
+            label: qsTr("Yöntem")
+            model: panel.methods
+            onCurrentIndexChanged: unsupervised.invalidate()
+        }
+        ChoiceCombo {
+            objectName: "unsupervisedDataset"
+            visible: dataView.datasets.length > 1
+            label: qsTr("Veri sürümü")
+            textRole: "label"
+            model: dataView.datasets
+            currentIndex: dataView.datasets.findIndex(function(d) { return d.id === dataView.selectedDataset })
+            onActivated: {
+                dataView.selectDataset(currentValue)
+                panel.chosenFeatures = []
+                unsupervised.invalidate()
+            }
+        }
     }
-    UiCombo { accessibleLabel: "Kayıtlı etiketsiz analiz"; id:saved;objectName:"unsupervisedSaved";model:unsupervised.savedRuns;textRole:"label";valueRole:"id";Layout.fillWidth:true;Layout.minimumWidth:0 }
-    UiButton { objectName:"unsupervisedOpen";text:"Kayıtlı etiketsiz sonucu aç";enabled:saved.currentIndex>=0&&!projects.busy;onClicked:unsupervised.openSaved(saved.currentValue) }
+    HintText { text: panel.methodHelp }
+
+    SectionLabel { text: panel.method === "iqr" ? qsTr("2. Bir sayısal sütun seç") : qsTr("2. Karşılaştırılacak sayısal sütunları seç") }
+    Flow {
+        Layout.fillWidth: true
+        spacing: Theme.md
+        Repeater {
+            model: panel.measures
+            UiCheckBox {
+                required property var modelData
+                objectName: "unsupervisedFeature_" + modelData.name
+                text: modelData.identifier_candidate ? qsTr("%1 (kimlik olabilir)").arg(modelData.name) : modelData.name
+                checked: panel.chosenFeatures.indexOf(modelData.id) >= 0
+                onClicked: {
+                    let values = panel.chosenFeatures.filter(function(v) { return v !== modelData.id })
+                    if (checked) values = panel.method === "iqr" ? [modelData.id] : values.concat([modelData.id])
+                    panel.chosenFeatures = values
+                    unsupervised.invalidate()
+                }
+            }
+        }
+    }
+    HintText {
+        text: panel.measures.length === 0
+            ? qsTr("Bu veride sayısal sütun yok.")
+            : qsTr("Metin, tarih ve kategori sütunları listelenmez. Kimlik numaralarını seçme; benzerliği bozar.")
+    }
+
+    SectionLabel { text: qsTr("3. Ayarları gözden geçir") }
+    SettingGrid {
+        wide: panel.wide
+        NumberBox {
+            id: clusters
+            name: "unsupervisedClusters"
+            visible: panel.has(["kmeans", "agglomerative", "gmm"])
+            label: qsTr("Kaç grup olsun?")
+            from: 1
+            to: 20
+            value: 3
+            onEdited: unsupervised.invalidate()
+        }
+        UiTextField {
+            id: eps
+            objectName: "unsupervisedEps"
+            visible: panel.method === "dbscan"
+            label: qsTr("Komşuluk uzaklığı")
+            text: "0,5"
+            Layout.fillWidth: true
+            onTextEdited: unsupervised.invalidate()
+        }
+        NumberBox {
+            id: neighbors
+            name: "unsupervisedNeighbors"
+            visible: panel.has(["dbscan", "optics", "hdbscan", "lof"])
+            label: qsTr("Komşu sayısı")
+            from: 2
+            to: 100
+            value: 5
+            onEdited: unsupervised.invalidate()
+        }
+        NumberBox {
+            id: minCluster
+            name: "explorationMinCluster"
+            visible: panel.method === "hdbscan"
+            label: qsTr("En küçük grup (satır)")
+            from: 2
+            to: 100
+            value: 5
+            onEdited: unsupervised.invalidate()
+        }
+        UiTextField {
+            id: multiplier
+            objectName: "unsupervisedMultiplier"
+            visible: panel.method === "iqr"
+            label: qsTr("Sınır genişliği (IQR katı)")
+            text: "1,5"
+            Layout.fillWidth: true
+            onTextEdited: unsupervised.invalidate()
+        }
+        UiTextField {
+            id: fraction
+            objectName: "unsupervisedFraction"
+            visible: !panel.clustering && panel.method !== "iqr" && !(panel.method === "isolation_forest" && thresholdMode.currentValue === "score")
+            label: qsTr("Beklenen sıra dışı oranı (%)")
+            text: "5"
+            Layout.fillWidth: true
+            onTextEdited: unsupervised.invalidate()
+        }
+        UiTextField {
+            id: threshold
+            objectName: "unsupervisedThreshold"
+            visible: panel.method === "isolation_forest" && thresholdMode.currentValue === "score"
+            label: qsTr("Puan eşiği (0–1)")
+            text: "0,6"
+            Layout.fillWidth: true
+            onTextEdited: unsupervised.invalidate()
+        }
+        ChoiceCombo {
+            id: scaling
+            objectName: "unsupervisedScaling"
+            visible: panel.method !== "iqr"
+            label: qsTr("Sütunların ölçeği")
+            model: [
+                {id: "standard", name: qsTr("Eşitle (önerilir)")},
+                {id: "none", name: qsTr("Olduğu gibi kullan")}
+            ]
+            onCurrentIndexChanged: unsupervised.invalidate()
+        }
+    }
+    HintText {
+        visible: !panel.clustering && fraction.visible
+        text: qsTr("Beklenen oran bir varsayımdır: %5 yazarsan satırların yaklaşık yirmide biri işaretlenir.")
+    }
+    UiCheckBox {
+        id: details
+        text: qsTr("Ayrıntılı ayarları göster")
+    }
+    SettingGrid {
+        visible: details.checked
+        wide: panel.wide
+        ChoiceCombo {
+            id: metric
+            objectName: "explorationMetric"
+            visible: !panel.flatOnly
+            label: qsTr("Uzaklık nasıl ölçülsün?")
+            model: [
+                {id: "euclidean", name: qsTr("Kuş uçuşu (Öklid)")},
+                {id: "manhattan", name: qsTr("Adım adım (Manhattan)")}
+            ]
+            onCurrentIndexChanged: unsupervised.invalidate()
+        }
+        ChoiceCombo {
+            id: linkage
+            objectName: "explorationLinkage"
+            visible: panel.method === "agglomerative"
+            label: qsTr("Gruplar nasıl birleşsin?")
+            model: [
+                {id: "ward", name: qsTr("Grup içi fark az kalsın (Ward)")},
+                {id: "complete", name: qsTr("En uzak satırlara göre")},
+                {id: "average", name: qsTr("Ortalama uzaklığa göre")},
+                {id: "single", name: qsTr("En yakın satırlara göre")}
+            ]
+            onCurrentIndexChanged: unsupervised.invalidate()
+        }
+        ChoiceCombo {
+            id: covariance
+            objectName: "explorationCovariance"
+            visible: panel.method === "gmm"
+            label: qsTr("Grupların biçimi")
+            model: [
+                {id: "full", name: qsTr("Her grup kendi biçiminde")},
+                {id: "tied", name: qsTr("Hepsi aynı biçimde")},
+                {id: "diag", name: qsTr("Sütunlar bağımsız")},
+                {id: "spherical", name: qsTr("Yuvarlak")}
+            ]
+            onCurrentIndexChanged: unsupervised.invalidate()
+        }
+        UiTextField {
+            id: xi
+            objectName: "explorationXi"
+            visible: panel.method === "optics"
+            label: qsTr("Yoğunluk farkı (0–1)")
+            text: "0,05"
+            Layout.fillWidth: true
+            onTextEdited: unsupervised.invalidate()
+        }
+        ChoiceCombo {
+            id: thresholdMode
+            objectName: "unsupervisedThresholdMode"
+            visible: panel.method === "isolation_forest"
+            label: qsTr("Sınır neye göre çizilsin?")
+            model: [
+                {id: "fraction", name: qsTr("Beklenen orana göre")},
+                {id: "score", name: qsTr("Puan eşiğine göre")}
+            ]
+            onCurrentIndexChanged: unsupervised.invalidate()
+        }
+        ChoiceCombo {
+            id: mode
+            objectName: "explorationMode"
+            visible: panel.splitMethod
+            label: qsTr("Hangi satırlar sınansın?")
+            model: [
+                {id: "outlier", name: qsTr("Bütün satırlar")},
+                {id: "novelty", name: qsTr("Öğrenmeye girmeyenler")}
+            ]
+            onCurrentIndexChanged: unsupervised.invalidate()
+        }
+        NumberBox {
+            id: trainFraction
+            name: "explorationTrainFraction"
+            visible: panel.splitMethod && mode.currentValue === "novelty"
+            label: qsTr("Öğrenme payı (%)")
+            from: 20
+            to: 90
+            value: 70
+            onEdited: unsupervised.invalidate()
+        }
+        UiTextField {
+            id: nu
+            objectName: "explorationNu"
+            visible: panel.method === "one_class_svm"
+            label: qsTr("Sınır esnekliği (%)")
+            text: "5"
+            Layout.fillWidth: true
+            onTextEdited: unsupervised.invalidate()
+        }
+        ChoiceCombo {
+            id: labelChoice
+            objectName: "explorationLabel"
+            visible: panel.splitMethod
+            label: qsTr("Gerçek durum sütunu (0/1)")
+            model: panel.labels
+            onActivated: unsupervised.invalidate()
+        }
+        UiTextField {
+            id: fpCost
+            objectName: "explorationFPCost"
+            visible: panel.splitMethod && !!labelChoice.currentValue
+            label: qsTr("Boşuna uyarının maliyeti")
+            text: "1"
+            Layout.fillWidth: true
+            onTextEdited: unsupervised.invalidate()
+        }
+        UiTextField {
+            id: fnCost
+            objectName: "explorationFNCost"
+            visible: panel.splitMethod && !!labelChoice.currentValue
+            label: qsTr("Kaçırılanın maliyeti")
+            text: "1"
+            Layout.fillWidth: true
+            onTextEdited: unsupervised.invalidate()
+        }
+        NumberBox {
+            id: stability
+            name: "explorationStability"
+            visible: panel.clustering
+            label: qsTr("Kaç kez tekrarla sınansın?")
+            from: 0
+            to: 10
+            value: 0
+            onEdited: unsupervised.invalidate()
+        }
+        NumberBox {
+            id: seed
+            name: "unsupervisedSeed"
+            label: qsTr("Rastgelelik numarası")
+            from: 0
+            to: 2147483647
+            value: 42
+            onEdited: unsupervised.invalidate()
+        }
+    }
+    HintText {
+        visible: details.checked && panel.clustering
+        text: qsTr("Tekrar, her seferinde satırların %80'iyle yeniden gruplar; grupların ne kadar tutarlı olduğunu gösterir.")
+    }
+    UiCheckBox {
+        id: compareAll
+        objectName: "explorationCompare"
+        visible: panel.clustering
+        Layout.fillWidth: true
+        text: qsTr("Altı gruplama yöntemini yan yana karşılaştır (en çok 3.000 satır)")
+        onClicked: unsupervised.invalidate()
+    }
+
+    RowLayout {
+        spacing: Theme.sm
+        UiButton {
+            objectName: "unsupervisedRun"
+            text: panel.clustering ? qsTr("Grupları bul") : qsTr("Sıra dışıları bul")
+            primary: true
+            enabled: !projects.busy && !projects.readOnly && !unsupervised.busy && panel.chosenFeatures.length > 0
+            onClicked: unsupervised.create(JSON.stringify(panel.spec()))
+        }
+        UiButton {
+            objectName: "explorationPreflight"
+            text: qsTr("Ön kontrol yap")
+            enabled: !unsupervised.busy && panel.chosenFeatures.length > 0
+            onClicked: unsupervised.preflight(JSON.stringify(panel.spec()))
+        }
+        UiButton {
+            text: qsTr("Vazgeç")
+            visible: unsupervised.busy
+            onClicked: unsupervised.cancel()
+        }
+    }
+    HintText {
+        visible: panel.chosenFeatures.length === 0 && panel.measures.length > 0
+        text: qsTr("Başlamak için en az bir sütun seç.")
+    }
+    HintText {
+        id: cost
+        objectName: "explorationCost"
+        visible: text.length > 0 && !unsupervised.busy && !unsupervised.errorText
+        text: unsupervised.costPreview.rows
+            ? Format.fill(qsTr("Uygun: %1 satır, %2 sütun; en çok %3 bellek ister."), [
+                Format.integer(unsupervised.costPreview.rows), unsupervised.costPreview.features,
+                Format.number(Math.max(1, unsupervised.costPreview.worst_case_bytes / 1048576), 0) + " MB"])
+            : ""
+    }
+    StateNotice {
+        objectName: "unsupervisedError"
+        visible: detail.length > 0
+        Layout.fillWidth: true
+        kind: "error"
+        heading: qsTr("Hesap başlamadı")
+        detail: unsupervised.errorText
+    }
+    StateNotice {
+        visible: unsupervised.busy
+        Layout.fillWidth: true
+        kind: "loading"
+        heading: unsupervised.message
+    }
+
+    SectionLabel {
+        visible: panel.hasResult
+        text: qsTr("Sonuç")
+    }
+    ResultSummary {
+        objectName: "unsupervisedSummary"
+        visible: panel.hasResult
+        stale: panel.hasResult && !unsupervised.current && !unsupervised.busy
+        report: panel.summary
+        record: panel.hasResult ? panel.result : null
+    }
+    ColumnLayout {
+        visible: panel.hasResult
+        Layout.fillWidth: true
+        spacing: Theme.md
+
+        SectionLabel { text: panel.resultClusters ? qsTr("Grupların ortalamaları") : qsTr("Sıra dışı ve olağan satırların ortalamaları") }
+        SmallTable {
+            objectName: "unsupervisedProfiles"
+            headers: panel.profileTable.headers
+            rows: panel.profileTable.rows
+        }
+        SectionLabel {
+            visible: panel.exampleTable.rows.length > 0
+            text: qsTr("Örnek sıra dışı satırlar")
+        }
+        SmallTable {
+            visible: panel.exampleTable.rows.length > 0
+            headers: panel.exampleTable.headers
+            rows: panel.exampleTable.rows
+        }
+        SectionLabel {
+            visible: panel.comparisonTable.rows.length > 1 || panel.comparisonTable.headers.length > 4
+            text: qsTr("Yöntemlerin karşılaştırması")
+        }
+        SmallTable {
+            objectName: "unsupervisedComparison"
+            visible: panel.comparisonTable.rows.length > 1 || panel.comparisonTable.headers.length > 4
+            headers: panel.comparisonTable.headers
+            rows: panel.comparisonTable.rows
+        }
+        SectionLabel {
+            visible: tree.visible
+            text: qsTr("Birleşme ağacı (son 30 adım)")
+        }
+        Image {
+            id: tree
+            objectName: "explorationDendrogram"
+            readonly property bool imageReady: status === Image.Ready
+            visible: unsupervised.treeImage !== ""
+            source: unsupervised.treeImage
+            sourceSize.width: 900
+            sourceSize.height: 350
+            Layout.fillWidth: true
+            Layout.maximumWidth: 900
+            Layout.preferredHeight: 350
+            fillMode: Image.PreserveAspectFit
+            Accessible.role: Accessible.Graphic
+            Accessible.name: qsTr("Birleşme ağacı")
+        }
+        HintText {
+            objectName: "unsupervisedPrediction"
+            text: (panel.result.new_data || {}).available
+                ? qsTr("Bu sonuç kaydedildi. Yeni bir dosyaya Model adımındaki Kayıtlı modeller kartından uygulayabilirsin.")
+                : qsTr("Bu yöntem yeni satırlara uygulanamaz; yeni veri gelirse yeniden hesapla.")
+        }
+        UiButton {
+            objectName: "unsupervisedTransfer"
+            text: panel.resultClusters ? qsTr("Grupları sütun olarak ekle") : qsTr("İşareti sütun olarak ekle")
+            leadIcon: "plus"
+            enabled: unsupervised.current && !projects.busy && !projects.readOnly
+            onClicked: unsupervised.transfer()
+        }
+        HintText { text: qsTr("Yeni bir veri sürümü oluşturur; eldeki verin değişmez.") }
+        HintText {
+            visible: !unsupervised.busy && !unsupervised.errorText
+            text: unsupervised.message
+        }
+    }
+    RowLayout {
+        visible: unsupervised.savedRuns.length > 0
+        Layout.fillWidth: true
+        spacing: Theme.sm
+        ChoiceCombo {
+            id: saved
+            objectName: "unsupervisedSaved"
+            label: qsTr("Projede kayıtlı sonuçlar")
+            textRole: "label"
+            model: unsupervised.savedRuns
+        }
+        UiButton {
+            objectName: "unsupervisedOpen"
+            text: qsTr("Sonucu aç")
+            enabled: !!saved.currentValue && !projects.busy
+            onClicked: unsupervised.openSaved(saved.currentValue)
+        }
+    }
 }

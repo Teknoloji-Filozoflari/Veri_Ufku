@@ -117,6 +117,7 @@ Card {
     }
     GridLayout {
         Layout.fillWidth: true
+        Layout.maximumWidth: Number.POSITIVE_INFINITY
         columns: width >= 640 ? 2 : 1
         columnSpacing: Theme.lg
         rowSpacing: Theme.md
@@ -225,8 +226,8 @@ Card {
     actions: [
         UiButton {
             objectName: "modelQuickPlan"
-            text: qsTr("Planı kur")
-            primary: true
+            text: root.planned ? qsTr("Planı yeniden kur") : qsTr("Planı kur")
+            primary: !root.planned
             leadIcon: "list-checks"
             visible: !!root.target
             enabled: !!root.target && root.features().length > 0 && !preparation.busy && !projects.busy

@@ -23,10 +23,10 @@ def run(request, context):
     return dict(
         schema="PluginOutput/v1",
         kind="stat",
-        summary="Seçili sayısal kolonun aritmetik ortalaması",
+        summary="Seçtiğin sütunun ortalaması hesaplandı.",
         data=dict(metrics=dict(mean=math.fsum(values) / len(values), n=len(values))),
         used_row_ids=used,
         warnings=[
-            "Null satırlar dışlandı; ağırlıksız aritmetik ortalama, nedensel veya inferential sonuç değildir."
+            "Boş hücreler hesaba katılmadı."
         ],
     )

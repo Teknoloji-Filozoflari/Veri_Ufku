@@ -6,6 +6,7 @@ import math
 import time
 from dataclasses import asdict
 from datetime import UTC, datetime
+from decimal import Decimal
 
 import numpy as np
 import polars as pl
@@ -14,6 +15,7 @@ from veri_ufku.analytics.dataset import checked
 from veri_ufku.domain.contracts import Provenance
 from veri_ufku.importers.delimited import Control
 from veri_ufku.jobs.workers import Canceled
+from veri_ufku.modeling.patterns import moment
 from veri_ufku.modeling.recommendation_contracts import RecommendationSpec, identity
 from veri_ufku.modeling.recommendation_math import diversity, fit, metrics, recommend
 from veri_ufku.modeling.validation import digest
@@ -29,18 +31,47 @@ WARNINGS = [
 ]
 
 
+def plain(value):
+    return float(value) if isinstance(value, Decimal) else value
+
+
+def cutoff_for(request, column):
+    """The moment that leaves about the last fifth of the events for the trial."""
+    name = next((c["name"] for c in request["columns"] if c["id"] == column), None)
+    if name is None:
+        raise ProjectError("Zaman sütununu seç.")
+    if request["row_count"] > 2000:
+        raise ProjectError(
+            "Öneri kartı 2 ile 2.000 satır arasında çalışır. Veriyi filtreyle daralt."
+        )
+    values = [
+        moment(v, "UTC") for v in pl.read_parquet(request["path"], columns=[name])[name]
+    ]
+    if any(type(v) not in (int, float) or not math.isfinite(v) for v in values):
+        raise ProjectError(
+            "Zaman sütunu tarih ya da saniye olmalı; boş hücre olmamalı."
+        )
+    values.sort()
+    later = [v for v in values if v > values[0]]
+    if not later:
+        raise ProjectError("Bütün satırlar aynı anda; deneme için ayıracak veri yok.")
+    return float(max(later[0], values[int(len(values) * 0.8)]))
+
+
 def read_rows(request, spec, control):
     checked(request, control)
     if not 2 <= request["row_count"] <= 2000:
         raise ProjectError(
-            "Öneri önkontrolü:2..2000 kayıt,32user/128item/16feature CPU sınırı."
+            "Öneri kartı 2 ile 2.000 satır arasında çalışır. Veriyi filtreyle daralt."
         )
     names = {c["id"]: c["name"] for c in request["columns"]}
-    roles = [spec.user, spec.item, spec.value, spec.time, *spec.features]
+    roles = [
+        c for c in (spec.user, spec.item, spec.value, spec.time, *spec.features) if c
+    ]
     if spec.task == "ranker":
         roles.append(spec.query)
     if any(c not in names for c in roles):
-        raise ProjectError("Öneri ColumnId kaynak sürümünde yok.")
+        raise ProjectError("Seçilen sütun bu veride yok. Sütunları yeniden seç.")
     f = pl.read_parquet(
         request["path"],
         columns=list(
@@ -51,7 +82,7 @@ def read_rows(request, spec, control):
         n_rows=2001,
     )
     if len(f) != request["row_count"]:
-        raise ProjectError("Öneri snapshot row count uyuşmuyor.")
+        raise ProjectError("Verinin satır sayısı değişmiş. Veriyi yeniden aç.")
     rows = []
     content = {}
     explicit_ties = {}
@@ -59,20 +90,19 @@ def read_rows(request, spec, control):
     for r in f.iter_rows(named=True):
         control.check()
         user, item = identity(r[names[spec.user]]), identity(r[names[spec.item]])
-        v, t = r[names[spec.value]], r[names[spec.time]]
-        features = [r[names[c]] for c in spec.features]
+        v = plain(r[names[spec.value]]) if spec.value else 1.0
+        t = moment(r[names[spec.time]], "UTC")
+        features = [plain(r[names[c]]) for c in spec.features]
         if any(
             type(x) not in (int, float) or not math.isfinite(x) or abs(x) > 1e12
             for x in [v, t, *features]
         ):
             raise ProjectError(
-                "Value/time/features finite sayısal olmalı; zaman açık Unix seconds, eksik/drop yok."
+                "Puan ve özellik sütunları sayı, zaman sütunu tarih olmalı; boş hücre olmamalı."
             )
         if spec.task == "ranker":
             if not 0 <= v <= 100:
-                raise ProjectError(
-                    "LTR relevance0..100; sıradan sınıf hedefi değildir."
-                )
+                raise ProjectError("Sıralama puanı 0 ile 100 arasında olmalı.")
         elif (
             spec.feedback == "implicit"
             and not 0 < v <= 1e6
@@ -80,19 +110,21 @@ def read_rows(request, spec, control):
             and not spec.rating_min <= v <= spec.rating_max
         ):
             raise ProjectError(
-                "Implicit pozitif event strength veya explicit rating aralığı geçersiz."
+                "Etkileşim gücü sıfırdan büyük olmalı."
+                if spec.feedback == "implicit"
+                else "Bazı puanlar verdiğin en düşük ve en yüksek puanın dışında."
             )
         if spec.task != "ranker":
             if item in content and content[item] != features:
                 raise ProjectError(
-                    "Item content zamanla değişiyor; as-of item metadata sözleşmesi gerekli, sessiz son-değer yok."
+                    "Bir ürünün özellikleri satırdan satıra değişiyor. Her ürün için tek değer olmalı."
                 )
             content[item] = features
         query = identity(r[names[spec.query]]) if spec.task == "ranker" else ""
         if query:
             if query in groups and groups[query] != (t, user):
                 raise ProjectError(
-                    "LTR query tek kullanıcı ve tek prediction timestamp içermeli; boundary group bölünmez."
+                    "Aynı liste numarasındaki satırlar tek kişiye ve tek ana ait olmalı."
                 )
             groups[query] = (t, user)
         key = (user, item, t)
@@ -102,7 +134,7 @@ def read_rows(request, spec, control):
             and explicit_ties[key] != v
         ):
             raise ProjectError(
-                "Aynı anda çelişen explicit rating; kullanıcı kaynakta çözmeli."
+                "Bir kişi aynı ürüne aynı anda iki farklı puan vermiş. Veriyi düzelt."
             )
         explicit_ties[key] = v
         rows.append(
@@ -122,11 +154,13 @@ def read_rows(request, spec, control):
         or len({r["user"] for r in rows}) > 32
         or len({r["item"] for r in rows}) > 128
     ):
-        raise ProjectError("RowId unique;32user/128item sınırı.")
+        raise ProjectError(
+            "Bu kart en çok 32 kişi ve 128 ürünle çalışır. Veriyi filtreyle daralt."
+        )
     if spec.task == "ranker":
         pairs = [(r["query"], r["item"]) for r in rows]
         if len(pairs) != len(set(pairs)):
-            raise ProjectError("LTR query içinde item tekrar edemez.")
+            raise ProjectError("Aynı liste içinde bir ürün iki kez geçiyor.")
     return rows
 
 
@@ -163,7 +197,7 @@ def contexts(rows, spec):
     protected = {r["row_id"] for q in queries for r in q["held"]}
     if not 1 <= len(queries) <= 64:
         raise ProjectError(
-            "1..64 evaluation query gerekli; temporal cutoff'u kontrol edin."
+            "Deneme için 1 ile 64 arasında liste gerekiyor. Deneme başlangıcını değiştir."
         )
     for q in queries:
         q["train"] = [
@@ -171,7 +205,7 @@ def contexts(rows, spec):
         ]
         if not q["train"]:
             raise ProjectError(
-                "Query öncesinde bağımsız tarihsel training yok; cutoff/leave-last-out uygulanamıyor."
+                "Deneme başlangıcından önce öğrenilecek veri yok. Daha geç bir gün seç."
             )
     return queries
 
@@ -211,14 +245,14 @@ def validate(data):
         or data["epoch"] != 0
         or data["curves"]
     ):
-        raise ProjectError("Recommendation kapalı run/status şeması geçersiz.")
+        raise ProjectError("Kayıtlı öneri okunamadı.")
     if "details_uri" in data:
         if (
             not data.get("split_id")
             or not data.get("lineage_hash")
             or not isinstance(data.get("fit_row_count"), int)
         ):
-            raise ProjectError("Recommendation artifact özeti/lineage hash eksik.")
+            raise ProjectError("Kayıtlı öneri dosyası değişmiş ya da bozuk; açılmadı.")
         return
     rows = data["rows"]
     by_id = {r["row_id"]: r for r in rows}
@@ -230,7 +264,7 @@ def validate(data):
         or sum(map(len, sides)) != len(by_id)
         or sides[2]
     ):
-        raise ProjectError("Recommendation split/RowId lineage uyuşmuyor.")
+        raise ProjectError("Kayıtlı öneri dosyası değişmiş ya da bozuk; açılmadı.")
     for q in data["queries"]:
         if (
             any(
@@ -240,12 +274,12 @@ def validate(data):
             or set(q["held_row_ids"]) - sides[1]
         ):
             raise ProjectError(
-                "Recommendation future/protected evaluation fit sızıntısı."
+                "Deneme satırları öğrenmeye karışmış; veri sızıntısı nedeniyle açılmadı."
             )
         if len(set(q.get("candidate_ids", []))) != len(q.get("candidate_ids", [])):
-            raise ProjectError("Candidate universe tekrarlı.")
+            raise ProjectError("Aday ürünler tekrar ediyor; kayıt açılmadı.")
     if len(json.dumps(data, allow_nan=False).encode()) > 16 * 1024**2:
-        raise ProjectError("Recommendation safe JSON16MiB sınırı.")
+        raise ProjectError("Öneri sonucu 16 MB’ı aşıyor. Veriyi daralt.")
 
 
 def calculate(request, parameters, work, control=None, checkpoint=lambda value: None):
@@ -289,7 +323,11 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda value: 
         mode="offline_development_ranking",
         tensor_schema=dict(
             fit_row_ids=plan["membership"]["train"],
-            columns=[spec.user, spec.item, spec.value, spec.time, *spec.features],
+            columns=[
+                c
+                for c in (spec.user, spec.item, spec.value, spec.time, *spec.features)
+                if c
+            ],
             time_unit="Unix seconds",
             shape="bounded user/item observations; IDs preserve original scalar types",
         ),
@@ -479,10 +517,10 @@ def predict(model, request, control=None):
     control = control or Control()
     validate(model)
     if model["status"] != "completed" or not model.get("model_weights"):
-        raise ProjectError("Completed recommendation model gerekli.")
+        raise ProjectError("Önce tamamlanmış bir öneri modeli aç.")
     payload = request["recommendation_request"]
     if set(payload) - {"user", "items", "features"} or "user" not in payload:
-        raise ProjectError("Öneri isteği user, isteğe bağlı items/features şemasıdır.")
+        raise ProjectError("Öneri isteği okunamadı. Kişiyi yaz.")
     weights = model["model_weights"]
     saved = weights["model"]
     spec = RecommendationSpec.from_dict(model["recommendation_spec"])
@@ -494,7 +532,7 @@ def predict(model, request, control=None):
     )
     ff = payload.get("features", [])
     if not isinstance(ff, list) or len(ff) > 128:
-        raise ProjectError("LTR candidate features en fazla128 satır.")
+        raise ProjectError("En çok 128 ürünün özelliği yazılabilir.")
     feats = {}
     for row in ff:
         v = row["values"]
@@ -502,7 +540,9 @@ def predict(model, request, control=None):
             type(x) not in (int, float) or not math.isfinite(x) or abs(x) > 1e12
             for x in v
         ):
-            raise ProjectError("Yeni LTR feature şeması geçersiz.")
+            raise ProjectError(
+                "Her ürün satırına, modelin kullandığı özellik sayısı kadar sayı yaz."
+            )
         feats[identity(row["item"])] = v
     control.check()
     out = recommend(

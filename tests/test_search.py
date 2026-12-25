@@ -86,9 +86,9 @@ def test_cancel_resume_preserves_completed_attempts_and_compatibility(tmp_path):
         assert resumed["recommended"] == original["recommended"]
         assert all(t in resumed["trials"] for t in completed)
         assert canceled == saved
-        with pytest.raises(ProjectError, match="Resume uyumsuz"):
+        with pytest.raises(ProjectError, match="devam edilemez"):
             calculate(r, p.data(), replace(s, seed=50).data(), work, resume=saved)
-        with pytest.raises(ProjectError, match="Resume uyumsuz"):
+        with pytest.raises(ProjectError, match="devam edilemez"):
             calculate(r, replace(p, seed=7).data(), s.data(), work, resume=saved)
 
 
@@ -149,7 +149,7 @@ def test_conditional_space_and_optional_absence():
         ).candidates("regression")
     with pytest.raises(ProjectError, match="Optuna"):
         SearchSpec(method="bayesian").validate()
-    with pytest.raises(ProjectError, match="concurrency"):
+    with pytest.raises(ProjectError, match="aynı anda"):
         SearchSpec(concurrency=2).validate()
 
 
@@ -308,10 +308,10 @@ def test_environment_and_space_resume_mismatch_and_prior_history_preserved(
         monkeypatch.setattr(
             engine, "environment", lambda: dict(env, engine_sha256="changed")
         )
-        with pytest.raises(ProjectError, match="Resume uyumsuz"):
+        with pytest.raises(ProjectError, match="devam edilemez"):
             calculate(r, p.data(), s.data(), work, resume=partial)
         monkeypatch.undo()
-        with pytest.raises(ProjectError, match="Resume uyumsuz"):
+        with pytest.raises(ProjectError, match="devam edilemez"):
             calculate(
                 r,
                 p.data(),

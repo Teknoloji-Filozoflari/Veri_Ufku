@@ -36,7 +36,7 @@ def settings(value):
     if not isinstance(value, dict) or set(value) - (
         set(out) | {"family_options", "explicit_model", "uncertainty"}
     ):
-        raise ProjectError("Sınıflandırma ayarları geçersiz.")
+        raise ProjectError("Kategori tahmini ayarları okunamadı.")
     out.update(value)
     if (
         not isinstance(out["candidates"], list)
@@ -45,42 +45,50 @@ def settings(value):
         or any(c not in CATALOG for c in out["candidates"])
         or "baseline" not in out["candidates"]
     ):
-        raise ProjectError("Baseline ve desteklenen en fazla üç aday seçin.")
+        raise ProjectError("En az bir model seç; aynı modeli iki kez ekleme.")
     if type(out["C"]) not in (int, float) or out["C"] not in (0.1, 1.0, 10.0):
-        raise ProjectError("LogisticRegression C yalnız 0.1, 1 veya 10 olabilir.")
+        raise ProjectError(
+            "Lojistik regresyonun sadeleştirme gücü (C) 0,1, 1 ya da 10 olabilir."
+        )
     if out["penalty"] not in ("l2", "l1", "none"):
-        raise ProjectError("LogisticRegression cezası l2, l1 veya none olmalı.")
+        raise ProjectError(
+            "Lojistik regresyonun sadeleştirme türü L2, L1 ya da Yok olabilir."
+        )
     if type(out["trees"]) is not int or out["trees"] not in (25, 50, 100):
-        raise ProjectError("Forest ağaç sayısı 25/50/100 olmalı.")
+        raise ProjectError("Ağaç sayısı 25, 50 ya da 100 olabilir.")
     if type(out["depth"]) is not int or out["depth"] not in (4, 8, 12):
-        raise ProjectError("Forest derinliği 4/8/12 olmalı.")
+        raise ProjectError("Ağaç derinliği 4, 8 ya da 12 olabilir.")
     if out["averaging"] not in ("macro", "weighted", "micro", "binary"):
-        raise ProjectError("Averaging macro/weighted/micro/binary olmalı.")
+        raise ProjectError(
+            "Sınıfların puanı bu yolla birleştirilemez. Listeden bir seçenek seç."
+        )
     if out["threshold_mode"] not in ("default", "validation_manual", "validation_f1"):
-        raise ProjectError("Eşik yalnız validation üzerinde seçilebilir.")
+        raise ProjectError("Karar eşiği yalnız doğrulama kısmında seçilir.")
     if (
         type(out["threshold"]) not in (int, float)
         or not math.isfinite(out["threshold"])
         or not 0.05 <= out["threshold"] <= 0.95
     ):
-        raise ProjectError("Eşik 0.05..0.95 arasında olmalı.")
+        raise ProjectError("Karar eşiği 0,05 ile 0,95 arasında olmalı.")
     if out["threshold_mode"] == "default" and out["threshold"] != 0.5:
-        raise ProjectError("Varsayılan eşik 0.5 olmalı.")
+        raise ProjectError(
+            "Olağan eşik 0,5'tir. Başka bir değer için «Kendim yazacağım» seçeneğini kullan."
+        )
     if not isinstance(out["positive_class"], str) or len(out["positive_class"]) > 256:
-        raise ProjectError("Pozitif sınıf metni geçersiz.")
+        raise ProjectError(
+            "Yakalamak istediğin sınıfın adı en çok 256 karakter olabilir."
+        )
     if not isinstance(out["cost_note"], str) or len(out["cost_note"]) > 2000:
-        raise ProjectError("Hata maliyeti açıklaması en fazla2000 karakter olmalı.")
+        raise ProjectError("Hata notu en çok 2.000 karakter olabilir.")
     if "family_options" in out:
         out["family_options"] = FamilyOptions.from_dict(out["family_options"]).data()
         if (
             out.get("explicit_model") not in out["candidates"]
             or out.get("explicit_model") not in FAMILY_METHODS
         ):
-            raise ProjectError(
-                "Faz48 explicit model seçilmeli; tek en iyi aday önerilmez."
-            )
+            raise ProjectError("Önce kullanacağın modeli seç.")
     elif any(m in FAMILY_METHODS for m in out["candidates"]):
-        raise ProjectError("Faz48 family_options ve explicit_model gerekli.")
+        raise ProjectError("Bu model için önce model ayarlarını seç.")
     if "uncertainty" in out:
         from veri_ufku.modeling.uncertainty import UncertaintySpec
 
@@ -96,18 +104,26 @@ def validate_classes(config, labels):
         or any(not isinstance(c, str) or len(c) > 256 for c in labels)
         or len(set(labels)) != len(labels)
     ):
-        raise ProjectError("Sınıf etiketleri benzersiz ve en fazla256 karakter olmalı.")
+        raise ProjectError(
+            "Sınıf adları birbirinden farklı ve en çok 256 karakter olmalı."
+        )
     if not 2 <= len(labels) <= 20:
-        raise ProjectError("Kategori hedefi 2..20 sınıf içermeli.")
+        raise ProjectError(
+            "Tahmin edilecek sütunda 2 ile 20 arasında farklı sınıf olmalı."
+        )
     if config["positive_class"] and config["positive_class"] not in labels:
-        raise ProjectError("Pozitif sınıf hedef sınıfları arasında bulunmuyor.")
+        raise ProjectError(
+            "Yakalamak istediğin sınıf bu sütunda yok. Listeden yeniden seç."
+        )
     if len(labels) == 2 and config["positive_class"] not in labels:
-        raise ProjectError("İkili hedef için pozitif sınıfı açıkça seçin.")
+        raise ProjectError(
+            "Sütunda iki sınıf var. Hangisini yakalamak istediğini açıkça seç."
+        )
     if len(labels) != 2 and (
         config["averaging"] == "binary" or config["threshold_mode"] != "default"
     ):
         raise ProjectError(
-            "Binary averaging ve eşik seçimi yalnız ikili hedef içindir."
+            "Karar eşiği ve «yalnız yakalanan sınıf» puanı, ikili (iki sınıflı) sütunlarda kullanılır."
         )
 
 
@@ -267,9 +283,9 @@ def metrics(y, pred, probability, labels, config, scope):
     for label in curve_labels:
         actual = (y == label).astype(int)
         reason = (
-            "Model predict_proba desteklemiyor."
+            "Bu model olasılık vermediği için eğri çizilemedi."
             if probability is None
-            else "Bu bölümde pozitif veya negatif sınıf yok."
+            else "Bu bölümde sınıflardan biri hiç yok."
             if len(set(actual)) < 2
             else ""
         )
@@ -323,9 +339,7 @@ def metrics(y, pred, probability, labels, config, scope):
                     )
                 )
         else:
-            reason = (
-                "Bazı sınıflarda eğri hesaplanamıyor; ortalamadan sessiz çıkarılmadı."
-            )
+            reason = "Bazı sınıflar için hesaplanamadı, o yüzden ortalama verilmiyor"
         scores.append(
             dict(
                 metric=key,
@@ -350,10 +364,9 @@ def metrics(y, pred, probability, labels, config, scope):
         zero_division_policy="0 with explicit per-class undefined status; macro includes all declared labels",
         warnings=(
             [
-                f"Değerlendirme kümesi küçük ({len(y)} kayıt): doğruluk %"
-                f"{interval[0] * 100:.0f}–%{interval[1] * 100:.0f} aralığında "
-                "olabilir (95% Wilson). Farklı bir bölmede sonuç belirgin değişebilir; "
-                "çapraz doğrulama ve güven aralığına bakın."
+                f"Değerlendirme kümesi küçük: {len(y)} satır. Gerçek doğruluk "
+                f"%{interval[0] * 100:.0f} ile %{interval[1] * 100:.0f} arasında "
+                "olabilir. Sağlam bir karar için çapraz doğrulama sonucuna bak."
             ]
             if len(y) < SMALL_EVALUATION_N
             else []
@@ -375,11 +388,13 @@ def choose_threshold(y, pred, probability, labels, config):
     if len(labels) != 2:
         return 0.5, []
     if probability is None and config["threshold_mode"] != "default":
-        raise ProjectError("Eşik seçimi için predict_proba desteği gerekli.")
+        raise ProjectError("Bu model olasılık vermediği için karar eşiği seçilemez.")
     if config["threshold_mode"] != "validation_f1":
         return config["threshold"], []
     if set(y) != set(labels):
-        raise ProjectError("Validation eşik seçimi iki sınıfı da içermeli.")
+        raise ProjectError(
+            "Karar eşiği seçmek için doğrulama kısmında iki sınıf da olmalı."
+        )
     rows = []
     positive = config["positive_class"]
     actual = np.asarray(y) == positive

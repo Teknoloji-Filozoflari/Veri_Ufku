@@ -100,7 +100,7 @@ def test_report_docx_export_writes_a_valid_document(tmp_path, monkeypatch):
         app.processEvents()
         assert item(window, "reportExportDocx").property("enabled")
 
-        item(window, "reportLayoutDestination").setProperty("text", str(destination))
+        panel.setProperty("destination", str(destination))
         item(window, "reportExportDocx").clicked.emit()
         spin(app, lambda: not builder.busy and destination.exists(), timeout=60000)
         assert destination.is_file()

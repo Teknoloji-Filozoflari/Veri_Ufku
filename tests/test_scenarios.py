@@ -195,7 +195,7 @@ def test_units_reference_mismatch_and_offset():
     s["objective"]["unit"] = "second"
     with pytest.raises(ProjectError, match="uyumsuz"):
         solve(canonical(s), Control())
-    with pytest.raises(ProjectError, match="offset"):
+    with pytest.raises(ProjectError, match="kelvin"):
         Units([dict(unit="degC")])
 
 
@@ -268,7 +268,7 @@ def test_project_atomic_reopen_integrity_registry_lineage(tmp_path):
             transaction(opened, stale, lambda draft: None)
         path = opened.path(record["scenario"]["details_uri"])
         path.write_bytes(b"broken")
-        with pytest.raises(ProjectError, match="hash"):
+        with pytest.raises(ProjectError, match="bozuk"):
             storage.load(opened, record)
 
 

@@ -6,11 +6,11 @@ from veri_ufku.analytics.contracts import ViewSpec
 from veri_ufku.storage.project_model import ProjectError
 
 EXPERIMENT_LABELS = {
-    "power_mean": "42.1 · Ortalama için güç / örneklem planı",
-    "power_proportion": "42.1 · Oran için güç / örneklem planı",
-    "random_assignment": "42.2 · Yerel taslak randomizasyon listesi",
-    "experiment_mean": "42.3 · İki randomize grup · ortalama",
-    "experiment_proportion": "42.3 · İki randomize grup · oran",
+    "power_mean": "Ortalama için kaç kişi gerekir? (güç analizi)",
+    "power_proportion": "Oran için kaç kişi gerekir? (güç analizi)",
+    "random_assignment": "Katılımcıları gruplara rastgele dağıt",
+    "experiment_mean": "Deney sonucu: iki grubun ortalaması",
+    "experiment_proportion": "Deney sonucu: iki grubun oranı",
 }
 EXPERIMENT_METHODS = tuple(EXPERIMENT_LABELS)
 PLAN_FIELDS = {
@@ -49,14 +49,16 @@ def validate(spec, columns, run=False):
     if spec.method not in EXPERIMENT_METHODS or not isinstance(
         spec.experiment_plan, dict
     ):
-        reject("Faz42 yöntem ve ölçüm planı seçin.")
+        reject("Yöntem seçimi eksik. Kartı yeniden açıp yöntemi seç.")
     p = spec.experiment_plan
     if set(p) != PLAN_FIELDS:
-        reject("Ölçüm planı alanları eksik veya bilinmeyen alan içeriyor.")
+        reject("Deney planında eksik alan var. Boş alanları doldur.")
     for name in ("question", "hypothesis", "unit", "observation_unit"):
         v = getattr(spec, name)
         if not isinstance(v, str) or not v.strip() or len(v) > 1000:
-            reject("Soru, H0, ölçüm ve gözlem birimini yazın.")
+            reject(
+                "Araştırma sorusunu, sıfır hipotezini, ölçüm birimini ve bir satırın neyi gösterdiğini yaz."
+            )
     for name in (
         "randomization_unit",
         "analysis_unit",
@@ -67,16 +69,14 @@ def validate(spec, columns, run=False):
     ):
         if not isinstance(p[name], str) or not p[name].strip() or len(p[name]) > 1000:
             reject(
-                "Randomizasyon/analiz birimi, birincil metrik, uygunluk, ölçüm penceresi ve durdurma planı gerekli."
+                "Ölçünün adını, dağıtım birimini, katılım koşulunu, ölçüm süresini ve durma kuralını yaz."
             )
     if p["design"] != "two_group_independent" or p["monitoring"] != "fixed_horizon":
         reject(
-            "Paired/cluster/factorial ve sequential ayrı, henüz kapalı alt işlerdir; sabit ufuk sequential değildir."
+            "Bu analiz iki bağımsız grubu, deney bittikten sonra karşılaştırır. Diğer düzenler desteklenmiyor."
         )
     if p["randomization_unit"] != p["analysis_unit"] or p["design_effect"] != 1:
-        reject(
-            "Bu bağımsız iki-grup yolu aynı randomizasyon/analiz birimi ve design effect=1 ister; cluster tasarımı uygulanmadı."
-        )
+        reject("Dağıtım ve analiz birimi aynı olmalı; tasarım etkisi 1 olmalı.")
     for name, low, high in (
         ("alpha", 0.01, 0.2),
         ("power", 0.8, 0.99),
@@ -88,54 +88,54 @@ def validate(spec, columns, run=False):
     ):
         v = p[name]
         if type(v) not in (int, float) or not math.isfinite(v) or not low <= v <= high:
-            reject("Alpha/power/allocation/MDE/baseline/SD/kayıp varsayımı geçersiz.")
+            reject(
+                "Sayısal ayarlardan biri geçersiz. Anlamlılık, güç, fark ve kayıp oranını kontrol et."
+            )
     if p["mde"] == 0 or (
         "proportion" in spec.method and not 0 < p["baseline_value"] < 1
     ):
-        reject("MDE sıfır olamaz; planlanan baseline oran0–1 açık aralığında olmalı.")
+        reject("Aradığın fark sıfır olamaz. Başlangıç oranı 0 ile 1 arasında olmalı.")
     if "proportion" in spec.method and not 0 < p["baseline_value"] + p["mde"] < 1:
-        reject("Baseline+mutlak MDE planlanan oran0–1 açık aralığında olmalı.")
+        reject("Başlangıç oranı ile farkın toplamı 0 ile 1 arasında kalmalı.")
     if type(p["planned_total"]) is not int or not 4 <= p["planned_total"] <= 100000:
-        reject("Sabit ufuk planlanan toplam4–100000 bağımsız birim olmalı.")
+        reject("Planlanan kişi sayısı 4–100.000 arasında olmalı.")
     for name in ("randomized_confirmed", "horizon_complete"):
         if type(p[name]) is not bool:
-            reject("Randomizasyon ve ufuk onayı boolean olmalı.")
+            reject("Dağıtım ve bitiş onaylarını kontrol et.")
     if (
         not isinstance(p["randomization_evidence"], str)
         or len(p["randomization_evidence"]) > 1000
     ):
-        reject("Randomizasyon kanıtı/plan kimliği metin olmalı.")
+        reject("Dağıtım kanıtını yazıyla anlat.")
     if spec.method.startswith("experiment_") and (
         not p["randomized_confirmed"] or not p["randomization_evidence"].strip()
     ):
         reject(
-            "Gözlemsel veri randomize diye etiketlenmez; gerçek randomizasyon tasarımını ve plan/kanıt kimliğini açıkça onaylayın."
+            "Kişiler gruplara gerçekten rastgele dağıtıldıysa randomize onayını işaretle ve nasıl yapıldığını yaz."
         )
     if spec.method.startswith("experiment_") and run and not p["horizon_complete"]:
         reject(
-            "Sabit ufuk tamamlanmadan çıkarım yok; tekrar bakmak güvenli sequential değildir."
+            "Deneyin planlanan ufuk (bitiş) noktasına ulaştığını onayla. Erken bakmak sonucu yanıltır."
         )
     if (
         p["analysis_population"] not in ("ITT", "PP")
         or p["protocol_column"]
         and p["protocol_column"] not in ids
     ):
-        reject("ITT/PP ve protokol sütunu geçersiz.")
+        reject("Hangi kişilerin analiz edileceğini seç.")
     if p["analysis_population"] == "PP" and not p["protocol_column"]:
-        reject(
-            "PP açık0/1 protokole uygunluk sütunu ister; randomizasyonun ITT etkisi değildir."
-        )
+        reject("“Plana uyanlar” için 0 ve 1 içeren bir uyum sütunu seç.")
     if p["analysis_population"] == "ITT" and p["protocol_column"]:
-        reject("ITT protokole göre satır seçmez.")
+        reject("“Herkes” seçiliyken uyum sütunu kullanılmaz. Sütun seçimini kaldır.")
     if (
         not isinstance(p["baseline_columns"], list)
         or len(p["baseline_columns"]) > 5
         or len(set(p["baseline_columns"])) != len(p["baseline_columns"])
         or any(c not in ids for c in p["baseline_columns"])
     ):
-        reject("En fazla5 farklı mevcut baseline sütunu seçin.")
+        reject("En fazla 5 başlangıç sütunu seçebilirsin.")
     if not isinstance(p["guardrails"], list) or len(p["guardrails"]) > 5:
-        reject("En fazla5 önceden belirlenen guardrail seçin.")
+        reject("En fazla 5 koruma ölçüsü ekleyebilirsin.")
     for g in p["guardrails"]:
         if (
             not isinstance(g, dict)
@@ -150,23 +150,17 @@ def validate(spec, columns, run=False):
             or not math.isfinite(g["limit"])
             or g["limit"] < 0
         ):
-            reject(
-                "Guardrail: sütun/ad/mean-proportion/mutlak zarar sınırı/yön açık olmalı."
-            )
+            reject("Koruma ölçüsü için sütun, ad, ölçü türü, yön ve sınır yaz.")
     if p["baseline_columns"] and any(
         c in (spec.x, spec.key, spec.group, p["protocol_column"])
         for c in p["baseline_columns"]
     ):
-        reject(
-            "Baseline pretreatment ölçüm primary outcome/arm/key/protocol ile aynı olamaz."
-        )
+        reject("Başlangıç sütunu; sonuç, grup ya da kişi sütunuyla aynı olamaz.")
     if len({g["column_id"] for g in p["guardrails"]}) != len(p["guardrails"]) or any(
         g["column_id"] in (spec.x, spec.key, spec.group, p["protocol_column"])
         for g in p["guardrails"]
     ):
-        reject(
-            "Guardrail farklı ikincil ölçüm olmalı; duplicate veya primary/kimlik sütunu seçilmez."
-        )
+        reject("Koruma ölçüsü için sonuç, grup ve kişi dışında farklı bir sütun seç.")
     if spec.method == "random_assignment" and (
         spec.x
         or spec.group
@@ -175,21 +169,19 @@ def validate(spec, columns, run=False):
         or p["guardrails"]
     ):
         reject(
-            "Yerel assignment taslağı yalnız birim rosterı kullanır; outcome/PP seçimi uygulanmaz."
+            "Dağıtım listesi yalnız kişi sütununu kullanır. Diğer sütun seçimlerini kaldır."
         )
     if spec.scope != "full" or ViewSpec.from_dict(spec.view).filters:
-        reject(
-            "Randomizasyon rosterı tam kapsam olmalı; sonuç/PP sonrası filtre SRM ve paydaları bozabilir."
-        )
+        reject("Bu analiz tüm satırlarla çalışır. Tablo filtresini kaldır.")
     if (
         spec.alternative != "two-sided"
         or abs(spec.confidence - (1 - p["alpha"])) > 1e-12
     ):
-        reject("Bu yol iki yönlü H0 fark0 ve CI=1−alpha ister.")
+        reject("Bu analiz iki yönlü sınama kullanır.")
     if spec.before == spec.after or not spec.before or not spec.after:
-        reject("İki farklı kontrol/tedavi etiketi yazın.")
+        reject("Kontrol ve uygulama grubunun adlarını yaz; adlar farklı olmalı.")
     if type(spec.seed) is not int or not 0 <= spec.seed < 2**32:
-        reject("Seed0–2³²−1 olmalı.")
+        reject("Rastgelelik numarası sıfır ya da daha büyük bir tam sayı olmalı.")
     if (
         any(
             type(getattr(spec, f)) is not bool
@@ -201,7 +193,7 @@ def validate(spec, columns, run=False):
         and not spec.assumptions_confirmed
     ):
         reject(
-            "Bağımsız birim ve ölçümü; çalıştırırken önkontrol varsayımlarını onaylayın."
+            "Onay kutularını işaretle: satırlar bağımsız, ölçüm doğru, varsayımlar uygun."
         )
     if spec.method.startswith("power_"):
         if (
@@ -213,7 +205,7 @@ def validate(spec, columns, run=False):
             or p["protocol_column"]
         ):
             reject(
-                "Güç planı veriden observed power üretmez; yalnız önceden seçilen varsayımlar kullanılmalı."
+                "Kişi sayısı hesabı veri sütunu kullanmaz. Sütun seçimlerini kaldır."
             )
     else:
         if (
@@ -221,12 +213,10 @@ def validate(spec, columns, run=False):
             or spec.method.startswith("experiment_")
             and (spec.x not in ids or spec.group not in ids)
         ):
-            reject(
-                "Benzersiz randomizasyon birimi; analiz için outcome ve özgün assigned arm sütunu seçin."
-            )
+            reject("Kişi, sonuç ve grup sütunlarını seç.")
         roles = [v for v in (spec.x, spec.key, spec.group, p["protocol_column"]) if v]
         if len(set(roles)) != len(roles):
-            reject("Outcome/arm/birim/protokol farklı sütunlar olmalı.")
+            reject("Sonuç, grup, kişi ve uyum için farklı sütunlar seç.")
     if (
         spec.y
         or spec.dependence != "independent"
@@ -245,6 +235,4 @@ def validate(spec, columns, run=False):
         or spec.scenarios
         or spec.posthoc != "none"
     ):
-        reject(
-            "Weight/cluster/model/resampling kombinasyonu bu deney yolunda desteklenmiyor."
-        )
+        reject("Bu analizde ağırlık ya da küme sütunu kullanılamaz.")

@@ -32,10 +32,12 @@ from veri_ufku.storage.project_store import file_hash
 def samples(request, spec, control):
     checked(request, control)
     if file_hash(request["audio_bundle"]) != request["audio_fingerprint"]:
-        raise ProjectError("Ses snapshot hash değişti; kaynakla eşleşmiyor.")
+        raise ProjectError(
+            "Ses kayıtlarının kopyası değişmiş. Kayıtları yeniden aktar."
+        )
     f = pl.read_parquet(request["path"])
     if not 1 <= len(f) <= 256:
-        raise ProjectError("Audio256segment sınırı.")
+        raise ProjectError("En çok 256 ses parçası işlenir.")
     total_frames = 0
     rows = []
     signals = []
@@ -56,20 +58,26 @@ def samples(request, spec, control):
                     else Path(request["audio_bundle"]).read_bytes()
                 )
                 if hashlib.sha256(raw).hexdigest() != r["sha256"]:
-                    raise ProjectError("Ses dosya/segment hash kimliği değişti.")
+                    raise ProjectError(
+                        "Bir ses dosyası aktarıldıktan sonra değişmiş. Kayıtları yeniden aktar."
+                    )
                 y, info = decode(raw)
                 if info["decoded_sha256"] != r["decoded_sha256"]:
-                    raise ProjectError("Decoded PCM kimliği uyuşmuyor.")
+                    raise ProjectError(
+                        "Bir ses dosyası aktarıldığı günkü gibi okunamadı. Kayıtları yeniden aktar."
+                    )
                 # Keep at most one decoded recording; memory does not grow with dataset.
                 cache = {r["member"]: y}
             y = cache[r["member"]]
             if spec.channel >= y.shape[1]:
                 raise ProjectError(
-                    "Seçilen kanal kaynakta yok; sessiz downmix yapılmaz."
+                    "Seçtiğin kanal bu kayıtta yok. Ayrıntılı ayarlardan diğer kanalı seç."
                 )
             segment = y[r["start_frame"] : r["end_frame"], spec.channel]
             if not len(segment) or r["end_frame"] > len(y):
-                raise ProjectError("Audio segment kaynak frame aralığı geçersiz.")
+                raise ProjectError(
+                    "Bir ses parçasının başlangıcı ya da bitişi kaydın dışında."
+                )
             r.update(
                 row_id=row["__vu_row_id"], source_record_id=row["__vu_source_record_id"]
             )
@@ -83,7 +91,7 @@ def samples(request, spec, control):
             total_frames += estimate
             if estimate > 2_000_000 or total_frames > 4_000_000:
                 raise ProjectError(
-                    "Audio2Mframe/segment ve4M toplam işleme önkontrolü; daha kısa segment seçin."
+                    "Kayıtlar toplamda çok uzun. Daha kısa ya da daha az kayıtla dene."
                 )
             source_level = dict(
                 clipped_sample_fraction=float(
@@ -150,7 +158,7 @@ def plan_for(request, spec, frame, rows):
         frozen = request.get("frozen_plan")
         if frozen and frozen != plan:
             raise ProjectError(
-                "Kalıcı classification split değişti; test kullanım geçmişi sıfırlanamaz."
+                "Eğitim ve doğrulama ayrımı değişmiş. Yeni bir proje kopyasında yeniden dene."
             )
     return protocol, plan
 
@@ -164,7 +172,7 @@ def validate(data):
         or data["epoch"] != 0
         or data["curves"]
     ):
-        raise ProjectError("Audio run kapalı şema/status hatası.")
+        raise ProjectError("Kayıtlı ses sonucu okunamadı.")
     p = data["plan"]["membership"]
     sides = [set(p[k]) for k in ("train", "validation", "test")]
     ids = {r["row_id"]: r["leakage_component"] for r in data["segments"]}
@@ -180,9 +188,11 @@ def validate(data):
             )
         )
     ):
-        raise ProjectError("Speaker/session/recording/segment split sızıntısı.")
+        raise ProjectError(
+            "Aynı kişiye ya da kayda ait parçalar iki tarafa birden düşmüş; sonuç açılmadı."
+        )
     if len(json.dumps(data, allow_nan=False).encode()) > 16 * 1024**2:
-        raise ProjectError("Audio safeJSON16MiB sınırı.")
+        raise ProjectError("Ses sonucu 16 MB sınırını aşıyor.")
 
 
 def calculate(request, parameters, work, control=None, checkpoint=lambda v: None):
@@ -238,10 +248,10 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
         ),
         compat_id=compat,
         warnings=[
-            "Unknown speakers/sessions cannot be inferred; all declared identities/source recordings/decoded duplicates unioned.",
-            "MFCC/logmel not calibrated SPL; silence/clipping thresholds explicit, no automatic trim/normalization.",
-            "Holdout development only; final test metric not produced. No diarization/event detection/microphone recording.",
-            "Preview spectrogram time frames reduced explicitly; statistics use full selected segment.",
+            "Aynı kişinin farklı kayıtları bildirilmediyse uygulama bunu bilemez; başarı olduğundan yüksek çıkabilir.",
+            "Ses düzeyi dosyanın kendi ölçeğine göredir; gerçek ortam gürültüsünü (desibel) göstermez.",
+            "Başarı yalnız doğrulama kayıtlarında ölçüldü; son sınav yapılmadı.",
+            "Frekans haritası uzun kayıtlarda seyreltilerek çizilir; hesaplar kaydın tamamını kullanır.",
         ],
         experiment_capture=request.get("experiment_capture", {}),
         environment=dict(
@@ -263,6 +273,16 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
             row_lineage_ref=plan["split_id"],
         )
     )
+
+    used = set(plan["membership"]["train"]) | set(plan["membership"]["validation"])
+    if spec.task == "classification" and any(
+        r["row_id"] in used and (r["label_status"] != "human" or not r["label"])
+        for r in rows
+    ):
+        # Onaysız etiketle eğitim hiç başlamaz; yarım bir kayıt da bırakmaz.
+        raise ProjectError(
+            "Eğitim için etiketleri insan onayı almış kayıtlar gerekir. Klasör adları yalnız öneri sayılır."
+        )
 
     def emit(status):
         data.update(status=status, elapsed_seconds=time.monotonic() - start)
@@ -313,16 +333,11 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
                     if r["row_id"] in plan["membership"]["validation"]
                 ]
             )
-            if any(
-                rows[i]["label_status"] != "human" or not rows[i]["label"]
-                for i in np.concatenate([a, b])
-            ):
-                raise ProjectError(
-                    "Train/validation insan audio etiketi gerekli; model önerisi GT değildir."
-                )
             labels = sorted({rows[i]["label"] for i in a})
             if len(labels) < 2 or any(rows[i]["label"] not in labels for i in b):
-                raise ProjectError("Train2classes/validation unseen class kontrolü.")
+                raise ProjectError(
+                    "Eğitimde en az iki sınıf olmalı ve doğrulamadaki her sınıf eğitimde de geçmeli. Daha çok kayıt ekle."
+                )
             x = np.stack(x)
             trainx = x[a]
             trainy = [rows[i]["label"] for i in a]
@@ -334,7 +349,7 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
                     z = y * 10 ** (spec.gain_db / 20)
                     if np.abs(z).max() > 1:
                         raise ProjectError(
-                            "Gain augmentation clipping üretir; sessiz normalize/clip yok."
+                            "Bu ses artışı kaydı patlatıyor. Ayrıntılı ayarlarda daha küçük bir değer yaz."
                         )
                     augmented.append(features(z, rate, spec)[0])
                 trainx = np.concatenate([trainx, np.stack(augmented)])
@@ -429,7 +444,7 @@ def predict(data, request, control=None):
         data["status"] != "completed"
         or data.get("model_kind") != "audio_summary_logistic/v1"
     ):
-        raise ProjectError("Safe trained audio classifier gerekli.")
+        raise ProjectError("Tahmin için önce eğitilmiş bir ses modeli aç.")
     spec = AudioSpec.from_dict(data["audio_spec"])
     _, rows, signals = samples(request, spec, control)
     model = data["model_weights"]

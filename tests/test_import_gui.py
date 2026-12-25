@@ -127,7 +127,7 @@ def test_qml_preview_setting_types_immutable_source_import_and_reopen(
         assert imports.ready, imports.errorText
         assert imports.model.rowCount() == 2
         assert imports.model.data(imports.model.index(0, 0)) == "001"
-        assert "Değişmez kopya" in imports.message and "20" in imports.message
+        assert "şu anki kopyası" in imports.message and "20" in imports.message
         imports.setType(2, "decimal")
         assert not imports.ready
         imports.refreshPreview()
@@ -145,7 +145,7 @@ def test_qml_preview_setting_types_immutable_source_import_and_reopen(
         assert frame["id"].to_list() == ["001", "002"]
         assert frame["tutar"].to_list() == [1.25, 2.5]
         assert projects._statuses[dataset["source_id"]] == "changed"
-        assert dataset["version_id"] in imports.datasetSummary
+        assert "2 satır" in imports.datasetSummary
         state = projects.draft.copy()
         assert projects.closeProject()
         assert projects.open(str(tmp_path / "project"))
@@ -210,7 +210,7 @@ def test_real_worker_cancel_ui_ticks_source_active_unchanged(tmp_path, monkeypat
         assert not projects.draft["datasets"]
         assert projects.store.path("ACTIVE").read_bytes() == active
         assert hashlib.sha256(source.read_bytes()).hexdigest() == original
-        assert "İptal edildi" in imports.message
+        assert "Vazgeçildi" in imports.message
     finally:
         teardown(app, window)
 
@@ -254,7 +254,7 @@ def test_initial_bad_csv_can_switch_to_quarantine_and_repreview(tmp_path, monkey
         spin(app, lambda: not imports.busy)
         assert not imports.errorText, imports.errorText
         assert projects.draft["datasets"][0]["import_metadata"]["bad_count"] == 1
-        assert "1 bozuk kayıt" in imports.message
+        assert "1 bozuk satır" in imports.message
     finally:
         teardown(app, window)
 
@@ -313,7 +313,7 @@ def test_phase06_four_formats_real_worker_qml_controls_and_reopen(
         imports.refreshPreview()
         spin(app, lambda: not imports.busy)
         assert imports.ready and imports.model.rowCount() == 7, imports.errorText
-        assert "kartesyen" in imports.message
+        assert "satırlar çoğalır" in imports.message
         imports.importData(True)
         spin(app, lambda: not imports.busy)
         assert not imports.errorText, imports.errorText
@@ -370,7 +370,7 @@ def test_jsonl_worker_cancel_keeps_previous_project_and_original(tmp_path, monke
         spin(app, lambda: not imports.busy)
         assert not projects.draft["datasets"] and source.read_bytes() == before
         assert projects.store.path("ACTIVE").read_bytes() == active
-        assert "İptal edildi" in imports.message
+        assert "Vazgeçildi" in imports.message
     finally:
         teardown(app, window)
 
@@ -418,7 +418,7 @@ def test_basic_import_project_route_advanced_settings_and_success(
         card = visible_item(window.contentItem(), "dataEmptyCard")
         assert card is not None and not card.property("showAdvanced")
         assert visible_item(window.contentItem(), "importDelimiter") is None
-        assert "sınırlı örnektir" in imports.statusText
+        assert "bir örnektir" in imports.statusText
         visible_item(window.contentItem(), "importAdvancedButton").clicked.emit()
         app.processEvents()
         assert visible_item(window.contentItem(), "importDelimiter") is not None
@@ -435,7 +435,7 @@ def test_basic_import_project_route_advanced_settings_and_success(
         assert imports.settings == settings
         visible_item(window.contentItem(), "importCsvButton").clicked.emit()
         spin(app, lambda: not imports.busy)
-        assert "İçe aktarma kaydedildi: 2 kayıt" in imports.statusText
+        assert "İçe aktarma kaydedildi: 2 satır" in imports.statusText
         frame = pl.read_parquet(
             projects.store.path(projects.draft["datasets"][0]["snapshot_uri"])
         )
@@ -459,7 +459,7 @@ def test_beginner_preview_shows_twenty_and_automatically_imports_real_types(
         assert imports.model.rowCount() == 20
         assert len(imports.result["rows"]) == 30
         assert imports.settings["types"] == ["text", "decimal", "boolean"]
-        assert "20 kayıt" in imports.statusText
+        assert "20 satır" in imports.statusText
         imports.importData()
         spin(app, lambda: not imports.busy)
         assert not imports.errorText

@@ -4,19 +4,7 @@ from datetime import date, datetime
 
 from matplotlib.patches import Circle, Rectangle
 
-TITLES = {
-    "area": "Alan grafiği",
-    "range": "Aralık grafiği · en küçük–en büyük",
-    "proportional-area": "Orantılı alan · daire alanı = değer",
-    "pictogram": "Piktogram",
-    "tally": "Tally · çetele",
-    "word-cloud": "Kelime bulutu",
-    "network": "Ağ diyagramı",
-    "tree-diagram": "Ağaç diyagramı",
-    "timeline": "Zaman çizelgesi",
-    "kagi": "Kagi grafiği",
-}
-
+from veri_ufku.charts.contracts import default_title
 
 BARE_KINDS = (
     "proportional-area",
@@ -348,6 +336,7 @@ def finish(result, spec, axes, fig):
         ax.set_ylabel(spec.ylabel or labels.get(spec.y, "Değer"))
     elif k == "timeline":
         ax.set_xlabel(spec.xlabel or labels.get(spec.x, "Zaman"))
+        ax.set_ylabel(spec.ylabel or labels.get(spec.group, ""))
     elif k == "kagi":
         ax.set_xlabel(spec.xlabel or "Dönüş sırası (zaman değil)")
         ax.set_ylabel(spec.ylabel or labels.get(spec.y, "Değer"))
@@ -361,7 +350,7 @@ def finish(result, spec, axes, fig):
     else:
         ax.set_title("")
     fig.suptitle(
-        spec.title or TITLES.get(k, k),
+        spec.title or default_title(result, spec),
         fontfamily=spec.font,
         fontsize=spec.font_size + 2,
     )

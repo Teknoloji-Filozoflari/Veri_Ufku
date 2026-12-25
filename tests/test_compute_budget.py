@@ -69,7 +69,7 @@ def test_process_limit_independent_of_threads():
 
 def test_spill_quota_cleanup_and_cancel(tmp_path):
     control = Control(budget=ComputeBudget(temp_disk_bytes=8, reserve_disk_bytes=1))
-    with pytest.raises(ProjectError, match="disk"):
+    with pytest.raises(ProjectError, match="Diskte yeterli boş yer yok"):
         with spill_directory(tmp_path, control) as spill:
             (spill / "chunk").write_bytes(b"a" * 9)
     assert list(tmp_path.iterdir()) == []

@@ -249,7 +249,7 @@ def test_pii_consent_opaque_hash_and_malicious_members(tmp_path):
         req = storage.request_for(store, store.state, dict(action="preview", spec=s))
         p, _ = preview(req, s, work)
         assert p["pii_found"] and not p["blocked"]
-        with pytest.raises(ProjectError, match="PII"):
+        with pytest.raises(ProjectError, match="kişisel veri bulundu"):
             build(req, s, work, tmp_path / "no.vushare", p["preview_hash"])
         path, p, _ = bundle(store, s, work, tmp_path, allow=True)
         assert open_bundle(path)["manifest"]["pii_included"]
@@ -259,7 +259,7 @@ def test_pii_consent_opaque_hash_and_malicious_members(tmp_path):
         with zipfile.ZipFile(bad, "w") as z:
             for n, data in members.items():
                 z.writestr(n, b"wrong" if n == "projection.json" else data)
-        with pytest.raises(ProjectError, match="hash"):
+        with pytest.raises(ProjectError, match="bozuk"):
             open_bundle(bad)
         with zipfile.ZipFile(tmp_path / "traversal.vushare", "w") as z:
             for n, data in members.items():

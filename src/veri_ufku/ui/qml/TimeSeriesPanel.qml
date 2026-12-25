@@ -1,88 +1,725 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
+import "Format.js" as Format
 
+// Zaman serisi ve sinyal: tek kart, tek akış. Amaç seçilir, kart yalnız o amacın ayarlarını gösterir.
 Card {
     id: panel
     objectName: "timeSeriesPanel"
-    title: qsTr("Zaman serisi: geçmişten geleceği tahmin et")
+    title: qsTr("Zaman serisi ve sinyal")
     icon: "trending-up"
     collapsible: true
     expanded: false
     toggleName: "timeSeriesExpanded"
     signal helpRequested(var origin, string context)
+
+    readonly property bool wide: panel.width > 600 * Theme.scale
+    readonly property string goal: goalChoice.currentValue || "forecast"
+    readonly property bool signalMode: goal === "signal"
+    readonly property string method: goal === "forecast" ? methodChoice.currentValue || "level" : "naive"
+    // Üstel düzleştirme ve basit yöntemler temel hesapta, ötekiler gelişmiş hesapta çalışır.
+    readonly property bool simple: goal === "forecast" && ["level", "trend", "seasonal", "none"].includes(method)
+    readonly property bool usesSeason: ["seasonal", "sarima", "sarimax", "seasonal-naive"].includes(method)
+        || checks.includes("decomposition") || checks.includes("stl")
+    property var checks: ["decomposition", "acf"]
+    property var known: []
+    property var past: []
+    property var together: []
+    property var validationSeries: []
+    // Kayıtlı bir tarifteki özel toplam ağacı ekranda kurulamaz; olduğu gibi korunur.
+    property var savedHierarchy: []
+
+    readonly property var allColumns: timeSeries.columns
+    function isNumber(c) { return /^(U?Int|Float|Decimal)/.test(c.physical_type || "") }
+    function isDate(c) { return /^Date/.test(c.physical_type || "") }
+    readonly property var dateColumns: allColumns.filter(function(c) { return signalMode ? isNumber(c) : isDate(c) })
+    readonly property var valueColumns: allColumns.filter(function(c) {
+        return isNumber(c) && !c.identifier_candidate && c.id !== dateChoice.currentValue
+    })
+    readonly property var groupColumns: [{id: "", name: signalMode ? qsTr("Tek kayıt var") : qsTr("Tek seri var")}]
+        .concat(allColumns.filter(function(c) { return c.id !== dateChoice.currentValue && c.id !== measureChoice.currentValue }))
+    readonly property var otherColumns: [{id: "", name: qsTr("Seçin")}].concat(allColumns.filter(function(c) {
+        return ![dateChoice.currentValue, measureChoice.currentValue, groupChoice.currentValue].includes(c.id)
+    }))
+    readonly property var otherNumbers: otherColumns.filter(function(c) { return !c.id || isNumber(c) })
+    readonly property var series: groupChoice.currentValue ? timeSeries.groupValues(groupChoice.currentValue, signalMode) : []
+    readonly property bool hasClock: {
+        const column = allColumns.find(function(c) { return c.id === dateChoice.currentValue })
+        return !signalMode && !!column && /^Datetime/.test(column.physical_type || "")
+    }
+
+    function touched() { timeSeries.invalidate() }
+    function toggled(list, id, on) {
+        const rest = list.filter(function(x) { return x !== id })
+        return on ? rest.concat([id]) : rest
+    }
+
+    function start(id) {
+        panel.expanded = true
+        goalChoice.select(id)
+        touched()
+    }
+
+    function select(id) {
+        panel.expanded = true
+        const checkIds = ["decomposition", "stl", "acf", "pacf", "stationarity", "change-point"]
+        if (checkIds.includes(id)) {
+            goalChoice.select("diagnostics")
+            checks = [id]
+        } else if (id === "classification" || id === "clustering") {
+            goalChoice.select(id)
+        } else {
+            goalChoice.select("forecast")
+            if (!methodChoice.select(id))
+                methodChoice.select("arima")
+            if (id === "reconciliation")
+                totals.checked = true
+        }
+        touched()
+    }
+
+    function advanced() {
+        const task = goal
+        const notes = {}
+        if (method === "sarimax")
+            known.concat(past).forEach(function(id) { notes[id] = reason.text })
+        const chosen = task === "classification" ? validationSeries : []
+        return {
+            task: task,
+            method: task === "forecast" ? method : "naive",
+            diagnostics: task === "diagnostics" ? checks : [],
+            order: [orderP.value, orderD.value, orderQ.value],
+            seasonal_order: [seasonP.value, seasonD.value, seasonQ.value],
+            gap: gap.value, embargo: embargo.value, lags: lags.value,
+            difference: method === "var" && difference.checked ? 1 : 0,
+            known_future: method === "sarimax" ? known : [],
+            past_covariates: method === "sarimax" ? past : [],
+            availability: notes,
+            var_columns: method === "var" ? together : [],
+            var_assumption: method === "var" ? varReason.text : "",
+            hierarchy: task !== "forecast" ? [] : savedHierarchy.length ? savedHierarchy
+                : totals.checked ? series.map(function(s) { return [qsTr("Toplam"), s.id] }) : [],
+            training_series: task === "classification" ? series.map(function(s) { return s.id })
+                .filter(function(id) { return !chosen.includes(id) }) : [],
+            validation_series: chosen,
+            label: task === "classification" ? labelChoice.currentValue || "" : "",
+            clusters: clusters.value, seed: seed.value,
+            alpha: Math.round((100 - confidence.value)) / 100,
+            croston_alpha: .1, change_penalty: 3
+        }
+    }
+
     function spec() {
-        let result={date:dateChoice.currentValue||"",measurement:measureChoice.currentValue||"",group:groupChoice.currentValue||"",frequency:["D","h","W-MON","MS"][frequency.currentIndex],timezone:zone.text,resample:resample.checked,aggregation:resample.checked?(aggregation.currentIndex===0?"sum":"mean"):"none",horizon:Number(horizon.text),test_periods:Number(testPeriods.text),folds:Number(folds.text),seasonal_period:Number(season.text),window:Number(windowSize.text),model:["level","trend","seasonal","none"][modelChoice.currentIndex]};if(temporal.enabledMode)result.advanced=temporal.config();if(signalOptions.enabledMode){result.resample=false;result.aggregation="none";result.advanced=signalOptions.config(result.measurement)}return result
+        const result = {
+            date: dateChoice.currentValue || "", measurement: measureChoice.currentValue || "",
+            group: groupChoice.currentValue || "", frequency: frequency.currentValue,
+            timezone: hasClock ? zone.text.trim() : "",
+            resample: !signalMode && resample.checked,
+            aggregation: !signalMode && resample.checked ? aggregation.currentValue : "none",
+            horizon: horizon.value, test_periods: testPeriods.value, folds: folds.value,
+            seasonal_period: season.value === 1 ? 0 : season.value, window: windowSize.value,
+            model: simple ? method : "none"
+        }
+        if (signalMode)
+            result.advanced = signalOptions.config(result.measurement)
+        else if (!simple)
+            result.advanced = advanced()
+        return result
     }
-    Connections { target:timeSeries
-        function onRestoreRequested(value) {
-            let s=JSON.parse(value);temporal.restore(s.advanced&&s.advanced.family!=="signal"?s.advanced:null);signalOptions.restore(s.advanced&&s.advanced.family==="signal"?s.advanced:null)
-            for(let pair of [[dateChoice,s.date],[measureChoice,s.measurement],[groupChoice,s.group]]) {
-                for(let i=0;i<pair[0].count;i++)if(pair[0].valueAt(i)===pair[1])pair[0].currentIndex=i
+
+    function restore(value) {
+        const s = JSON.parse(value), a = s.advanced
+        goalChoice.select(!a ? "forecast" : a.family === "signal" ? "signal" : a.task)
+        dateChoice.select(s.date)
+        measureChoice.select(s.measurement)
+        groupChoice.select(s.group)
+        frequency.select(s.frequency)
+        zone.text = s.timezone
+        resample.checked = s.resample
+        aggregation.select(s.aggregation)
+        horizon.value = s.horizon
+        testPeriods.value = s.test_periods
+        folds.value = s.folds
+        season.value = s.seasonal_period
+        windowSize.value = s.window
+        savedHierarchy = []
+        if (!a) {
+            methodChoice.select(s.model)
+        } else if (a.family === "signal") {
+            signalOptions.restore(a)
+        } else {
+            methodChoice.select(a.method)
+            checks = a.diagnostics
+            orderP.value = a.order[0]; orderD.value = a.order[1]; orderQ.value = a.order[2]
+            seasonP.value = a.seasonal_order[0]; seasonD.value = a.seasonal_order[1]; seasonQ.value = a.seasonal_order[2]
+            gap.value = a.gap
+            embargo.value = a.embargo
+            lags.value = a.lags
+            difference.checked = a.difference === 1
+            known = a.known_future
+            past = a.past_covariates
+            reason.text = Object.keys(a.availability).length ? a.availability[Object.keys(a.availability)[0]] : ""
+            together = a.var_columns
+            varReason.text = a.var_assumption
+            savedHierarchy = a.hierarchy
+            totals.checked = a.hierarchy.length > 0
+            labelChoice.select(a.label)
+            validationSeries = a.validation_series
+            clusters.value = a.clusters
+            seed.value = a.seed
+            confidence.value = Math.round(100 - a.alpha * 100)
+        }
+    }
+
+    // Hesaba gitmeden önce, düğmenin altında tek cümleyle ne eksik.
+    readonly property string missing: {
+        if (!allColumns.length)
+            return ""
+        if (!dateColumns.length)
+            return signalMode ? qsTr("Bu veride sayısal zaman sütunu yok.")
+                : qsTr("Bu veride tarih sütunu yok. Temizle adımında sütunun türünü tarihe çevir.")
+        if (!valueColumns.length)
+            return qsTr("Bu veride ölçüm olarak kullanılacak sayısal sütun yok.")
+        if (goal === "diagnostics" && !checks.length)
+            return qsTr("En az bir inceleme seç.")
+        if (usesSeason && (goal === "forecast" || goal === "diagnostics") && season.value < 2)
+            return qsTr("Bu seçim için mevsim uzunluğunu yaz. Örnek: günlük veride 7, aylık veride 12.")
+        if (method === "sarimax" && !known.concat(past).length)
+            return qsTr("Dış etken olarak en az bir sütun ekle.")
+        if (method === "sarimax" && reason.text.trim().length < 3)
+            return qsTr("Dış etkenin değerini tahmin anında nereden bildiğini yaz.")
+        if (method === "var" && !together.length)
+            return qsTr("Birlikte tahmin edilecek en az bir sütun ekle.")
+        if (method === "var" && varReason.text.trim().length < 5)
+            return qsTr("Serilerin düzeyinin neden sabit kaldığını düşündüğünü yaz.")
+        if ((goal === "classification" || goal === "clustering" || (goal === "forecast" && method === "global-ridge") || totals.checked && totals.visible)
+                && !groupChoice.currentValue)
+            return qsTr("Bu seçim için serileri ayıran sütunu seç.")
+        if (goal === "classification" && !labelChoice.currentValue)
+            return qsTr("Serilerin sınıfını tutan sütunu seç.")
+        if (goal === "classification" && !validationSeries.length)
+            return qsTr("Doğrulama için en az bir seri işaretle.")
+        if (signalMode)
+            return signalOptions.missing
+        return ""
+    }
+
+    Connections {
+        target: timeSeries
+        function onRestoreRequested(value) { panel.restore(value) }
+        function onSelectTemporal(id) { panel.select(id) }
+        function onSelectSignal(id) {
+            panel.expanded = true
+            goalChoice.select("signal")
+            signalOptions.select(id)
+            panel.touched()
+        }
+    }
+
+    HintText {
+        text: panel.signalMode
+            ? qsTr("Eşit aralıkla ölçülmüş bir sinyalin hangi frekanslardan oluştuğunu gösterir. Verin değişmez.")
+            : qsTr("Tarih sırasını korur: model yalnız geçmişi görür. Verin değişmez.")
+    }
+    UiButton {
+        visible: false
+        objectName: "timeSeriesHelp"
+        text: qsTr("Yardım")
+        onClicked: panel.helpRequested(this, "model.time-series")
+    }
+
+    SectionLabel { text: qsTr("1. Amacını seç") }
+    SettingGrid {
+        wide: panel.wide
+        ChoiceCombo {
+            id: goalChoice
+            objectName: "timeSeriesGoal"
+            label: qsTr("Ne yapmak istiyorsun?")
+            model: [
+                {id: "forecast", name: qsTr("Geleceği tahmin et")},
+                {id: "diagnostics", name: qsTr("Eğilim ve mevsimi incele")},
+                {id: "clustering", name: qsTr("Benzer serileri grupla")},
+                {id: "classification", name: qsTr("Serileri sınıflandır")},
+                {id: "signal", name: qsTr("Sinyalin frekanslarını incele")}
+            ]
+            onActivated: panel.touched()
+        }
+        ChoiceCombo {
+            id: methodChoice
+            visible: panel.goal === "forecast"
+            objectName: "timeSeriesModel"
+            label: qsTr("Yöntem")
+            model: timeSeries.forecastMethods
+            onActivated: panel.touched()
+        }
+    }
+    HintText {
+        text: panel.goal === "forecast" ? (methodChoice.model[methodChoice.currentIndex] || {}).help || ""
+            : ({
+                diagnostics: qsTr("Tahmin yapmaz. Serinin eğilimini, mevsimini ve geçmişe bağlılığını gösterir."),
+                clustering: qsTr("Zaman içinde benzer hareket eden serileri aynı gruba koyar."),
+                classification: qsTr("Her seriyi tek örnek sayar ve bilinen sınıflardan birine yerleştirir."),
+                signal: qsTr("Ses, titreşim ya da sensör ölçümü gibi sık ölçülmüş veriler içindir.")
+            })[panel.goal]
+    }
+
+    SectionLabel { text: qsTr("2. Sütunları seç") }
+    SettingGrid {
+        wide: panel.wide
+        ChoiceCombo {
+            id: dateChoice
+            objectName: "timeSeriesDate"
+            label: panel.signalMode ? qsTr("Zaman sütunu (sayı)") : qsTr("Tarih sütunu")
+            model: panel.dateColumns
+            onActivated: panel.touched()
+        }
+        ChoiceCombo {
+            id: measureChoice
+            objectName: "timeSeriesMeasurement"
+            label: panel.signalMode ? qsTr("Ölçüm sütunu (ana kanal)") : qsTr("Ölçüm sütunu")
+            model: panel.valueColumns
+            onActivated: panel.touched()
+        }
+        ChoiceCombo {
+            id: groupChoice
+            objectName: "timeSeriesGroup"
+            label: panel.signalMode ? qsTr("Kayıtları ayıran sütun") : qsTr("Serileri ayıran sütun")
+            model: panel.groupColumns
+            onActivated: {
+                panel.validationSeries = []
+                panel.savedHierarchy = []
+                panel.touched()
             }
-            frequency.currentIndex=["D","h","W-MON","MS"].indexOf(s.frequency);zone.text=s.timezone
-            resample.checked=s.resample;aggregation.currentIndex=s.aggregation==="mean"?1:0
-            horizon.text=String(s.horizon);testPeriods.text=String(s.test_periods);folds.text=String(s.folds)
-            season.text=String(s.seasonal_period);windowSize.text=String(s.window);modelChoice.currentIndex=["level","trend","seasonal","none"].indexOf(s.model)
         }
     }
-    UiLabel { text:"Bu yol tarih sırasını korur: model yalnızca geçmişi görür, geleceği tahmin eder. Her grup ayrı bir seridir. Kaynak kayıtlar değişmez. En fazla 20 grup ve 100.000 kayıt.";Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiButton { visible: false; objectName:"timeSeriesHelp";property string helpContext:"model.time-series";text:"Sıklık ve doğrulama yardımı";onClicked:panel.helpRequested(this,"model.time-series") }
-    UiLabel { text:signalOptions.enabledMode?"Sinyal: sayısal zaman ve ana kanal; kayıt/grup isteğe bağlı":"Tarih (Date/Datetime) ve sayısal ölçüm" }
-    UiCombo { id:dateChoice;objectName:"timeSeriesDate";model:timeSeries.columns;textRole:"name";valueRole:"id";Layout.fillWidth:true;Accessible.name:"Zaman serisi tarih sütunu";onActivated:timeSeries.invalidate() }
-    UiCombo { id:measureChoice;objectName:"timeSeriesMeasurement";model:timeSeries.columns;textRole:"name";valueRole:"id";Layout.fillWidth:true;Accessible.name:"Zaman serisi ölçüm";onActivated:timeSeries.invalidate() }
-    UiLabel { text:temporal.enabledMode?"Series/panel kimliği — local ayrı, global ortak geçmiş":"İsteğe bağlı grup — seriler birbirinin geçmişini kullanmaz";Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiCombo { accessibleLabel: "Zaman serisi grubu"; id:groupChoice;objectName:"timeSeriesGroup";model:[{id:"",name:"Grup yok"}].concat(timeSeries.columns);textRole:"name";valueRole:"id";Layout.fillWidth:true;onActivated:timeSeries.invalidate() }
-    ColumnLayout { visible:!signalOptions.enabledMode;Layout.fillWidth:true
-    UiLabel { text:"Sıklık: saatlik UTC geçen saat; günlük/haftalık/aylık yerel takvim başlangıcı. Haftalık pazartesi, aylık ayın ilk günü. Date için saat dilimi yoktur. Datetime saat dilimsizse IANA dilimi seçin; DST belirsiz saatleri reddedilir.";Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiCombo { accessibleLabel: "Dönem sıklığı"; id:frequency;objectName:"timeSeriesFrequency";model:["Günlük","Saatlik","Haftalık — pazartesi","Aylık — ay başı"];Layout.fillWidth:true;onActivated:timeSeries.invalidate() }
-    UiTextField { id:zone;objectName:"timeSeriesTimezone";placeholderText:"IANA saat dilimi; ör. Europe/Istanbul";maximumLength:64;Layout.fillWidth:true;Accessible.name:qsTr("Saat dilimi");onTextChanged:timeSeries.invalidate() }
-    UiCheckBox { id:resample;objectName:"timeSeriesResample";text:"Açık seçim: yeniden örnekle ve aynı dönemleri birleştir";onCheckedChanged:timeSeries.invalidate() }
-    UiCombo { accessibleLabel: "Dönem özetleme yöntemi"; id:aggregation;objectName:"timeSeriesAggregation";visible:resample.checked;model:["Toplam — dönem içindeki miktar (satış/adet)","Ortalama — dönem içindeki ölçüm düzeyi (sıcaklık)"];Layout.fillWidth:true;onActivated:timeSeries.invalidate() }
-    UiLabel { text:"Toplam miktarları toplar; sıcaklık gibi düzeylerde çoğu kez anlamlı değildir. Ortalama her kayda eşit ağırlık verir; zaman ağırlıklı ortalama değildir. Binler [başlangıç, sonraki başlangıç) aralığıdır. Eksik dönemler sıfır sayılmaz; tahmin durur ve açık veri hazırlığı gerekir. Duplicate tarihte seçim olmadan hesap yapılmaz.";Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiLabel { text:"Tahmin ufku (1–60 dönem); final test aralığı (ufuk kadar veya daha uzun, en çok 120)";Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiTextField { id:horizon;objectName:"timeSeriesHorizon";text:"3";maximumLength:3;Layout.fillWidth:true;Accessible.name:"Tahmin ufku";onTextChanged:timeSeries.invalidate() }
-    UiTextField { id:testPeriods;objectName:"timeSeriesTestPeriods";text:"6";maximumLength:3;Layout.fillWidth:true;Accessible.name:"Final test dönem sayısı";onTextChanged:timeSeries.invalidate() }
-    UiLabel { text:"Rolling-origin fold sayısı (2–5): eğitim büyür, doğrulama hep sonraki ufuktur. Final test hiçbir fold'a girmez.";Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiTextField { id:folds;objectName:"timeSeriesFolds";text:"3";maximumLength:1;Layout.fillWidth:true;Accessible.name:"Rolling-origin fold sayısı";onTextChanged:timeSeries.invalidate() }
-    UiLabel { text:"Mevsim dönemi: 0 kapalı; 2–366 gözlemde bir tekrar. Günlükte haftalık tekrar için 7; aylıkta yıllık tekrar için 12. Otomatik mevsim varsayımı yok.";Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiTextField { id:season;objectName:"timeSeriesSeason";text:"0";maximumLength:3;Layout.fillWidth:true;Accessible.name:"Mevsim dönemi";onTextChanged:timeSeries.invalidate() }
-    UiButton { visible: false; objectName:"timeSeriesSeasonHelp";property string helpContext:"timeseries.seasonality";text:"Mevsimsellik yardımı";onClicked:panel.helpRequested(this,"timeseries.seasonality") }
-    UiLabel { text:"Geçmiş hareketli ortalama penceresi (2–60): önce lag 1, sonra geçmiş pencere. Merkezli pencere/gelecekle doldurma yok. Grafik mevcut hedefi özelliğe katmaz.";Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiTextField { id:windowSize;objectName:"timeSeriesWindow";text:"3";maximumLength:2;Layout.fillWidth:true;Accessible.name:"Geçmiş hareketli ortalama penceresi";onTextChanged:timeSeries.invalidate() }
-    UiButton { visible: false; objectName:"timeSeriesLagHelp";property string helpContext:"timeseries.lag";text:"Lag ve pencere yardımı";onClicked:panel.helpRequested(this,"timeseries.lag") }
-    UiCombo { accessibleLabel: "Zaman serisi modeli"; id:modelChoice;objectName:"timeSeriesModel";model:["ExponentialSmoothing — düzey","ExponentialSmoothing — toplamsal trend","ExponentialSmoothing — toplamsal trend ve mevsim","Yalnız baseline"];Layout.fillWidth:true;onActivated:timeSeries.invalidate() }
-    UiLabel { text:"İlk parçanın eğitimi en az max(12, 3 × mevsim dönemi, pencere + 1) dönem olmalı. Toplam geçmiş ayrıca parça × ufuk ve son aralığı kapsamalı. Naif yöntem son değeri, mevsimsel naif yöntem son mevsimi tekrarlar. Model yalnız yuvarlanan başlangıç MAE'siyle seçilir; eşitlikte başlangıç modeli önce gelir. Gelişmiş model her zaman daha iyi değildir.";Layout.fillWidth:true;wrapMode:Text.Wrap }
-    }
-    TemporalPanel { visible:!signalOptions.enabledMode;id:temporal; onEnabledModeChanged:{if(enabledMode)signalOptions.restore(null)} Layout.fillWidth:true;onHelpRequested:function(origin,context){panel.helpRequested(origin,context)} }
-    SignalPanel { id:signalOptions; onEnabledModeChanged:{if(enabledMode)temporal.restore(null)} Layout.fillWidth:true; onHelpRequested:function(origin,context){panel.helpRequested(origin,context)} }
-    UiButton { objectName:"timeSeriesRun";text:signalOptions.enabledMode?"Sinyali doğrula ve hesapla":"Geliştirme ve başlangıç modeli karşılaştırmasını hesapla";multiline:true;Layout.fillWidth:true;primary:true;enabled:!timeSeries.busy&&!projects.busy&&!projects.readOnly;onClicked:timeSeries.create(JSON.stringify(panel.spec())) }
-    UiButton { objectName:"timeSeriesCancel";text:qsTr("İptal");visible:timeSeries.busy;onClicked:timeSeries.cancel() }
-    UiLabel { text:timeSeries.message;Layout.fillWidth:true;wrapMode:Text.Wrap }
-    StateNotice { visible:!!timeSeries.errorText;heading:"Zaman serisi tamamlanamadı";detail:timeSeries.errorText;Layout.fillWidth:true }
-    UiLabel { visible:!!timeSeries.report.schema&&!timeSeries.current;text:"Sonuç eski veri/ayara bağlı; güncel başarı olarak kullanmayın.";Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiLabel { visible:!!timeSeries.report.schema;text:(timeSeries.report.warning||"")+" "+(timeSeries.report.interpretation||"");Layout.fillWidth:true;wrapMode:Text.Wrap }
-    Repeater {
-        model:timeSeries.report.groups||[]
-        delegate: ColumnLayout {
-            required property var modelData
-            Layout.fillWidth:true
-            UiLabel { text:modelData.group+" · "+modelData.timezone+" · "+modelData.periods+" dönem · "+modelData.duplicate_dates+" duplicate · "+modelData.missing_periods+" eksik dönem";Layout.fillWidth:true;wrapMode:Text.Wrap }
-            UiLabel { text:"Eğitim sonu: "+modelData.train_end+"; saklı final: "+modelData.test_start+" — "+modelData.test_end+". Seçim: "+modelData.chosen;Layout.fillWidth:true;wrapMode:Text.Wrap }
-            UiLabel { text:"Geliştirme trendi: "+Number(modelData.trend_per_period).toPrecision(5)+" ölçüm birimi/dönem. MAE ve RMSE ölçüm birimindedir.";Layout.fillWidth:true;wrapMode:Text.Wrap }
-            Repeater { model:modelData.comparisons;delegate:UiLabel { required property var modelData;text:"Rolling-origin · "+modelData.method+": MAE "+Number(modelData.mae).toPrecision(6)+" · RMSE "+Number(modelData.rmse).toPrecision(6)+" · n="+modelData.n;Layout.fillWidth:true;wrapMode:Text.Wrap } }
-            Repeater { model:modelData.invalid_models;delegate:UiLabel { required property var modelData;text:"Geçersiz model · "+modelData.method+": "+modelData.reason;Layout.fillWidth:true;wrapMode:Text.Wrap } }
-            TimeSeriesPlot { points:modelData.history;Layout.fillWidth:true;Layout.preferredHeight:220 }
-            UiLabel { text:"Mevsim profili — yalnız geliştirme, faz ortalamaları: "+(modelData.seasonal_profile.length?modelData.seasonal_profile.map(p=>p.phase+": "+Number(p.mean).toPrecision(4)).join("; "):"Dönem seçilmedi");Layout.fillWidth:true;wrapMode:Text.Wrap }
-            Repeater { model:modelData.forecast;delegate:UiLabel { required property var modelData;text:modelData.date+" → tahmin "+Number(modelData.predicted).toPrecision(6)+(modelData.actual===null?" · gerçek saklı":" · gerçek "+Number(modelData.actual).toPrecision(6));Layout.fillWidth:true;wrapMode:Text.Wrap } }
-            UiLabel { visible:!timeSeries.report.advanced;text:"Kaynak tarihinin ötesi — model yalnız eğitim sonuna kadar gördü; aradaki final dönemler de tahmin mesafesine dahildir. Aralık desteklenmiyor.";Layout.fillWidth:true;wrapMode:Text.Wrap }
-            Repeater { model:modelData.future_forecast||[];delegate:UiLabel { required property var modelData;text:modelData.date+" → gelecek tahmini "+Number(modelData.predicted).toPrecision(6);Layout.fillWidth:true;wrapMode:Text.Wrap } }
-            Repeater { model:modelData.final_metrics;delegate:UiLabel { required property var modelData;text:"Final · "+modelData.method+": MAE "+Number(modelData.mae).toPrecision(6)+" · RMSE "+Number(modelData.rmse).toPrecision(6);Layout.fillWidth:true;wrapMode:Text.Wrap } }
+
+    SectionLabel { text: qsTr("3. Ayarları gözden geçir") }
+    ColumnLayout {
+        visible: !panel.signalMode
+        Layout.fillWidth: true
+        spacing: Theme.sm
+        SettingGrid {
+            wide: panel.wide
+            ChoiceCombo {
+                id: frequency
+                objectName: "timeSeriesFrequency"
+                label: qsTr("Veri ne sıklıkta?")
+                model: [
+                    {id: "D", name: qsTr("Her gün")},
+                    {id: "h", name: qsTr("Her saat")},
+                    {id: "W-MON", name: qsTr("Her hafta (pazartesi)")},
+                    {id: "MS", name: qsTr("Her ay (ayın ilk günü)")}
+                ]
+                onActivated: panel.touched()
+            }
+            NumberBox {
+                id: horizon
+                visible: panel.goal === "forecast"
+                name: "timeSeriesHorizon"
+                label: qsTr("Kaç dönem sonrası tahmin edilsin?")
+                from: 1; to: 60; value: 3
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
+                id: testPeriods
+                name: "timeSeriesTestPeriods"
+                label: qsTr("Son sınav için saklanan dönem")
+                from: 1; to: 120; value: 6
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
+                id: season
+                visible: panel.goal === "forecast" || panel.goal === "diagnostics"
+                name: "timeSeriesSeason"
+                label: qsTr("Mevsim uzunluğu (0: yok)")
+                from: 0; to: 366; value: 0
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
+                id: clusters
+                visible: panel.goal === "clustering"
+                name: "temporalClusters"
+                label: qsTr("Kaç grup olsun?")
+                from: 2; to: 4; value: 2
+                onValueChanged: panel.touched()
+            }
+            ChoiceCombo {
+                id: labelChoice
+                visible: panel.goal === "classification"
+                objectName: "temporalLabel"
+                label: qsTr("Serinin sınıfını tutan sütun")
+                model: panel.otherColumns
+                onActivated: panel.touched()
+            }
+            UiTextField {
+                id: zone
+                visible: panel.hasClock
+                objectName: "timeSeriesTimezone"
+                label: qsTr("Saat dilimi")
+                text: "Europe/Istanbul"
+                maximumLength: 64
+                Layout.fillWidth: true
+                onTextChanged: panel.touched()
+            }
+        }
+        HintText {
+            visible: panel.goal === "forecast" || panel.goal === "diagnostics"
+            text: qsTr("Mevsim, kendini tekrar eden süredir: günlük veride haftalık tekrar 7, aylık veride yıllık tekrar 12.")
+        }
+
+        ColumnLayout {
+            visible: panel.goal === "diagnostics"
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            UiLabel { text: qsTr("Neye bakılsın?"); font.weight: Font.DemiBold }
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.md
+                Repeater {
+                    model: timeSeries.checkNames
+                    UiCheckBox {
+                        required property var modelData
+                        objectName: "temporalCheck_" + modelData.id
+                        text: modelData.name
+                        checked: panel.checks.includes(modelData.id)
+                        onToggled: {
+                            panel.checks = panel.toggled(panel.checks, modelData.id, checked)
+                            panel.touched()
+                        }
+                    }
+                }
+            }
+        }
+
+        ColumnLayout {
+            visible: panel.goal === "forecast" && panel.method === "sarimax"
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            ColumnPicker {
+                fieldName: "temporalKnown"
+                buttonName: "temporalKnownAdd"
+                label: qsTr("Geleceği önceden bilinen etken")
+                buttonText: qsTr("Etkeni ekle")
+                hintText: qsTr("Takvim, planlanan fiyat ya da kampanya gibi. Gerçekleşmiş hava durumu buraya girmez.")
+                emptyText: qsTr("Henüz etken eklenmedi.")
+                columns: panel.otherNumbers
+                selected: panel.known
+                maximum: 4
+                onEdited: function(values) { panel.known = values; panel.touched() }
+            }
+            ColumnPicker {
+                fieldName: "temporalPast"
+                buttonName: "temporalPastAdd"
+                label: qsTr("Yalnız geçmişi bilinen etken")
+                buttonText: qsTr("Etkeni ekle")
+                hintText: qsTr("Modele gecikmeli girer. Bakılan geçmiş dönem sayısını buna göre artır.")
+                emptyText: qsTr("Henüz etken eklenmedi.")
+                columns: panel.otherNumbers
+                selected: panel.past
+                maximum: 4
+                onEdited: function(values) { panel.past = values; panel.touched() }
+            }
+            UiTextField {
+                id: reason
+                objectName: "temporalAvailability"
+                label: qsTr("Bu değerleri tahmin anında nereden biliyorsun?")
+                maximumLength: 500
+                Layout.fillWidth: true
+                onTextEdited: panel.touched()
+            }
+        }
+
+        ColumnLayout {
+            visible: panel.goal === "forecast" && panel.method === "var"
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            ColumnPicker {
+                fieldName: "temporalVar"
+                buttonName: "temporalVarAdd"
+                label: qsTr("Birlikte tahmin edilecek sütun")
+                emptyText: qsTr("Henüz sütun eklenmedi. En çok 3 sütun ekleyebilirsin.")
+                columns: panel.otherNumbers
+                selected: panel.together
+                maximum: 3
+                onEdited: function(values) { panel.together = values; panel.touched() }
+            }
+            UiTextField {
+                id: varReason
+                objectName: "temporalVarReason"
+                label: qsTr("Serilerin düzeyi neden sabit kalıyor?")
+                maximumLength: 500
+                Layout.fillWidth: true
+                onTextEdited: panel.touched()
+            }
+            UiCheckBox {
+                id: difference
+                objectName: "temporalDifference"
+                text: qsTr("Değerler yerine dönemden döneme değişimi kullan")
+                onToggled: panel.touched()
+            }
+        }
+
+        UiCheckBox {
+            id: totals
+            objectName: "temporalTotals"
+            visible: panel.goal === "forecast" && !panel.simple && !!groupChoice.currentValue
+            text: qsTr("Bütün serilerin toplamını da tahmin et")
+            onToggled: { panel.savedHierarchy = []; panel.touched() }
+        }
+
+        ColumnLayout {
+            visible: panel.goal === "classification" && panel.series.length > 0
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            UiLabel { text: qsTr("Doğrulamada hangi seriler sınansın?"); font.weight: Font.DemiBold }
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.md
+                Repeater {
+                    model: panel.goal === "classification" ? panel.series : []
+                    UiCheckBox {
+                        required property var modelData
+                        objectName: "temporalValidation_" + modelData.name
+                        text: modelData.name
+                        checked: panel.validationSeries.includes(modelData.id)
+                        onToggled: {
+                            panel.validationSeries = panel.toggled(panel.validationSeries, modelData.id, checked)
+                            panel.touched()
+                        }
+                    }
+                }
+            }
+            HintText { text: qsTr("İşaretlemediğin seriler öğrenmede kullanılır.") }
+        }
+
+        UiCheckBox {
+            id: resample
+            objectName: "timeSeriesResample"
+            visible: panel.simple
+            text: qsTr("Aynı döneme düşen satırları birleştir")
+            onCheckedChanged: panel.touched()
+        }
+        ChoiceCombo {
+            id: aggregation
+            objectName: "timeSeriesAggregation"
+            visible: panel.simple && resample.checked
+            label: qsTr("Nasıl birleşsin?")
+            model: [
+                {id: "sum", name: qsTr("Topla (satış, adet gibi miktarlar)")},
+                {id: "mean", name: qsTr("Ortalamasını al (sıcaklık gibi düzeyler)")}
+            ]
+            onActivated: panel.touched()
+        }
+
+        UiCheckBox {
+            id: details
+            objectName: "timeSeriesDetails"
+            text: qsTr("Ayrıntılı ayarları göster")
+        }
+        SettingGrid {
+            visible: details.checked
+            wide: panel.wide
+            NumberBox {
+                id: folds
+                visible: panel.goal === "forecast"
+                name: "timeSeriesFolds"
+                label: qsTr("Geçmişte kaç kez denensin?")
+                from: 2; to: 5; value: 3
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
+                id: windowSize
+                visible: panel.simple
+                name: "timeSeriesWindow"
+                label: qsTr("Hareketli ortalama kaç dönem?")
+                from: 2; to: 60; value: 3
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
+                id: lags
+                visible: !panel.simple && !["classification", "clustering"].includes(panel.goal)
+                name: "temporalLags"
+                label: qsTr("Bakılan geçmiş dönem sayısı")
+                from: 1; to: 12; value: 4
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
+                id: gap
+                visible: panel.goal === "forecast" && !panel.simple
+                name: "temporalGap"
+                label: qsTr("Geçmişle tahmin arasındaki boşluk")
+                from: 0; to: 30; value: 0
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
+                id: embargo
+                visible: panel.goal === "forecast" && !panel.simple
+                name: "temporalEmbargo"
+                label: qsTr("Ek güvenlik boşluğu")
+                from: 0; to: 30; value: 0
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
+                id: confidence
+                visible: panel.goal === "forecast" && !panel.simple
+                name: "temporalConfidence"
+                label: qsTr("Tahmin aralığının güveni (%)")
+                from: 50; to: 95; value: 80; stepSize: 5
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
+                id: orderP
+                visible: ["arima", "sarima", "sarimax"].includes(panel.method)
+                name: "temporalOrderP"
+                label: qsTr("Önceki değer sayısı (p)")
+                from: 0; to: 2; value: 1
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
+                id: orderD
+                visible: orderP.visible
+                name: "temporalOrderD"
+                label: qsTr("Fark alma (d)")
+                from: 0; to: 1; value: 0
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
+                id: orderQ
+                visible: orderP.visible
+                name: "temporalOrderQ"
+                label: qsTr("Önceki hata sayısı (q)")
+                from: 0; to: 2; value: 0
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
+                id: seasonP
+                visible: ["sarima", "sarimax"].includes(panel.method)
+                name: "temporalSeasonP"
+                label: qsTr("Mevsimlik önceki değer (P)")
+                from: 0; to: 2; value: 1
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
+                id: seasonD
+                visible: seasonP.visible
+                name: "temporalSeasonD"
+                label: qsTr("Mevsimlik fark alma (D)")
+                from: 0; to: 1; value: 0
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
+                id: seasonQ
+                visible: seasonP.visible
+                name: "temporalSeasonQ"
+                label: qsTr("Mevsimlik önceki hata (Q)")
+                from: 0; to: 2; value: 0
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
+                id: seed
+                visible: panel.goal === "clustering"
+                name: "temporalSeed"
+                label: qsTr("Rastgelelik numarası")
+                from: 0; to: 2147483647; value: 53
+                onValueChanged: panel.touched()
+            }
         }
     }
-    UiLabel { visible:!signalOptions.enabledMode;text:timeSeries.report.advanced?"Advanced final tüm saklı test dönemlerini frozen origin/model ile değerlendirir. Out-of-source future covariate dosyası/model persistence bu dilimde kapalı. Test defteri kalıcıdır; sonradan seçim keşifseldir.":"Son sınav gerçek değerleri açar ve kullanımı kalıcı olarak kaydedilir. Sınavdan sonra ayar ya da model değiştirmek keşif amaçlıdır; yeni çalıştırma önceki kullanımı silmez. Gelecek tahminleri kaynağın son tarihinin ötesine uzanır; model yalnız geliştirme geçmişinden öğrenir, son sınavın gerçek değerlerini kullanmaz.";Layout.fillWidth:true;wrapMode:Text.Wrap }
-    UiButton { objectName:"timeSeriesFinal";visible:!signalOptions.enabledMode;text:"Kullanımı kaydet ve saklı final testi aç";multiline:true;Layout.fillWidth:true;enabled:timeSeries.current&&timeSeries.report.mode==="development"&&(!timeSeries.report.advanced||timeSeries.report.advanced.spec.task==="forecast")&&!timeSeries.busy&&!projects.busy&&!projects.readOnly;onClicked:timeSeries.finalTest() }
-    UiButton { visible: false; objectName:"timeSeriesValidationHelp";property string helpContext:"timeseries.validation";text:"Ufuk ve geçmişten geleceğe doğrulama";onClicked:panel.helpRequested(this,"timeseries.validation") }
-    UiCombo { accessibleLabel: "Kayıtlı zaman analizi"; id:saved;objectName:"timeSeriesSaved";model:timeSeries.savedRuns;textRole:"label";valueRole:"id";Layout.fillWidth:true }
-    UiButton { objectName:"timeSeriesOpen";text:"Kayıtlı zaman serisi sonucunu aç";enabled:saved.currentIndex>=0&&!timeSeries.busy&&!projects.busy;onClicked:timeSeries.openSaved(saved.currentValue) }
+    SignalPanel {
+        id: signalOptions
+        visible: panel.signalMode
+        wide: panel.wide
+        columns: panel.otherColumns
+        numbers: panel.otherNumbers
+        mainName: measureChoice.currentText
+        recordings: panel.signalMode ? panel.series : []
+        grouped: !!groupChoice.currentValue
+        onEdited: panel.touched()
+        onHelpRequested: function(origin, context) { panel.helpRequested(origin, context) }
+    }
+
+    RowLayout {
+        spacing: Theme.sm
+        UiButton {
+            objectName: "timeSeriesRun"
+            text: ({forecast: qsTr("Tahmini hesapla"), diagnostics: qsTr("Seriyi incele"),
+                    clustering: qsTr("Serileri grupla"), classification: qsTr("Serileri sınıflandır"),
+                    signal: qsTr("Sinyali incele")})[panel.goal]
+            primary: true
+            enabled: !panel.missing && panel.allColumns.length > 0 && !timeSeries.busy && !projects.busy && !projects.readOnly
+            onClicked: timeSeries.create(JSON.stringify(panel.spec()))
+        }
+        UiButton {
+            objectName: "timeSeriesCancel"
+            text: qsTr("Vazgeç")
+            visible: timeSeries.busy
+            onClicked: timeSeries.cancel()
+        }
+    }
+    HintText {
+        visible: text.length > 0
+        text: panel.missing
+    }
+    HintText {
+        visible: text.length > 0 && !timeSeries.errorText
+        text: timeSeries.message
+    }
+    StateNotice {
+        objectName: "timeSeriesError"
+        visible: timeSeries.errorText.length > 0
+        kind: "error"
+        heading: qsTr("Hesap yapılamadı")
+        detail: timeSeries.errorText
+        Layout.fillWidth: true
+    }
+
+    TimeSeriesResults {
+        objectName: "timeSeriesResults"
+        visible: !!timeSeries.report.schema && (timeSeries.report.advanced || {}).schema !== "SignalRun/v1"
+        report: visible ? timeSeries.report : ({})
+        stale: !timeSeries.current
+    }
+    SignalResults {
+        objectName: "signalReport"
+        visible: (timeSeries.report.advanced || {}).schema === "SignalRun/v1"
+        report: visible ? timeSeries.report : ({})
+        stale: !timeSeries.current
+        columns: panel.allColumns
+    }
+    UiButton {
+        objectName: "timeSeriesFinal"
+        visible: timeSeries.report.mode === "development"
+            && (!timeSeries.report.advanced || (timeSeries.report.advanced.spec || {}).task === "forecast")
+        text: qsTr("Son sınavı yap")
+        enabled: timeSeries.current && !timeSeries.busy && !projects.busy && !projects.readOnly
+        onClicked: timeSeries.finalTest()
+    }
+    HintText {
+        visible: timeSeries.report.mode === "development"
+            && (!timeSeries.report.advanced || (timeSeries.report.advanced.spec || {}).task === "forecast")
+        text: qsTr("Saklı dönemlerin gerçek değerleri açılır ve bu kullanım kaydedilir. Ayarlarına karar verince yap.")
+    }
+
+    RowLayout {
+        visible: timeSeries.savedRuns.length > 0
+        Layout.fillWidth: true
+        spacing: Theme.sm
+        UiCombo {
+            id: saved
+            objectName: "timeSeriesSaved"
+            accessibleLabel: qsTr("Projede kayıtlı sonuçlar")
+            model: timeSeries.savedRuns
+            textRole: "label"
+            valueRole: "id"
+            Layout.fillWidth: true
+            Layout.maximumWidth: 420 * Theme.scale
+        }
+        UiButton {
+            objectName: "timeSeriesOpen"
+            text: qsTr("Sonucu aç")
+            enabled: saved.currentIndex >= 0 && !timeSeries.busy && !projects.busy
+            onClicked: timeSeries.openSaved(saved.currentValue)
+        }
+        Item { Layout.fillWidth: true }
+    }
 }

@@ -271,7 +271,7 @@ def _groups(frame, compare, used, names):
     if kind == "column":
         ident = compare.get("column", "")
         if ident not in names:
-            raise ProjectError("Karşılaştırma sütununu seçin.")
+            raise ProjectError("Karşılaştırma sütununu seç.")
         labels = _labels(frame[names[ident]])
         values = sorted({v for v in labels if v is not None})
         if len(values) != 2:

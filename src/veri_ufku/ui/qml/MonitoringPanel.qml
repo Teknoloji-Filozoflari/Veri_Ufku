@@ -2,85 +2,183 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
+// Yeni gelen veriyi eskisiyle karşılaştırır: hangi sütun değişti, kayıtlı modelin tahminleri kaydı mı?
 Card {
-    id: root
+    id: panel
     objectName: "monitoringPanel"
     title: qsTr("Model izleme")
     icon: "activity"
     collapsible: true
     expanded: false
     toggleName: "monitoringExpanded"
-    signal helpRequested(var origin, string context)
-    function number(v) { return v === null || v === undefined ? "sunulmuyor" : typeof v === "number" ? Number(v).toPrecision(5) : String(v) }
-    function resultText(r) {
-        if (!r || !r.run_id) return "Henüz izleme sonucu yok. Referans ve pencereyi seçip açıkça çalıştırın."
-        let rows=["Yerel batch izleme · " + r.run_id, "Referans: " + r.reference.version + " · n=" + r.reference.n,
-            "Pencere: " + r.window.version + " · n=" + r.window.n + " · zaman filtresinde dışlanan=" + r.window.excluded_by_window,
-            r.spec.window_start + " → " + r.spec.window_end + " · as_of=" + r.spec.as_of,
-            "Seçim: " + r.window.selection, "Eşikler: PSI=" + r.spec.psi_threshold + " · KS D=" + r.spec.ks_effect_threshold + " · alpha=" + r.spec.alpha + " · JS=" + r.spec.js_threshold + " · Wasserstein=" + r.spec.wasserstein_threshold + " (kaynak birimi)",
-            "Eksiklik eşiği=" + r.spec.missing_threshold + " · min_n=" + r.spec.min_n + " · bin=" + r.spec.bins, "", "Şema ve özellikler"]
-        for(let v of r.schema_drift) rows.push((v.alarm ? "UYARI · " : "Ölçüldü · ") + v.reference_column + " → " + v.window_column + " · " + (v.status || v.reference_type + " / " + v.window_type) + (v.metadata_difference && Object.keys(v.metadata_difference).length ? " · birim/ölçüm metadata farkı" : ""))
-        for(let v of r.features) {
-            let d=v.distribution, q=v.quality
-            rows.push(v.window + " · " + d.status + " · alarm=" + d.alarm + " · PSI=" + number(d.psi) + " · Wasserstein=" + number(d.wasserstein) + " · JS=" + number(d.js_distance),
-                "n referans/pencere=" + number(d.reference_n) + "/" + number(d.window_n) + " · dışlanan=" + number(d.reference_excluded) + "/" + number(d.window_excluded) + " · KS D=" + number(d.ks_effect) + " · düzeltilmiş p=" + number(d.ks_p_bonferroni),
-                "Eksik/sonlu olmayan oran referans/pencere=" + number(q.reference_missing_rate) + "/" + number(q.window_missing_rate) + " · kalite alarmı=" + number(q.alarm))
-        }
-        rows.push("", "Veri sözleşmesi")
-        for(let side of ["reference","window"]) {
-            let q=r.data_quality[side]
-            rows.push(side + " · " + q.contract_status + " · hata ihlali=" + number(q.error_violations) + " · uyarı ihlali=" + number(q.warning_violations))
-            for(let v of q.rules || []) rows.push(v.rule_id + " · " + v.kind + " · " + v.severity + " · ihlal=" + v.violations)
-            if(q.unsupported_foreign_key_rules && q.unsupported_foreign_key_rules.length) rows.push("FK monitoring desteklenmiyor: " + q.unsupported_foreign_key_rules.join(", "))
-        }
-        rows.push("", "Model / gerçek hedef")
-        if(!r.models.length) rows.push("Model seçilmedi: yalnız veri izleme. Başarı ve kalibrasyon ölçülmedi.")
-        for(let m of r.models) {
-            let e=m.window_evaluation
-            rows.push(m.role + " · " + m.run_id, "Hedef durumu: " + e.status + " · eşleşen n=" + e.n,
-                "Metrikler: " + (e.metrics ? JSON.stringify(e.metrics) : "SUNULMUYOR — gerçek hedef yok veya yetersiz"),
-                "Kalibrasyon: " + (e.calibration ? "reliability n=" + e.calibration.n + " · ortalama ECE=" + number(e.calibration.mean_ece) + " · class n=" + e.calibration.class_counts.join(", ") : "SUNULMUYOR"))
-            if(e.label_delay) rows.push("Hedef gecikmesi: pending=" + e.label_delay.pending + " · overdue=" + e.label_delay.overdue + " · gözlenen ortalama saniye=" + number(e.label_delay.observed_mean_seconds))
-            for(let c of m.performance_changes) rows.push(c.metric + " referans farkı=" + number(c.delta) + " · eşik=" + c.threshold + " · alarm=" + c.alarm)
-            if(m.calibration_change) rows.push("ECE değişimi=" + number(m.calibration_change.delta) + " · alarm=" + m.calibration_change.alarm)
-        }
-        for(let p of r.prediction_drift) rows.push("Tahmin drift · " + p.role + " · PSI=" + number(p.distribution.psi) + " · Wasserstein=" + number(p.distribution.wasserstein) + " · JS=" + number(p.distribution.js_distance) + " · alarm=" + p.distribution.alarm)
-        rows.push("Shadow: " + r.shadow.status + (r.shadow.n ? " · n=" + r.shadow.n + " · tahmin farkı=" + number(r.shadow.mean_absolute_prediction_difference) + " · performans karşılaştırılabilir=" + r.shadow.performance_available : ""),
-            "Yeni eğitim / otomatik deploy / overwrite: YOK · fit çağrısı=" + r.fit_calls, "", "Yorum sınırları")
-        for(let warning of r.limitations) rows.push("• " + warning)
-        return rows.join("\n")
+    readonly property bool wide: panel.width > 600 * Theme.scale
+    readonly property string helpContext: "model.monitor.batch"
+    readonly property var draft: {
+        // Kayıtlı veriler değişince tarif de yenilensin.
+        let tables = monitoring.datasets
+        return tables.length > 1
+            ? monitoring.draft(reference.currentValue || "", fresh.currentValue || "", firstDay.text, lastDay.text, model.currentValue || "")
+            : ({text: "", missing: qsTr("Karşılaştırmak için iki tablo aktar: eski veri ve yeni veri.")})
     }
+    readonly property string missing: ownRecipe.checked ? "" : draft.missing
+    readonly property var route: monitoring.currentRoute.value || ({})
+    signal helpRequested(var origin, string context)
+
+    function daysAgo(count) {
+        let day = new Date()
+        day.setDate(day.getDate() - count)
+        return Qt.formatDate(day, "yyyy-MM-dd")
+    }
+    // Yeni aktarılan tablo listenin sonundadır; "Yeni veri" ilk açılışta onu gösterir.
+    function pickTables() {
+        if (reference.currentValue === fresh.currentValue) fresh.currentIndex = monitoring.datasets.length - 1
+    }
+    Component.onCompleted: pickTables()
+    Connections {
+        target: monitoring
+        function onChanged() { Qt.callLater(panel.pickTables) }
+    }
+    function modelName(id) {
+        for (let item of monitoring.models)
+            if (item.id === id) return item.name
+        return id ? qsTr("silinmiş model") : qsTr("yok")
+    }
+
     ColumnLayout {
+        visible: panel.expanded
         Layout.fillWidth: true
-        UiLabel { text: "Referans/pencere ve eşikler kayıtlıdır. Drift performans kaybı kanıtı değildir; labels yoksa başarı metriği sunulmaz. Otomatik eğitim/deploy yok. API kapalı varsayılan; açılışta ağ isteği yok."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-        UiLabel { text: "Kayıtlı veri ve sütun kimlikleri (açık eşleme için)"; Layout.fillWidth: true }
-        UiCombo { id: dataset; objectName: "monitoringDataset"; accessibleLabel: "Monitoring kaynak şeması"; model: monitoring.datasets; textRole: "label"; valueRole: "id"; Layout.fillWidth: true }
-        UiLabel { text: dataset.currentIndex >= 0 ? JSON.stringify(monitoring.datasets[dataset.currentIndex].columns) : "Veri yok"; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere }
-        UiLabel { text: "Bildirimli izleme tarifi: referans ve pencere veri sürümü, sütunlar [{reference:sütun kimliği, window:sütun kimliği, kind:numeric|categorical, continuous:false}], pencere başı/sonu ve zaman dilimiyle birlikte. İsteğe bağlı olarak şampiyon/meydan okuyan kayıt kimliği ya da use_champion_route:true; sütun eşlemesi, etiketler, anahtar ve geliş zamanı. Kaynağın tamamı en çok 10000 satır olmalı; sessizce örnekleme yapılmaz."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-        UiTextArea { id: recipe; objectName: "monitoringRecipe"; Accessible.name: "Monitoring referans pencere eşik recipe JSON"; wrapMode: Text.WrapAnywhere; textFormat: TextEdit.PlainText; property string helpContext: "model.monitor.batch"; text: '{"reference":"","window":"","features":[],"window_start":"2026-01-01T00:00:00Z","window_end":"2026-02-01T00:00:00Z","as_of":"2026-02-02T00:00:00Z"}'; Layout.fillWidth: true; Layout.preferredHeight: 180 }
-        Flow {
-            Layout.fillWidth: true; spacing: Theme.sm
-            UiButton { objectName: "monitoringRun"; text: "Batch izlemeyi açıkça çalıştır ve kaydet"; helpContext: "model.monitor.batch"; enabled: !monitoring.busy; onClicked: monitoring.run(recipe.text) }
-            UiButton { objectName: "monitoringCancel"; text: "İptal"; enabled: monitoring.busy; onClicked: monitoring.cancel() }
-            UiButton { visible: false; text: "Bu ne işe yarar?"; helpContext: "model.monitor.batch"; onClicked: helpRequested(this, "model.monitor.batch") }
+        spacing: Theme.md
+
+        HintText { text: qsTr("Yeni veriyi eskisiyle karşılaştırır ve belirgin değişen sütunları gösterir. Modeli değiştirmez.") }
+        UiButton {
+            visible: false
+            text: qsTr("Bu ne işe yarar?")
+            helpContext: panel.helpContext
+            onClicked: panel.helpRequested(this, helpContext)
         }
-        UiCombo { id: champion; objectName: "monitoringChampion"; accessibleLabel: "Yerel champion model kaydı"; model: monitoring.models; textRole: "label"; valueRole: "id"; Layout.fillWidth: true }
-        UiLabel { text: "Model kayıt kimliği: " + (champion.currentValue || "") + " · Yeni eğitim mevcut model formunda kullanıcı başlatmalı. Seçmek dış deploy yapmaz; shadow sonuçları modeli otomatik değiştirmez."; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-        UiButton { objectName: "monitoringActivate"; text: "Seçili modeli yerel champion yap (audit kaydı)"; enabled: !monitoring.busy && !!champion.currentValue; onClicked: monitoring.selectChampion(champion.currentValue, false) }
-        UiButton { objectName: "monitoringRollback"; text: "Önceki model referansına geri dön"; enabled: !monitoring.busy && !!monitoring.currentRoute.value && !!monitoring.currentRoute.value.previous_record_id; onClicked: monitoring.selectChampion(monitoring.currentRoute.value.previous_record_id, true) }
-        UiLabel { text: monitoring.currentRoute.value ? "Yerel champion: " + monitoring.currentRoute.value.record_id + " · önceki: " + (monitoring.currentRoute.value.previous_record_id || "yok") + " · rollback=" + monitoring.currentRoute.value.rollback : "Yerel champion seçilmedi"; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere }
-        UiCombo { id: saved; objectName: "monitoringSaved"; accessibleLabel: "Kaydedilmiş monitoring run"; model: monitoring.saved; textRole: "label"; valueRole: "id"; Layout.fillWidth: true }
-        UiButton { objectName: "monitoringOpen"; text: "Kayıtlı raporu özet kontrolüyle aç"; enabled: !monitoring.busy && !!saved.currentValue; onClicked: monitoring.openReport(saved.currentValue) }
-        UiLabel { objectName: "monitoringError"; text: monitoring.errorText; color: Theme.warning; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-        ScrollView {
-            id: monitorReportScroll
+
+        SectionLabel { text: qsTr("1. İki tabloyu seç") }
+        SettingGrid {
+            wide: panel.wide
+            enabled: !ownRecipe.checked
+            LabeledField {
+                label: qsTr("Eski veri")
+                hint: qsTr("Alıştığın, eski dönemin verisi.")
+                ChoiceCombo { labelInside: false; id: reference; objectName: "monitoringDataset"; label: qsTr("Eski veri"); model: monitoring.datasets }
+            }
+            LabeledField {
+                label: qsTr("Yeni veri")
+                hint: qsTr("Aynı adlı sütunlar kendiliğinden eşlenir.")
+                ChoiceCombo { labelInside: false; id: fresh; objectName: "monitoringWindow"; label: qsTr("Yeni veri"); model: monitoring.datasets }
+            }
+            LabeledField {
+                label: qsTr("Kayıtlı model (isteğe bağlı)")
+                hint: qsTr("Seçersen tahminlerin nasıl değiştiği de gösterilir.")
+                ChoiceCombo { labelInside: false; id: model; objectName: "monitoringModel"; label: qsTr("Kayıtlı model"); model: [{id: "", name: qsTr("Yalnız veriyi karşılaştır")}].concat(monitoring.models) }
+            }
+            LabeledField {
+                label: qsTr("Yeni veri ne zaman başlıyor?")
+                UiTextField { id: firstDay; objectName: "monitoringStart"; Accessible.name: qsTr("Yeni veri ne zaman başlıyor?"); text: panel.daysAgo(30); placeholderText: qsTr("yıl-ay-gün"); Layout.fillWidth: true }
+            }
+            LabeledField {
+                label: qsTr("Yeni veri ne zaman bitiyor?")
+                UiTextField { id: lastDay; objectName: "monitoringEnd"; Accessible.name: qsTr("Yeni veri ne zaman bitiyor?"); text: panel.daysAgo(0); placeholderText: qsTr("yıl-ay-gün"); Layout.fillWidth: true }
+            }
+        }
+
+        UiCheckBox {
+            id: ownRecipe
+            objectName: "monitoringOwnRecipe"
+            text: qsTr("Ayarları tarif metniyle ver (ileri düzey)")
+            onToggled: if (checked && !recipe.text.length) recipe.text = panel.draft.text
+        }
+        LabeledField {
+            visible: ownRecipe.checked
+            label: qsTr("Tarif metni")
+            Layout.maximumWidth: 560 * Theme.scale
+            hint: qsTr("Sınır değerleri, aday modeli ve gerçek sonuçların geliş zamanını burada yazabilirsin. En çok 10.000 satır.")
+            UiTextArea {
+                id: recipe
+                objectName: "monitoringRecipe"
+                Accessible.name: qsTr("Tarif metni")
+                property string helpContext: panel.helpContext
+                wrapMode: Text.WrapAnywhere
+                textFormat: TextEdit.PlainText
+                font.family: Theme.monoFont
+                Layout.fillWidth: true
+            }
+        }
+
+        SectionLabel { text: qsTr("2. Karşılaştır") }
+        Flow {
             Layout.fillWidth: true
-            Layout.preferredHeight: 500
-            contentWidth: availableWidth
-            clip: true
-            focusPolicy: Qt.StrongFocus
-            Accessible.name: "Monitoring sonuç kaydırma alanı"
-            UiLabel { objectName: "monitoringReport"; Accessible.name: "Monitoring aggregate raporu"; property string helpContext: "model.monitor.batch"; text: resultText(monitoring.report); width: monitorReportScroll.availableWidth; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText }
+            spacing: Theme.sm
+            UiButton {
+                objectName: "monitoringRun"
+                primary: true
+                text: qsTr("Karşılaştır ve kaydet")
+                helpContext: panel.helpContext
+                enabled: !monitoring.busy && !panel.missing.length
+                onClicked: monitoring.run(ownRecipe.checked ? recipe.text : panel.draft.text)
+            }
+            UiButton { objectName: "monitoringCancel"; visible: monitoring.busy; text: qsTr("Vazgeç"); quiet: true; onClicked: monitoring.cancel() }
+        }
+        HintText { visible: panel.missing.length > 0; text: panel.missing }
+        StateNotice {
+            visible: monitoring.busy
+            Layout.fillWidth: true
+            kind: "loading"
+            heading: qsTr("Tablolar karşılaştırılıyor")
+        }
+        StateNotice {
+            visible: monitoring.errorText.length > 0
+            Layout.fillWidth: true
+            kind: "error"
+            heading: qsTr("Karşılaştırılamadı")
+            detail: monitoring.errorText
+        }
+        UiLabel { objectName: "monitoringError"; visible: false; text: monitoring.errorText }
+
+        ResultSummary {
+            objectName: "monitoringReport"
+            visible: !!report.headline
+            property string helpContext: panel.helpContext
+            report: monitoring.summary
+        }
+        SmallTable {
+            visible: monitoring.changes.length > 0
+            Layout.fillWidth: true
+            headers: [qsTr("Sütun"), qsTr("Durum"), qsTr("Değişim puanı"), qsTr("Boş hücre payı")]
+            weights: [3, 3, 2, 3]
+            leftColumns: 2
+            rows: monitoring.changes
+        }
+
+        SectionLabel { visible: monitoring.models.length > 0; text: qsTr("Kullandığın model") }
+        HintText {
+            visible: monitoring.models.length > 0
+            text: panel.route.record_id
+                ? qsTr("Şu an: %1. Önceki: %2.").arg(panel.modelName(panel.route.record_id)).arg(panel.modelName(panel.route.previous_record_id))
+                : qsTr("Hangi modeli kullandığını işaretlemedin.")
+        }
+        RowLayout {
+            visible: monitoring.models.length > 0
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            ChoiceCombo { id: champion; objectName: "monitoringChampion"; label: qsTr("Kullanılacak model"); model: monitoring.models; Layout.fillWidth: true; Layout.maximumWidth: 360 * Theme.scale }
+            UiButton { objectName: "monitoringActivate"; text: qsTr("Bunu kullan"); enabled: !monitoring.busy && !!champion.currentValue; onClicked: monitoring.selectChampion(champion.currentValue, false) }
+            UiButton { objectName: "monitoringRollback"; visible: !!panel.route.previous_record_id; quiet: true; text: qsTr("Öncekine dön"); enabled: !monitoring.busy; onClicked: monitoring.selectChampion(panel.route.previous_record_id, true) }
+            Item { Layout.fillWidth: true }
+        }
+
+        SectionLabel { visible: monitoring.saved.length > 0; text: qsTr("Kayıtlı karşılaştırmalar") }
+        RowLayout {
+            visible: monitoring.saved.length > 0
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            ChoiceCombo { id: saved; objectName: "monitoringSaved"; label: qsTr("Kayıtlı karşılaştırma"); model: monitoring.saved; Layout.fillWidth: true; Layout.maximumWidth: 360 * Theme.scale }
+            UiButton { objectName: "monitoringOpen"; text: qsTr("Sonucu aç"); enabled: !monitoring.busy && !!saved.currentValue; onClicked: monitoring.openReport(saved.currentValue) }
+            Item { Layout.fillWidth: true }
         }
     }
 }

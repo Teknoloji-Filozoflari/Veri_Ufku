@@ -67,11 +67,11 @@ class ScreeningController(PreparationController):
     @Slot(str, str)
     def screen(self, protocol, focus_class):
         if self.busy or self.projects.busy:
-            return self.fail(ProjectError("Devam eden işi bekleyin veya iptal edin."))
+            return self.fail(ProjectError("Devam eden işi bekle veya iptal et."))
         try:
             if not self.canRun:
                 raise ProjectError(
-                    "Önce engelsiz bir sayısal ya da kategori hedef hazırlama planı oluşturun."
+                    "Önce engelsiz bir sayısal ya da kategori hedef hazırlama planı oluştur."
                 )
             p = copy.deepcopy(self.preparation.result)
             p.pop("project_root", None)

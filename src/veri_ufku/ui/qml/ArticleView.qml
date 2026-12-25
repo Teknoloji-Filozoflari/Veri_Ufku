@@ -130,8 +130,8 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: articleView.library.marksEnabled && !articleView.library.sandbox
         spacing: Theme.sm
-        UiButton { tone: "mint"; text: articleView.library.isRead ? "✓ Okundu — geri al" : "Okundu işaretle"; width: Math.min(implicitWidth, parent.width); multiline: true; onClicked: articleView.library.toggleRead() }
-        UiButton { tone: "mint"; text: articleView.library.isBookmarked ? "★ Yer imini kaldır" : "☆ Yer imi ekle"; width: Math.min(implicitWidth, parent.width); multiline: true; onClicked: articleView.library.toggleBookmark() }
+        UiButton { tone: "mint"; text: articleView.library.isRead ? "Okundu, geri al" : "Okundu işaretle"; leadIcon: articleView.library.isRead ? "check" : ""; width: Math.min(implicitWidth, parent.width); multiline: true; onClicked: articleView.library.toggleRead() }
+        UiButton { tone: "mint"; text: articleView.library.isBookmarked ? "Yer imini kaldır" : "Yer imi ekle"; leadIcon: "bookmark"; width: Math.min(implicitWidth, parent.width); multiline: true; onClicked: articleView.library.toggleBookmark() }
     }
     UiButton {
         objectName: "articleSourcesToggle"

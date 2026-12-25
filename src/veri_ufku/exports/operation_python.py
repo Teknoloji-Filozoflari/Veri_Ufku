@@ -8,7 +8,7 @@ from veri_ufku.exports.share_privacy import reason
 
 def operation_history_python(operations):
     if not operations:
-        return "İşlem yok. Python dökümü uydurulmaz."
+        return "Bu veride henüz bir işlem yok; gösterilecek kod da yok."
     lines = [
         "# Veri_Ufku işlem geçmişi. Bu metin çalıştırılmaz.",
         "# Parametre değerleri yazılmaz. Sürüm kimlikleri korunur.",

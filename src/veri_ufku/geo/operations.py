@@ -10,6 +10,7 @@ import polars as pl
 from veri_ufku.addons.lazy import lazy
 from veri_ufku.geo import OPERATION_KINDS
 from veri_ufku.geo.core import (
+    coordinate_values,
     crs,
     geographic_check,
     geometries,
@@ -18,6 +19,7 @@ from veri_ufku.geo.core import (
     numeric_values,
     reproject,
 )
+from veri_ufku.operations.types import dtype_of
 from veri_ufku.storage.project_model import ProjectError, entity_id, uid
 
 shapely = lazy("shapely")
@@ -61,7 +63,9 @@ def parameters(request, kind, ids, p, columns):
     if set(p) != expected or len(ids) != (
         2 if kind in ("geo_coordinates", "geo_moran") else 1
     ):
-        raise ProjectError("Mekânsal işlem input şeması/parametre alanları geçersiz.")
+        raise ProjectError(
+            "Harita işleminin ayarları eksik. Sütunu ve kutuları yeniden seç."
+        )
     system = crs(p["crs"])
     stored = metadata(request).get("crs")
     if (
@@ -70,21 +74,18 @@ def parameters(request, kind, ids, p, columns):
         and not system.equals(crs(stored), ignore_axis_order=True)
     ):
         raise ProjectError(
-            "Seçilen kaynak CRS sürüm metadata ile uyuşmuyor; açık CRS atama işlemi ayrı."
+            "Seçtiğin koordinat sistemi verininkinden farklı. Önce “Koordinat sistemini belirt” işlemini kullan."
         )
     names = {c["id"]: c for c in columns}
-    if kind != "geo_coordinates" and names[ids[0]]["type"] != "String":
-        raise ProjectError("Geometri String WKT sütunu ister.")
-    if kind == "geo_coordinates" and any(
-        not names[i]["type"].startswith(("Float", "Int", "UInt")) for i in ids
-    ):
-        raise ProjectError("Koordinat kolonları sayısal olmalı.")
-    if kind == "geo_moran" and not names[ids[1]]["type"].startswith(
-        ("Float", "Int", "UInt", "Decimal")
-    ):
+    kinds = [dtype_of(names[i]["type"]) for i in ids]
+    if kind != "geo_coordinates" and kinds[0] != pl.String:
         raise ProjectError(
-            "Moran ölçüm kolonu sayısal olmalı; açık tür dönüşümü seçin."
+            "Seçilen sütunda harita şekli yok. Şekiller “POINT (30 40)” gibi metin olarak durur."
         )
+    if kind == "geo_coordinates" and not all(t.is_numeric() for t in kinds):
+        raise ProjectError("Boylam ve enlem sütunları sayısal olmalı.")
+    if kind == "geo_moran" and not kinds[1].is_numeric():
+        raise ProjectError("Ölçüm sütunu sayısal olmalı.")
     if "output_id" in p:
         entity_id(p["output_id"], "col")
         if (
@@ -94,7 +95,7 @@ def parameters(request, kind, ids, p, columns):
             or p["output_name"].startswith("__vu_")
             or any(c["name"] == p["output_name"] for c in columns)
         ):
-            raise ProjectError("Yeni mekânsal sütun adı/ColumnId geçersiz.")
+            raise ProjectError("Yeni sütun için tabloda olmayan bir ad yaz.")
         columns.append(
             dict(
                 id=p["output_id"],
@@ -112,26 +113,26 @@ def parameters(request, kind, ids, p, columns):
             or secondary["version_id"] != p["secondary_version_id"]
             or p["secondary_geometry"] not in {c["id"] for c in secondary["columns"]}
         ):
-            raise ProjectError("Spatial join ikinci geometri/sürüm seçimi eksik.")
+            raise ProjectError("İkinci tabloyu ve şekil sütununu seç.")
         if p["predicate"] not in ("intersects", "within", "contains"):
-            raise ProjectError("Join intersects/within/contains açık seçilmeli.")
+            raise ProjectError("Eşleşme kuralını seç.")
     if kind in ("geo_buffer", "geo_block"):
         key = "distance" if kind == "geo_buffer" else "block_size"
         if type(p[key]) not in (int, float) or not math.isfinite(p[key]) or p[key] <= 0:
-            raise ProjectError("Pozitif sonlu metre büyüklüğü seçin.")
+            raise ProjectError("Uzaklık sıfırdan büyük olmalı.")
     if kind == "geo_block" and (
         type(p["folds"]) is not int or not 2 <= p["folds"] <= 10
     ):
-        raise ProjectError("Spatial block2–10 fold ister.")
+        raise ProjectError("Parça sayısı 2 ile 10 arasında olmalı.")
     if kind == "geo_moran" and (
         p["neighbors"] not in ("queen", "rook", "distance")
         or p["standardization"] not in ("binary", "row")
         or type(p["permutations"]) is not int
         or not 0 <= p["permutations"] <= 999
     ):
-        raise ProjectError("Moran komşuluk/binary-row/permutation seçimi geçersiz.")
+        raise ProjectError("Komşuluk, ağırlık ya da karıştırma sayısı geçersiz.")
     if "seed" in p and (type(p["seed"]) is not int or not 0 <= p["seed"] <= 2**32 - 1):
-        raise ProjectError("Seed tam sayı0–2³²−1 ister.")
+        raise ProjectError("Rastgelelik sayısı 0 ya da pozitif bir tam sayı olmalı.")
     return columns
 
 
@@ -142,20 +143,20 @@ def execute(request, spec, workspace, control):
         request["row_count"] > 10000
         or request["fingerprint"]["size"] > control.budget.ram_bytes // 4
     ):
-        raise ProjectError("Mekânsal10000satır/RAM admission sınırı.")
+        raise ProjectError(
+            "Harita işlemi en çok 10.000 satırla ya da boş bellek kadar çalışır. Veriyi daralt."
+        )
     frame = pl.read_parquet(request["path"])
     names = {c["id"]: c["name"] for c in request["columns"]}
     c = crs(p["crs"])
     diagnostics = dict(
-        warnings=[
-            "CRS atama dönüşüm değildir. Geographic derecede metre hesabı yok; kaynak korunur."
-        ],
+        warnings=["Kaynak veri değişmez; uygularsan yeni bir sürüm oluşur."],
         modified_rows=0,
         changed_columns=1,
     )
     relation = None
     if kind == "geo_coordinates":
-        x, y = [numeric_values(frame[names[i]].to_list()) for i in spec.column_ids]
+        x, y = [coordinate_values(frame[names[i]].to_list()) for i in spec.column_ids]
         gs = [shapely.Point(a, b) for a, b in zip(x, y)]
         geographic_check(gs, c)
         frame = frame.with_columns(
@@ -185,7 +186,9 @@ def execute(request, spec, workspace, control):
             notice="May change geometry type/split/collapse. Preview only until explicit apply; original version/RowId retained.",
         )
         if any(g.is_empty for g in gs):
-            raise ProjectError("Repair empty çıktı; kaynak değişmedi.")
+            raise ProjectError(
+                "Onarım bazı şekilleri tamamen boşalttı; veri değişmedi."
+            )
     elif kind in ("geo_buffer", "geo_area", "geo_distance", "geo_block"):
         metric(gs, c)
         if kind == "geo_buffer":
@@ -209,7 +212,7 @@ def execute(request, spec, workspace, control):
             diagnostics["unit"] = "m; planar minimum geometry distance"
         else:
             if len(gs) > 2000:
-                raise ProjectError("Spatial block plan en fazla2000satır.")
+                raise ProjectError("Bölgelere ayırma en çok 2.000 satırla çalışır.")
             blocks = [
                 (
                     math.floor(g.centroid.x / p["block_size"]),
@@ -219,7 +222,9 @@ def execute(request, spec, workspace, control):
             ]
             unique = sorted(set(blocks))
             if len(unique) < p["folds"]:
-                raise ProjectError("Fold sayısından az mekânsal block var.")
+                raise ProjectError(
+                    "Parça sayısından az bölge çıktı. Bölge kenarını küçült ya da parça sayısını azalt."
+                )
             rng = np.random.default_rng(p["seed"])
             rng.shuffle(unique)
             mapping = {b: i % p["folds"] for i, b in enumerate(unique)}
@@ -254,7 +259,7 @@ def execute(request, spec, workspace, control):
         frame = frame[keep]
         gs = [gs[i] for i in keep]
         if not gs:
-            raise ProjectError("Clip tüm kayıtları boş yaptı; yayın yok.")
+            raise ProjectError("Verdiğin sınırın içinde hiç satır yok.")
         diagnostics["clip"] = dict(
             removed=len(original) - len(gs),
             policy="empty intersections removed explicitly; surviving RowIds unchanged",
@@ -265,13 +270,13 @@ def execute(request, spec, workspace, control):
             other["row_count"] > 10000
             or other["fingerprint"]["size"] > control.budget.ram_bytes // 4
         ):
-            raise ProjectError("Join ikinci kaynak admission sınırı.")
+            raise ProjectError("İkinci tablo çok büyük; en çok 10.000 satır olabilir.")
         meta = metadata(other)
         if not meta.get("crs") or not c.equals(
             crs(meta["crs"]), ignore_axis_order=True
         ):
             raise ProjectError(
-                "Spatial join aynı CRS ister; ikinci kaynak açık reproject gerektirir."
+                "İki tablo aynı CRS (koordinat sistemi) içinde olmalı. İkinci tabloyu önce çevir."
             )
         field = next(
             v["name"] for v in other["columns"] if v["id"] == p["secondary_geometry"]
@@ -298,7 +303,7 @@ def execute(request, spec, workspace, control):
                 for j in hits
             )
             if len(edges) > 100000:
-                raise ProjectError("Join100000membership sınırı; kısmi yayın yok.")
+                raise ProjectError("100.000’den çok eşleşme çıktı. Tabloları daralt.")
         frame = frame.with_columns(pl.Series(p["output_name"], matches))
         diagnostics["matching"] = dict(
             predicate=p["predicate"],
@@ -312,7 +317,9 @@ def execute(request, spec, workspace, control):
             pl.DataFrame(edges).write_parquet(relation)
     elif kind == "geo_moran":
         if len(gs) > 500:
-            raise ProjectError("Moran500satır/neighborhood önkontrol sınırı.")
+            raise ProjectError(
+                "Mekânsal ilişki ölçümü en çok 500 satırla çalışır. Veriyi daralt."
+            )
         vals = frame[names[spec.column_ids[1]]].to_list()
         report = moran(gs, vals, c, p, control)
         diagnostics["moran"] = report
@@ -333,9 +340,9 @@ def moran(gs, values, system, p, control):
     n = len(gs)
     values = np.asarray(numeric_values(np.asarray(values).tolist()))
     if values.ndim != 1 or len(values) != n:
-        raise ProjectError("Moran geometri ve ölçüm sayısı uyuşmalı.")
+        raise ProjectError("Her şeklin bir ölçümü olmalı.")
     if n < 3 or not np.isfinite(values).all() or (values == values[0]).all():
-        raise ProjectError("Moran en az3 sonlu/sabit olmayan ölçüm ister.")
+        raise ProjectError("En az 3 satır ve birbirinden farklı değerler gerekir.")
     if p["neighbors"] == "distance":
         metric(gs, system)
         if (
@@ -343,9 +350,11 @@ def moran(gs, values, system, p, control):
             or not math.isfinite(p["threshold"])
             or p["threshold"] <= 0
         ):
-            raise ProjectError("Distance komşuluk pozitif metre threshold ister.")
+            raise ProjectError("Komşuluk uzaklığı sıfırdan büyük olmalı.")
     elif any(g.geom_type not in ("Polygon", "MultiPolygon") for g in gs):
-        raise ProjectError("Queen/rook polygon geometry ister.")
+        raise ProjectError(
+            "Ortak kenara bakan komşuluk yalnız alanlarla çalışır. “Belirli bir uzaklık içindekiler”i seç."
+        )
     w = np.zeros((n, n))
     for i, g in enumerate(gs):
         control.check()
@@ -364,7 +373,7 @@ def moran(gs, values, system, p, control):
     degrees = w.sum(axis=1)
     if (degrees == 0).any():
         raise ProjectError(
-            "İzole komşuluk kaydı var; threshold/graph değiştirin, sessiz dışlama yok."
+            "İzole kalan, hiç komşusu olmayan satırlar var. Komşuluk uzaklığını büyüt."
         )
     if p["standardization"] == "row":
         w = w / degrees[:, None]

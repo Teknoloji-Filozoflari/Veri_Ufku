@@ -128,7 +128,7 @@ class DataLibraryController(QObject):
         if self.guide.pending or self.projects.busy:
             return
         if self.projects.store:
-            self._error = "Önce mevcut projeyi kapatın."
+            self._error = "Önce mevcut projeyi kapat."
             self.changed.emit()
             return
         url = QUrl(directory)
@@ -177,7 +177,7 @@ class DataLibraryController(QObject):
             self.changed.emit()
             return
         if not self.projects.opened:
-            self._error = "Önce bir proje oluşturun veya açın."
+            self._error = "Önce bir proje oluştur veya aç."
             self.changed.emit()
             return
         path = entry.get("stored_path", "")
@@ -188,7 +188,7 @@ class DataLibraryController(QObject):
         self.imports.choose(path)
         self._message = (
             f"«{entry.get('name', '')}» önizlemeye alındı. "
-            "İçe aktarın; proje kendi DatasetVersion’ını oluşturur. "
+            "İçe aktar; proje kendi DatasetVersion’ını oluşturur. "
             "Kütüphane girdisi kaynak olarak bağlanır; girdi silinse mevcut proje bozulmaz."
         )
         self.changed.emit()
@@ -220,7 +220,7 @@ class DataLibraryController(QObject):
     def addCurrentImportSource(self):
         path = getattr(self.imports, "sourcePath", "") or ""
         if not path:
-            self._error = "Önce bir dosya seçip önizleyin."
+            self._error = "Önce bir dosya seçip önizle."
             self.changed.emit()
             return
         name = Path(path).stem
@@ -253,7 +253,7 @@ class DataLibraryController(QObject):
     @Slot()
     def cancelDelete(self):
         self._pending_delete = ""
-        self._message = "Silme iptal edildi."
+        self._message = "Silmekten vazgeçildi."
         self.changed.emit()
 
     @Property(str, notify=changed)

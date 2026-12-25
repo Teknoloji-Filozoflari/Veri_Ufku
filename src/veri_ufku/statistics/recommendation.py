@@ -31,7 +31,7 @@ def build(result):
     path = spec.get("path")
     used = result.get("used_rows")
     if path not in PATHS or not isinstance(used, int):
-        return _empty("Önkontrol yok. Öneri uydurulmaz.")
+        return _empty("Önce ön kontrol yap; öneri burada görünür.")
     if path == "independent":
         body = _independent(result, used)
     elif path == "paired":
@@ -43,7 +43,7 @@ def build(result):
     else:
         body = _numeric(result, used)
     if body is None:
-        return _empty("Bu önkontrol şablona uymadı. Öneri uydurulmaz.")
+        return _empty("Bu ön kontrol için hazır öneri yok.")
     question = _clip(spec.get("question")) or "Soru metni yok"
     body["ready"] = True
     end = "" if question.endswith(("?", ".", "!")) else "."

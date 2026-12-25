@@ -148,7 +148,7 @@ def test_cancel_immutable_user_project_and_hash(tmp_path):
         storage.publish(store, store.state, v)
         record = store.state["results"][-1]
         store.path(record["learning_lab"]["details_uri"]).write_bytes(b"broken")
-        with pytest.raises(ProjectError, match="hash"):
+        with pytest.raises(ProjectError, match="bozuk"):
             storage.load(store, record)
 
 

@@ -45,6 +45,6 @@ def test_scatter_snippet_refuses_a_causal_claim():
 def test_unknown_kind_does_not_invent_a_plot():
     text = chart_python_snippet({"kind": "map-raster", "x": "c-age"}, COLUMNS)
     assert "map-raster" in text
-    assert "sahte" in text
+    assert "kod üretilmez" in text
     assert "plot." not in text
     assert "Age" not in text

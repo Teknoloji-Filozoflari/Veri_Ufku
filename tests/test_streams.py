@@ -109,7 +109,7 @@ def test_checkpoint_resume_exact_state_and_compatibility(tmp_path):
         assert len(resumed["state"]["pending"]) == 3
         bad = copy.deepcopy(canceled)
         bad["compat_id"] = "bad"
-        with pytest.raises(ProjectError, match="Resume"):
+        with pytest.raises(ProjectError, match="sürdürülemez"):
             calculate({**r, "stream_resume": bad}, s.data(), w)
     finally:
         store.close()
@@ -174,7 +174,7 @@ def test_special_target_support(task):
         ye = np.array([0, 1])
     spec = TargetSpec(task, order=("low", "high") if task == "ordinal" else ())
     if task == "pu":
-        with pytest.raises(ProjectError, match="unavailable"):
+        with pytest.raises(ProjectError, match="PU"):
             evaluate(spec, a, yt, b, ye)
         return
     out = evaluate(spec, a, yt, b, ye)
@@ -194,9 +194,9 @@ def test_special_target_support(task):
 
 
 def test_special_schema_rejects_bad_labels():
-    with pytest.raises(ProjectError, match="Ordinal"):
+    with pytest.raises(ProjectError, match="ordinal"):
         TargetSpec("ordinal").validate()
-    with pytest.raises(ProjectError, match="Multilabel"):
+    with pytest.raises(ProjectError, match="multilabel"):
         evaluate(
             TargetSpec("multilabel"), [[0], [1]], [[0, 0], [0, 1]], [[1]], [[1, 0]]
         )

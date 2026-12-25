@@ -39,7 +39,7 @@ class PatternSpec:
         try:
             s = cls(**{**raw, "stages": tuple(raw.get("stages", ("view", "buy")))})
         except (ValueError, TypeError):
-            raise ProjectError("Pattern kapalı tarif şeması geçersiz.") from None
+            raise ProjectError("Örüntü ayarları okunamadı.") from None
         if (
             s.task
             not in (
@@ -66,7 +66,7 @@ class PatternSpec:
             or not s.activity
             or s.entity == s.activity
         ):
-            raise ProjectError("Task/entity/activity ColumnId şeması geçersiz.")
+            raise ProjectError("İki farklı sütun seç: kimin yaptığı ve ne yaptığı.")
         if (
             s.duplicates not in ("reject", "set")
             or s.period not in ("day", "week", "month")
@@ -74,7 +74,7 @@ class PatternSpec:
             or s.unit not in ("person", "event")
             or s.ties not in ("reject", "order")
         ):
-            raise ProjectError("Duplicate/period/cohort/unit/tie seçimi geçersiz.")
+            raise ProjectError("Ayarlardan biri geçersiz; listeden yeniden seç.")
         for key, lo, hi in (
             ("max_length", 1, 5),
             ("candidate_budget", 1, 20000),
@@ -84,7 +84,7 @@ class PatternSpec:
             v = getattr(s, key)
             if type(v) is not int or not lo <= v <= hi:
                 raise ProjectError(
-                    "Pattern length/candidate/rule/seed bütçesi geçersiz."
+                    "Ürün sayısı ya da hesap sınırı geçersiz. En çok 5 ürün, 20.000 aday ve 2.000 kural olabilir."
                 )
         for key, lo, hi in (
             ("min_support", 0.0001, 1),
@@ -96,13 +96,13 @@ class PatternSpec:
             v = getattr(s, key)
             if type(v) not in (int, float) or not math.isfinite(v) or not lo <= v <= hi:
                 raise ProjectError(
-                    "Pattern support/confidence/time parametresi geçersiz."
+                    "Oranlar 0 ile 100 arasında, süre 1 saniye ile 366 gün arasında olmalı."
                 )
         try:
             ZoneInfo(s.timezone)
         except (ZoneInfoNotFoundError, ValueError):
             raise ProjectError(
-                "IANA timezone bulunamadı; sessiz UTC dönüşümü yok."
+                "Bu saat dilimi bulunamadı. Örneğin Europe/Istanbul yaz."
             ) from None
         if s.task not in ("apriori", "fp_growth"):
             roles = [
@@ -118,16 +118,18 @@ class PatternSpec:
                 or s.observation_end <= s.observation_start
             ):
                 raise ProjectError(
-                    "Ayrı event rolleri ve start<end gözlem aralığı gerekli."
+                    "Her iş için farklı bir sütun seç; başlangıç günü bitişten önce olmalı."
                 )
         if (
             not 2 <= len(s.stages) <= 10
             or any(not isinstance(x, str) or not 1 <= len(x) <= 128 for x in s.stages)
             or len(set(s.stages)) != len(s.stages)
         ):
-            raise ProjectError("Funnel2..10 unique sıralı activity ister.")
+            raise ProjectError("Huni için 2 ile 10 arasında farklı adım yaz.")
         if s.ties == "order" and not s.order:
-            raise ProjectError("Eşit timestamp için kaynak sıra kolonu seçin.")
+            raise ProjectError(
+                "Aynı andaki olayları sıralamak için bir sıra sütunu seç."
+            )
         if s.task == "conformance":
             m = s.conformance
             if (
@@ -136,10 +138,12 @@ class PatternSpec:
                 or m["schema"] != "ActivityTransitionModel/v1"
             ):
                 raise ProjectError(
-                    "Conformance ActivityTransitionModel/v1 starts/ends/edges ister; Petri alignment değildir."
+                    "Beklenen yolları yaz: her satıra bir yol, adımların arasına > koy."
                 )
             if any(not isinstance(m[k], list) for k in ("starts", "ends", "edges")):
-                raise ProjectError("Conformance starts/ends/edges liste olmalı.")
+                raise ProjectError(
+                    "Beklenen yolları yaz: her satıra bir yol, adımların arasına > koy."
+                )
             labels = [*m["starts"], *m["ends"]]
             if (
                 not m["starts"]
@@ -149,15 +153,15 @@ class PatternSpec:
                     not isinstance(pair, list) or len(pair) != 2 for pair in m["edges"]
                 )
             ):
-                raise ProjectError("Conformance start/end/edge sınırı.")
+                raise ProjectError("Beklenen yollar boş ya da 256 geçişi aşıyor.")
             labels += [v for pair in m["edges"] for v in pair]
             if (
                 any(not isinstance(v, str) or not 1 <= len(v) <= 128 for v in labels)
                 or len(set(labels)) > 32
             ):
-                raise ProjectError("Conformance en fazla32activity.")
+                raise ProjectError("Beklenen yollarda en çok 32 farklı adım olabilir.")
         elif s.conformance is not None:
-            raise ProjectError("Conformance modeli yalnız ayrı conformance task'ında.")
+            raise ProjectError("Beklenen yollar yalnız uyum kontrolünde kullanılır.")
         return s
 
     def data(self):

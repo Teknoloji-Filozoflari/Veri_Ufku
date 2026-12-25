@@ -196,16 +196,14 @@ def test_preflight_lists_a_recorded_test_use_and_uncertainty_gap():
     assert "run:1" in checks["test_usage"]["items"][0]
     assert checks["causality"]["count"] == 1
     assert "neden" in checks["causality"]["items"][0]
-    assert (
-        report_preflight.refresh_line(None)
-        == "Bu rapor için kayıtlı yenileme tanığı yok."
-    )
+    assert report_preflight.refresh_line(None) == "Bu rapor henüz yenilenmedi."
 
 
 def test_interactive_html_has_sections_navigation_and_embedded_images(tmp_path):
     from veri_ufku.charts.contracts import ChartSpec
     from veri_ufku.charts.engine import calculate as chart_calculate
     from veri_ufku.charts.plot import render
+    from veri_ufku.exports import report_html
     from veri_ufku.operations.workflow import references
     from veri_ufku.storage.chart_store import publish as publish_chart
 
@@ -243,7 +241,11 @@ def test_interactive_html_has_sections_navigation_and_embedded_images(tmp_path):
         assert "<nav>" in interactive and "href='#b0'" in interactive
         assert "<details id='b0' open>" in interactive
         assert "Rapor öncesi kontrol" in interactive
-        assert "class='filter'" in interactive and "class='sortable'" in interactive
+        assert "class='sortable'" in interactive
+        # Arama kutusu yalnız göz gezdirmekle bulunamayacak uzunlukta tablolara gelir.
+        assert "class='filter'" not in interactive.split("<details", 1)[1]
+        long_table = report_html.table_html(["Sütun"], [[n] for n in range(9)])
+        assert "class='filter'" in long_table
         assert "http://" not in interactive and "https://" not in interactive
         with zipfile.ZipFile(io.BytesIO(files["report-package.zip"])) as archive:
             assert archive.testzip() is None

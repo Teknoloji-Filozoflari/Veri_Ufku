@@ -73,6 +73,8 @@ def audit(root, catalog=None):
             "UiTextArea",
             "UiSpinBox",
             "ConnectorField",
+            "ChoiceCombo",
+            "NumberBox",
         }:
             continue
         source = path.read_text()
@@ -80,11 +82,20 @@ def audit(root, catalog=None):
             raise ValueError(f"Use the accessible shared control: {path.name}")
         for kind, top, _ in qml_blocks(
             source,
-            ("UiCombo", "UiTextField", "UiTextArea", "UiSpinBox", "ConnectorField"),
+            (
+                "UiCombo",
+                "UiTextField",
+                "UiTextArea",
+                "UiSpinBox",
+                "ConnectorField",
+                "ChoiceCombo",
+                "NumberBox",
+            ),
         ):
-            if not re.search(r"\b(accessibleLabel|Accessible\.name)\s*:", top):
+            # `label` kutunun görünen etiketidir ve erişilebilir adı da ondan gelir.
+            if not re.search(r"\b(accessibleLabel|Accessible\.name|label)\s*:", top):
                 raise ValueError(f"Missing accessible purpose: {path.name}: {kind}")
-            if re.search(r'(?:accessibleLabel|Accessible\.name)\s*:\s*""', top):
+            if re.search(r'(?:accessibleLabel|Accessible\.name|label)\s*:\s*""', top):
                 raise ValueError(f"Empty accessible purpose: {path.name}")
             controls.append(dict(file=path.name, kind=kind, properties=top.strip()))
     tree = ElementTree.parse(root / "src/veri_ufku/learning/i18n/en.ts")

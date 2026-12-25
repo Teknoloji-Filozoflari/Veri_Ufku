@@ -94,7 +94,7 @@ class HGBArrayPreparation(BaseEstimator, TransformerMixin):
         values = np.asarray(X, dtype=float)
         mask = np.asarray(self.categorical_mask, dtype=bool)
         if values.ndim != 2 or values.shape[1] != len(mask) or np.isinf(values).any():
-            raise ProjectError("HGB native feature schema geçersiz.")
+            raise ProjectError("HGB native sütun schema geçersiz.")
         return np.column_stack(
             [self.encoder.transform(values[:, mask]), values[:, ~mask]]
         )
@@ -159,7 +159,7 @@ class FamilyPreparation(BaseEstimator, TransformerMixin):
             "iterative",
         ):
             raise ProjectError(
-                "Family adapter simple imputation/variance selection/no indicator destekler; ileri hazırlık adımları kapalı."
+                "Bu yöntem yalnız basit doldurma ile çalışır. Hazırlık adımlarında ortanca ya da ortalamayı seç."
             )
         if native and self.spec.selection != "none":
             raise ProjectError(
@@ -281,7 +281,7 @@ class FamilyPreparation(BaseEstimator, TransformerMixin):
                 dtype = X.schema[names[ident]]
                 if not dtype.is_numeric():
                     raise ProjectError(
-                        "Faz48 numeric/category structured features; calendar/text native adapter kapalı."
+                        "Bu yöntem yalnız sayı ve kategori sütunlarıyla çalışır. Tarih ve metin sütunlarını çıkar."
                     )
                 arr = numeric(values, self.spec)
                 if native:
@@ -308,7 +308,7 @@ class FamilyPreparation(BaseEstimator, TransformerMixin):
                         filled = imputer.transform(arr) if imputer else arr
                         if not np.isfinite(filled).all():
                             raise ProjectError(
-                                "Eksik ölçüm: explicit imputation gerekli."
+                                "Bir sütunda boş değer var. Hazırlık adımlarında doldurmayı aç."
                             )
                         minmax = options.scaling == "minmax"
                         scale = (
@@ -361,7 +361,7 @@ class FamilyPreparation(BaseEstimator, TransformerMixin):
         cells = result.shape[0] * result.shape[1]
         if cells > self.max_cells or result.shape[1] > 256:
             raise ProjectError(
-                "Temsil maliyeti 256 feature/dense-equivalent ComputeBudget sınırını aşıyor; implicit densification yok."
+                "Temsil maliyeti 256 sütun/dense-equivalent ComputeBudget sınırını aşıyor; implicit densification yok."
             )
         actual = result.data if sparse.issparse(result) else result
         if np.isinf(actual).any() or not native and np.isnan(actual).any():
@@ -560,9 +560,7 @@ class _FamilyBase(BaseEstimator):
     def fit(self, X, y):
         options = FamilyOptions.from_dict(self.options)
         if np.asarray(y).ndim != 1:
-            raise ProjectError(
-                "Application multioutput schema kapalı; single-target seçin."
-            )
+            raise ProjectError("Bu yöntem tek bir sütunu tahmin eder. Tek hedef seç.")
         classification = isinstance(self, FamilyClassifier)
         self.fit_row_ids_ = np.asarray(X["__vu_row_id"].to_list(), dtype=np.str_)
         self.classes_ = (
@@ -613,7 +611,7 @@ class _FamilyBase(BaseEstimator):
                 for fold, (a, b) in enumerate(splits):
                     if classification and set(y[a]) != set(self.classes_):
                         raise ProjectError(
-                            "Stacking inner training fold bazı sınıfları içermiyor."
+                            "Bazı kategorilerde bu yöntem için çok az satır var. Az satırlı kategorileri birleştir."
                         )
                     parts = []
                     for method in members:
@@ -705,7 +703,9 @@ class _FamilyBase(BaseEstimator):
                 or col["id"] in self.spec.features
                 or col["id"] == self.spec.target
             ):
-                raise ProjectError("Weight ayrı mevcut ColumnId olmalı.")
+                raise ProjectError(
+                    "Ağırlık sütunu hedeften ve girdilerden ayrı olmalı."
+                )
             series = X[col["name"]]
             if not series.dtype.is_numeric() or series.null_count():
                 raise ProjectError("Weight eksiksiz numeric olmalı.")

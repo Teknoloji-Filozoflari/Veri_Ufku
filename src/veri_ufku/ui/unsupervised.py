@@ -5,17 +5,34 @@ import copy
 import json
 import multiprocessing as mp
 import os
+import re
 import tempfile
 import time
 
 from PySide6.QtCore import Property, Signal, Slot
 
-from veri_ufku.jobs.admission import start_controller
+from veri_ufku.jobs.admission import drained, start_controller
 from veri_ufku.modeling.unsupervised_contracts import UnsupervisedSpec
 from veri_ufku.modeling.worker import unsupervised_entry
 from veri_ufku.storage.project_model import ProjectError
 from veri_ufku.storage.unsupervised_store import load, publish, transfer
 from veri_ufku.ui.preparation import PreparationController
+
+CLUSTER_NAMES = dict(
+    kmeans="Merkeze göre grupla (K-Means)",
+    dbscan="Yoğunluğa göre grupla (DBSCAN)",
+    agglomerative="Adım adım birleştir (hiyerarşik)",
+    gmm="Olasılıkla grupla (Gauss karışımı)",
+    optics="Değişen yoğunlukta grupla (OPTICS)",
+    hdbscan="Yoğunluğa göre, ayarsız (HDBSCAN)",
+)
+ANOMALY_NAMES = dict(
+    isolation_forest="Kolay ayrılan satırlar (Isolation Forest)",
+    iqr="Tek sütunda uç değerler (IQR)",
+    lof="Komşularından uzak satırlar (LOF)",
+    one_class_svm="Olağan sınırın dışı (One-Class SVM)",
+    robust_covariance="Ortak yapıya uymayanlar (kovaryans)",
+)
 
 
 class UnsupervisedController(PreparationController):
@@ -29,16 +46,27 @@ class UnsupervisedController(PreparationController):
         self.cost_preview = {}
         self.action = None
         self.pending_result = None
-        self._message = "Kümeleme veya anomali yolunu seçin. Fit seçilen veri sürümünün tamamında yapılır; hiçbir kayıt silinmez."
+        self._message = "Hesap verinin tamamıyla yapılır; hiçbir satır silinmez."
 
+    clusterMethods = Property(
+        "QVariantList",
+        lambda self: [dict(id=k, name=v) for k, v in CLUSTER_NAMES.items()],
+        constant=True,
+    )
+    anomalyMethods = Property(
+        "QVariantList",
+        lambda self: [dict(id=k, name=v) for k, v in ANOMALY_NAMES.items()],
+        constant=True,
+    )
     savedRuns = Property(
         "QVariantList",
         lambda self: [
             dict(
                 id=r["id"],
-                label=r["unsupervised"]["spec"]["method"]
-                + " · "
-                + r["unsupervised"]["dataset_version"][-8:],
+                label={**CLUSTER_NAMES, **ANOMALY_NAMES}.get(
+                    r["unsupervised"]["spec"]["method"], "Gruplama"
+                )
+                + f" · {len(r['unsupervised']['spec']['features'])} sütun",
             )
             for r in self.projects.draft["results"]
             if "unsupervised" in r
@@ -54,7 +82,11 @@ class UnsupervisedController(PreparationController):
         lambda self: (
             "data:image/svg+xml;base64,"
             + base64.b64encode(
-                self.result.get("method_state", {}).get("dendrogram_svg", "").encode()
+                re.sub(
+                    "<text.*?</text>",
+                    "",
+                    self.result["method_state"]["dendrogram_svg"],
+                ).encode()
             ).decode()
             if self.result and self.result.get("method_state", {}).get("dendrogram_svg")
             else ""
@@ -69,7 +101,7 @@ class UnsupervisedController(PreparationController):
         try:
             d = self.data.dataset()
             if not d:
-                raise ProjectError("Önce veri aktarın.")
+                raise ProjectError("Önce veri aktar.")
             spec = UnsupervisedSpec.from_dict(json.loads(value))
             spec.validate(d["import_metadata"]["columns"])
             self.cost_preview = preflight(
@@ -94,12 +126,14 @@ class UnsupervisedController(PreparationController):
     @Slot(str)
     def create(self, value):
         if self.busy or self.projects.busy:
-            return self.fail(ProjectError("Devam eden işi bekleyin veya iptal edin."))
+            return self.fail(
+                ProjectError("Devam eden iş var. Bitmesini bekle ya da vazgeç.")
+            )
         self.invalidate()
         try:
             d = self.data.dataset()
             if not d:
-                raise ProjectError("Önce veri içe aktarın.")
+                raise ProjectError("Önce veri aktar.")
             spec = UnsupervisedSpec.from_dict(json.loads(value))
             spec.validate(d["import_metadata"]["columns"])
             fp = self.projects.store.manifest["artifacts"][d["snapshot_uri"]]
@@ -140,9 +174,7 @@ class UnsupervisedController(PreparationController):
             sender.close()
             self.projects.dataset_active = True
             self._error = ""
-            self._message = (
-                "Seçilen veri sürümünün tamamında etiketsiz fit ayrı süreçte çalışıyor."
-            )
+            self._message = "Hesap sürüyor…"
             self.projects.changed.emit()
             self.changed.emit()
         except (ValueError, TypeError, KeyError, OSError) as error:
@@ -154,7 +186,9 @@ class UnsupervisedController(PreparationController):
     def transfer(self):
         if self.busy or self.projects.busy or not self.current or not self.record_id:
             return self.fail(
-                ProjectError("Güncel, kayıtlı sonuç gerekli; devam eden işi bekleyin.")
+                ProjectError(
+                    "Önce güncel bir sonuç gerekli. Ayarları değiştirdiysen yeniden hesapla."
+                )
             )
         self.action = "transfer"
         self.future = self.projects.executor.submit(
@@ -165,7 +199,7 @@ class UnsupervisedController(PreparationController):
         )
         self.projects.dataset_active = True
         self._error = ""
-        self._message = "Tüm satırları koruyan işaretli yeni dataset hazırlanıyor…"
+        self._message = "Yeni veri sürümü hazırlanıyor…"
         self.projects.changed.emit()
         self.changed.emit()
 
@@ -209,7 +243,7 @@ class UnsupervisedController(PreparationController):
                         value["dataset_version"],
                         self.revision,
                     )
-                    self._message = "Kayıtlı sonuç açıldı; veri sürümünü ve fit kapsamını inceleyin."
+                    self._message = "Kayıtlı sonuç açıldı."
                 else:
                     state, item = future.result()
                     self.projects.draft = state
@@ -221,9 +255,11 @@ class UnsupervisedController(PreparationController):
                         )
                         self.result_binding = self.binding
                         self.record_id = item["id"]
-                        self._message = "Gerçek hesap ve tüm RowId üyelikleri projeye kaydedildi. Kaynak veri değişmedi."
+                        self._message = "Sonuç projeye kaydedildi. Verin değişmedi."
                     else:
-                        self._message = "İşaretli yeni dataset oluşturuldu; tüm kayıtlar ve kaynak kolonlar korundu. Veri ekranından seçebilirsiniz."
+                        self._message = (
+                            "Yeni veri sürümü hazır. Aktar adımından seçebilirsin."
+                        )
             except (ValueError, OSError, StopIteration, KeyError) as error:
                 self.fail(error)
             self.pending_result = None
@@ -240,7 +276,7 @@ class UnsupervisedController(PreparationController):
             and time.monotonic() - self.cancel_time > self.budget.cancel_grace_ms / 1000
         ):
             self.release()
-            self._message = "İptal edildi; önceki sonuç/veri korundu."
+            self._message = "Vazgeçildi; önceki sonuç duruyor."
             self.projects.changed.emit()
             self.changed.emit()
             return
@@ -250,6 +286,7 @@ class UnsupervisedController(PreparationController):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
+                self.connection = drained(self.connection)
                 break
             if kind == "progress":
                 self._message = value.phase
@@ -258,9 +295,9 @@ class UnsupervisedController(PreparationController):
             valid = self.binding == self.current_binding()
             canceled = self.cancel_event.is_set()
             if canceled or kind == "canceled":
-                self._message = "İptal edildi; önceki sonuç/veri korundu."
+                self._message = "Vazgeçildi; önceki sonuç duruyor."
             elif not valid:
-                self._message = "Eski veri/ayar sonucu güncel ekrana bağlanmadı."
+                self._message = "Eski ayarların sonucu gösterilmedi. Yeniden hesapla."
             elif kind == "error":
                 self._error = value
             elif kind == "result":
@@ -276,7 +313,7 @@ class UnsupervisedController(PreparationController):
                     value,
                 )
                 self.projects.dataset_active = True
-                self._message = "Sonuç ve RowId üyelikleri atomik kaydediliyor…"
+                self._message = "Sonuç kaydediliyor…"
                 self.projects.changed.emit()
                 self.changed.emit()
                 return
@@ -286,7 +323,9 @@ class UnsupervisedController(PreparationController):
             return
         if self.process and not self.process.is_alive() and not self.connection.poll():
             self.release()
-            self._error = "Worker beklenmedik kapandı; tamamlanmış sonuç kaydedilmedi."
+            self._error = (
+                "Hesap beklenmedik biçimde durdu; sonuç kaydedilmedi. Yeniden dene."
+            )
             self.projects.changed.emit()
             self.changed.emit()
 

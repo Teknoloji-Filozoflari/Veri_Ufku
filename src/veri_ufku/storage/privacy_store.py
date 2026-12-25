@@ -64,7 +64,9 @@ def review(store, state, raw):
     if not ref or not {r["column"] for r in p["rules"]} <= {
         c["id"] for c in ref["columns"]
     }:
-        raise ProjectError("Privacy dataset/ColumnId yok.")
+        raise ProjectError(
+            "Kararlardaki tablo ya da sütun projede yok. Tabloyu yeniden tara."
+        )
     return append(
         store,
         state,
@@ -114,16 +116,18 @@ def request_for(store, state, parameters):
             None,
         )
         if not event:
-            raise ProjectError("Önce kolon kararlarını insan onayıyla kaydedin.")
+            raise ProjectError("Önce sütun kararlarını kaydet.")
         req["policy"] = event["payload"]["policy"]
         version = req["policy"]["version"]
         if (
             version not in refs
             or refs[version]["fingerprint"] != event["payload"]["fingerprint"]
         ):
-            raise ProjectError("Privacy review kaynağı değişmiş.")
+            raise ProjectError(
+                "Tablo kararlar kaydedildikten sonra değişmiş. Yeniden tara ve kararları kaydet."
+            )
     if version not in refs:
-        raise ProjectError("Privacy dataset sürümü yok.")
+        raise ProjectError("Bu tablo projede yok.")
     req["source"] = refs[version]
     return req
 
@@ -132,7 +136,7 @@ def publish(store, state, value, control=None):
     (control or Control()).check()
     store._guard()
     if state != store.state:
-        raise ProjectError("Privacy sırasında proje değişmiş.")
+        raise ProjectError("İşlem sürerken proje değişti. Yeniden dene.")
     if value.get("action") == "export":
         # No raw cells, key material or external destination paths in the journal.
         return append(
@@ -150,7 +154,7 @@ def publish(store, state, value, control=None):
 
 def retention(store, state, days):
     if type(days) is not int or not 1 <= days <= 3650:
-        raise ProjectError("Retention1..3650gün; süre dolması otomatik silme değildir.")
+        raise ProjectError("Gün sayısı 1 ile 3.650 arasında olmalı.")
     return append(
         store,
         state,
@@ -214,9 +218,11 @@ def validate_records(state):
             or e.get("event_hash")
             != digest({k: v for k, v in e.items() if k != "event_hash"})
         ):
-            raise ProjectError("Privacy journal/hash geçersiz.")
+            raise ProjectError(
+                "Kayıtlı gizlilik dosyası değişmiş ya da bozuk; açılmadı."
+            )
         if not set(r["dataset_version_ids"]) <= versions:
-            raise ProjectError("Privacy provenance dataset yok.")
+            raise ProjectError("Privacy provenance veri yok.")
         if e["kind"] == "review":
             p = policy(e["payload"]["policy"])
             if digest(p) != e["payload"]["policy_hash"] or r["dataset_version_ids"] != [
@@ -230,12 +236,12 @@ def cleanup(store, state, cache, plan, confirmed, control):
 
     store._guard()
     if state != store.state:
-        raise ProjectError("Cleanup sırasında proje değişmiş.")
+        raise ProjectError("İşlem sürerken proje değişti. Yeniden dene.")
     receipt = apply(cache, store.root, plan, confirmed, control)
     try:
         saved = append(store, state, "cleanup", receipt)
     except Exception:
         raise ProjectError(
-            "Scratch temizlendi fakat yerel history kaydı yayımlanamadı; silinen scratch geri getirilmedi. Kaynaklar korundu."
+            "Geçici dosyalar silindi ama proje geçmişine yazılamadı. Projen ve verin yerinde."
         ) from None
     return saved, receipt

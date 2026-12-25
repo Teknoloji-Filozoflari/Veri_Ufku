@@ -191,7 +191,7 @@ def test_stale_cancel_and_recommendations_dont_retarget(tmp_path, monkeypatch):
         charts.invalidate()
         spin(app, lambda: not charts.busy)
         assert charts.result is None
-        assert "Eski" in charts.message or "İptal" in charts.message
+        assert "Eski" in charts.message or "Vazgeçildi" in charts.message
         charts.create(spec)
         charts.cancel()
         spin(app, lambda: not charts.busy)

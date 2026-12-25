@@ -9,7 +9,7 @@ import time
 
 from PySide6.QtCore import Property, Signal, Slot
 
-from veri_ufku.jobs.admission import start_controller
+from veri_ufku.jobs.admission import drained, start_controller
 from veri_ufku.modeling.validation import ValidationSpec
 from veri_ufku.modeling.worker import validation_entry
 from veri_ufku.storage.project_model import ProjectError, uid
@@ -21,6 +21,29 @@ from veri_ufku.storage.validation_store import (
     reserve_test,
 )
 from veri_ufku.ui.preparation import PreparationController
+
+UNCERTAINTY_NAMES = {
+    "sigmoid": "Olasılıkları düzelt · sigmoid",
+    "isotonic": "Olasılıkları düzelt · izotonik",
+    "sets": "Olası sınıfları ver (conformal)",
+    "interval": "Sabit genişlikte aralık (split conformal)",
+    "quantile": "Öğrenilen aralık (quantile)",
+    "cqr": "Öğrenilen ve düzeltilen aralık (CQR)",
+}
+
+
+def model_label(run):
+    """Kullanıcının göreceği model adı; bilinmeyen eski kayıtta kimlik kalır."""
+    from veri_ufku.modeling.family_contracts import FAMILY_NAMES
+    from veri_ufku.ui.model_comparison import LABELS
+
+    model = run.get("selected_model") or "baseline"
+    return LABELS.get(model) or FAMILY_NAMES.get(model) or model
+
+
+def run_label(number, run):
+    step = "son test" if run.get("mode") == "final" else "model seçimi"
+    return f"{number}. sonuç · {step} · {model_label(run)}"
 
 
 class ValidationController(PreparationController):
@@ -38,7 +61,7 @@ class ValidationController(PreparationController):
         self.test_use_id = None
         self.pending_result = None
         self._invalid = []
-        self._message = "Hazırlama planını oluşturun; kayıt yapısını ve tahmin bağlamını seçin. Final test ayrı değerlendirilir."
+        self._message = ""
 
     comparisonCard = Property(
         "QVariantMap", lambda self: self.comparison_card(), notify=validationChanged
@@ -86,6 +109,7 @@ class ValidationController(PreparationController):
                 "tree_view",
             )
         }
+        value["model_label"] = model_label(self.result)
         if self.result.get("regression"):
             value["comparison"] = [
                 dict(
@@ -146,10 +170,11 @@ class ValidationController(PreparationController):
         lambda self: [
             dict(
                 id=r["id"],
-                label=r["baseline"]["mode"] + " · " + r["baseline"]["run_id"][-8:],
+                label=run_label(number, r["baseline"]),
             )
-            for r in self.projects.draft["results"]
-            if "baseline" in r
+            for number, r in enumerate(
+                (r for r in self.projects.draft["results"] if "baseline" in r), 1
+            )
         ],
         notify=validationChanged,
     )
@@ -279,13 +304,13 @@ class ValidationController(PreparationController):
     @Slot(str, result="QVariantList")
     def familyMethods(self, purpose):
         from veri_ufku.domain.capabilities import CAPABILITIES, availability
-        from veri_ufku.modeling.family_contracts import support
+        from veri_ufku.modeling.family_contracts import FAMILY_NAMES, support
 
         prefix = "model.family." + purpose + "."
         return [
             dict(
                 id=ident.removeprefix(prefix).replace("-", "_"),
-                label=ident.removeprefix(prefix).replace("-", " "),
+                label=FAMILY_NAMES[ident.removeprefix(prefix).replace("-", "_")],
                 enabled=availability(capability)[0],
                 reason=availability(capability)[1],
                 support=support(ident.removeprefix(prefix).replace("-", "_"), purpose),
@@ -306,7 +331,9 @@ class ValidationController(PreparationController):
             elif purpose == "regression":
                 self.createRegression(protocol, json.dumps(value))
             else:
-                raise ProjectError("Önce supervised hazırlık oluşturun.")
+                raise ProjectError(
+                    "Önce tahmin edilecek sütunu seçip hazırlık adımını tamamla."
+                )
         except (ProjectError, ValueError, TypeError, KeyError) as error:
             self.fail(error)
 
@@ -315,7 +342,7 @@ class ValidationController(PreparationController):
         if not self.canRun:
             return self.fail(
                 ProjectError(
-                    "Güncel, engelsiz regresyon/sınıflandırma hazırlığı ve yazılabilir proje gerekir; bu protokol engelli."
+                    "Önce hazırlık adımını sorunsuz tamamla. Proje salt okunursa bir kopyasını aç."
                 )
             )
         try:
@@ -337,7 +364,7 @@ class ValidationController(PreparationController):
                 or self.preparation.result["spec"]["purpose"] != "regression"
             ):
                 raise ProjectError(
-                    "Önce engelsiz sayısal hedef hazırlama planı oluşturun."
+                    "Önce sayısal bir sütun için hazırlık adımını sorunsuz tamamla."
                 )
             parameters = ValidationSpec.from_dict(json.loads(protocol))
             parameters.resolved(self.preparation.result)
@@ -361,7 +388,7 @@ class ValidationController(PreparationController):
                 or self.preparation.result["spec"]["purpose"] != "classification"
             ):
                 raise ProjectError(
-                    "Önce engelsiz kategori hedef hazırlama planı oluşturun."
+                    "Önce sınıf içeren bir sütun için hazırlık adımını sorunsuz tamamla."
                 )
             parameters = ValidationSpec.from_dict(json.loads(protocol))
             parameters.resolved(self.preparation.result)
@@ -382,7 +409,9 @@ class ValidationController(PreparationController):
         return [
             dict(
                 id=c.capability_id.removeprefix("model.uncertainty."),
-                label=c.method,
+                label=UNCERTAINTY_NAMES.get(
+                    c.capability_id.removeprefix("model.uncertainty."), c.method
+                ),
                 enabled=availability(c)[0],
             )
             for c in CAPABILITIES.values()
@@ -396,7 +425,7 @@ class ValidationController(PreparationController):
             from veri_ufku.modeling.uncertainty import UncertaintySpec
 
             if not self.canRun:
-                raise ProjectError("Önce engelsiz supervised hazırlık gerekir.")
+                raise ProjectError("Önce hazırlık adımını sorunsuz tamamla.")
             purpose = self.preparation.result["spec"]["purpose"]
             spec = UncertaintySpec.from_dict(json.loads(value), purpose)
             if purpose == "classification":
@@ -432,7 +461,7 @@ class ValidationController(PreparationController):
         if not self.canTest:
             return self.fail(
                 ProjectError(
-                    "Güncel kayıtlı geliştirme koşusu seçin; desteklenmeyen/eski protokol engelli."
+                    "Önce güncel veriyle bir model eğit; son test o modelle yapılır."
                 )
             )
         try:
@@ -455,7 +484,7 @@ class ValidationController(PreparationController):
         d = self.selected_source()
         if d["version_id"] != p["spec"]["source_version"]:
             raise ProjectError(
-                "Hazırlama kaynağını kayıtlı koşunun kaynak sürümüne getirin."
+                "Bu sonuç verinin eski bir hâliyle üretildi. Aynı veri sürümünü seç."
             )
         fp = self.projects.store.manifest["artifacts"][d["snapshot_uri"]]
         self.revision += 1
@@ -533,7 +562,7 @@ class ValidationController(PreparationController):
                 regression,
                 classification,
             )
-        self._message = "Değerlendirme protokolü/seçim geçmişi projeye kaydediliyor…"
+        self._message = "Seçimlerin projeye kaydediliyor…"
         self.projects.changed.emit()
         self.changed.emit()
 
@@ -560,15 +589,13 @@ class ValidationController(PreparationController):
         if not start_controller(self, sender):
             return
         sender.close()
-        self._message = (
-            "Yalnız train/fold fit ediliyor; final test geliştirme CV'sine katılmıyor."
-        )
+        self._message = "Modeller öğreniyor. Son test verisine dokunulmuyor."
 
     @Slot()
     def cancel(self):
         if self.future and self.stage in ("choice", "reserve"):
             self.abort_pending = True
-            self._message = "İptal isteniyor…"
+            self._message = "Durduruluyor…"
             self.changed.emit()
         else:
             super().cancel()
@@ -580,9 +607,7 @@ class ValidationController(PreparationController):
         self.pending_result = result
         self._invalid = invalid or []
         self.finished_status = status
-        self._message = (
-            "Sonuç ve defter atomik kaydediliyor; bu kısa kayıt adımı iptal edilemez."
-        )
+        self._message = "Sonuç kaydediliyor…"
         self.projects.dataset_active = True
         self.stage = "complete"
         self.future = self.projects.executor.submit(
@@ -630,22 +655,22 @@ class ValidationController(PreparationController):
                         )
                         self.result_binding = self.binding
                         self._message = (
-                            "Final test kaydedildi. Önceki test kullanımından sonraki seçim/değerlendirme keşifseldir; bağımsız değerlendirme gerekir."
+                            "Son test bitti. Bundan sonra modeli değiştirirsen yeni bir test verisi gerekir."
                             if self.result["mode"] == "final"
-                            else "Validation/CV sonucu kaydedildi. Aday seçimi yalnız geliştirme CV; kategori eşiği ayrı validation kararıdır. Final test ayrı kalır."
+                            else "Sonuç kaydedildi. Son test verisi hâlâ kullanılmadı."
                         )
                     elif self.finished_status == "canceled":
-                        self._message = "İptal edildi; koşu başarılı sayılmadı. Test rezervasyonu varsa defterde korunur."
-                    elif self.finished_status == "stale":
                         self._message = (
-                            "Eski veri/ayar sonucu güncel koşuya bağlanmadı."
+                            "Vazgeçildi. Son testi başlattıysan kullanım kaydı kalır."
                         )
+                    elif self.finished_status == "stale":
+                        self._message = "Veri ya da ayarlar bu sırada değişti; sonuç gösterilmedi. Yeniden çalıştır."
                     self.release()
                     self.stage = None
             except (ValueError, OSError, TypeError, KeyError) as error:
                 self.release()
                 self.pending_result = None
-                self._message = "Koşu/kayıt başarısız; final sonuç gösterilmedi. Varsa pending test kaydı korunur."
+                self._message = "Tamamlanamadı; sonuç gösterilmedi."
                 self.fail(error)
             self.projects.changed.emit()
             self.changed.emit()
@@ -666,6 +691,7 @@ class ValidationController(PreparationController):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
+                self.connection = drained(self.connection)
                 break
             if kind == "progress":
                 self._message = value.phase
@@ -682,7 +708,7 @@ class ValidationController(PreparationController):
                 self.finish("completed", result=value)
             return
         if self.process and not self.process.is_alive() and not self.connection.poll():
-            self._error = "Baseline süreci durdu; yarım sonuç kabul edilmedi."
+            self._error = "Hesap yarıda durdu; yarım sonuç gösterilmedi. Yeniden dene."
             self.finish("failed")
 
     @Slot(str)
@@ -719,7 +745,7 @@ class ValidationController(PreparationController):
             else None
         )
         self._error = ""
-        self._message = "Kayıtlı koşu açıldı; test geçmişi proje boyunca korunur."
+        self._message = "Kayıtlı sonuç açıldı."
         self.changed.emit()
 
     def shutdown(self):

@@ -331,7 +331,7 @@ def test_fold_joint_fit_validation_values_never_learned_and_all_missing_rejected
         np.testing.assert_allclose(
             after[:, 1], original.head(40)["x"].is_null().to_numpy()
         )
-        with pytest.raises(ProjectError, match="tamamen eksik"):
+        with pytest.raises(ProjectError, match="hiç değeri yok"):
             FoldPreparation(report["plan"], p, r["columns"]).fit(
                 original.head(40).with_columns(
                     pl.lit(None, dtype=pl.Float64).alias("x")
@@ -439,6 +439,6 @@ def test_parent_rejects_forged_mi_covariance_before_active(tmp_path):
         )
         result["fingerprints"]["result"] = hash_artifact(path, Control())
         before = store.commit_id
-        with pytest.raises(ProjectError, match="kovaryans"):
+        with pytest.raises(ProjectError, match="bozuk"):
             publish(store, store.state, result)
         assert store.commit_id == before and not store.state["results"]

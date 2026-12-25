@@ -70,7 +70,7 @@ def test_module_panel_lists_modules_and_marks_missing_box(tmp_path, monkeypatch)
 
 
 def test_installed_module_unlocks_the_box(tmp_path, monkeypatch):
-    app, window, _projects, _data, _source = load(tmp_path, monkeypatch, 40)
+    app, window, projects, _data, _source = load(tmp_path, monkeypatch, 40)
     engine = app._veri_ufku_resources[0]
     modules = engine._module_resources
     try:
@@ -95,10 +95,33 @@ def test_installed_module_unlocks_the_box(tmp_path, monkeypatch):
         operations = [row["id"] for row in modules.registeredOperations]
         assert "module.type_modules.text_normalize" in operations
 
+        # Form işlemi önizler ve uygular; eklenti kaldırılınca proje yine açılır.
+        ops, data = engine._operations_resources, engine._dataset_resources
+        chip.clicked.emit()
+        columns = data.dataset()["import_metadata"]["columns"]
+        texts = [c for c in columns if c["type"] in ("String", "text")]
+        picker = item(window, "textModuleColumn")
+        spin(app, lambda: picker.property("count") == len(texts) + 1)
+        picker.setProperty("currentIndex", 1)
+        item(window, "textModuleCase").setProperty("currentIndex", 1)
+        item(window, "operationPreview").clicked.emit()
+        spin(app, lambda: not ops.busy and not projects.busy)
+        assert ops.canApply, ops.errorText
+        ops.apply()
+        spin(app, lambda: not ops.busy and not projects.busy)
+        assert ops.errorText == ""
+        assert projects.draft["operations"][-1]["spec"]["kind"] == (
+            "module.type_modules.text_normalize"
+        )
+        folder = str(tmp_path / "project")
+        applied = data.dataset()["version_id"]
+
         modules.uninstallModule("type_modules")
         assert {row["id"]: row for row in modules.modules}["type_modules"][
             "status"
         ] == ("not_installed")
+        assert projects.closeProject() and projects.open(folder), projects.errorText
+        assert data.dataset()["version_id"] == applied
     finally:
         teardown(app, window)
 

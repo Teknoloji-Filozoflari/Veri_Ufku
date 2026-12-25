@@ -59,9 +59,9 @@ def test_actual_uncertainty_gui_safe_model_final_and_reopen(
             for r in projects.draft["results"]
         )
         dev = c.result
-        assert "empirical coverage" in window.findChild(
-            QObject, "uncertaintyCoverage"
-        ).property("text")
+        assert "Beklenen" in window.findChild(QObject, "uncertaintyCoverage").property(
+            "text"
+        )
         if CAPTURE:
             CAPTURE(
                 app,

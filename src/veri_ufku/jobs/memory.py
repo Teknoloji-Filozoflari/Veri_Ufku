@@ -24,9 +24,7 @@ def checked_dense(matrix, budget, *, explicit=False):
         from veri_ufku.jobs.resources import rss_bytes
 
         if required + rss_bytes(os.getpid()) > budget.ram_bytes:
-            raise ProjectError(
-                "Dense dönüşüm RAM bütçesini aşar; sparse yöntemi seçin."
-            )
+            raise ProjectError("Dense dönüşüm RAM bütçesini aşar; sparse yöntemi seç.")
         return matrix.toarray()
     return matrix
 

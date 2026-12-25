@@ -22,6 +22,15 @@ from sklearn.svm import OneClassSVM
 from veri_ufku.modeling.unsupervised_contracts import CLUSTER_METHODS
 from veri_ufku.storage.project_model import ProjectError
 
+# Bu metinler sonuç kaydına yazılır ve yeniden açılırken aynen karşılaştırılır;
+# ekrandaki hata cümlesi değişse de eski kayıtlar açılabilsin diye sabit kalır.
+STORED_REASONS = {
+    "Grup sayısı, birbirinden farklı satır sayısını aşamaz. Daha az grup dene.": "Küme sayısı kayıt/farklı vektör sayısını aşamaz.",
+    "Komşu sayısı satır sayısını aşamaz.": "OPTICS min_samples kayıt sayısını aşamaz.",
+    "En küçük grup ve komşu sayısı satır sayısını aşamaz.": "HDBSCAN minimum küme/komşu sayısı kayıt sayısını aşamaz.",
+    "Hesap tek bir çözümde duramadı; güvenilir sonuç yok. Daha az grup dene.": "GMM convergence başarısız; güvenilir sonuç yayınlanmadı.",
+}
+
 
 def preflight(spec, n, budget):
     quadratic = (
@@ -37,7 +46,7 @@ def preflight(spec, n, budget):
     )
     if bounded and n > 3000 or estimate > budget.ram_bytes // 2:
         raise ProjectError(
-            f"n² distance önkontrolü: {n} kayıt, en kötü {estimate} byte; RAM/3000 kayıt sınırı. Sessiz örnekleme yok."
+            f"Bu yöntem satırları ikişer ikişer karşılaştırır; en çok 3.000 satırla çalışır (veride {n} satır var). Veriyi filtrele ya da K-Means seç."
         )
     return dict(
         rows=n,
@@ -56,7 +65,9 @@ def fit_cluster(x, spec, control):
     if m in ("kmeans", "gmm", "agglomerative") and (
         spec.clusters > len(x) or spec.clusters > len(np.unique(x, axis=0))
     ):
-        raise ProjectError("Küme sayısı kayıt/farklı vektör sayısını aşamaz.")
+        raise ProjectError(
+            "Grup sayısı, birbirinden farklı satır sayısını aşamaz. Daha az grup dene."
+        )
     if m == "kmeans":
         model = KMeans(
             n_clusters=spec.clusters,
@@ -92,7 +103,7 @@ def fit_cluster(x, spec, control):
         )
     elif m == "optics":
         if spec.min_samples > len(x):
-            raise ProjectError("OPTICS min_samples kayıt sayısını aşamaz.")
+            raise ProjectError("Komşu sayısı satır sayısını aşamaz.")
         model = OPTICS(
             min_samples=spec.min_samples,
             metric=spec.metric,
@@ -105,12 +116,10 @@ def fit_cluster(x, spec, control):
             from sklearn.cluster import HDBSCAN
         except ImportError as error:
             raise ProjectError(
-                "Optional sklearn HDBSCAN backend ortamı yok; test edilmiş sayılmaz."
+                "HDBSCAN bu kurulumda yok. DBSCAN ya da OPTICS dene."
             ) from error
         if max(spec.min_cluster_size, spec.min_samples) > len(x):
-            raise ProjectError(
-                "HDBSCAN minimum küme/komşu sayısı kayıt sayısını aşamaz."
-            )
+            raise ProjectError("En küçük grup ve komşu sayısı satır sayısını aşamaz.")
         model = HDBSCAN(
             min_cluster_size=spec.min_cluster_size,
             min_samples=spec.min_samples,
@@ -119,7 +128,7 @@ def fit_cluster(x, spec, control):
             copy=True,
         )
     else:
-        raise ProjectError("Küme yöntemi desteklenmiyor.")
+        raise ProjectError("Bu gruplama yöntemi desteklenmiyor.")
     labels = model.fit_predict(x)
     control.check()
     state = dict(
@@ -139,7 +148,7 @@ def fit_cluster(x, spec, control):
     if m == "gmm":
         if not model.converged_:
             raise ProjectError(
-                "GMM convergence başarısız; güvenilir sonuç yayınlanmadı."
+                "Hesap tek bir çözümde duramadı; güvenilir sonuç yok. Daha az grup dene."
             )
         state.update(
             aic=float(model.aic(x)),
@@ -262,7 +271,7 @@ def comparison(raw, x, labels, state, spec, control, row_ids=None):
                 stability.append(
                     dict(
                         status="unavailable",
-                        reason=str(error),
+                        reason=STORED_REASONS.get(str(error), str(error)),
                         selected_indices=indices.tolist(),
                     )
                 )
@@ -321,7 +330,7 @@ def anomaly(x, spec, control):
     )
     if len(train) <= spec.min_samples:
         raise ProjectError(
-            "LOF/novelty eğitim kapsamı min_samples sayısından büyük olmalı."
+            "Komşu sayısı, öğrenmede kullanılan satır sayısından az olmalı."
         )
     if spec.method == "lof":
         model = LocalOutlierFactor(
@@ -339,7 +348,7 @@ def anomaly(x, spec, control):
             or np.linalg.matrix_rank(x[train] - x[train].mean(axis=0)) < x.shape[1]
         ):
             raise ProjectError(
-                "Robust covariance yeterli kayıt ve full-rank Gaussian/elliptical temsil gerektirir."
+                "Bu yöntem için satır az ya da sütunlar birbirinin aynısı. Bir sütunu çıkar ya da başka yöntem dene."
             )
         model = EllipticEnvelope(
             contamination=spec.contamination, random_state=spec.seed
@@ -354,7 +363,7 @@ def anomaly(x, spec, control):
             scored = -model.score_samples(x[test])
     if getattr(model, "fit_status_", 0) != 0 or caught:
         raise ProjectError(
-            "Anomali backend tanılama uyarısı/convergence; sonuç yayınlanmadı."
+            "Hesap uyarı verdi; güvenilir sonuç yok. Başka bir yöntem dene."
         )
     control.check()
     threshold = float(-np.asarray(model.offset_).reshape(-1)[0])
@@ -392,7 +401,7 @@ def evaluation(truth, scores, flags, spec):
     mask = np.isfinite(scores)
     y, score, predicted = truth[mask], scores[mask], flags[mask]
     if set(np.unique(y)) != {0, 1}:
-        raise ProjectError("Skorlanan kapsamda anomali etiketi hem 0 hem 1 içermeli.")
+        raise ProjectError("Gerçek durum sütununda hem 0 hem 1 bulunmalı.")
     tp = int(np.sum((y == 1) & predicted))
     fp = int(np.sum((y == 0) & predicted))
     fn = int(np.sum((y == 1) & ~predicted))
@@ -437,7 +446,9 @@ def verify_source(value, members, source, dataset):
     )
     row_ids = source["__vu_row_id"].to_list()
     if value["row_ids"] != row_ids:
-        raise ProjectError("Phase47 RowId ilişkisi değişmiş.")
+        raise ProjectError(
+            "Kayıtlı sonucun satırları kaynağa uymuyor. Yeniden hesapla."
+        )
     train = np.arange(len(raw))
     if spec.anomaly_mode == "novelty":
         train = np.sort(
@@ -446,7 +457,9 @@ def verify_source(value, members, source, dataset):
             )
         )
     if value["fit_row_ids"] != source["__vu_row_id"].gather(train).to_list():
-        raise ProjectError("Phase47 eğitim RowId kapsamı değişmiş.")
+        raise ProjectError(
+            "Kayıtlı öğrenme satırları kaynağa uymuyor. Yeniden hesapla."
+        )
     control = Control(budget=replace(ComputeBudget(), cpu_threads=value["cpu_threads"]))
     with threadpool_limits(limits=control.budget.cpu_threads):
         scaler = (
@@ -461,7 +474,7 @@ def verify_source(value, members, source, dataset):
             else None
         )
         if value["scaling_state"] != expected_scaling:
-            raise ProjectError("Phase47 scaler eğitim kapsamı değişmiş.")
+            raise ProjectError("Kayıtlı ölçek kaynağa uymuyor. Yeniden hesapla.")
         if spec.method in CLUSTER_METHODS:
             _, labels, state = fit_cluster(x, spec, control)
             state["comparison"] = comparison(
@@ -471,9 +484,7 @@ def verify_source(value, members, source, dataset):
                 labels.tolist() != members["cluster"].to_list()
                 or state != value["method_state"]
             ):
-                raise ProjectError(
-                    "Phase47 küme/metric/stabilite/soft membership kaynağa uymuyor."
-                )
+                raise ProjectError("Kayıtlı gruplar kaynağa uymuyor. Yeniden hesapla.")
         elif spec.method in ("lof", "one_class_svm", "robust_covariance"):
             scores, flags, threshold, state = anomaly(x, spec, control)
             if (
@@ -482,11 +493,15 @@ def verify_source(value, members, source, dataset):
                 or threshold != value["threshold"]
                 or state != value["method_state"]
             ):
-                raise ProjectError("Phase47 anomaly/novelty skor kaynağa uymuyor.")
+                raise ProjectError(
+                    "Kayıtlı sıra dışılık puanları kaynağa uymuyor. Yeniden hesapla."
+                )
             if spec.label_column:
                 name = next(c["name"] for c in columns if c["id"] == spec.label_column)
                 if (
                     evaluation(source[name].to_numpy(), scores, flags, spec)
                     != value["evaluation"]
                 ):
-                    raise ProjectError("Phase47 etiketli PR/maliyet kaynağa uymuyor.")
+                    raise ProjectError(
+                        "Kayıtlı başarı ölçümü kaynağa uymuyor. Yeniden hesapla."
+                    )

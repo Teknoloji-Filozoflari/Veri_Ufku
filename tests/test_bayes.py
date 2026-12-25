@@ -141,7 +141,7 @@ def test_real_sampler_safe_publish_reopen_source(tmp_path, method):
             result["fingerprints"]["chains"] = file_hash(
                 Path(result["paths"]["chains"])
             )
-            with pytest.raises(ProjectError, match="summary/chain"):
+            with pytest.raises(ProjectError, match="bozuk"):
                 publish(store, store.state, result)
             assert store.commit_id == active
         path = store.root
@@ -279,9 +279,9 @@ def test_rhat_ess_divergence_and_loo_waic_references():
 
 def test_budget_and_unsupported_weight(tmp_path):
     store, r, w = prepare(tmp_path, pl.DataFrame({"y": [0, 1] * 501}))
-    with closing(store), pytest.raises(ProjectError, match="bütçe"):
+    with closing(store), pytest.raises(ProjectError, match="sınırını"):
         calculate(r, recipe(r), w, preflight=True)
-    with pytest.raises(ProjectError, match="Weight"):
+    with pytest.raises(ProjectError, match="ağırlık"):
         replace(recipe(r), weight_type="frequency").validate(r["columns"])
 
 
@@ -351,7 +351,7 @@ def test_invalid_groups_rank_units_and_source_mutation(tmp_path):
         from pathlib import Path
 
         Path(r["path"]).write_bytes(b"tampered")
-        with pytest.raises(ProjectError, match="snapshot"):
+        with pytest.raises(ProjectError, match="kayıtlı kopyası"):
             calculate(r, recipe(r), w, preflight=True)
 
 

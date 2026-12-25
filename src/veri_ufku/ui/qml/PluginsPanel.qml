@@ -1,38 +1,81 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 
+// Eklenti kartı: tanıtım dosyasını oku, güveniyorsan çalıştır, kayıtlı sonucu aç.
 Card {
-    id:root
-    objectName:"pluginsPanel"
+    id: root
+    objectName: "pluginsPanel"
     title: qsTr("Eklentiler")
     icon: "plug"
     collapsible: true
     expanded: false
     toggleName: "pluginsExpanded"
-    signal helpRequested(var origin,string context)
+    signal helpRequested(var origin, string context)
+    readonly property bool inspected: !!plugins.inspection.headline
+    property var picked: []
+
+    function resetSettings() {
+        recipe.text = plugins.template(dataset.currentValue || "")
+        try { picked = JSON.parse(recipe.text).columns || [] } catch (error) { picked = [] }
+    }
     ColumnLayout {
-        Layout.fillWidth:true
-        UiLabel { text:"Eklenti dosyasını incelemek kod çalıştırmaz. Yalnızca güvendiğin eklentiyi, kendin başlatarak çalıştır: eklenti senin dosyalarına ve ağa erişebilir; bunu işletim sistemi kısıtlamaz.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
-        UiButton { visible: false; objectName:"pluginsHelp";text:"Eklenti yeteneği, trusted code ve bağımlılık yardımı";helpContext:"plugin.sdk";onClicked:helpRequested(this,"plugin.sdk") }
-        UiTextField { id:manifest;objectName:"pluginsManifest";Accessible.name:"Seçtiğiniz yerel eklentinin bildirim dosyası (manifest.json)";placeholderText:"Eklentinin bildirim dosyasının tam yolu";Layout.fillWidth:true }
-        UiButton { objectName:"pluginsInspect";text:"Yalnız bildirim, kod özeti ve ortam uyumluluğunu incele";enabled:!plugins.busy;onClicked:{trusted.checked=false;network.checked=false;plugins.inspectManifest(manifest.text)} }
-        ScrollView { id:inspection;Layout.fillWidth:true;Layout.preferredHeight:260;contentWidth:availableWidth
-            UiLabel { width:inspection.availableWidth;text:plugins.inspectionText;textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere }
+        Layout.fillWidth: true
+        spacing: Theme.md
+
+        HintText { text: qsTr("Başkasının yazdığı küçük bir hesabı uygulamada çalıştırır. Eklenti senin dosyalarına ve internete erişebilir; yalnız güvendiğin birinden aldığını çalıştır.") }
+
+        SectionLabel { text: qsTr("1. Eklentiyi incele") }
+        OpenFileRow {
+            label: qsTr("Eklentinin tanıtım dosyası (manifest.json)")
+            buttonText: qsTr("Eklentiyi incele")
+            fieldName: "pluginsManifest"
+            buttonName: "pluginsInspect"
+            filter: qsTr("Tanıtım dosyası (manifest.json)")
+            ready: !plugins.busy
+            onOpen: function(path) { trusted.checked = false; network.checked = false; plugins.inspectManifest(path); if (root.inspected) root.resetSettings() }
         }
-        UiCombo { id:dataset;objectName:"pluginsDataset";accessibleLabel:"Eklentiye verilen dataset sürümü";model:plugins.datasets;textRole:"label";valueRole:"id";Layout.fillWidth:true }
-        UiButton { objectName:"pluginsTemplate";text:"Manifestten parametre / kolon tarifi";onClicked:recipe.text=plugins.template(dataset.currentValue || "") }
-        UiTextArea { id:recipe;objectName:"pluginsRecipe";Accessible.name:"Eklenti girdisi: sürüm, sütun kimlikleri, parametre ve rastgelelik numarası (JSON)";property string helpContext:"plugin.sdk";textFormat:TextEdit.PlainText;wrapMode:Text.WrapAnywhere;Layout.fillWidth:true;Layout.preferredHeight:150 }
-        UiCheckBox { id:trusted;objectName:"pluginsTrusted";text:"Bu kodun özetine ve bildirilen izinlere güveniyorum; aynı kullanıcı haklarıyla çalıştırmayı seçiyorum";Layout.fillWidth:true }
-        UiCheckBox { id:network;objectName:"pluginsNetwork";text:"Manifestte bildirilen ağ kullanımını ayrıca başlatmayı seçiyorum (ağ izni OS kısıtlaması değildir)";Layout.fillWidth:true }
-        UiButton { objectName:"pluginsRun";text:"Seçili trusted eklentiyi çalıştır ve sonucu kaydet";enabled:!plugins.busy && trusted.checked;onClicked:plugins.execute(recipe.text,trusted.checked,network.checked) }
-        UiButton { objectName:"pluginsCancel";text:"Eklenti görevini iptal et";enabled:plugins.busy;onClicked:plugins.cancel() }
-        UiCombo { id:saved;objectName:"pluginsSaved";accessibleLabel:"Eklenti olmadan da okunabilen kayıtlı sonuç";model:plugins.saved;textRole:"label";valueRole:"id";Layout.fillWidth:true }
-        UiButton { objectName:"pluginsOpen";text:"Kayıtlı JSON sonucu aç (eklenti yüklemez)";enabled:!plugins.busy && !!saved.currentValue;onClicked:plugins.openReport(saved.currentValue) }
-        UiLabel { text:"Eklenti geliştirme kiti: içe aktarıcı, dönüştürücü, istatistik, model, grafik ve ders için API 1 ve tür sözleşmeleri. Bu ana yazılım sınırlı sonuç çıktısını arşivler; içe aktarıcı ya da dönüştürücü tablo çıktısını etkin veriye uygulamaz, modelle tahmin/yükleme ve ders listesinin kendiliğinden kurulumu desteklenmez. Eklenti eksikse kayıtlı çıktı ve yardım okunur; yeniden hesaplamak için aynı bildirim, özet ve ortam ile yeni bir güven onayı gerekir. Kendiliğinden kurulum, keşif ya da açılışta eklenti çalıştırma yoktur.";wrapMode:Text.WordWrap;Layout.fillWidth:true }
-        ScrollView { id:out;Layout.fillWidth:true;Layout.preferredHeight:340;contentWidth:availableWidth
-            UiLabel { objectName:"pluginsOutput";width:out.availableWidth;text:plugins.outputText+"\n\nKaydedilmiş eklenti yardımı\n"+plugins.pluginHelp;textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere }
+        ResultSummary { objectName: "pluginsInspection"; visible: root.inspected; report: plugins.inspection; record: plugins.inspectionRecord }
+
+        SectionLabel { visible: root.inspected; text: qsTr("2. Çalıştır") }
+        LabeledField {
+            visible: root.inspected
+            label: qsTr("Tablo")
+            ChoiceCombo { id: dataset; objectName: "pluginsDataset"; label: qsTr("Tablo"); model: plugins.datasets; onActivated: root.resetSettings() }
         }
-        UiLabel { objectName:"pluginsError";text:plugins.errorText;color:Theme.warning;wrapMode:Text.WordWrap;Layout.fillWidth:true }
+        ColumnPicker {
+            visible: root.inspected
+            label: qsTr("Eklentiye verilecek sütun")
+            fieldName: "pluginsColumn"
+            buttonName: "pluginsAddColumn"
+            maximum: 16
+            columns: [{ id: "", name: qsTr("Seçin") }].concat(((plugins.datasets[dataset.currentIndex] || {}).columns || []).map(function(c) { return { id: c.id, name: c.name } }))
+            selected: root.picked
+            onEdited: function(values) { root.picked = values; recipe.text = plugins.withColumns(recipe.text, values.join(",")) }
+        }
+        UiCheckBox { id: advanced; visible: root.inspected; objectName: "pluginsAdvanced"; text: qsTr("Ayarları metin olarak düzenle") }
+        UiTextArea { id: recipe; visible: root.inspected && advanced.checked; objectName: "pluginsRecipe"; Accessible.name: qsTr("Eklenti ayarları (JSON)"); property string helpContext: "plugin.sdk"; textFormat: TextEdit.PlainText; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true; Layout.preferredHeight: 150 }
+        UiButton { visible: root.inspected && advanced.checked; objectName: "pluginsTemplate"; text: qsTr("Hazır ayarlara dön"); quiet: true; onClicked: root.resetSettings() }
+        UiCheckBox { id: trusted; visible: root.inspected; objectName: "pluginsTrusted"; text: qsTr("Bu eklentiyi yazana güveniyorum"); Layout.fillWidth: true }
+        UiCheckBox { id: network; visible: root.inspected && plugins.needsNetwork; objectName: "pluginsNetwork"; text: qsTr("İnternete bağlanmasına izin veriyorum"); Layout.fillWidth: true }
+        Flow {
+            visible: root.inspected || plugins.busy
+            Layout.fillWidth: true
+            spacing: Theme.sm
+            UiButton { objectName: "pluginsRun"; text: qsTr("Eklentiyi çalıştır"); primary: true; enabled: !plugins.busy && trusted.checked; onClicked: plugins.execute(recipe.text, trusted.checked, network.checked) }
+            UiButton { objectName: "pluginsCancel"; text: qsTr("Vazgeç"); visible: plugins.busy; onClicked: plugins.cancel() }
+        }
+
+        SectionLabel { visible: plugins.saved.length > 0; text: qsTr("Kayıtlı eklenti sonuçları") }
+        LabeledField {
+            visible: plugins.saved.length > 0
+            label: qsTr("Sonuç")
+            ChoiceCombo { id: saved; objectName: "pluginsSaved"; label: qsTr("Sonuç"); model: plugins.saved }
+        }
+        UiButton { visible: plugins.saved.length > 0; objectName: "pluginsOpen"; text: qsTr("Sonucu aç"); enabled: !plugins.busy && !!saved.currentValue; onClicked: plugins.openReport(saved.currentValue) }
+
+        ResultSummary { objectName: "pluginsOutput"; visible: !!report.headline; report: plugins.summary; record: plugins.report }
+        StateNotice { objectName: "pluginsError"; visible: detail.length > 0; kind: "error"; heading: qsTr("Eklenti çalışmadı"); detail: plugins.errorText; Layout.fillWidth: true }
+        HintText { text: qsTr("Eklentinin sonucu projeye kaydedilir; tablon değişmez. Eklentiyi sonradan silsen de sonucu açabilirsin. Uygulama eklenti aramaz ve kendiliğinden çalıştırmaz.") }
+        UiButton { visible: false; objectName: "pluginsHelp"; text: qsTr("Bu ne işe yarar?"); helpContext: "plugin.sdk"; onClicked: root.helpRequested(this, "plugin.sdk") }
     }
 }

@@ -181,7 +181,7 @@ Card {
         nameFilters: ["Markdown (*.md)"]
         onAccepted: {
             if (findings.exportNotebook(selectedFile.toString()))
-                root.savedPath = decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, ""))
+                root.savedPath = Format.localPath(selectedFile)
         }
     }
 

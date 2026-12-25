@@ -18,7 +18,7 @@ def validate_record(record, versions):
         or record["dataset_version_ids"] != [dataset["version_id"]]
         or value["previews"]
     ):
-        raise ProjectError("Metin kayıt bağı geçersiz; ham önizleme saklanamaz.")
+        raise ProjectError("Metin sonucu kaydedilemedi: sonuç bu veriyle uyuşmuyor.")
     validate_run(value, dataset)
 
 
@@ -38,7 +38,7 @@ def load(store, record):
         value["snapshot_fingerprint"] != expected
         or file_hash(store.path(dataset["snapshot_uri"])) != expected
     ):
-        raise ProjectError("Kayıtlı metin sonucu snapshot fingerprint ile uyuşmuyor.")
+        raise ProjectError("Kayıtlı metin sonucu bu veriyle uyuşmuyor.")
     if value["similarities"]:
         import polars as pl
 
@@ -51,9 +51,7 @@ def load(store, record):
             p["left"] not in members or p["right"] not in members
             for p in value["similarities"]
         ):
-            raise ProjectError(
-                "Benzerlik çiftleri gerçek kaynak RowId'lerine bağlı olmalı."
-            )
+            raise ProjectError("Kayıtlı benzer metinler bu veride yok.")
     return copy.deepcopy(value)
 
 
@@ -77,7 +75,7 @@ def publish(store, state, result):
             or file_hash(store.path(dataset["snapshot_uri"]))
             != result["snapshot_fingerprint"]
         ):
-            raise ProjectError("Metin kaynağı/snapshot değişmiş; yeniden hesaplayın.")
+            raise ProjectError("Veri değişmiş. Yeniden hesapla.")
         value = {k: copy.deepcopy(v) for k, v in result.items() if k != "worker_pid"}
         value["previews"] = []
         if value.get("advanced"):
@@ -95,7 +93,7 @@ def publish(store, state, result):
             }
             if any(value["advanced"]["partitions"].get(i) != "test" for i in protected):
                 raise ProjectError(
-                    "Önceden test olarak ayrılan NLP RowId training/active pool olamaz."
+                    "Son sınav için ayrılmış metinler öğrenmede kullanılamaz."
                 )
             value = stage_nlp(store, value, dataset)
         item = dict(
@@ -162,7 +160,7 @@ def stage_nlp(store, value, dataset):
     )
     raw = json.dumps(value, ensure_ascii=False, allow_nan=False).encode()
     if len(raw) > 64 * 1024**2:
-        raise ProjectError("NLP artifact64MiB sınırı.")
+        raise ProjectError("Sonuç çok büyük (64 MB sınırı). Daha az metinle dene.")
     folder = store.path("staging") / uid()
     folder.mkdir(mode=0o700)
     path = folder / "nlp.bin"
@@ -186,7 +184,7 @@ def load_nlp(store, summary):
         path.stat().st_size > 64 * 1024**2
         or file_hash(path) != info["details_fingerprint"]
     ):
-        raise ProjectError("NLP artifact bütünlük/boyut hatası.")
+        raise ProjectError("Kayıtlı sonuç dosyası bozulmuş.")
 
     def unique(pairs):
         d = {}
@@ -203,19 +201,19 @@ def load_nlp(store, summary):
             parse_constant=lambda _: (_ for _ in ()).throw(ValueError()),
         )
     except (ValueError, UnicodeError, RecursionError) as error:
-        raise ProjectError("NLP safe JSON biçimi geçersiz.") from error
+        raise ProjectError("Kayıtlı sonuç dosyası okunamadı.") from error
     if (
         summarize_nlp(value, info["details_uri"], info["details_fingerprint"])
         != summary
     ):
-        raise ProjectError("NLP summary/artifact uyuşmuyor.")
+        raise ProjectError("Kayıtlı sonucun özeti ile dosyası uyuşmuyor.")
     d = next(
         d
         for d in store.state["datasets"]
         if d["version_id"] == value["dataset_version"]
     )
     if file_hash(store.path(d["snapshot_uri"])) != value["snapshot_fingerprint"]:
-        raise ProjectError("NLP source snapshot değişmiş.")
+        raise ProjectError("Bu sonucun hesaplandığı veri değişmiş.")
     validate(value, d)
     validate_source(
         value,
@@ -240,7 +238,7 @@ def revise(store, state, record_id, patch, reviewer, expected_revision):
         or not isinstance(patch, dict)
         or set(patch) - {"annotations", "topic_names"}
     ):
-        raise ProjectError("NLP optimistic revision/reviewer/patch geçersiz.")
+        raise ProjectError("Sonuç bu arada değişmiş. Kaydı yeniden açıp tekrar dene.")
     parent = value["run_id"]
     prior = copy.deepcopy(a["annotations"])
     topic_prior = [t["name"] for t in a["topics"]]
@@ -260,7 +258,7 @@ def revise(store, state, record_id, patch, reviewer, expected_revision):
             or not 1 <= len(v) <= 100
             for k, v in names.items()
         ):
-            raise ProjectError("Topic human naming geçersiz.")
+            raise ProjectError("Konu adı 1 ile 100 karakter arasında olmalı.")
         for k, v in names.items():
             a["topics"][int(k)].update(name=v, name_source="human", reviewer=reviewer)
     a["revisions"].append(
@@ -308,7 +306,7 @@ def export_annotations(store, record, path, include_raw=False):
     docs = {x["row_id"]: x for x in a["source_documents"]}
     raw = {}
     if type(include_raw) is not bool:
-        raise ProjectError("Export raw consent boolean olmalı.")
+        raise ProjectError("Metinlerin dosyaya yazılıp yazılmayacağı okunamadı.")
     if include_raw:
         d = next(
             d

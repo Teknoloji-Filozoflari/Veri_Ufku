@@ -20,6 +20,14 @@ from veri_ufku.modeling.validation import digest
 from veri_ufku.storage.project_model import ProjectError
 
 SEARCH_METHODS = ("grid", "random", "bayesian")
+LIMIT_NAMES = {
+    "trials": "Deneme sayısı",
+    "attempts": "En çok deneme hakkı",
+    "inner_folds": "İç parça sayısı",
+    "seed": "Rastgelelik numarası",
+    "prune_after_folds": "Erken bırakma parçası",
+    "patience": "Bekleme",
+}
 TUNABLE = {
     "depth": (
         "decision_tree",
@@ -105,11 +113,11 @@ class SearchSpec:
     @classmethod
     def from_dict(cls, value, require_backend=True):
         if not isinstance(value, dict):
-            raise ProjectError("Arama tarifi bir nesne olmalı.")
+            raise ProjectError("Arama ayarları okunamadı.")
         try:
             result = cls(**value)
         except TypeError:
-            raise ProjectError("Arama tarifi bilinmeyen alan içeriyor.") from None
+            raise ProjectError("Arama ayarlarında tanınmayan bir alan var.") from None
         result.validate(require_backend)
         return result
 
@@ -118,10 +126,10 @@ class SearchSpec:
 
     def validate(self, require_backend=True):
         if self.method not in SEARCH_METHODS:
-            raise ProjectError("Grid/random/optional Bayesian yöntemini seçin.")
+            raise ProjectError("Arama yöntemi olarak ızgara, rastgele ya da Bayes seç.")
         if require_backend and not backend_available(self.method):
             raise ProjectError(
-                "Optional Optuna ortamı yok; Bayesian compute doğrulanmadı."
+                "Bayes yöntemi için Optuna eklentisi gerekir. Izgara ya da rastgele yöntemini seç."
             )
         for name, low, high in (
             ("trials", 1, 12),
@@ -133,27 +141,31 @@ class SearchSpec:
         ):
             v = getattr(self, name)
             if type(v) is not int or not low <= v <= high:
-                raise ProjectError(f"{name} sınırı {low}–{high}.")
+                raise ProjectError(
+                    f"{LIMIT_NAMES.get(name, name)} {low} ile {high} arasında olmalı."
+                )
         if self.concurrency != 1 or type(self.concurrency) is not int:
-            raise ProjectError("Bu CPU adapter concurrency=1; paralel trial kapalı.")
+            raise ProjectError(
+                "Denemeler sırayla çalışır; aynı anda birden çok deneme desteklenmiyor."
+            )
         if (
             type(self.ram_bytes) is not int
             or not 64 * 1024**2 <= self.ram_bytes <= 8 * 1024**3
         ):
-            raise ProjectError("Arama RAM bütçesi 64MiB–8GiB olmalı.")
+            raise ProjectError("Bellek sınırı 64 MB ile 8 GB arasında olmalı.")
         if (
             type(self.wall_seconds) not in (int, float)
             or not math.isfinite(self.wall_seconds)
             or not 1 <= self.wall_seconds <= 600
         ):
-            raise ProjectError("Arama süre bütçesi 1–600 saniye.")
+            raise ProjectError("Süre sınırı 1 ile 600 saniye arasında olmalı.")
         if type(self.prune_loss_above) not in (int, float) or not math.isfinite(
             self.prune_loss_above
         ):
-            raise ProjectError("Pruning loss eşiği sonlu olmalı.")
+            raise ProjectError("Erken bırakma sınırı bir sayı olmalı.")
         if self.prune_after_folds >= self.inner_folds:
             raise ProjectError(
-                "Pruning tamamlanmış CV yerine geçmez; fold sayısından önce olmalı."
+                "Erken bırakma, iç parça sayısından önce devreye girmeli."
             )
         if (
             any(
@@ -162,15 +174,15 @@ class SearchSpec:
             )
             or self.calibration
         ):
-            raise ProjectError(
-                "Calibration search bu adapterde kapalı; yeni calibration bölmesi gerektirir."
-            )
+            raise ProjectError("Olasılık ayarı (kalibrasyon) aramaya katılamaz.")
         FamilyOptions.from_dict(self.options)
         if not isinstance(self.constraints, dict) or set(self.constraints) - {
             "max_rmse",
             "min_accuracy",
         }:
-            raise ProjectError("Secondary constraints yalnız max_rmse/min_accuracy.")
+            raise ProjectError(
+                "Ek koşul yalnız en yüksek hata ya da en düşük doğruluk olabilir."
+            )
         for name, value in self.constraints.items():
             if (
                 type(value) not in (int, float)
@@ -179,7 +191,9 @@ class SearchSpec:
                 or name == "min_accuracy"
                 and value > 1
             ):
-                raise ProjectError("Secondary constraint sınırı geçersiz.")
+                raise ProjectError(
+                    "Ek koşulun değeri geçersiz. Hata 0 ya da büyük, doğruluk 0 ile 1 arasında olmalı."
+                )
 
     def candidates(self, purpose, require_backend=True):
         self.validate(require_backend)
@@ -187,23 +201,19 @@ class SearchSpec:
             ("mae", "rmse") if purpose == "regression" else ("accuracy", "f1_macro")
         )
         if self.metric != "auto" and self.metric not in metrics:
-            raise ProjectError(
-                "Metric hedef türüyle uyumsuz; final test metric arama girdisi değildir."
-            )
+            raise ProjectError("Seçilen ölçü bu hedef türüne uymuyor.")
         if (
             purpose == "regression"
             and "min_accuracy" in self.constraints
             or purpose == "classification"
             and "max_rmse" in self.constraints
         ):
-            raise ProjectError("Secondary constraint hedef türüyle uyumsuz.")
+            raise ProjectError("Ek koşul bu hedef türüne uymuyor.")
         if not isinstance(self.space, dict) or set(self.space) != {
             "methods",
             "parameters",
         }:
-            raise ProjectError(
-                "Arama uzayı methods/parameters declarative alanları ister."
-            )
+            raise ProjectError("Denenecek modeller ve ayarlar okunamadı.")
         methods = self.space["methods"]
         allowed = REGRESSION_FAMILIES if purpose == "regression" else FAMILY_METHODS
         if (
@@ -213,13 +223,11 @@ class SearchSpec:
             or any(m not in allowed or m in OPTIONAL_FAMILIES for m in methods)
         ):
             raise ProjectError(
-                "Arama 1–4 native family ister; optional family tuning doğrulanmadı."
+                "En az bir, en çok dört model seç. Eklentiyle gelen modeller aramaya katılmaz."
             )
         parameters = self.space["parameters"]
         if not isinstance(parameters, list) or len(parameters) > 5:
-            raise ProjectError(
-                "En fazla beş discrete parameter; executable distribution yok."
-            )
+            raise ProjectError("En çok beş ayar aranabilir.")
         seen = set()
         for p in parameters:
             if (
@@ -229,7 +237,7 @@ class SearchSpec:
                 or p["name"] not in TUNABLE
                 or p["name"] in seen
             ):
-                raise ProjectError("Arama parametresi bilinmiyor veya tekrarlandı.")
+                raise ProjectError("Tanınmayan ya da iki kez yazılmış bir ayar var.")
             seen.add(p["name"])
             when = p.get("when", {})
             if (
@@ -237,14 +245,16 @@ class SearchSpec:
                 or set(when) - {"method", "purpose"}
                 or any(not isinstance(v, list) or not v for v in when.values())
             ):
-                raise ProjectError("Önkoşul yalnız method/purpose listeleri.")
+                raise ProjectError("Bir ayarın when koşulu okunamadı.")
             if (
                 "method" in when
                 and not set(when["method"]) <= set(methods)
                 or "purpose" in when
                 and not set(when["purpose"]) <= {"regression", "classification"}
             ):
-                raise ProjectError("Önkoşul bilinmeyen method/purpose içeriyor.")
+                raise ProjectError(
+                    "Bir ayarın when koşulunda tanınmayan bir model var."
+                )
             values = p["values"]
             if (
                 not isinstance(values, list)
@@ -252,7 +262,9 @@ class SearchSpec:
                 or len({digest(v) for v in values}) != len(values)
                 or any(type(v) not in (int, float, str) for v in values)
             ):
-                raise ProjectError("Parametre değerleri 1–10 unique scalar olmalı.")
+                raise ProjectError(
+                    "Her ayar için birbirinden farklı 1 ile 10 değer yaz."
+                )
         pool = []
         for method in methods:
             active = [
@@ -263,11 +275,11 @@ class SearchSpec:
             ]
             if any(method not in TUNABLE[p["name"]] for p in active):
                 raise ProjectError(
-                    "Parametre bu modele uygulanmıyor; açık when önkoşulu gerekli."
+                    "Bir ayar seçili modellerin hepsinde yok; when koşuluyla modeli belirt."
                 )
             if self.early_stopping and method != "gradient_boosting":
                 raise ProjectError(
-                    "External-validation early stopping yalnız gradient_boosting."
+                    "Erken durdurma yalnız gradyan artırma modelinde çalışır."
                 )
             for p in active:
                 if (
@@ -279,7 +291,7 @@ class SearchSpec:
                     and method in ("elasticnet", "lasso", "voting", "stacking")
                 ):
                     raise ProjectError(
-                        "Parametre bu hedef türünde etkisiz; when.purpose önkoşulu gerekli."
+                        "Bir ayar bu hedef türünde etkisiz; when koşuluyla hedef türünü belirt."
                     )
             for values in itertools.product(*(p["values"] for p in active)):
                 options = dict(
@@ -288,14 +300,16 @@ class SearchSpec:
                 )
                 FamilyOptions.from_dict(options)
                 if self.early_stopping and options["trees"] % 10:
-                    raise ProjectError("Early stopping tree bütçesi 10'un katı olmalı.")
+                    raise ProjectError(
+                        "Erken durdurmada ağaç sayısı 10'un katı olmalı."
+                    )
                 pool.append(dict(method=method, options=options))
                 if len(pool) > 2000:
                     raise ProjectError(
-                        "Discrete space 2000 kombinasyon sınırını aşıyor."
+                        "2.000'den çok ayar birleşimi var. Bazı değerleri çıkar."
                     )
         if not pool:
-            raise ProjectError("Arama uzayı boş.")
+            raise ProjectError("Denenecek ayar kalmadı. En az bir model ve değer seç.")
         return pool
 
     def selected_metric(self, purpose):

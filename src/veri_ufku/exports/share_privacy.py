@@ -31,7 +31,7 @@ def terms(raw):
         or any(not isinstance(v, str) or not 1 <= len(v) <= 80 for v in raw)
     ):
         raise ProjectError(
-            "Hassas terimler1..80karakter, en fazla32adet; yalnız geçici taramada kullanılır."
+            "Hassas terimler1..80karakter, en fazla 32adet; yalnız geçici taramada kullanılır."
         )
     return raw
 
@@ -94,7 +94,7 @@ def scan(value, sensitive=(), path="payload"):
 
     def visit(v, p):
         if len(findings) > 1000:
-            raise ProjectError("Tarama1000bulgu sınırı; daha dar kapsam seçin.")
+            raise ProjectError("Tarama1000bulgu sınırı; daha dar kapsam seç.")
         if isinstance(v, dict):
             for i, (k, x) in enumerate(v.items()):
                 # Field paths contain ordinals, never sensitive original keys/values.

@@ -64,7 +64,7 @@ def validate_plan(plan, by_version=None):
         if by_version is not None and plan[name] not in by_version:
             raise ProjectError("Mod 2 planı bilinmeyen veri sürümüne bağlı.")
     if not isinstance(plan["reason"], str) or len(plan["reason"]) > MAX_REASON:
-        raise ProjectError("Mod 2 planı açıklaması en fazla1000 karakter olmalı.")
+        raise ProjectError("Mod 2 planı açıklaması en fazla 1000 karakter olmalı.")
     if not isinstance(plan["created_at"], str) or not plan["created_at"]:
         raise ProjectError("Mod 2 planı oluşturulma zamanı geçersiz.")
     operations = plan["operations"]

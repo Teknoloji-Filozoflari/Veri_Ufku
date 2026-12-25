@@ -80,7 +80,7 @@ def test_model_catalog_lists_ten_schema_entries(tmp_path, monkeypatch):
         # Yarı denetimli ve derin öğrenme ayrı, planlanmış başlıklar.
         for heading in ("semi", "deep"):
             label = item(window, f"modelPlannedHeading_{heading}")
-            assert label is not None and "planlandı" in label.property("text")
+            assert label is not None and "kartında" in label.property("text")
         panel.setProperty("selectedBlock", 5)
         app.processEvents()
         summary = item(window, "modelWorkspaceSummary").property("text")

@@ -12,7 +12,7 @@ from scipy import optimize, special, stats
 
 from veri_ufku.addons.lazy import lazy
 from veri_ufku.analytics.contracts import ViewSpec
-from veri_ufku.analytics.dataset import checked, filtered
+from veri_ufku.analytics.dataset import checked, column_names, filtered, measured
 from veri_ufku.importers.delimited import Control, hash_artifact
 from veri_ufku.statistics.survival_contracts import (
     MODELS,
@@ -30,16 +30,19 @@ CAUTION = "Censored kayıt kayıp/null veri değildir: bilinen son takip süresi
 
 def load(request, spec, control):
     q, schema, names = filtered(request, ViewSpec())
+    q, schema = measured(q, schema)
     n = q.select(pl.len()).collect(engine="streaming").item()
     limit = 2000 if spec.method in MODELS else 10000
     if not 2 <= n <= limit or n * 8192 > control.budget.ram_bytes // 2:
-        raise ProjectError("Sağkalım2–10000; model<=2000 kayıt/RAM bütçesi aşıldı.")
+        raise ProjectError(
+            "Bu analiz 2–10.000 satırla çalışır; model kuran yöntemlerde sınır 2.000 satır. Veriyi filtreleyip yeniden dene."
+        )
     p = spec.survival_plan
     for cid in (spec.x, p["entry"]):
         unit = request.get("semantic_metadata", {}).get(cid, {}).get("unit", "")
         if unit and unit != spec.unit:
             raise ProjectError(
-                "Sözlükteki duration/entry birimi seçili zaman birimiyle farklı; açık birim dönüşümü veya metadata onayı gerekli."
+                "Sütunun kayıtlı birimi, seçtiğin zaman birimiyle uyuşmuyor. Birimi düzelt."
             )
     fields = (
         [spec.x, spec.y, spec.key]
@@ -49,23 +52,20 @@ def load(request, spec, control):
     numeric = [spec.x, spec.y] + ([p["entry"]] if p["entry"] else []) + spec.features
     for c in fields:
         dtype = schema[names[c]]
-        if (
-            dtype.is_nested()
-            or dtype == pl.Binary
-            or isinstance(dtype, pl.Decimal)
-            or dtype.is_temporal()
-        ):
+        if dtype.is_nested() or dtype == pl.Binary or dtype.is_temporal():
             raise ProjectError(
-                "Duration/event/kimlik alanları skaler; zaman Date değil aynı birimde duration olmalı."
+                "Süre, olay ve birim sütunları tarih olamaz. Süreyi sayı olarak hazırla (örneğin gün)."
             )
         if c in numeric and not dtype.is_numeric():
-            raise ProjectError("Duration/event/entry/covariate fiziksel sayı olmalı.")
+            raise ProjectError("Süre, olay ve açıklayıcı sütunlar sayı olmalı.")
         if c in numeric and dtype.is_integer():
             maximum = (
                 q.select(pl.col(names[c]).cast(pl.Float64).abs().max()).collect().item()
             )
             if maximum is not None and maximum > 2**53:
-                raise ProjectError("Float64 kayıpsız integer sınırı aşıldı.")
+                raise ProjectError(
+                    "Bir sütunda çok büyük tam sayı var; hassas hesaplanamaz. Sütunu daha küçük bir birime çevir."
+                )
     source = [
         c
         for c in (
@@ -90,34 +90,40 @@ def load(request, spec, control):
             for v in vals
         ):
             raise ProjectError(
-                "Sağkalım alanı null/sonsuz; censored0 durumuyla missing alanı karıştırmayın."
+                "Seçili sütunlarda boş ya da sonsuz değer var. Önce Temizle adımında düzelt."
             )
         if c in numeric and any(abs(float(v)) > 1e12 for v in vals):
-            raise ProjectError("Sağkalım sayısal kararlılık sınırı aşıldı.")
+            raise ProjectError(
+                "Seçili sütunlarda aşırı büyük değer var. Birimi küçültüp yeniden dene."
+            )
     if frame[spec.key].n_unique() != n:
         raise ProjectError(
-            "Statik sağkalım şeması bir unit/bir satır; time-dependent interval ayrı şema."
+            "Her birim tek satırda olmalı. Seçilen birim sütununda yinelenen değerler var."
         )
     t = frame[spec.x].to_numpy().astype(float)
     e = frame[spec.y].to_numpy().astype(float)
     if np.any(t < 0) or spec.method in MODELS and np.any(t <= 0):
-        raise ProjectError("Negatif duration reddi; Cox/AFT için duration>0 gerekli.")
+        raise ProjectError(
+            "Negatif ya da sıfır süre kullanılamaz. Süre sütununu düzeltip yeniden dene."
+        )
     allowed = (
         set(range(len(p["cause_labels"]) + 1))
         if spec.method == "survival_cif"
         else {0, 1}
     )
     if not set(e) <= allowed:
-        raise ProjectError("Event0censored/1event veya açık competing1..K kodu olmalı.")
+        raise ProjectError(
+            "Olay sütunu 0 (takip sürüyor) ve 1 (olay oldu) içermeli. Yarışan olaylarda 1, 2, 3… kodları kullan."
+        )
     if spec.method == "survival_cif" and set(e[e > 0]) != allowed - {0}:
         raise ProjectError(
-            "Her beyan edilen competing cause en az1 gözlenen event ister."
+            "Yazdığın her neden en az bir kez gözlenmiş olmalı. Nedenleri ve olay sütununu karşılaştır."
         )
     if p["entry"]:
         entry = frame[p["entry"]].to_numpy().astype(float)
         if np.any(entry < 0) or np.any(entry >= t):
             raise ProjectError(
-                "Invalid entry:0<=entry<duration gerekli; left censoring değildir."
+                "Takibe giriş zamanı geçersiz: 0'dan küçük olamaz ve süreden kısa olmalı."
             )
     if spec.group:
         groups = frame[spec.group].unique().to_list()
@@ -126,13 +132,13 @@ def load(request, spec, control):
             or any(len(str(v)) > 200 for v in groups)
             or len({str(v) for v in groups}) != len(groups)
         ):
-            raise ProjectError("Group/strata2–8 farklı skaler etiket ister.")
+            raise ProjectError("Grup sütunu 2–8 farklı değer içermeli.")
         if spec.method == "survival_cox" and p["prediction_group"] not in set(
             map(str, groups)
         ):
             raise ProjectError("Prediction strata mevcut group etiketi olmalı.")
     if any(v > float(t.max()) for v in p["risk_times"]):
-        raise ProjectError("Risk table zamanı gözlenen takip desteği dışına çıkamaz.")
+        raise ProjectError("Risk tablosu zamanı, gözlenen en uzun süreyi aşamaz.")
     control.check()
     return frame
 
@@ -346,7 +352,7 @@ def fit_cox(t, event, entry, groups, x, spec, control):
     for group in np.unique(groups):
         if np.sum(event[groups == group]) < max(5, 2 * x.shape[1]):
             raise ProjectError(
-                "Cox strata event azlığı; her stratada en az5/2×predictor event gerekli."
+                "Cox strata event azlığı; her stratada en az 5/2×predictor event gerekli."
             )
     model = _hazard.PHReg(
         t,
@@ -466,7 +472,9 @@ def validate_model(model):
         or model.get("schema") != "SurvivalModel/v1"
         or model.get("kind") not in ("cox", "lognormal_aft")
     ):
-        raise ProjectError("Safe sağkalım model şeması desteklenmiyor.")
+        raise ProjectError(
+            "Kayıtlı model dosyası bozuk ya da eksik. Analizi yeniden çalıştır."
+        )
     from veri_ufku.statistics.survival_contracts import TIME_UNITS
 
     required = {
@@ -495,7 +503,9 @@ def validate_model(model):
         or model.get("unit") not in TIME_UNITS
         or model.get("censoring") not in ("right", "left_truncated_right")
     ):
-        raise ProjectError("Safe model tam alan/timeunit/censoring şeması geçersiz.")
+        raise ProjectError(
+            "Kayıtlı model dosyası bozuk ya da eksik. Analizi yeniden çalıştır."
+        )
     allowed = {
         "schema",
         "kind",
@@ -523,7 +533,9 @@ def validate_model(model):
         or not 1 <= len(model["features"]) <= 5
         or any(not isinstance(c, str) for c in model["features"])
     ):
-        raise ProjectError("Model alanları/predictor şeması geçersiz.")
+        raise ProjectError(
+            "Kayıtlı model dosyası bozuk ya da eksik. Analizi yeniden çalıştır."
+        )
     beta = model.get("beta")
     expected = len(model["features"]) + (model["kind"] == "lognormal_aft")
     if (
@@ -531,7 +543,9 @@ def validate_model(model):
         or len(beta) != expected
         or any(not finite_number(v) or abs(v) > 30 for v in beta)
     ):
-        raise ProjectError("Safe model katsayıları geçersiz.")
+        raise ProjectError(
+            "Kayıtlı model dosyası bozuk ya da eksik. Analizi yeniden çalıştır."
+        )
 
     def numbers(v):
         if isinstance(v, dict):
@@ -545,7 +559,9 @@ def validate_model(model):
         )
 
     if not numbers(model) or type(model.get("prediction_allowed")) is not bool:
-        raise ProjectError("Safe model sonlu JSON değerleri gerekli.")
+        raise ProjectError(
+            "Kayıtlı model dosyası bozuk ya da eksik. Analizi yeniden çalıştır."
+        )
     dimension = len(beta) + (model["kind"] == "lognormal_aft")
     covariance = model.get("covariance")
     if (
@@ -558,14 +574,18 @@ def validate_model(model):
             for row in covariance
         )
     ):
-        raise ProjectError("Safe model covariance şeması geçersiz.")
+        raise ProjectError(
+            "Kayıtlı model dosyası bozuk ya da eksik. Analizi yeniden çalıştır."
+        )
     if (
         not finite_number(model["log_likelihood"])
         or not finite_number(model["score_max"])
         or not isinstance(model["inference"], str)
         or not isinstance(model["prediction_limit"], str)
     ):
-        raise ProjectError("Safe model likelihood/score/metadata geçersiz.")
+        raise ProjectError(
+            "Kayıtlı model dosyası bozuk ya da eksik. Analizi yeniden çalıştır."
+        )
     support = model.get("training_support")
     if (
         not isinstance(support, list)
@@ -573,20 +593,28 @@ def validate_model(model):
         or not all(finite_number(v) for v in support)
         or not 0 < support[0] <= support[1]
     ):
-        raise ProjectError("Model prediction destek aralığı geçersiz.")
+        raise ProjectError(
+            "Kayıtlı model dosyası bozuk ya da eksik. Analizi yeniden çalıştır."
+        )
     if model["kind"] == "lognormal_aft":
         if not finite_number(model.get("sigma")) or not 0 < model["sigma"] <= math.exp(
             8
         ):
-            raise ProjectError("AFT scale geçersiz.")
+            raise ProjectError(
+                "Kayıtlı model dosyası bozuk ya da eksik. Analizi yeniden çalıştır."
+            )
     else:
         baselines = model.get("baselines")
         if not isinstance(baselines, list) or not 1 <= len(baselines) <= 8:
-            raise ProjectError("Cox baseline şeması geçersiz.")
+            raise ProjectError(
+                "Kayıtlı model dosyası bozuk ya da eksik. Analizi yeniden çalıştır."
+            )
         if len({b.get("group") for b in baselines if isinstance(b, dict)}) != len(
             baselines
         ):
-            raise ProjectError("Cox baseline grup kimliği yineleniyor/geçersiz.")
+            raise ProjectError(
+                "Kayıtlı model dosyası bozuk ya da eksik. Analizi yeniden çalıştır."
+            )
         for b in baselines:
             if (
                 not isinstance(b, dict)
@@ -595,7 +623,9 @@ def validate_model(model):
                 or not isinstance(b["curve"], list)
                 or not 1 <= len(b["curve"]) <= 2000
             ):
-                raise ProjectError("Cox baseline grup/eğri geçersiz.")
+                raise ProjectError(
+                    "Kayıtlı model dosyası bozuk ya da eksik. Analizi yeniden çalıştır."
+                )
             previous = 0.0
             hazard = 0.0
             for c in b["curve"]:
@@ -607,7 +637,9 @@ def validate_model(model):
                     or not finite_number(c["cumulative_hazard"])
                     or c["cumulative_hazard"] < hazard
                 ):
-                    raise ProjectError("Cox baseline zaman/hazard artışı geçersiz.")
+                    raise ProjectError(
+                        "Kayıtlı model dosyası bozuk ya da eksik. Analizi yeniden çalıştır."
+                    )
                 previous = c["time"]
                 hazard = c["cumulative_hazard"]
 
@@ -646,7 +678,9 @@ def predict(model, profile, times, group=""):
             for r in ranges
         )
     ):
-        raise ProjectError("Safe model predictor aralığı geçersiz.")
+        raise ProjectError(
+            "Kayıtlı model dosyası bozuk ya da eksik. Analizi yeniden çalıştır."
+        )
     if any(not a <= v <= b for v, (a, b) in zip(profile, ranges)):
         raise ProjectError(
             "Prediction profili eğitim predictor desteği dışında; extrapolation kapalı."
@@ -784,9 +818,7 @@ def analyze(frame, spec, control):
         for label in sorted(np.unique(groups)):
             m = groups == label
             if set(event[m][event[m] > 0]) != set(range(1, len(p["cause_labels"]) + 1)):
-                raise ProjectError(
-                    "CIF her grupta tüm seçili cause kodlarının en az1event örneğini ister."
-                )
+                raise ProjectError("Her grupta her nedenden en az bir olay olmalı.")
             backend = _survfunc.CumIncidenceRight(t[m], event[m])
             for cause, values in enumerate(backend.cinc, 1):
                 curves.append(
@@ -818,7 +850,7 @@ def analyze(frame, spec, control):
         try:
             if result["events"] < required:
                 raise ProjectError(
-                    "Event azlığı: model için en az20/10×parametre observed event gerekli."
+                    "Event azlığı: model için en az 20/10×parametre observed event gerekli."
                 )
             model, score = (
                 fit_cox(t, event, entry, groups, x, spec, control)
@@ -905,7 +937,18 @@ def analyze(frame, spec, control):
     return result
 
 
-def plot(payload, spec, path):
+UNIT_NAMES = dict(
+    second="saniye",
+    minute="dakika",
+    hour="saat",
+    day="gün",
+    week="hafta",
+    month="ay",
+    year="yıl",
+)
+
+
+def plot(payload, spec, path, names):
     import matplotlib
 
     matplotlib.use("Agg")
@@ -956,7 +999,7 @@ def plot(payload, spec, path):
                 times,
                 values,
                 where="post",
-                label="Cox baseline steps · selected profile/horizon · no prediction CI",
+                label="Seçilen profil için tahmin",
             )
         else:
             times = np.linspace(0, horizon, 250)
@@ -969,41 +1012,31 @@ def plot(payload, spec, path):
             ax.plot(
                 times,
                 values,
-                label="Log-normal AFT · selected profile/horizon · no prediction CI",
+                label="Seçilen profil için tahmin",
             )
         ax.scatter(
             [v["time"] for v in curve],
             [v["survival"] for v in curve],
             s=24,
-            label="explicit prediction query times",
+            label="Sorduğun zamanlar",
         )
         ax.legend()
     else:
         ax.text(
             0.5,
             0.5,
-            "Model/prediction unavailable\nSee saved diagnostics",
+            "Model kurulamadı, bu yüzden eğri yok",
             ha="center",
             transform=ax.transAxes,
         )
     ax.set(
-        xlabel="Duration (" + spec.unit + ")",
-        ylabel="Cumulative incidence"
+        xlabel="Süre (" + UNIT_NAMES.get(spec.unit, spec.unit) + ")",
+        ylabel="Olayın gerçekleşme olasılığı"
         if spec.method == "survival_cif"
-        else "Survival probability",
+        else "Olay yaşamama olasılığı",
         ylim=(-0.02, 1.02),
-        title=spec.method
-        + " · n="
-        + str(payload["events"] + payload["censored"])
-        + " · events="
-        + str(payload["events"]),
-    )
-    ax.text(
-        0,
-        -0.22,
-        "Right censoring · independent censoring assumed · HR ≠ event probability\nRisk table, time origin, exclusions and diagnostic limitations in companion JSON/Parquet.",
-        transform=ax.transAxes,
-        fontsize=9,
+        title=f"{SURVIVAL_LABELS[spec.method]} · {payload['events'] + payload['censored']}"
+        f" kişi · {payload['events']} olay",
     )
     if payload["diagnostics"].get("ph"):
         ph = payload["diagnostics"]["ph"]
@@ -1013,14 +1046,14 @@ def plot(payload, spec, path):
                 [r["values"][j] for r in ph["residuals"]],
                 s=8,
                 alpha=0.5,
-                label="baseline predictor" + str(j + 1),
+                label=names.get(c, c),
             )
         detail.axhline(0, color="grey", lw=1)
         detail.set_xscale("log")
         detail.set(
-            xlabel="Event duration (log scale)",
-            ylabel="Schoenfeld residual (Breslow means)",
-            title="Descriptive PH screening; Efron ties approximate; no calibrated PH p-test",
+            xlabel="Olay zamanı (logaritmik ölçek)",
+            ylabel="Artık (Schoenfeld)",
+            title="Etki zamanla değişiyor mu? Noktalar sıfır çevresinde düz kalmalı",
         )
         detail.legend()
     else:
@@ -1040,16 +1073,14 @@ def plot(payload, spec, path):
         # Limit visual density; all values remain in JSON and QML risk table.
         table = detail.table(
             cellText=rows[:24],
-            colLabels=["group", "time", "at risk", "event at t", "censor at t"],
+            colLabels=["Grup", "Süre", "Takipteki kişi", "Olay", "Ayrılan"],
             loc="center",
         )
         table.auto_set_font_size(False)
         table.set_fontsize(9)
         table.scale(1, 1.25)
         detail.set_title(
-            "Risk table (first24rows); full table in companion JSON"
-            if len(rows) > 24
-            else "Risk table; censoring at tied event follows event"
+            "Takip tablosu (ilk 24 satır)" if len(rows) > 24 else "Takip tablosu"
         )
     fig.savefig(path, dpi=150)
     plt.close(fig)
@@ -1135,7 +1166,7 @@ def calculate(request, spec, workspace, control, preflight=False):
     )
     frame.select(pl.col("__vu_row_id").alias("row_id")).write_parquet(paths["members"])
     frame.rename({"__vu_row_id": "row_id"}).write_parquet(paths["details"])
-    plot(payload, spec, paths["diagnostic_png"])
+    plot(payload, spec, paths["diagnostic_png"], column_names(request))
     control.check()
     Path(paths["result"]).write_text(
         json.dumps(result, ensure_ascii=False, allow_nan=False, sort_keys=True)
@@ -1162,18 +1193,18 @@ def verify_source(path, columns, result, details, members, semantic_metadata=Non
         if c
     }
     if expected_units != result["provenance"]["semantic_units"]:
-        raise ProjectError(
-            "Sağkalım metadata zaman birimi source/version bağı değişmiş."
-        )
+        raise ProjectError("Süre sütununun birimi değişmiş. Analizi yeniden çalıştır.")
     frame = load(
         dict(path=str(path), columns=columns, semantic_metadata=metadata), spec, control
     )
     if not frame.rename({"__vu_row_id": "row_id"}).equals(details) or not frame.select(
         pl.col("__vu_row_id").alias("row_id")
     ).equals(members):
-        raise ProjectError("Sağkalım source/RowId/SourceRecordId detay bağı değişmiş.")
+        raise ProjectError(
+            "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
+        )
     expected = analyze(frame, spec, control)
     if expected != result["survival_analysis"]:
         raise ProjectError(
-            "Sağkalım risk/curve/model/censoring hesabı immutable source ile uyuşmuyor."
+            "Kayıtlı analiz, kaynak veriyle artık uyuşmuyor. Analizi yeniden çalıştır."
         )

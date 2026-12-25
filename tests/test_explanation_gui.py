@@ -7,6 +7,7 @@ import polars as pl
 import pytest
 from PySide6.QtCore import QObject, Qt
 from PySide6.QtTest import QTest
+from qml_controls import add_column, choose, control, write
 from test_import_gui import spin, teardown
 from test_validation_gui import imported
 
@@ -21,6 +22,41 @@ CASES = [
     "what-if",
     "constrained",
 ]
+
+
+HEADLINES = {
+    "permutation": "en çok “x” sütununa dayanıyor",
+    "pdp": "x değişince tahmin edilen y",
+    "ice": "x değişince tahmin edilen y",
+    "local-linear": "onu en çok “x”",
+    "slices": "Gruplar karşılaştırmak için çok küçük",
+    "fairness": "cat grupları arasında",
+    "what-if": "yerine",
+    "constrained": "değişiklik istenen sonucu verdi",
+}
+
+
+def prepare(app, window, method):
+    """Fill the card the way a person does: names, visible values, no ids or JSON."""
+    if method in ("pdp", "ice"):
+        choose(app, window, "explanationFeature", "x")
+    if method == "what-if":
+        assert not control(window, "explanationRun").property("enabled")
+        write(app, window, "explanationChange_0", "200")
+    if method == "constrained":
+        assert not control(window, "explanationRun").property("enabled")
+        choose(app, window, "explanationVary_0", "Değişebilir")
+        write(app, window, "explanationDesiredMin", "-100")
+        write(app, window, "explanationDesiredMax", "500")
+    if method == "slices":
+        for name in ("group", "when"):
+            add_column(app, window, "explanationSlice", "explanationAddSlice", name)
+    if method == "fairness":
+        assert not control(window, "explanationRun").property("enabled")
+        add_column(
+            app, window, "explanationSensitiveChoice", "explanationAddSensitive", "cat"
+        )
+        choose(app, window, "explanationPositive", "risk")
 
 
 def setup(tmp_path, monkeypatch, purpose="regression", family=False):
@@ -98,62 +134,8 @@ def test_actual_inspection_gui_save_export_mask_reopen(tmp_path, monkeypatch, me
             window.findChild(QObject, "explanationMethod").property("currentValue")
             == method
         )
-        card = lifecycle.expected_card
-        cols = {x["name"]: x["id"] for x in lifecycle.columns}
-        rid = card["split"]["membership"]["validation"][0]
-        window.findChild(QObject, "explanationRowId").setProperty("text", rid)
-        window.findChild(QObject, "explanationBackground").setProperty(
-            "currentIndex", 0
-        )
-        assert (
-            window.findChild(QObject, "explanationBackground").property("currentValue")
-            == card["dataset_version"]
-        )
-        if method == "what-if":
-            window.findChild(QObject, "explanationChanges").setProperty(
-                "text", json.dumps({cols["x"]: 200.0})
-            )
-        if method == "constrained":
-            window.findChild(QObject, "explanationImmutable").setProperty(
-                "text", json.dumps([cols["cat"]])
-            )
-            window.findChild(QObject, "explanationConstraints").setProperty(
-                "text",
-                json.dumps(
-                    {
-                        cols["x"]: dict(
-                            values=[10.0, 30.0, 50.0], direction="any", cost=1.0
-                        )
-                    }
-                ),
-            )
-            window.findChild(QObject, "explanationDesiredMin").setProperty(
-                "text", "-100"
-            )
-            window.findChild(QObject, "explanationDesiredMax").setProperty(
-                "text", "500"
-            )
-        if method == "slices":
-            window.findChild(QObject, "explanationSlices").setProperty(
-                "text",
-                json.dumps(
-                    [
-                        dict(column_id=cols["group"], kind="group"),
-                        dict(
-                            column_id=cols["when"],
-                            kind="time",
-                            edges=[1704067200.0, 1707523200.0, 1714435200.0],
-                        ),
-                    ]
-                ),
-            )
-        if method == "fairness":
-            window.findChild(QObject, "explanationSensitive").setProperty(
-                "text", json.dumps([cols["cat"]])
-            )
-            window.findChild(QObject, "explanationPositive").setProperty(
-                "currentIndex", 1
-            )
+        rid = lifecycle.expected_card["split"]["membership"]["validation"][0]
+        prepare(app, window, method)
         window.findChild(QObject, "explanationHelp").clicked.emit()
         spin(app, lambda: window.property("infoOpen"))
         assert engine._learning_resources.article["id"] == "model-explanation"
@@ -168,6 +150,10 @@ def test_actual_inspection_gui_save_export_mask_reopen(tmp_path, monkeypatch, me
             lifecycle.explanation and lifecycle.explanation["spec"]["method"] == method
         )
         assert lifecycle.result["worker_pid"] != os.getpid()
+        told = lifecycle.explanationSummary
+        assert HEADLINES[method] in told["headline"], told["headline"]
+        summary = control(window, "explanationSummary")
+        assert told["headline"] in summary.property("text")
         assert lifecycle.explanation["provenance"]["fit_calls"] == 0
         record = next(
             r

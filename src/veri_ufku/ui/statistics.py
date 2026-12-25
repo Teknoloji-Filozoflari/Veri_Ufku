@@ -13,7 +13,7 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from veri_ufku.compat import read_saved_json
 from veri_ufku.domain.capabilities import CAPABILITIES, availability, get_capability
-from veri_ufku.jobs.admission import close_process, start_controller
+from veri_ufku.jobs.admission import close_process, drained, start_controller
 from veri_ufku.statistics.bayes_contracts import BAYES_LABELS, BAYES_METHODS
 from veri_ufku.statistics.causal_contracts import CAUSAL_LABELS, CAUSAL_METHODS
 from veri_ufku.statistics.contracts import (
@@ -28,6 +28,7 @@ from veri_ufku.statistics.experiment_contracts import (
     EXPERIMENT_METHODS,
 )
 from veri_ufku.statistics.model_contracts import MODEL_LABELS, MODEL_METHODS
+from veri_ufku.statistics.plain_errors import plain
 from veri_ufku.statistics.resampling_contracts import (
     RESAMPLING_LABELS,
     RESAMPLING_METHODS,
@@ -53,12 +54,11 @@ class StatisticsController(QObject):
         self.revision = 0
         self.cancel_time = None
         self._error = ""
-        self._message = (
-            "Soru, ölçüm, grup, birim ve hipotezi belirtin; önce önkontrolü inceleyin."
-        )
+        self._message = "Sorunu ve sütunları seç, sonra “Ön kontrol yap”a bas."
         self.timer = QTimer(self)
         self.timer.setInterval(25)
         self.timer.timeout.connect(self.poll)
+        self._categories = {}
         self.timer.start()
         data.changed.connect(self.changed)
         projects.changed.connect(self.changed)
@@ -245,20 +245,57 @@ class StatisticsController(QObject):
             return statistics_advice(result)
         return statistics_advice(self.preflight_result)
 
+    @Slot(str, result="QStringList")
+    def categories(self, column):
+        """Up to 20 distinct values of a column, written as the models engine reads them."""
+        dataset = self.data.dataset()
+        if not dataset or not self.projects.store:
+            return []
+        metadata = dataset["import_metadata"]
+        name = next((c["name"] for c in metadata["columns"] if c["id"] == column), None)
+        key = (dataset["version_id"], name)
+        if name is None or metadata["row_count"] > 200_000:
+            return []
+        if key not in self._categories:
+            import polars as pl
+
+            from veri_ufku.analytics.dataset import measured
+
+            query = pl.scan_parquet(
+                self.projects.store.path(dataset["snapshot_uri"])
+            ).select(name)
+            query, _ = measured(query, query.collect_schema())
+            values = query.drop_nulls().unique().head(21).collect()[name].to_list()
+            self._categories[key] = (
+                sorted({str(v) for v in values}) if len(values) <= 20 else []
+            )
+        return self._categories[key]
+
+    @Slot(str, result=str)
+    def plain(self, text):
+        """Plain wording of a technical note stored inside a result."""
+        return plain(text)
+
     def fail(self, error):
-        self._error = project_error_text(error)
+        self._error = plain(project_error_text(error))
         self.changed.emit()
 
     @Slot(str, bool)
     def create(self, spec_json, preflight):
         if self.busy or self.projects.busy:
-            return self.fail(ProjectError("Devam eden işi bekleyin veya iptal edin."))
+            return self.fail(
+                ProjectError(
+                    "Başka bir işlem sürüyor. Bitmesini bekle ya da o işlemden vazgeç."
+                )
+            )
         try:
             if not preflight and not self.preflightCurrent:
-                raise ProjectError("Güncel önkontrolü çalıştırıp inceleyin.")
+                raise ProjectError(
+                    "Önce “Ön kontrol yap”a bas; ayarlar son kontrolden sonra değişmiş."
+                )
             dataset = self.data.dataset()
             if not dataset:
-                raise ProjectError("Önce veri içe aktarın.")
+                raise ProjectError("Önce bir veri dosyası aç.")
             spec = AnalysisSpec.from_dict(json.loads(spec_json))
             spec = AnalysisSpec.from_dict(dict(spec.data(), view=self.data.view.data()))
             capability = get_capability("statistics." + spec.method.replace("_", "-"))
@@ -273,7 +310,7 @@ class StatisticsController(QObject):
                 )
                 if before != spec.data():
                     raise ProjectError(
-                        "Tarif önkontrolden sonra değişti; yeniden önkontrol çalıştırın."
+                        "Ayarlar son kontrolden sonra değişti. Yeniden “Ön kontrol yap”a bas."
                     )
             fp = self.projects.store.manifest["artifacts"][dataset["snapshot_uri"]]
             request = dict(
@@ -318,7 +355,7 @@ class StatisticsController(QObject):
             self.projects.dataset_active = True
             self._error = ""
             self._message = (
-                "Önkontrol ayrı süreçte…" if preflight else "İstatistik ayrı süreçte…"
+                "Seçimler kontrol ediliyor…" if preflight else "Hesaplanıyor…"
             )
             self.projects.changed.emit()
             self.changed.emit()
@@ -332,7 +369,7 @@ class StatisticsController(QObject):
         if self.process:
             self.cancel_event.set()
             self.cancel_time = self.cancel_time or time.monotonic()
-            self._message = "İptal isteniyor…"
+            self._message = "Durduruluyor…"
             self.changed.emit()
 
     def release(self, keep=False):
@@ -355,7 +392,7 @@ class StatisticsController(QObject):
             try:
                 self.projects.draft = future.result()
                 self.projects.saved = copy.deepcopy(self.projects.draft)
-                self._message = "Analiz tarifi, sonuç, RowId kökeni ve deneme kaydı proje kaydında saklandı."
+                self._message = "Sonuç projeye kaydedildi."
             except (ValueError, OSError) as error:
                 self.fail(error)
             self.projects.dataset_active = False
@@ -371,7 +408,7 @@ class StatisticsController(QObject):
             and time.monotonic() - self.cancel_time > self.budget.cancel_grace_ms / 1000
         ):
             self.release()
-            self._message = "İptal edildi; veri ve önceki analiz korundu."
+            self._message = "Vazgeçildi; veri ve önceki analiz korundu."
             self.projects.changed.emit()
             self.changed.emit()
             return
@@ -381,6 +418,7 @@ class StatisticsController(QObject):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
+                self.connection = drained(self.connection)
                 break
             if kind == "progress":
                 self._message = value.phase
@@ -397,40 +435,30 @@ class StatisticsController(QObject):
             )
             self.release(keep)
             if canceled or kind == "canceled":
-                self._message = "İptal edildi; veri ve önceki analiz korundu."
+                self._message = "Vazgeçildi; veri ve önceki analiz korundu."
             elif not valid:
-                self._message = (
-                    "Eski veri/yapılandırma sonucu güncel analize bağlanmadı."
-                )
+                self._message = "Hesap sürerken ayarlar değişti; eski sonuç gösterilmedi. Yeniden başlat."
             elif kind == "error":
-                self._error = value
+                self._error = plain(value)
                 self.preflight_binding = None
             elif self.action == "preflight":
                 self.preflight_result = value
                 self.preflight_binding = self.binding
-                self._message = "Önkontrol hazır. Varsayımları ve dağılımı inceleyip açıkça onaylayın."
+                self._message = "Kontrol tamam. Aşağıdaki özeti oku ve onayla."
             elif keep:
                 if self.result_workspace:
                     shutil.rmtree(self.result_workspace, ignore_errors=True)
                 self.result_workspace = workspace
                 self.result = dict(value, project_root=self.binding[0])
                 self._message = (
-                    "Boyut/selection sonucu hazır; fit kapsamı, nested CV, loadings ve operasyon sınırlarını inceleyin."
-                    if value.get("dimensions")
-                    else "Sağkalım raporu hazır; censoring, risk set, model tanıları ve prediction kapsamını inceleyin."
-                    if value.get("survival")
-                    else "Nedensel rapor hazır; identification, varsayımlar ve alternatif açıklamaları inceleyin."
-                    if value.get("causal")
-                    else "Bayes sonucu hazır; posterior/prior, credible interval ve sampling tanılarını birlikte inceleyin."
-                    if value.get("bayes")
-                    else "Analiz hazır; p, etki ve güven aralığı birlikte yorumlanmalı."
+                    "Sonuç hazır. Farkın büyüklüğünü ve güven aralığını birlikte oku."
                 )
             self.projects.changed.emit()
             self.changed.emit()
             return
         if self.process and not self.process.is_alive() and not self.connection.poll():
             self.release()
-            self._error = "İstatistik süreci durdu; eksik sonuç kabul edilmedi."
+            self._error = "Hesap yarıda kaldı, sonuç üretilmedi. Yeniden dene."
             self.projects.changed.emit()
             self.changed.emit()
 
@@ -443,7 +471,9 @@ class StatisticsController(QObject):
             or self.projects.readOnly
         ):
             return self.fail(
-                ProjectError("Güncel analiz ve yazılabilir proje gerekli.")
+                ProjectError(
+                    "Kaydedecek güncel bir sonuç yok. Yeniden hesapla ve projenin yazılabilir olduğunu kontrol et."
+                )
             )
         value = {k: v for k, v in self.result.items() if k != "project_root"}
         self.future = self.projects.executor.submit(
@@ -491,7 +521,11 @@ class StatisticsController(QObject):
                 or self.result.get("dimensions")
             )
         ):
-            return self.fail(ProjectError("Güncel ileri hesap sonucu gerekli."))
+            return self.fail(
+                ProjectError(
+                    "Dışa aktarılacak güncel bir sonuç yok. Önce yeniden hesapla."
+                )
+            )
         temporary = None
         try:
             target = Path(destination)
@@ -502,17 +536,21 @@ class StatisticsController(QObject):
                 or not target.parent.is_dir()
             ):
                 raise ProjectError(
-                    "Var olmayan yeni bir mutlak çıktı klasörü seçin; mevcut dosya üzerine yazılmaz."
+                    "Yeni bir klasör adı seç; var olan dosyanın üzerine yazılmaz."
                 )
             root = self.projects.store.root.resolve()
             if target.resolve().is_relative_to(root):
-                raise ProjectError("Proje iç dosyalarına export yapılamaz.")
+                raise ProjectError(
+                    "Projenin kendi klasörüne aktarılamaz. Başka bir klasör seç."
+                )
             temporary = Path(
                 tempfile.mkdtemp(prefix=".veri-ufku-export-", dir=target.parent)
             )
             for key, source in self.result["paths"].items():
                 if file_hash(Path(source)) != self.result["fingerprints"][key]:
-                    raise ProjectError("Çıktı hash'i değişti; export reddedildi.")
+                    raise ProjectError(
+                        "Sonuç dosyası bozulmuş. Yeniden hesaplayıp aktar."
+                    )
                 output = temporary / (
                     key
                     + (
@@ -541,7 +579,7 @@ class StatisticsController(QObject):
             recipe.chmod(0o600)
             temporary.rename(target)
             temporary = None
-            self._message = "Tarif ve kimlikli yerel çıktı yeni klasöre aktarıldı."
+            self._message = "Sonuç ve ayarları yeni klasöre aktarıldı."
             self._error = ""
             self.changed.emit()
         except (ValueError, OSError, KeyError) as error:
@@ -569,7 +607,7 @@ class StatisticsController(QObject):
     def compareBayes(self, ident):
         try:
             if not self.current or self.busy or self.projects.busy:
-                raise ProjectError("Güncel ve boşta Bayes sonucu gerekli.")
+                raise ProjectError("Karşılaştırma için önce güncel bir sonuç hesapla.")
             from veri_ufku.statistics.bayes import compare_results
 
             other = next(
@@ -583,19 +621,21 @@ class StatisticsController(QObject):
                     k: fp[k] for k in ("size", "sha256")
                 }:
                     raise ProjectError(
-                        "Kayıtlı Bayes artifact hash değişmiş; karşılaştırma reddedildi."
+                        "Kayıtlı sonuç dosyası bozulmuş; karşılaştırılamadı."
                     )
             saved = read_saved_json(
                 self.projects.store.path(other["artifact_uris"]["result"])
             )
             if saved != {k: v for k, v in other.items() if k != "artifact_uris"}:
-                raise ProjectError("Kayıtlı Bayes sonucu JSON/manifest uyuşmuyor.")
+                raise ProjectError("Kayıtlı sonuç bozulmuş; karşılaştırılamadı.")
             self._bayes_comparison = compare_results(self.result, other)
             self._error = ""
             self.changed.emit()
         except (ValueError, KeyError, TypeError, StopIteration, OSError) as error:
             self._bayes_comparison = {}
-            self.fail(ProjectError(str(error) or "Kayıtlı Bayes sonucu gerekli."))
+            self.fail(
+                ProjectError(str(error) or "Karşılaştırmak için kayıtlı bir sonuç seç.")
+            )
 
     bayesComparison = Property(
         "QVariantMap",
@@ -623,19 +663,19 @@ class StatisticsController(QObject):
                 or not self.result.get("dimensions")
             ):
                 raise ProjectError(
-                    "Güncel ve boşta representation modeli gerekli; eski fit scope/config reddi."
+                    "Veri ya da ayarlar değişti. Dönüştürmeden önce yeniden hesapla."
                 )
             for key, path in self.result["paths"].items():
                 if file_hash(Path(path)) != self.result["fingerprints"][key]:
-                    raise ProjectError(
-                        "Representation artifact hash değişmiş; transform reddi."
-                    )
+                    raise ProjectError("Sonuç dosyası bozulmuş. Yeniden hesapla.")
             saved = json.loads(Path(self.result["paths"]["result"]).read_text())
             if (
                 saved["dimension_analysis"] != self.result["dimension_analysis"]
                 or saved["spec"] != self.result["spec"]
             ):
-                raise ProjectError("Safe representation JSON/current model uyuşmuyor.")
+                raise ProjectError(
+                    "Sonuç dosyası ekrandaki modelle uyuşmuyor. Yeniden hesapla."
+                )
             from veri_ufku.statistics.dimensions import transform
 
             self._dimension_transform = transform(
@@ -666,20 +706,22 @@ class StatisticsController(QObject):
                 or self.projects.busy
                 or not self.result.get("survival")
             ):
-                raise ProjectError("Güncel ve boşta safe sağkalım modeli gerekli.")
+                raise ProjectError(
+                    "Veri ya da ayarlar değişti. Tahminden önce yeniden hesapla."
+                )
             from veri_ufku.statistics.survival import predict
 
             for key, path in self.result["paths"].items():
                 if file_hash(Path(path)) != self.result["fingerprints"][key]:
-                    raise ProjectError(
-                        "Sağkalım artifact hash değişmiş; prediction reddi."
-                    )
+                    raise ProjectError("Sonuç dosyası bozulmuş. Yeniden hesapla.")
             saved = json.loads(Path(self.result["paths"]["result"]).read_text())
             if (
                 saved["survival_analysis"] != self.result["survival_analysis"]
                 or saved["spec"] != self.result["spec"]
             ):
-                raise ProjectError("Safe model JSON/current sonuç uyuşmuyor.")
+                raise ProjectError(
+                    "Sonuç dosyası ekrandaki modelle uyuşmuyor. Yeniden hesapla."
+                )
             self._survival_prediction = predict(
                 saved["survival_analysis"]["model"],
                 json.loads(profile),
@@ -697,7 +739,7 @@ class StatisticsController(QObject):
         try:
             if not self.current or self.busy or self.result["spec"]["path"] != "models":
                 raise ProjectError(
-                    "Güncel kaydedilmiş/hesaplanmış model gerekli; eski veriyle prediction reddedilir."
+                    "Veri ya da ayarlar değişti. Tahminden önce yeniden hesapla."
                 )
             from veri_ufku.statistics.models import predict
 
@@ -714,7 +756,7 @@ class StatisticsController(QObject):
     def compareModel(self, ident):
         try:
             if not self.current or self.busy:
-                raise ProjectError("Güncel model gerekli.")
+                raise ProjectError("Karşılaştırma için önce güncel bir model hesapla.")
             from veri_ufku.statistics.models import compare_information
 
             other = next(
@@ -745,12 +787,12 @@ class StatisticsController(QObject):
                 if file_hash(self.projects.store.path(uri)) != {
                     k: fp[k] for k in ("size", "sha256")
                 }:
-                    raise ProjectError("Kayıtlı istatistik artifact değişmiş.")
+                    raise ProjectError("Kayıtlı sonuç dosyası bozulmuş; açılamadı.")
             value = read_saved_json(
                 self.projects.store.path(analysis["artifact_uris"]["result"])
             )
             if value != {k: v for k, v in analysis.items() if k != "artifact_uris"}:
-                raise ProjectError("Kayıtlı istatistik JSON/manifest uyuşmuyor.")
+                raise ProjectError("Kayıtlı sonuç bozulmuş; açılamadı.")
             value["project_root"] = str(self.projects.store.root)
             value["paths"] = {
                 k: str(self.projects.store.path(uri))
@@ -767,7 +809,9 @@ class StatisticsController(QObject):
             self.revision = value["config_revision"]
             self.preflight_binding = None
             self._error = ""
-            self._message = "Kayıtlı analiz açıldı; veri/filtre sürümünü kontrol edin."
+            self._message = (
+                "Kayıtlı sonuç açıldı. Veri ya da süzgeç değiştiyse yeniden hesapla."
+            )
             self.changed.emit()
         except (ValueError, KeyError, OSError, StopIteration) as error:
             self.fail(error)

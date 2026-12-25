@@ -631,7 +631,7 @@ def test_native_nonfinite_join_keys_are_rejected(tmp_path):
         for c in p["right_outputs"]:
             if c["output"]["name"] == "key_right":
                 c["output"]["type"] = "Float64"
-        with pytest.raises(ProjectError, match="NaN"):
+        with pytest.raises(ProjectError, match="sayı olmayan"):
             calculate(r, build(r, "join", [column(r, "key")], p), work)
 
 

@@ -173,13 +173,13 @@ def test_metric_rules_resource_cancel_mixed_and_rank(tmp_path):
     store, r, work, _ = fixture(tmp_path)
     with closing(store):
         s = spec(r, "agglomerative")
-        with pytest.raises(ProjectError, match="Euclidean"):
+        with pytest.raises(ProjectError, match="Kuş uçuşu"):
             replace(s, metric="manhattan").validate(r["columns"])
         out = calculate(r, replace(s, metric="manhattan", linkage="average"), work)
         assert out["method_state"]["comparison"][0]["metrics"]["davies_bouldin"] is None
-        with pytest.raises(ProjectError, match="n²"):
+        with pytest.raises(ProjectError, match="ikişer ikişer"):
             preflight(s, 3001, ComputeBudget())
-        with pytest.raises(ProjectError, match="n²"):
+        with pytest.raises(ProjectError, match="ikişer ikişer"):
             preflight(s, 61, replace(ComputeBudget(), ram_bytes=100))
         event = threading.Event()
         event.set()
@@ -240,7 +240,7 @@ def test_metric_soft_membership_tamper_atomic_reject_and_optional_unavailable(
             return original(name, *args, **kwargs)
 
         monkeypatch.setattr(builtins, "__import__", unavailable)
-        with pytest.raises(ProjectError, match="ortamı yok"):
+        with pytest.raises(ProjectError, match="kurulumda yok"):
             calculate(r, spec(r, "hdbscan"), work)
 
 
@@ -264,5 +264,5 @@ def test_gmm_aic_bic_parameter_penalty_and_intrinsic_anomaly_geometry(tmp_path):
         # full Gaussian k=2,d=2: (k-1) mixing + k*d means + k*d*(d+1)/2 covariance =11.
         assert state["bic"] - state["aic"] == pytest.approx((np.log(61) - 2) * 11)
         for method in ("one_class_svm", "robust_covariance"):
-            with pytest.raises(ProjectError, match="Euclidean"):
+            with pytest.raises(ProjectError, match="Kuş uçuşu"):
                 replace(spec(r, method), metric="manhattan").validate(r["columns"])

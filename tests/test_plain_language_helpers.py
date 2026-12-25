@@ -193,3 +193,47 @@ def test_readable_preview_is_plain_turkish():
 
 def test_readable_preview_without_a_report_returns_the_hint():
     assert make_builder(None, []).readable_preview() == "Raporu oluşturun."
+
+
+def test_preview_diff_shows_the_values_of_a_new_column():
+    before = dict(
+        columns=[dict(id="a", name="adet"), dict(id="b", name="fiyat")],
+        row_ids=["r1", "r2"],
+        rows=[["2", "10"], ["3", "20"]],
+    )
+    after = dict(
+        columns=[*before["columns"], dict(id="c", name="tutar")],
+        row_ids=["r1", "r2"],
+        rows=[["2", "10", "20"], ["3", "20", None]],
+        null_cells=[[1, 2]],
+    )
+    result = preview_diff(
+        dict(before=before, after=after, spec=dict(column_ids=["a", "b"]))
+    )
+    # Kaynak sütunlar değişmediği için bir kez, yeni sütun en sonda görünür.
+    assert [c["title"] for c in result["columns"]] == ["adet", "fiyat", "tutar (yeni)"]
+    assert [row["cells"][-1]["text"] for row in result["rows"]] == ["20", "boş"]
+
+
+def test_preview_diff_shows_the_new_table_when_rows_are_rebuilt():
+    result = preview_diff(
+        dict(
+            before=dict(
+                columns=[dict(id="a", name="şehir"), dict(id="b", name="adet")],
+                row_ids=["r1", "r2"],
+                rows=[["Ankara", "2"], ["Ankara", "3"]],
+            ),
+            after=dict(
+                columns=[dict(id="a", name="şehir"), dict(id="t", name="toplam")],
+                row_ids=["n1"],
+                rows=[["Ankara", "5"]],
+            ),
+            spec=dict(column_ids=["a", "b"]),
+            impact=dict(added_rows=1),
+        )
+    )
+    assert result["newTable"] is True
+    assert [c["title"] for c in result["columns"]] == ["şehir", "toplam"]
+    assert [[c["text"] for c in row["cells"]] for row in result["rows"]] == [
+        ["Ankara", "5"]
+    ]

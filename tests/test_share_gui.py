@@ -129,7 +129,7 @@ def test_real_sharing_gui(tmp_path, monkeypatch, full):
         window.findChild(QObject, "sharingPreview").clicked.emit()
         window.findChild(QObject, "sharingCancel").clicked.emit()
         spin(app, lambda: not c.busy, timeout=60000)
-        assert projects.store.commit_id == previous and "iptal" in c.errorText
+        assert projects.store.commit_id == previous and "Vazgeç" in c.errorText
         assert projects.closeProject(True), projects.errorText
         assert projects.open(target), projects.errorText
         assert c.saved[0]["event"] == note

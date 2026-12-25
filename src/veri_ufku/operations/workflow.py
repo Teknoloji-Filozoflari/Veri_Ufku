@@ -8,6 +8,7 @@ import tempfile
 import time
 from dataclasses import asdict
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 
 import polars as pl
@@ -21,6 +22,7 @@ from veri_ufku.jobs.workers import Canceled
 from veri_ufku.modeling.validation import digest
 from veri_ufku.operations.contracts import OperationSpec, build
 from veri_ufku.operations.engine import calculate as transform
+from veri_ufku.operations.types import dtype_of
 from veri_ufku.operations.workflow_contracts import DAGSpec, dependencies, order
 from veri_ufku.operations.workflow_fingerprint import signature
 from veri_ufku.storage.project_model import ProjectError, uid
@@ -63,6 +65,11 @@ def references(store, state):
     return result
 
 
+def same_type(actual, stored):
+    # Metin dosyasından gelen sütunların türü "int64", Parquet'ten gelenlerinki "Int64" diye yazılır.
+    return str(actual) == stored or actual == dtype_of(stored)
+
+
 def verified_source(request, control):
     checked(request, control)
     validate_semantics(
@@ -73,21 +80,23 @@ def verified_source(request, control):
     )
     schema = pl.read_parquet_schema(request["path"])
     if any(
-        c["name"] not in schema or str(schema[c["name"]]) != c["type"]
+        c["name"] not in schema or not same_type(schema[c["name"]], c["type"])
         for c in request["columns"]
     ) or not {"__vu_row_id", "__vu_source_record_id"} <= set(schema):
         raise ProjectError(
-            "DAG source schema/identity metadata snapshot ile uyuşmuyor."
+            "Bu iş akışı sonucunun dayandığı veri değişmiş; sonuç açılmadı."
         )
 
 
 def source_for(node, case, requests):
     version = case["sources"].get(node["id"], node["params"].get("version_id"))
     if version not in requests:
-        raise ProjectError("Workflow source version projede yok.")
+        raise ProjectError("Akışın kullandığı tablo bu projede yok.")
     r = copy.deepcopy(requests[version])
     if not 1 <= r["row_count"] <= 10000 or len(r["columns"]) > 64:
-        raise ProjectError("Workflow source1–10000row/64column sınırı.")
+        raise ProjectError(
+            "Akış en çok 10.000 satır ve 64 sütunla çalışır. Veriyi daralt."
+        )
     return r
 
 
@@ -111,7 +120,7 @@ def compile_case(item, requests):
         r = source_for(n, item["case"], requests)
         original = requests.get(n["params"].get("version_id"))
         if not original:
-            raise ProjectError("Default source version yok.")
+            raise ProjectError("Akışın kullandığı tablo bu projede yok.")
         m = item["case"]["columns"].get(n["id"], {})
         for a, b in m.items():
             old = next((c for c in original["columns"] if c["id"] == a), None)
@@ -127,12 +136,12 @@ def compile_case(item, requests):
                 )
             ):
                 raise ProjectError(
-                    "Batch ColumnId type/unit/role/order eşlemesi uyumsuz."
+                    "Toplu çalıştırmada eşlenen sütunların türü, birimi ya da rolü farklı."
                 )
         if set(mapping) & set(m) and any(
             mapping[a] != b for a, b in m.items() if a in mapping
         ):
-            raise ProjectError("Batch mapping çakışması.")
+            raise ProjectError("Toplu çalıştırmada iki sütun aynı sütuna eşlenmiş.")
         mapping.update(m)
     for ident in order(item["nodes"]):
         n = nodes[ident]
@@ -149,7 +158,7 @@ def compile_case(item, requests):
                 "kind"
             ] not in ("rename", "drop", "filter"):
                 raise ProjectError(
-                    "DAG transform yalnız mevcut rename/drop/filter; diğer zincir işlemleri kapalı."
+                    "Akışta yalnız sütun adlandırma, sütun çıkarma ve satır süzme yapılabilir."
                 )
             op = build(
                 req, params["kind"], params["columns"], params["parameters"], "copy"
@@ -161,25 +170,16 @@ def compile_case(item, requests):
         if kind in ("analysis", "quality", "train"):
             wanted = [params[k] for k in ("column", "feature", "target") if k in params]
             for c in req["columns"]:
-                if c["id"] in wanted and c["type"] not in (
-                    "Float64",
-                    "Float32",
-                    "Int64",
-                    "Int32",
-                    "Int16",
-                    "Int8",
-                    "UInt8",
-                    "UInt16",
-                    "UInt32",
-                ):
+                # A CSV column is typed "int64" or "decimal", a Parquet one "Int64".
+                if c["id"] in wanted and not dtype_of(c["type"]).is_numeric():
                     raise ProjectError(
-                        "DAG bounded numeric yöntem; decimal/categorical/sparse burada desteklenmiyor."
+                        f"“{c['name']}” sayı sütunu değil. Bu adım için bir sayı sütunu seç."
                     )
         if kind == "predict":
             model = compiled[n["inputs"]["model"]["node"]]
             features = model["params"].get("feature")
             if features not in {c["id"] for c in req["columns"]}:
-                raise ProjectError("Predict training feature ColumnId eşlemesi yok.")
+                raise ProjectError("Modelin öğrendiği sütun bu veride yok.")
         out = copy.deepcopy(req)
         if kind in ("transform", "predict"):
             out.update(columns=list(op.output_schema))
@@ -192,17 +192,21 @@ class Cache:
         self.control = control
         self.root = Path(parent).resolve() / "workflow-v1"
         if self.root.is_symlink():
-            raise ProjectError("Workflow cache symlink reddi.")
+            raise ProjectError(
+                "Akışın geçici klasörü bir kısayol; güvenlik için kullanılmadı."
+            )
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
         marker = self.root / "OWNER"
         if not marker.exists():
             if list(self.root.iterdir()):
                 raise ProjectError(
-                    "Workflow cache sahiplik marker yok; mevcut dizin kullanılmadı."
+                    "Akışın geçici klasörü başka bir işe ait görünüyor; kullanılmadı."
                 )
             marker.write_text("Veri_UfkuWorkflowCache/v1")
         if marker.is_symlink() or marker.read_text() != "Veri_UfkuWorkflowCache/v1":
-            raise ProjectError("Workflow cache sahipliği geçersiz.")
+            raise ProjectError(
+                "Akışın geçici klasörü başka bir işe ait görünüyor; kullanılmadı."
+            )
         self.fd = os.open(
             self.root / "LOCK", os.O_RDWR | os.O_CREAT | O_NOFOLLOW | O_BINARY, 0o600
         )
@@ -211,7 +215,7 @@ class Cache:
         except BlockingIOError:
             os.close(self.fd)
             raise ProjectError(
-                "Workflow cache başka runner tarafından kullanılıyor."
+                "Başka bir akış şu anda çalışıyor. Bitince yeniden dene."
             ) from None
         # SIGKILL leftovers are confined to this owned private cache, never user sources.
         for p in self.root.glob(".tmp-dag-*"):
@@ -256,7 +260,7 @@ class Cache:
         except (ValueError, KeyError, TypeError, OSError):
             if directory.is_symlink():
                 raise ProjectError(
-                    "Cache artifact symlink; cache güvenle temizlenmeli."
+                    "Akışın geçici klasöründe beklenmeyen bir kısayol var."
                 ) from None
             shutil.rmtree(directory)
             return None, True
@@ -271,7 +275,7 @@ class Cache:
                 self.control.check()
                 p = Path(path)
                 if p.is_symlink() or not p.is_file():
-                    raise ProjectError("Cache input artifact normal dosya değil.")
+                    raise ProjectError("Akışın geçici dosyalarından biri okunamadı.")
                 name = f"{i}{p.suffix}"
                 shutil.copyfile(p, tmp / name)
                 fps[name] = hash_artifact(tmp / name, self.control)
@@ -284,7 +288,7 @@ class Cache:
                 entry, ensure_ascii=False, allow_nan=False, sort_keys=True
             ).encode()
             if len(raw) > MAX_JSON:
-                raise ProjectError("Cache entry16MiB sınırı.")
+                raise ProjectError("Ara sonuç 16 MB’ı aşıyor.")
             (tmp / "entry.json").write_bytes(raw)
             self.control.disk(self.root, force=True)
             os.rename(tmp, directory)
@@ -357,7 +361,7 @@ def execute(node, req, params, inputs, work, control):
         )
         if nulls and params["fail_on_null"]:
             raise ProjectError(
-                "Quality required ihlali; dur politikası; veri düzeltilmedi."
+                "Sütunda boş değer var. İstediğin gibi akış burada durdu; veri değişmedi."
             )
         value.update(
             request=req,
@@ -375,7 +379,10 @@ def execute(node, req, params, inputs, work, control):
             control,
         )
         if report["numeric"]["suppressed"]:
-            raise ProjectError("Analysis numeric measurement rolü gerekir.")
+            raise ProjectError(
+                "Seçilen sütunun rolü ölçüm değil. İlk bakış sayfasında rolünü ölçüm yap "
+                "ya da başka bir sütun seç."
+            )
         value["report"] = {
             k: report[k] for k in ("counts", "numeric", "used_n", "scope")
         }
@@ -426,14 +433,20 @@ def execute(node, req, params, inputs, work, control):
         names = {c["id"]: c["name"] for c in req["columns"]}
         frame = pl.read_parquet(req["path"])
         pred = []
+        features = model["prediction_schema"]["features"]
         for row in frame.iter_rows(named=True):
             control.check()
-            pred.append(
-                predict(
-                    model,
-                    {c: row[names[c]] for c in model["prediction_schema"]["features"]},
-                )["value"]
-            )
+            given = {c: row[names[c]] for c in features}
+            empty = next((c for c in features if given[c] is None), None)
+            if empty:
+                raise ProjectError(
+                    f"“{names[empty]}” sütununda boş değer var; tahmin için önce boş değerleri doldur."
+                )
+            # Metin dosyasındaki ondalık sayılar Decimal olarak durur; model float bekler.
+            given = {
+                c: float(v) if isinstance(v, Decimal) else v for c, v in given.items()
+            }
+            pred.append(predict(model, given)["value"])
         frame = frame.with_columns(pl.Series("prediction", pred, dtype=pl.Float64))
         path = Path(work) / "prediction.parquet"
         frame.write_parquet(path)
@@ -489,14 +502,16 @@ def calculate(
         total += cost
         plans.append((item, compiled))
     if total > 500000:
-        raise ProjectError("DAG batch önkontrol500000row×node bütçesi.")
+        raise ProjectError(
+            "İş akışı bu veri için çok büyük. Veriyi ya da adımları azalt."
+        )
     if (
         any(n["kind"] == "export" for n in spec.nodes)
         and not runtime["dry_run"]
         and not runtime["allow_export"]
     ):
         raise ProjectError(
-            "Export side effect açık onay ve output directory gerektirir."
+            "Dosyaya kaydetmek için izin kutusunu işaretle ve klasör seç."
         )
     now = datetime.now(UTC).isoformat()
     compat = digest(
@@ -685,7 +700,7 @@ def calculate(
                             except OSError:
                                 if attempt == spec.retries:
                                     raise ProjectError(
-                                        "Workflow transient I/O retry tükendi; side effect otomatik tekrarlanmadı."
+                                        "Dosya okunup yazılırken sorun oldu; denemeler bitti ve adım durduruldu."
                                     ) from None
                     # Cache hits are never current without AGAIN validating immutable roots.
                     for version in involved:
@@ -770,8 +785,8 @@ def validate(data):
         or data["curves"]
         or len(data["nodes"]) > 192
     ):
-        raise ProjectError("WorkflowRun closed schema/status geçersiz.")
+        raise ProjectError("Kayıtlı akış sonucu okunamadı.")
     for n in data["nodes"]:
         OperationSpec.from_dict(n["operation_spec"])
     if len(json.dumps(data, allow_nan=False).encode()) > MAX_JSON:
-        raise ProjectError("WorkflowRun16MiB safe JSON sınırı.")
+        raise ProjectError("İş akışı sonucu 16 MB’ı aşıyor.")

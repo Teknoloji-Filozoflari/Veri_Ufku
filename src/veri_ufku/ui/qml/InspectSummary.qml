@@ -64,7 +64,7 @@ ColumnLayout {
     UiLabel {
         objectName: "inspectPending"
         visible: !dataView.inventoryResult.dataset_version && !dataView.describeResult.dataset_version
-        text: "Eksik sayısı, dolu sayısı ve sayısal özet henüz hesaplanmadı. Sonuç uydurulmaz."
+        text: "Eksik sayısı, dolu sayısı ve sayısal özet henüz hesaplanmadı."
         color: Theme.warning
         Layout.fillWidth: true
         wrapMode: Text.Wrap
@@ -106,7 +106,7 @@ ColumnLayout {
     }
     UiLabel {
         visible: !!dataView.describeResult.dataset_version
-        text: "Kategorik frekans bu özette yok. Sayı uydurulmaz."
+        text: "Bu özette kategori sayıları yok."
         color: Theme.secondary
         Layout.fillWidth: true
         wrapMode: Text.Wrap

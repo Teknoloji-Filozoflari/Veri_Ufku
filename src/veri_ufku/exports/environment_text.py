@@ -7,10 +7,10 @@ from veri_ufku.storage.project_model import ProjectError
 
 def environment_text(env):
     if not isinstance(env, dict):
-        return "Paket sürümü okunamadı. Sürüm uydurulmaz."
+        return "Paket sürümü okunamadı."
     packages = env.get("packages")
     if not isinstance(packages, dict) or not packages:
-        return "Paket sürümü okunamadı. Sürüm uydurulmaz."
+        return "Paket sürümü okunamadı."
     lines = [
         "Python: " + _show(env.get("python")),
         "Yorumlayıcı: " + _show(env.get("implementation")),
@@ -32,7 +32,7 @@ def current_environment_text():
     try:
         return environment_text(environment())
     except (ProjectError, PackageNotFoundError, OSError, ValueError, TypeError):
-        return "Paket sürümü okunamadı. Sürüm uydurulmaz."
+        return "Paket sürümü okunamadı."
 
 
 def _show(value):

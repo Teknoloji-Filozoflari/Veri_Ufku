@@ -67,7 +67,7 @@ ColumnLayout {
         wrapMode: Text.Wrap
         color: Theme.warning
     }
-    UiButton { objectName: "cancelImportButton"; visible: imports.busy; text: qsTr("İptal"); onClicked: imports.cancel() }
+    UiButton { objectName: "cancelImportButton"; visible: imports.busy; text: qsTr("Vazgeç"); onClicked: imports.cancel() }
     UiButton { objectName: "importAdvancedButton"; text: panel.showAdvanced ? qsTr("Gelişmiş · ayrıntılar açık") : qsTr("Gelişmiş"); checked: panel.showAdvanced; tone: "violet"; onClicked: panel.detailsOpen = !panel.detailsOpen }
     ColumnLayout {
         objectName: "importAdvancedOptions"

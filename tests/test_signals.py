@@ -251,7 +251,7 @@ def test_alias_preflight_cutoff_and_band_loss_are_explicit(tmp_path):
 )
 def test_online_future_using_transforms_rejected(tmp_path, option):
     store, r, base, extra = fixture(tmp_path)
-    with closing(store), pytest.raises(ProjectError, match="offline-only"):
+    with closing(store), pytest.raises(ProjectError, match="canlı izleme"):
         replace(extra, mode="online", **option).validate(base, r["columns"])
 
 
@@ -286,7 +286,7 @@ def test_overlap_split_rejects_shared_person_even_with_distinct_device_session(
         .alias("subject")
     )
     store, r, base, spec = fixture(tmp_path, task="classification", frame=frame)
-    with closing(store), pytest.raises(ProjectError, match="sızıntısı"):
+    with closing(store), pytest.raises(ProjectError, match="kişiye göre ayır"):
         split(normalize(pl.read_parquet(r["path"]), r["columns"], base, spec), spec)
 
 

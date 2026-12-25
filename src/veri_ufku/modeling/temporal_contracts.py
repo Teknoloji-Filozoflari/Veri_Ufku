@@ -16,6 +16,15 @@ FORECASTERS = (
     "croston",
 )
 
+LABELS = dict(
+    gap="Geçmişle tahmin arasındaki boşluk",
+    embargo="Ek güvenlik boşluğu",
+    lags="Bakılan geçmiş dönem sayısı",
+    difference="Fark alma",
+    clusters="Grup sayısı",
+    seed="Rastgelelik numarası",
+)
+
 
 @dataclass(frozen=True)
 class TemporalSpec:
@@ -49,20 +58,22 @@ class TemporalSpec:
     @classmethod
     def from_dict(cls, data, base=None, columns=None):
         if not isinstance(data, dict) or set(data) - set(cls.__dataclass_fields__):
-            raise ProjectError("TemporalSpec declarative alanları geçersiz.")
+            raise ProjectError("Zaman serisi ayarları okunamadı.")
         try:
             result = cls(**data)
             result.validate(base, columns)
             return result
+        except ProjectError:
+            raise
         except (TypeError, ValueError, KeyError) as error:
-            raise ProjectError("TemporalSpec ayar/tür/kapsam geçersiz.") from error
+            raise ProjectError("Zaman serisi ayarları okunamadı.") from error
 
     def validate(self, base=None, columns=None):
         if (
             self.task not in ("forecast", "diagnostics", "classification", "clustering")
             or self.method not in FORECASTERS
         ):
-            raise ProjectError("Temporal task/method desteklenmiyor.")
+            raise ProjectError("Bu amaç ya da yöntem kullanılamıyor. Listeden seç.")
         for name, low, high in (
             ("gap", 0, 30),
             ("embargo", 0, 30),
@@ -73,7 +84,9 @@ class TemporalSpec:
         ):
             v = getattr(self, name)
             if type(v) is not int or not low <= v <= high:
-                raise ProjectError("Temporal tam sayı sınırı: " + name)
+                raise ProjectError(
+                    f"{LABELS[name]} {low} ile {high} arasında tam sayı olmalı."
+                )
         for values in (self.order, self.seasonal_order):
             if (
                 not isinstance(values, list)
@@ -81,7 +94,7 @@ class TemporalSpec:
                 or any(type(v) is not int or not 0 <= v <= 2 for v in values)
                 or values[1] > 1
             ):
-                raise ProjectError("ARIMA order p/q≤2,d≤1; seasonal P/Q≤2,D≤1.")
+                raise ProjectError("p, q, P ve Q en çok 2; d ve D en çok 1 olabilir.")
         for name in ("alpha", "croston_alpha", "change_penalty"):
             value = getattr(self, name)
             bounds = (
@@ -92,7 +105,9 @@ class TemporalSpec:
                 else (1.0, 20.0)
             )
             if type(value) not in (int, float) or not bounds[0] <= value <= bounds[1]:
-                raise ProjectError("Temporal numeric param sınırı: " + name)
+                raise ProjectError(
+                    "Tahmin aralığının güveni %50 ile %95 arasında olmalı."
+                )
         for name in (
             "known_future",
             "past_covariates",
@@ -108,14 +123,18 @@ class TemporalSpec:
                 or any(not isinstance(i, str) or not 0 < len(i) <= 200 for i in v)
                 or len(set(v)) != len(v)
             ):
-                raise ProjectError("Benzersiz bounded temporal liste gerekli: " + name)
+                raise ProjectError(
+                    "Aynı sütun ya da seri iki kez seçilemez; en çok 20 seçim yapılabilir."
+                )
         if not set(self.diagnostics) <= set(DIAGNOSTICS):
-            raise ProjectError("Bilinmeyen diagnostic.")
+            raise ProjectError("Bu inceleme kullanılamıyor. Listeden seç.")
         if (
             set(self.known_future) & set(self.past_covariates)
             or len(self.known_future + self.past_covariates) > 4
         ):
-            raise ProjectError("Covariate rolleri ayrı ve en çok4 kolon olmalı.")
+            raise ProjectError(
+                "En çok 4 dış etken eklenebilir ve bir sütun iki listede birden olamaz."
+            )
         if (
             not isinstance(self.availability, dict)
             or set(self.availability) != set(self.known_future + self.past_covariates)
@@ -124,27 +143,35 @@ class TemporalSpec:
                 for v in self.availability.values()
             )
         ):
-            raise ProjectError("Her covariate için açık erişim gerekçesi gerekir.")
+            raise ProjectError(
+                "Dış etkenin değerini tahmin anında nereden bildiğini yaz (3–500 harf)."
+            )
         if self.method != "sarimax" and (self.known_future or self.past_covariates):
-            raise ProjectError("Bu bounded yol covariate yalnız SARIMAX ile destekler.")
+            raise ProjectError(
+                "Dış etken yalnız “Dış etkenlerle (SARIMAX)” yönteminde kullanılır."
+            )
         if self.method == "sarimax" and not self.known_future + self.past_covariates:
-            raise ProjectError("SARIMAX için explicit covariate rolü seçin.")
+            raise ProjectError("Dış etken olarak en az bir sütun ekle.")
         if self.method == "var" and (
             not 1 <= len(self.var_columns) <= 3
             or not isinstance(self.var_assumption, str)
             or len(self.var_assumption.strip()) < 5
         ):
             raise ProjectError(
-                "VAR 2–4 jointly observed numeric değişken ve stationarity gerekçesi ister; test tek başına kanıt değildir."
+                "Birlikte tahmin için 1–3 sütun daha ekle ve serilerin düzeyinin neden sabit kaldığını yaz."
             )
         if self.method != "var" and self.difference:
             raise ProjectError(
-                "difference yalnız VAR; ARIMA/SARIMA d/D order alanında seçilir."
+                "Değişimi kullanma seçimi yalnız “Birlikte değişen seriler (VAR)” içindir."
             )
         if self.method != "var" and self.var_columns:
-            raise ProjectError("var_columns yalnız VAR içindir.")
+            raise ProjectError(
+                "Birlikte tahmin edilecek sütunlar yalnız “Birlikte değişen seriler (VAR)” içindir."
+            )
         if self.task != "forecast" and self.hierarchy:
-            raise ProjectError("Reconciliation yalnız forecast alt yeteneğidir.")
+            raise ProjectError(
+                "Serilerin toplamı yalnız geleceği tahmin ederken hesaplanır."
+            )
         if (
             not isinstance(self.hierarchy, list)
             or len(self.hierarchy) > 32
@@ -155,9 +182,9 @@ class TemporalSpec:
                 for e in self.hierarchy
             )
         ):
-            raise ProjectError("Hierarchy parent/child token çiftleri gerekli.")
+            raise ProjectError("Serilerin toplam düzeni okunamadı.")
         if not isinstance(self.label, str) or not isinstance(self.var_assumption, str):
-            raise ProjectError("Label/assumption türü geçersiz.")
+            raise ProjectError("Sınıf sütunu seçimini denetle.")
         if self.task == "classification" and (
             not self.label
             or not self.training_series
@@ -165,25 +192,27 @@ class TemporalSpec:
             or set(self.training_series) & set(self.validation_series)
         ):
             raise ProjectError(
-                "Whole-series train/validation kimlikleri ve label kolonu seçin; parçalı tabular split yok."
+                "Sınıf sütununu seç; serilerin bir kısmını doğrulama için işaretle, en az birini öğrenmeye bırak."
             )
         if base:
             if base.resample:
                 raise ProjectError(
-                    "Advanced covariate/panel yolunda resample kapalı; ayrı açık hazırlık işlemi kullanın."
+                    "Bu yöntem satırları birleştirmez. Önce Temizle adımında döneme göre özetle."
                 )
             if (
                 self.method in ("sarima", "sarimax", "seasonal-naive")
                 or set(self.diagnostics) & {"decomposition", "stl"}
             ) and not 2 <= base.seasonal_period <= 24:
-                raise ProjectError("Bu seasonal dilim period2–24 ister.")
+                raise ProjectError(
+                    "Bu seçim için mevsim uzunluğu 2 ile 24 arasında olmalı."
+                )
             if (
                 self.past_covariates
                 and self.lags
                 < max(base.horizon, base.test_periods) + self.gap + self.embargo
             ):
                 raise ProjectError(
-                    "Geçmiş covariate lagı max(horizon,test_periods)+gap+embargo kadar olmalı; eval covariate erişimi kapalı."
+                    "Yalnız geçmişi bilinen etken için “Bakılan geçmiş dönem sayısı” son sınavdan ve boşluklardan kısa olamaz. Sayıyı artır ya da son sınavı kısalt."
                 )
         if columns and base:
             selected = (
@@ -199,5 +228,5 @@ class TemporalSpec:
                 base.group,
             }:
                 raise ProjectError(
-                    "Covariate/VAR/label kolonları temel rollerden ayrı olmalı."
+                    "Eklediğin sütunlar tarih, ölçüm ve seri sütunundan farklı olmalı."
                 )

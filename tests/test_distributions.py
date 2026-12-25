@@ -190,7 +190,7 @@ def test_interval_hand_reference_and_metadata(tmp_path, meaning):
             uncertainty=meaning,
             aggregation="mean",
         )
-        with pytest.raises(ProjectError, match="agregasyon"):
+        with pytest.raises(ProjectError, match="ortalama seç"):
             calculate(r, replace(spec, aggregation="sum"), work)
         result = calculate(r, spec, work)
         p = result["points"][0]
@@ -251,7 +251,7 @@ def test_qq_pp_ecdf_missing_patterns_reference(tmp_path):
 def test_small_constant_and_empty_are_controlled(tmp_path, kind):
     store, r, work = prepare(tmp_path, pl.DataFrame({"x": [1.0, 1.0, None]}))
     with closing(store):
-        with pytest.raises(ProjectError, match="sabit|Sabit|değişken"):
+        with pytest.raises(ProjectError, match="farklı değer gerekir"):
             calculate(r, ChartSpec(kind, x=column(r, "x")), work)
         with pytest.raises(ProjectError, match="örneği|Sonlu"):
             calculate(
@@ -428,5 +428,5 @@ def test_render_preserves_category_ticks_and_exports_interval_meaning(tmp_path):
             work,
         )
         svg = Path(interval["paths"]["svg"]).read_text()
-        assert "interval=se" in svg and "aggregation=mean" in svg
+        assert "çubuklar: standart hata" in svg
         assert "Düşük" in svg and "Yüksek" in svg

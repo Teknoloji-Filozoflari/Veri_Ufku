@@ -47,7 +47,7 @@ class GuideController(QObject):
         if self.pending or self.projects.busy or kind not in ("sales", "problem"):
             return
         if self.projects.store:
-            self._message = "Örnek ayrı proje açar. Mevcut projeyi kaydedip kapatın; hiçbir taslak otomatik değiştirilmez."
+            self._message = "Örnek ayrı proje açar. Mevcut projeyi kaydedip kapat; hiçbir taslak otomatik değiştirilmez."
             self.changed.emit()
             return
         url = QUrl(directory)
@@ -100,7 +100,7 @@ class GuideController(QObject):
                 self._message = "Örnek içe aktarılmadı. Veri ekranında önizlemeyi yenileyip yeniden deneyebilirsiniz."
                 self.changed.emit()
                 return
-            self._message = "Örnek ayrı projede açıldı. Önce bir sütun seçip profili hesaplayın; kalite, seçtiğiniz temizlik, grafik ve rapora geçebilirsiniz."
+            self._message = "Örnek ayrı projede açıldı. Önce bir sütun seçip profili hesapla; kalite, seçtiğiniz temizlik, grafik ve rapora geçebilirsiniz."
             self.go(1)
         self.changed.emit()
 

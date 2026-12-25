@@ -4,6 +4,7 @@ import copy
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
+from veri_ufku.statistics.dimension_contracts import DIMENSION_LABELS
 from veri_ufku.storage.project_model import ProjectError
 from veri_ufku.ui.projects import project_error_text
 
@@ -74,7 +75,7 @@ class ModelPathsController(QObject):
                     dict(
                         id=record["id"],
                         kind="mod2_plan",
-                        label=("Mod 2 · Model için planla")
+                        label=("Model adımında doldurma")
                         + " · "
                         + (plan.get("dataset_version") or "")[-8:],
                         status=plan.get("status", "planned"),
@@ -140,6 +141,13 @@ class ModelPathsController(QObject):
             hit = any(r.get("baseline", {}).get("regression") for r in records)
         elif index == 4:
             hit = any(r.get("baseline", {}).get("classification") for r in records)
+        elif index == 6:
+            # Analiz sayfasındaki testler de "analysis" kaydı yazar; sayılan yalnız sütun sadeleştirme.
+            hit = any(
+                (r.get("analysis", {}).get("spec") or {}).get("method")
+                in DIMENSION_LABELS
+                for r in records
+            )
         else:
             keys = ENTRY_RESULT_KEYS.get(index, ())
             hit = any(any(key in record for key in keys) for record in records)
@@ -191,7 +199,7 @@ class ModelPathsController(QObject):
             version = (self.data.dataset() or {}).get("version_id", "")
             return model_leakage_notice(self.projects.draft, version).get("text", "")
         except (AttributeError, KeyError, ProjectError):
-            return "Sürüm geçmişi okunamadı. Sızıntı uyarısı uydurulmaz."
+            return "Sürüm geçmişi okunamadığı için bilgi sızıntısına bakılamadı."
 
     leakageText = Property(str, lambda self: self.leakage_text(), notify=changed)
 
@@ -205,8 +213,8 @@ class ModelPathsController(QObject):
                 raise ProjectError("Tarif kaydı bulunamadı.")
             if "mod2_plan" in record:
                 raise ProjectError(
-                    "Mod 2 planı Hazırla aşamasında düzenlenir; "
-                    "tarif Model aşamasında yalnız okunur ve uygulanır."
+                    "Bu planı Temizle adımında düzenlersin; "
+                    "Model adımı onu yalnız uygular."
                 )
             if "preparation" not in record:
                 raise ProjectError("Bu kayıt açılabilir bir hazırlık planı değil.")

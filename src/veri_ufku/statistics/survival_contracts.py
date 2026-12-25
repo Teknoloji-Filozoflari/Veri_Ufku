@@ -6,11 +6,11 @@ from veri_ufku.analytics.contracts import ViewSpec
 from veri_ufku.storage.project_model import ProjectError
 
 SURVIVAL_LABELS = {
-    "survival_km": "45 · Kaplan–Meier / risk table",
-    "survival_logrank": "45 · Log-rank · grup survival karşılaştırması",
-    "survival_cox": "45 · Cox PH · hazard ratio",
-    "survival_aft": "45 · Log-normal AFT · zaman oranı",
-    "survival_cif": "45 · Competing risks · cumulative incidence",
+    "survival_km": "Olayın zamanla görülmeme oranı (Kaplan–Meier)",
+    "survival_logrank": "Grupların olay zamanını karşılaştır (log-rank)",
+    "survival_cox": "Olay riskini etkileyenler (Cox modeli)",
+    "survival_aft": "Olaya kadar geçen süreyi etkileyenler (AFT modeli)",
+    "survival_cif": "Birbirini engelleyen olaylar (yarışan riskler)",
 }
 SURVIVAL_METHODS = tuple(SURVIVAL_LABELS)
 MODELS = ("survival_cox", "survival_aft")
@@ -49,49 +49,43 @@ def validate(spec, columns, run=False):
         or not isinstance(p, dict)
         or set(p) != PLAN_FIELDS
     ):
-        raise ProjectError("Sağkalım şablonu ve tam declarative plan gerekli.")
+        raise ProjectError("Yöntem seçimi eksik. Kartı yeniden açıp yöntemi seç.")
     if p["censoring"] not in CENSORING[spec.method]:
         raise ProjectError(
-            "Bu backend/yöntem seçili censoring türünü desteklemiyor; interval/left censoring kapalı."
+            "Bu yöntem seçtiğin takip durumunu desteklemiyor. “Takip bitmeden ayrılanlar” seçeneğini kullan."
         )
     if not isinstance(p["entry"], str) or bool(p["entry"]) != (
         p["censoring"] == "left_truncated_right"
     ):
         raise ProjectError(
-            "Entry yalnız desteklenen left truncation/right censoring yolunda seçilmeli."
+            "Takibe giriş sütunu yalnız “geç girenler” seçeneğiyle kullanılır."
         )
     if spec.unit not in TIME_UNITS or p["unit_confirmation"] is not True:
-        raise ProjectError(
-            "Duration/entry/prediction aynı açık zaman biriminde olmalı; dönüşüm otomatik değil."
-        )
+        raise ProjectError("Süre, giriş ve tahmin zamanları aynı birimde olmalı.")
     for k in ("event_definition", "origin", "censoring_assumption"):
         if not isinstance(p[k], str) or not p[k].strip() or len(p[k]) > 2000:
             raise ProjectError(
-                "Event tanımı, ortak zaman başlangıcı ve independent censoring gerekçesi gerekli."
+                "Olayın ne olduğunu, sürenin ne zaman başladığını ve ayrılmaların nedenini yaz."
             )
     if any(
         not isinstance(v, str) or not v.strip() or len(v) > 1000
         for v in (spec.question, spec.observation_unit)
     ):
-        raise ProjectError("Soru ve bağımsız analiz birimi açıklaması gerekli.")
+        raise ProjectError("Araştırma sorusunu ve bir satırın neyi gösterdiğini yaz.")
     if (
         not isinstance(spec.features, list)
         or len(spec.features) > 5
         or any(not isinstance(v, str) for v in spec.features)
     ):
-        raise ProjectError(
-            "En fazla5 baseline sayısal covariate seçin; time-dependent format ayrı."
-        )
+        raise ProjectError("En fazla 5 sayısal açıklayıcı sütun seçebilirsin.")
     if bool(spec.features) != (spec.method in MODELS):
         raise ProjectError(
-            "Cox/AFT en az1 baseline predictor ister; KM/log-rank/CIF predictor kullanmaz."
+            "Bu yöntem için en az bir açıklayıcı sütun gerekir. Kaplan–Meier gibi yöntemlerde sütun seçme."
         )
     if spec.method == "survival_aft" and spec.group:
-        raise ProjectError(
-            "Bu AFT şablonunda strata/group desteklenmiyor; sessiz yok sayılmaz."
-        )
+        raise ProjectError("Bu yöntem gruplarla çalışmıyor. Grup seçimini kaldır.")
     if spec.method == "survival_logrank" and not spec.group:
-        raise ProjectError("Log-rank grup sütunu gerekli.")
+        raise ProjectError("Grupları karşılaştırmak için bir grup sütunu seç.")
     fields = (
         [spec.x, spec.y, spec.key]
         + [v for v in (spec.group, p["entry"]) if v]
@@ -100,16 +94,14 @@ def validate(spec, columns, run=False):
     ids = {c["id"] for c in columns}
     if not set(fields) <= ids or len(set(fields)) != len(fields):
         raise ProjectError(
-            "Farklı mevcut duration/event/unit/entry/group/predictor ColumnId seçin."
+            "Süre, olay, birim, grup ve açıklayıcı alanlar için farklı sütunlar seç."
         )
     if (
         p["ties"] not in ("breslow", "efron")
         or spec.method != "survival_cox"
         and p["ties"] != "breslow"
     ):
-        raise ProjectError(
-            "Efron yalnız Cox'ta; diğer şablonlarda default ties seçimi korunmalı."
-        )
+        raise ProjectError("Aynı anda olan olaylar ayarı yalnız Cox modelinde değişir.")
     labels = p["cause_labels"]
     if (
         not isinstance(labels, dict)
@@ -122,7 +114,7 @@ def validate(spec, columns, run=False):
             for k, v in labels.items()
         )
     ):
-        raise ProjectError("Competing event1–5 kodlarının açık etiketleri gerekli.")
+        raise ProjectError("Yarışan olaylar için 1–5 kodlarının adlarını yaz.")
     if spec.method == "survival_cif":
         if (
             len(labels) < 2
@@ -130,11 +122,11 @@ def validate(spec, columns, run=False):
             or len(set(labels.values())) != len(labels)
         ):
             raise ProjectError(
-                "En az2 farklı cause, ardışık1..K kod ve0censored gerekir."
+                "En az iki farklı neden yaz. Kodlar 1, 2, 3… diye ilerlemeli; 0 takibi sürenleri gösterir."
             )
     elif labels:
         raise ProjectError(
-            "İkili event şablonu competing cause kodlarını sessiz sansürleyemez."
+            "Bu yöntem tek tür olayla çalışır. Birden fazla neden varsa “yarışan olaylar” yöntemini seç."
         )
     for k in ("risk_times", "prediction_times"):
         v = p[k]
@@ -144,49 +136,41 @@ def validate(spec, columns, run=False):
             or any(not finite_number(t) or not 0 <= t <= 1e12 for t in v)
             or sorted(set(v)) != v
         ):
-            raise ProjectError(
-                "Risk/prediction zamanları1–12artan benzersiz sonlu pozitif/sıfır değer olmalı."
-            )
+            raise ProjectError("1–12 arası, artan ve farklı zaman yaz.")
     profile = p["prediction_profile"]
     if (
         not isinstance(profile, list)
         or len(profile) != len(spec.features)
         or any(not finite_number(v) or abs(v) > 1e12 for v in profile)
     ):
-        raise ProjectError(
-            "Model prediction profili seçili baseline predictor sırasına göre sonlu değerler ister."
-        )
+        raise ProjectError("Tahmin için her açıklayıcı sütuna bir sayı yaz.")
     if (
         not isinstance(p["prediction_group"], str)
         or len(p["prediction_group"]) > 200
         or spec.method != "survival_cox"
         and p["prediction_group"]
     ):
-        raise ProjectError(
-            "Prediction strata yalnız Cox group şablonunda açık seçilir."
-        )
+        raise ProjectError("Tahmin grubu yalnız gruplu Cox modelinde seçilir.")
     if spec.method == "survival_cox" and bool(spec.group) != bool(
         p["prediction_group"]
     ):
-        raise ProjectError(
-            "Stratified Cox prediction için mevcut grup etiketi açık gerekli."
-        )
+        raise ProjectError("Gruplu Cox modelinde tahmin için bir grup seç.")
     if (
         type(spec.confidence) not in (int, float)
         or not 0.8 <= spec.confidence <= 0.99
         or type(spec.max_iterations) is not int
         or not 20 <= spec.max_iterations <= 300
     ):
-        raise ProjectError("Confidence0.8–0.99 ve iterations20–300 gerekli.")
+        raise ProjectError(
+            "Güven düzeyi %80–%99, tekrar sayısı 20–300 arasında olmalı."
+        )
     if (
         spec.scope != "full"
         or ViewSpec.from_dict(spec.view).filters
         or spec.precision != "reject"
         or spec.missing_policy != "reject"
     ):
-        raise ProjectError(
-            "Bu şablon tam sürüm/eksiksiz alan ister; sessiz drop/precision dönüşümü yok."
-        )
+        raise ProjectError("Bu analiz tüm satırlarla ve eksiksiz sütunlarla çalışır.")
     if spec.weight_type != "none" or any(
         (
             spec.weight,
@@ -204,9 +188,7 @@ def validate(spec, columns, run=False):
             spec.experiment_plan,
         )
     ):
-        raise ProjectError(
-            "Weight/cluster/time-dependent veya başka model planı bu şablonda desteklenmez."
-        )
+        raise ProjectError("Ağırlık ya da küme sütunu bu analizde kullanılamaz.")
     if (
         any(
             type(getattr(spec, k)) is not bool
@@ -217,7 +199,9 @@ def validate(spec, columns, run=False):
         or run
         and not spec.assumptions_confirmed
     ):
-        raise ProjectError("Bağımsız birim, zaman/ölçüm ve önkontrol onayı gerekli.")
+        raise ProjectError(
+            "Üç onay kutusunu da işaretle: birimler bağımsız, ölçüm doğru, varsayımlar uygun."
+        )
 
 
 def validate_time_dependent(frame, schema):
@@ -229,7 +213,7 @@ def validate_time_dependent(frame, schema):
         or schema["unit"] not in TIME_UNITS
     ):
         raise ProjectError(
-            "Time-dependent covariate ayrı SurvivalCountingProcess/v1 şeması ister."
+            "Zamanla değişen sütunlar için ayrı bir veri düzeni gerekir."
         )
     keys = [schema[k] for k in ("id", "start", "stop", "event")]
     features = schema["features"]
@@ -241,10 +225,10 @@ def validate_time_dependent(frame, schema):
         or not set(keys + features) <= set(frame.columns)
     ):
         raise ProjectError(
-            "Counting-process farklı id/start/stop/event/covariate sütunları gerekli."
+            "Birim, başlangıç, bitiş, olay ve açıklayıcı alanlar için farklı sütunlar seç."
         )
     if not 1 <= frame.height <= 10000:
-        raise ProjectError("Counting-process1–10000intervals sınırı gerekli.")
+        raise ProjectError("En fazla 10.000 zaman aralığı kullanılabilir.")
     grouped = {}
     for row in frame.select(keys + features).iter_rows(named=True):
         person = row[keys[0]]
@@ -259,7 +243,7 @@ def validate_time_dependent(frame, schema):
             or any(not finite_number(row[k]) for k in features)
         ):
             raise ProjectError(
-                "Counting-process eksik/negatif süre veya invalid event/predictor."
+                "Zaman aralıklarında eksik, negatif ya da geçersiz değer var."
             )
         grouped.setdefault(str(person), []).append((start, stop, event))
     for records in grouped.values():
@@ -269,7 +253,7 @@ def validate_time_dependent(frame, schema):
             or sum(r[2] for r in records) > 1
         ):
             raise ProjectError(
-                "Counting-process interval çakışması/gap veya event sonrası kayıt; her subject tek terminal event."
+                "Bir birimin zaman aralıkları çakışıyor ya da olaydan sonra kayıt var."
             )
     return dict(
         schema="SurvivalCountingProcess/v1",

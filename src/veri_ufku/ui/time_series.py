@@ -9,12 +9,110 @@ import time
 
 from PySide6.QtCore import Property, Signal, Slot
 
-from veri_ufku.jobs.admission import start_controller
+from veri_ufku.jobs.admission import drained, start_controller
 from veri_ufku.modeling.time_series_contracts import TimeSeriesSpec
 from veri_ufku.modeling.worker import time_series_entry
-from veri_ufku.storage.project_model import ProjectError
+from veri_ufku.storage.project_model import ProjectError, encode
 from veri_ufku.storage.time_series_store import check_history, finish, load, reserve
 from veri_ufku.ui.preparation import PreparationController
+
+# Adlar docs/METIN_SOZLUGU.md kuralıyla: sade ad (yaygın terim).
+FORECAST_METHODS = [
+    dict(id=i, name=n, help=h)
+    for i, n, h in (
+        (
+            "level",
+            "Düzeyi izle (üstel düzleştirme)",
+            "Son değerlere daha çok ağırlık verir. Belirgin eğilimi olmayan seride iyi bir başlangıç.",
+        ),
+        (
+            "trend",
+            "Eğilim (Holt)",
+            "Düzenli artan ya da azalan seriler içindir.",
+        ),
+        (
+            "seasonal",
+            "Eğilim ve mevsim (Holt-Winters)",
+            "Hem eğilimi hem düzenli tekrarı olan seriler içindir.",
+        ),
+        (
+            "none",
+            "Yalnız basit yöntemler",
+            "Son değeri ve geçen mevsimi tekrarlar. Öteki yöntemlerin geçmesi gereken çıtadır.",
+        ),
+        (
+            "arima",
+            "Geçmiş değerlere bağla (ARIMA)",
+            "Bugünü son birkaç değerin ve son hataların birleşimiyle açıklar.",
+        ),
+        (
+            "sarima",
+            "Geçmiş değer ve mevsim (SARIMA)",
+            "ARIMA'ya düzenli tekrarı ekler.",
+        ),
+        (
+            "sarimax",
+            "Dış etkenlerle (SARIMAX)",
+            "Fiyat ya da kampanya gibi başka sütunları da kullanır.",
+        ),
+        (
+            "var",
+            "Birlikte değişen seriler (VAR)",
+            "Birbirini etkileyen iki ile dört ölçümü birlikte tahmin eder.",
+        ),
+        (
+            "global-ridge",
+            "Bütün serilere tek model (Ridge)",
+            "Kısa ama çok sayıda benzer seri varsa hepsinden birlikte öğrenir.",
+        ),
+        (
+            "croston",
+            "Seyrek talep (Croston)",
+            "Çoğu dönemi sıfır olan satış ya da arıza gibi seriler içindir.",
+        ),
+    )
+]
+BASIC_METHODS = [
+    dict(id="naive", name="Son değeri tekrarla"),
+    dict(id="seasonal-naive", name="Geçen mevsimi tekrarla"),
+]
+CHECKS = [
+    dict(id="decomposition", name="Eğilim, mevsim ve kalan"),
+    dict(id="stl", name="Uç değere dayanıklı ayrıştırma (STL)"),
+    dict(id="acf", name="Geçmişle benzerlik (ACF)"),
+    dict(id="pacf", name="Aradaki dönemlerden arındırılmış benzerlik (PACF)"),
+    dict(id="stationarity", name="Düzey sabit mi? (durağanlık)"),
+    dict(id="change-point", name="Düzey ne zaman değişti?"),
+]
+TASKS = dict(
+    diagnostics="Eğilim ve mevsim incelemesi",
+    clustering="Benzer seri grupları",
+    classification="Seri sınıfları",
+)
+SIGNAL_CHOICES = [
+    dict(id="spectrogram", name="Frekansları zaman içinde göster"),
+    dict(id="fft", name="Baskın frekansları bul (FFT)"),
+    dict(id="welch", name="Ortalama frekans gücü (Welch)"),
+    dict(id="stft", name="Kısa aralıklarla frekans (STFT)"),
+    dict(id="peak", name="Tepeleri bul"),
+    dict(id="filter", name="Frekans süz (Butterworth)"),
+    dict(id="zero-phase", name="Kaydırmadan süz (sıfır faz)"),
+    dict(id="detrend", name="Uzun dönem kaymayı çıkar"),
+    dict(id="resample", name="Ölçüm sıklığını değiştir"),
+    dict(id="window", name="Pencerelere böl"),
+    dict(id="events", name="Olay aralıklarını çıkar"),
+    dict(id="schema", name="Yalnız ölçüm düzenini denetle"),
+    dict(id="classification", name="Kayıtları sınıflandır"),
+]
+
+
+def series_token(value):
+    """Same text as modeling.temporal.token, without loading the engine."""
+    return json.dumps([type(value).__name__, str(value)], ensure_ascii=False)
+
+
+def signal_token(value):
+    return encode([type(value).__name__, str(value)]).decode()
 
 
 class TimeSeriesController(PreparationController):
@@ -32,24 +130,68 @@ class TimeSeriesController(PreparationController):
         self.final_development = None
         self.pending_spec = None
         self.pending_result = None
-        self._message = (
-            "Zaman serisi: tarih sırası, ayrı gruplar ve gelecekte saklı final test."
-        )
+        self._message = ""
+        self._groups = {}
+
+    forecastMethods = Property(
+        "QVariantList", lambda self: FORECAST_METHODS, constant=True
+    )
+    basicMethods = Property("QVariantList", lambda self: BASIC_METHODS, constant=True)
+    checkNames = Property("QVariantList", lambda self: CHECKS, constant=True)
+    signalChoices = Property("QVariantList", lambda self: SIGNAL_CHOICES, constant=True)
+
+    def run_label(self, item, number):
+        run = item["time_series"]
+        extra = run["spec"].get("advanced") or {}
+        if extra.get("family") == "signal":
+            key = "zero-phase" if extra.get("zero_phase") else extra["operation"]
+            name = next(c["name"] for c in SIGNAL_CHOICES if c["id"] == key)
+        elif extra.get("task", "forecast") == "forecast":
+            key = extra.get("method", run["spec"]["model"])
+            name = next(
+                (m["name"] for m in FORECAST_METHODS + BASIC_METHODS if m["id"] == key),
+                "Tahmin",
+            )
+        else:
+            name = TASKS[extra["task"]]
+        final = " · son sınav" if run["mode"] == "final" else ""
+        return f"{number}. {name}{final}"
 
     savedRuns = Property(
         "QVariantList",
         lambda self: [
-            dict(
-                id=r["id"],
-                label=r["time_series"]["mode"]
-                + " · "
-                + r["time_series"]["dataset_version"][-8:],
+            dict(id=r["id"], label=self.run_label(r, i + 1))
+            for i, r in enumerate(
+                [r for r in self.projects.draft["results"] if "time_series" in r]
             )
-            for r in self.projects.draft["results"]
-            if "time_series" in r
         ],
         notify=timeSeriesChanged,
     )
+
+    @Slot(str, bool, result="QVariantList")
+    def groupValues(self, column, signal):
+        """Series names of a group column with the identity the engine will use."""
+        dataset = self.data.dataset()
+        if not dataset or not self.projects.store:
+            return []
+        metadata = dataset["import_metadata"]
+        name = next((c["name"] for c in metadata["columns"] if c["id"] == column), None)
+        key = (dataset["version_id"], name)
+        if name is None or metadata["row_count"] > 200_000:
+            return []
+        if key not in self._groups:
+            import polars as pl
+
+            values = (
+                pl.scan_parquet(self.projects.store.path(dataset["snapshot_uri"]))
+                .select(pl.col(name).drop_nulls().unique())
+                .head(21)
+                .collect()[name]
+                .to_list()
+            )
+            self._groups[key] = sorted(values, key=str) if len(values) <= 20 else []
+        write = signal_token if signal else series_token
+        return [dict(id=write(v), name=str(v)) for v in self._groups[key]]
 
     def display_report(self):
         if not self.result:
@@ -64,26 +206,6 @@ class TimeSeriesController(PreparationController):
             for g in self.result["groups"]
         ]
         return value
-
-    @Slot(result="QVariantList")
-    def temporalMethods(self):
-        from veri_ufku.domain.capabilities import CAPABILITIES
-
-        return [
-            dict(id=c.capability_id.removeprefix("model.temporal."), label=c.method)
-            for c in CAPABILITIES.values()
-            if c.capability_id.startswith("model.temporal.")
-        ]
-
-    @Slot(result="QVariantList")
-    def signalMethods(self):
-        from veri_ufku.domain.capabilities import CAPABILITIES
-
-        return [
-            dict(id=c.capability_id.removeprefix("model.signal."), label=c.method)
-            for c in CAPABILITIES.values()
-            if c.capability_id.startswith("model.signal.")
-        ]
 
     report = Property("QVariantMap", display_report, notify=timeSeriesChanged)
 
@@ -100,13 +222,17 @@ class TimeSeriesController(PreparationController):
     @Slot(str)
     def create(self, value):
         if self.busy or self.projects.busy:
-            return self.fail(ProjectError("Devam eden işi bekleyin veya iptal edin."))
+            return self.fail(
+                ProjectError(
+                    "Başka bir işlem sürüyor. Bitmesini bekle ya da o işlemden vazgeç."
+                )
+            )
         if not self.final_development:
             self.invalidate()
         try:
             d = self.data.dataset()
             if not d:
-                raise ProjectError("Önce veri içe aktarın.")
+                raise ProjectError("Önce bir veri aktar.")
             check_history(self.projects.draft, d["version_id"])
             spec = TimeSeriesSpec.from_dict(json.loads(value))
             spec.validate(d["import_metadata"]["columns"])
@@ -150,9 +276,7 @@ class TimeSeriesController(PreparationController):
             sender.close()
             self.projects.dataset_active = True
             self._error = ""
-            self._message = (
-                "Geçmişten geleceğe doğrulama ayrı süreçte çalışıyor; gruplar ayrıdır."
-            )
+            self._message = "Hesaplanıyor…"
             self.projects.changed.emit()
             self.changed.emit()
         except (ValueError, TypeError, KeyError, OSError) as error:
@@ -208,7 +332,7 @@ class TimeSeriesController(PreparationController):
                         value["dataset_version"],
                         self.revision,
                     )
-                    self._message = "Kayıtlı sonuç açıldı; veri sürümünü ve fit kapsamını inceleyin."
+                    self._message = "Kayıtlı sonuç açıldı."
                 else:
                     state, item = future.result()
                     self.projects.draft = state
@@ -230,11 +354,19 @@ class TimeSeriesController(PreparationController):
                         )
                         self.result_binding = self.binding
                         self.record_id = item["id"]
-                        self._message = "Zaman serisi hesabı ve geçmiş/final RowId ayrımı projeye kaydedildi."
+                        self._message = "Sonuç projeye kaydedildi. Verin değişmedi."
                     else:
-                        self._message = "Final test denemesi kaydedildi; tamamlanmamış sonuç başarılı sayılmaz."
+                        self._message = (
+                            "Son sınav tamamlanmadı; deneme olarak kaydedildi."
+                        )
             except (ValueError, OSError, StopIteration, KeyError) as error:
-                self.fail(error)
+                self.fail(
+                    ProjectError(
+                        "Kayıtlı sonuç bu verinin bugünkü hâliyle uyuşmuyor. Hesabı yeniden yap."
+                    )
+                    if self.action == "open"
+                    else error
+                )
             self.pending_result = None
             self.test_use_id = None
             self.final_development = None
@@ -251,7 +383,7 @@ class TimeSeriesController(PreparationController):
             and time.monotonic() - self.cancel_time > self.budget.cancel_grace_ms / 1000
         ):
             self.release()
-            self._message = "İptal edildi; önceki sonuç/veri korundu."
+            self._message = "Vazgeçildi. Önceki sonuç duruyor."
             self.finish_aborted("canceled")
             self.projects.changed.emit()
             self.changed.emit()
@@ -262,17 +394,18 @@ class TimeSeriesController(PreparationController):
             try:
                 kind, value = self.connection.recv()
             except EOFError:
+                self.connection = drained(self.connection)
                 break
             if kind == "progress":
-                self._message = value.phase
+                self._message = "Hesaplanıyor…"
                 self.changed.emit()
                 continue
             valid = self.binding == self.current_binding()
             canceled = self.cancel_event.is_set()
             if canceled or kind == "canceled":
-                self._message = "İptal edildi; önceki sonuç/veri korundu."
+                self._message = "Vazgeçildi. Önceki sonuç duruyor."
             elif not valid:
-                self._message = "Eski veri/ayar sonucu güncel ekrana bağlanmadı."
+                self._message = "Hesap sürerken veri ya da ayar değişti; sonuç gösterilmedi. Yeniden hesapla."
             elif kind == "error":
                 self._error = value
             elif kind == "result":
@@ -289,7 +422,7 @@ class TimeSeriesController(PreparationController):
                     self.test_use_id,
                 )
                 self.projects.dataset_active = True
-                self._message = "Sonuç ve RowId üyelikleri atomik kaydediliyor…"
+                self._message = "Sonuç kaydediliyor…"
                 self.projects.changed.emit()
                 self.changed.emit()
                 return
@@ -307,7 +440,9 @@ class TimeSeriesController(PreparationController):
         if self.process and not self.process.is_alive() and not self.connection.poll():
             self.release()
             self.finish_aborted("failed")
-            self._error = "Worker beklenmedik kapandı; tamamlanmış sonuç kaydedilmedi."
+            self._error = (
+                "Hesap beklenmedik biçimde durdu ve sonuç kaydedilmedi. Yeniden dene."
+            )
             self.projects.changed.emit()
             self.changed.emit()
 
@@ -321,9 +456,7 @@ class TimeSeriesController(PreparationController):
             or self.result.get("advanced", {}).get("spec", {}).get("task", "forecast")
             != "forecast"
         ):
-            return self.fail(
-                ProjectError("Önce güncel geliştirme koşusunu hesaplayın.")
-            )
+            return self.fail(ProjectError("Önce tahmini bu ayarlarla yeniden hesapla."))
         self.final_development = copy.deepcopy(self.result)
         self.pending_spec = json.dumps(self.result["spec"])
         self.action = "reserve"
@@ -334,7 +467,7 @@ class TimeSeriesController(PreparationController):
             self.final_development,
         )
         self.projects.dataset_active = True
-        self._message = "Final test açılmadan kullanım kalıcı kaydediliyor…"
+        self._message = "Son sınavın kullanımı kaydediliyor…"
         self.projects.changed.emit()
         self.changed.emit()
 

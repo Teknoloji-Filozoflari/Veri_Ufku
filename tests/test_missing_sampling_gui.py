@@ -118,7 +118,7 @@ def run_case(tmp_path, monkeypatch, method, render=None):
         assert stats.result["advanced"]
         if method == "survey_mean":
             summary = window.findChild(QObject, "missingResultSummary").property("text")
-            assert "Tasarım etkisi=" in summary and "sunulmuyor" not in summary
+            assert "Tasarım etkisi =" in summary and "sunulmuyor" not in summary
             assert type(stats.result["advanced"]["design_effect"]) is float
         if render:
             render(app, window, method)
@@ -218,7 +218,7 @@ def test_real_worker_cancel_does_not_publish(tmp_path, monkeypatch):
         stats.cancel()
         spin(app, lambda: not stats.busy)
         assert projects.store.commit_id == before and not projects.draft["results"]
-        assert "iptal" in stats.message.lower().replace("\u0307", "")
+        assert "Vazgeçildi" in stats.message
     finally:
         teardown(app, window)
 
