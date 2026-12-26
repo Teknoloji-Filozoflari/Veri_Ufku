@@ -6,15 +6,17 @@ import tempfile
 import time
 from pathlib import Path
 
-from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
+from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
 
 from veri_ufku.exports.code_bridge import SCRIPT, SQL, CodeRecipe, bundle
+from veri_ufku.exports.files import publish_text
 from veri_ufku.modeling.code_kernel import Kernel
 from veri_ufku.modeling.code_workspace import cell_hash, record
+from veri_ufku.operations.contracts import active_datasets
 from veri_ufku.storage.experiment_store import capture
 from veri_ufku.storage.neural_store import load, publish
 from veri_ufku.storage.project_model import ProjectError, uid
-from veri_ufku.storage.validation_store import prior_uses
+from veri_ufku.storage.validation_store import load_run, prior_uses
 from veri_ufku.ui.lifecycle import short_date
 from veri_ufku.ui.projects import project_error_text
 
@@ -63,6 +65,60 @@ class CodeController(QObject):
         projects.changed.connect(self.project_changed)
         data.changed.connect(self.changed)
         self._root = None
+        self._whole = None, None
+
+    def whole_project(self):
+        """The project as one file; composed again only when its records change."""
+        from veri_ufku.exports.project_python import Project
+
+        store, state = self.projects.store, self.projects.draft
+        if not store or not state["datasets"]:
+            raise ProjectError("Önce bir proje aç ve veri ekle.")
+        root = Path(store.root)
+        key = (
+            str(root),
+            state["name"],
+            tuple(v["version_id"] for v in state["datasets"]),
+            tuple(v["version_id"] for v in active_datasets(state)),
+            tuple(r["id"] for r in state["results"]),
+        )
+        if self._whole[0] != key:
+            made = Project(state, root.__truediv__, lambda r: load_run(store, r))
+            self._whole = key, made
+        return self._whole[1]
+
+    def project_python(self):
+        try:
+            return self.whole_project().python()
+        except (OSError, KeyError, TypeError, ValueError) as error:
+            return "# Kod hazırlanamadı: " + " ".join(project_error_text(error).split())
+
+    projectPython = Property(str, project_python, notify=changed)
+
+    @Slot(str, str, result=bool)
+    def saveProject(self, kind, path):
+        try:
+            made = self.whole_project()
+            text, suffix = (
+                (made.notebook(), ".ipynb")
+                if kind == "notebook"
+                else (made.python(), ".py")
+            )
+            target = QUrl(path).toLocalFile() if path.startswith("file:") else path
+            saved = publish_text(text, target, self.projects.store.root, suffix)
+        except (OSError, KeyError, TypeError, ValueError) as error:
+            self._message = ""
+            self.fail(error)
+            return False
+        self._error = ""
+        self._message = f"Kod kaydedildi: {saved}"
+        if made.missing:
+            self._message += (
+                f"\nPython karşılığı olmayan {len(made.missing)} adım ya da sonuç var;"
+                " adları dosyanın başında yazıyor."
+            )
+        self.changed.emit()
+        return True
 
     @Slot()
     def project_changed(self):
@@ -94,6 +150,13 @@ class CodeController(QObject):
             and not self.projects.busy
             and not self.data.busy
             and not self.busy
+        ),
+        notify=changed,
+    )
+    canExport = Property(
+        bool,
+        lambda self: bool(
+            self.data.dataset() and self.projects.store and not self.busy
         ),
         notify=changed,
     )

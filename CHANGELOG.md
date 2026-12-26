@@ -4,13 +4,16 @@
 
 Arayüz baştan tasarlandı. Defter teması: koyu tema varsayılandır, açık tema üst çubuktaki anahtarla seçilir; yazı tipi IBM Plex (Sans ve Mono), simgeler Lucide. Her adım tek sütunlu bir sayfadır: sayfanın başında adımın sorusu, ardından işi yapan kartlar; geniş pencerede yanda yalnız bilgi ve not kartları (veri nabzı, öneriler, gözlem notu) durur, dar pencerede hepsi alt alta dizilir. İki bölmeli düzen, Geri/Aç/Kaydet düğmeleri, alt durum çubuğu ve tekrar eden düğmeler kaldırıldı; ileri araçlar kapalı kartlar olarak aynı sayfadadır. Her kutunun görünür bir etiketi vardır. Metinler sade Türkçe oldu; eski teknik ifadeler `scripts/check_plain_language.py` kapısıyla yeniden girmekten korunur (derin panellerdeki eski teknik metinlerin tamamı sadeleştirildi; taban dosyası boştur). Grafik görüntülerinin altındaki teknik künye şeridi artık hiçbir panelde ekranda görünmez, dışa aktarılan dosyada durur. Ayrıntı: `docs/DESIGN.md`.
 
-Son incelemede çıkan altı eksik tamamlandı:
+Son incelemede çıkan yedi eksik tamamlandı:
 
 - Görüntü ve ses klasörlerinde klasör adları tek düğmeyle etiket olarak onaylanır.
 - Temizle adımına kategoriyi sayıya çevirme eklendi: her kategoriye bir 0/1 sütunu ya da senin sıranla sıra numarası.
 - Temizlik adımları ve model eğitimi, uygulama dışında çalışan Python kodu olarak gösterilir ve .py dosyasına kaydedilir.
+- Sonuç sayfasındaki "Kod olarak dışa aktar" kartı bütün projeyi tek Python dosyası ya da Jupyter not defteri olarak kaydeder: hazırlık adımları, kayıtlı grafikler, testler, sütun özetleri ve modeller. Python karşılığı olmayan adım ve sonuçlar atlanmaz, adlarıyla yazılır. Eski tek sütunluk kod paketi aynı kartta ikinci seçenektir.
 - Zaman serisinde bütün yöntemler ileri tarihleri alt ve üst sınırlarıyla tahmin eder.
 - Kayıtlı modelin tahminleri Excel ve CSV dosyasına Türkçe sütun adlarıyla kaydedilir. Parquet dosyası eskisi gibidir.
+
+Düzeltme: kopyası çıkarılan bir tablonun Python kodu, kopyadan önceki temizlik adımlarını göstermiyordu.
 
 Düzeltme: ondalık sütunda boşlukları ortalama ya da ortancayla doldurmak çoğu veride "Yazdığın değer bu sütunun türüne uymuyor" hatasıyla duruyordu; elle yazılan 0.1 gibi değerler de kabul edilmiyordu. Hesaplanan değer artık sütunun tutabildiği en yakın sayıya yuvarlanır; ne yazıldığını adımın Python kodu gösterir. Tam sayı sütununda kesirli ortalama hâlâ yazılmaz, ama hata ne yapacağını söyler.
 
