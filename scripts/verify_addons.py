@@ -50,7 +50,15 @@ IN_APP_TESTS = {
         "tests/test_workflow.py::test_compute_cache_and_branch_failure",
         "tests/test_workflow.py::test_headless_shared_worker",
     ),
-    "neural": ("tests/test_neural.py",),
+    "neural": (
+        "tests/test_neural.py",
+        # The script test starts a separate Python, which the packaged app lacks.
+        "tests/test_recurrent.py::test_network_learns_a_pattern_the_simple_method_misses",
+        "tests/test_recurrent.py::test_same_seed_same_numbers_and_threads_are_given_back",
+        "tests/test_recurrent.py::test_constant_and_short_series_and_cancel",
+        "tests/test_recurrent.py::test_backtest_does_not_see_later_values",
+        "tests/test_recurrent.py::test_final_exam_keeps_the_chosen_network",
+    ),
     "harita": ("tests/test_geo.py",),
     "bayes": ("tests/test_bayes.py",),
     "baglayicilar": (
