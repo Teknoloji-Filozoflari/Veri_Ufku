@@ -167,8 +167,10 @@ def test_script_gives_the_same_numbers_without_the_app(tmp_path, kind):
         run = calculate(r, base.data(), work)
         last = calculate(dict(r, mode="final", development=run), base.data(), work)
         assert kind in {g["chosen"] for g in run["groups"]}
+        # r["path"] goes through a descriptor that only this process has.
+        data = store.root / store.state["datasets"][-1]["snapshot_uri"]
         for number, value in enumerate((run, last)):
-            text = forecast_python(value, r["columns"], r["path"])
+            text = forecast_python(value, r["columns"], str(data))
             printed = outside(tmp_path / f"dış{number}", text)
             measured = [
                 m["mae"]
