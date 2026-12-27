@@ -12,6 +12,7 @@ from pathlib import Path
 
 from veri_ufku.exports import analysis_python as analysis
 from veri_ufku.exports import cleaning_python as cleaning
+from veri_ufku.exports import image_python as images
 from veri_ufku.exports import model_python as models
 from veri_ufku.exports.cleaning_python import NoTranslation, Table, bare, has, plain
 from veri_ufku.exports.report_view import _model_name as model_name
@@ -192,9 +193,21 @@ class ProjectScript(cleaning.Script):
         return sections
 
 
+IMAGE_TASKS = {
+    "scan": "Görüntüleri denetleme",
+    "classification": "Sınıf tahmini",
+    "transfer": "Kayıtlı modelden devam",
+    "detection": "Nesne bulma",
+    "segmentation": "Bölgelere ayırma",
+}
+
+
 def record_kind(record):
     skip = ("id", "dataset_version_ids", "seed", "capability_id")
-    return next((k for k in record if k not in skip), "")
+    kind = next((k for k in record if k not in skip), "")
+    if kind == "neural" and record["neural"].get("schema") == "VisionRun/v1":
+        return "vision"
+    return kind
 
 
 def record_name(kind, record):
@@ -208,6 +221,11 @@ def record_name(kind, record):
         return plain(name[:1].upper() + name[1:])
     if kind == "profile":
         return "Sütun özeti: " + plain(record["profile"].get("column_name") or "")
+    if kind == "vision":
+        run = record["neural"]
+        name = IMAGE_TASKS.get(run["vision_spec"]["task"], "Görüntü çalışması")
+        review = run.get("mode") == "annotation_revision"
+        return f"{name}, etiket onayı" if review else name
     if record.get("capability_id") == "dataset.missing_impact":
         return "Boş satırları çıkarmanın etkisi"
     value = record.get(kind)
@@ -327,6 +345,11 @@ def compose(state, path_of, load_run):
         kind = record_kind(record)
         if kind in BOOKKEEPING:
             continue
+        if kind == "vision":
+            # Etiket onayı bir hesap değildir; kişinin kararıdır.
+            review = record["neural"].get("mode") == "annotation_revision"
+            records.append((kind, record, not review))
+            continue
         ok = kind in RUNNABLE and results.runnable(kind, record)
         records.append((kind, record, ok))
         if ok:
@@ -337,11 +360,37 @@ def compose(state, path_of, load_run):
     sections = tables.build(wanted, active)
     missing, repeated = list(tables.missing), 0
     counts, seen, previous = {}, {}, None
-    titles = dict(chart="Grafik", analysis="Test", profile="Özet", baseline="Model")
+    titles = dict(
+        chart="Grafik",
+        analysis="Test",
+        profile="Özet",
+        baseline="Model",
+        vision="Görüntü",
+    )
     built = {}
     for kind, record, ok in records:
         label = titles.get(kind, "Sonuç")
         name = record_name(kind, record)
+        if kind == "vision" and ok:
+            run = record["neural"]
+            source = images.image_source(
+                state, results.versions[run["dataset_version"]], path_of
+            )
+            key = json.dumps([name, run["vision_spec"], source[0]["id"]])
+            if key in seen:
+                repeated += 1
+                continue
+            seen[key] = True
+            counts[label] = number = counts.get(label, 0) + 1
+            title = f"{label} {number}: {name}"
+            note = ""
+            if run["vision_spec"]["task"] != "scan":
+                note = "Yalnız görüntülerin hazırlığı var; eğitimin ve sonucun Python karşılığı hazır değil."
+                missing.append(f"{title}: eğitimin kodu yok, görüntü hazırlığı var")
+            cells = images.run_cells(source, run["vision_spec"], number)
+            sections.append(Section(title, cells, note))
+            previous = None
+            continue
         if not ok:
             counts[label] = counts.get(label, 0) + 1
             title = f"{label} {counts[label]}: {name}"
@@ -407,6 +456,7 @@ def preamble(sections):
         (cleaning.HELPERS, ("Veri: ",)),
         (analysis.HELPERS, ("Grafik ", "Test ", "Özet ")),
         (models.HELPERS, ("Model ",)),
+        (images.HELPERS, ("Görüntü ",)),
     ):
         texts.update(source)
         part = bare(joined(s for s in sections if s.title.startswith(starts)))
@@ -414,6 +464,8 @@ def preamble(sections):
     if "ölçümler" in used and "sonlu" not in used:
         used.append("sonlu")
     helpers = [texts[n].strip("\n") for n in texts if n in used]
+    if fixed := images.constants(code + "\n".join(bare(h) for h in helpers)):
+        helpers.insert(0, "\n".join(fixed))
     whole = "\n".join(bare(h) for h in helpers) + "\n" + code
     first, third, packages = models.model_imports(whole)
     plains = [
@@ -421,7 +473,8 @@ def preamble(sections):
     ]
     if has(whole, "combinations"):
         plains.append("from itertools import combinations")
-    first = [*first, *plains]
+    standard, pillow = images.image_imports(whole)
+    first = list(dict.fromkeys([*first, *plains, *standard]))
     first.sort(key=lambda i: (i.startswith("from"), i))
     needed = ["polars"]
     common = []
@@ -436,6 +489,13 @@ def preamble(sections):
             common.append(module)
             if package:
                 needed.append(package)
+    if pillow:
+        common = [
+            *[c for c in common if c[:4] != "from"],
+            *pillow,
+            *[c for c in common if c[:4] == "from"],
+        ]
+        needed.append("pillow")
     if any("sklearn" in i for i in third):
         needed.append("scikit-learn")
     needed += [p for p in packages if p in ("catboost", "lightgbm", "xgboost")]

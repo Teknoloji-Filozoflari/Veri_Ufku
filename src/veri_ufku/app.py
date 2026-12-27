@@ -339,6 +339,15 @@ def create_application():
     engine.rootContext().setContextProperty("audioAnalysis", audio)
     engine._vision_resources = vision
     engine.rootContext().setContextProperty("visionAnalysis", vision)
+    from veri_ufku.ui.image_edits import EditImages, ImageEditsController
+
+    edit_images = EditImages()
+    engine.addImageProvider("edits", edit_images)
+    image_edits = ImageEditsController(
+        data_view, projects, settings.budget, edit_images, engine
+    )
+    engine._image_edits_resources = image_edits
+    engine.rootContext().setContextProperty("imageEdits", image_edits)
     engine._neural_resources = neural
     engine.rootContext().setContextProperty("neuralTraining", neural)
     engine._preparation_resources = preparation
@@ -605,6 +614,7 @@ def create_application():
         ranking.shutdown()
         neural.shutdown()
         vision.shutdown()
+        image_edits.shutdown()
         audio.shutdown()
         recommendation.shutdown()
         patterns.shutdown()

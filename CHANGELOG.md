@@ -4,7 +4,7 @@
 
 Arayüz baştan tasarlandı. Defter teması: koyu tema varsayılandır, açık tema üst çubuktaki anahtarla seçilir; yazı tipi IBM Plex (Sans ve Mono), simgeler Lucide. Her adım tek sütunlu bir sayfadır: sayfanın başında adımın sorusu, ardından işi yapan kartlar; geniş pencerede yanda yalnız bilgi ve not kartları (veri nabzı, öneriler, gözlem notu) durur, dar pencerede hepsi alt alta dizilir. İki bölmeli düzen, Geri/Aç/Kaydet düğmeleri, alt durum çubuğu ve tekrar eden düğmeler kaldırıldı; ileri araçlar kapalı kartlar olarak aynı sayfadadır. Her kutunun görünür bir etiketi vardır. Metinler sade Türkçe oldu; eski teknik ifadeler `scripts/check_plain_language.py` kapısıyla yeniden girmekten korunur (derin panellerdeki eski teknik metinlerin tamamı sadeleştirildi; taban dosyası boştur). Grafik görüntülerinin altındaki teknik künye şeridi artık hiçbir panelde ekranda görünmez, dışa aktarılan dosyada durur. Ayrıntı: `docs/DESIGN.md`.
 
-Son incelemede çıkan yedi eksik tamamlandı:
+Son incelemede çıkan sekiz eksik tamamlandı:
 
 - Görüntü ve ses klasörlerinde klasör adları tek düğmeyle etiket olarak onaylanır.
 - Temizle adımına kategoriyi sayıya çevirme eklendi: her kategoriye bir 0/1 sütunu ya da senin sıranla sıra numarası.
@@ -12,6 +12,7 @@ Son incelemede çıkan yedi eksik tamamlandı:
 - Sonuç sayfasındaki "Kod olarak dışa aktar" kartı bütün projeyi tek Python dosyası ya da Jupyter not defteri olarak kaydeder: hazırlık adımları, kayıtlı grafikler, testler, sütun özetleri ve modeller. Python karşılığı olmayan adım ve sonuçlar atlanmaz, adlarıyla yazılır. Eski tek sütunluk kod paketi aynı kartta ikinci seçenektir.
 - Zaman serisinde bütün yöntemler ileri tarihleri alt ve üst sınırlarıyla tahmin eder.
 - Kayıtlı modelin tahminleri Excel ve CSV dosyasına Türkçe sütun adlarıyla kaydedilir. Parquet dosyası eskisi gibidir.
+- Görüntü kartına hazırlık bölümü eklendi: kırpma, gri ton, kontrast, bulanıklaştırma ve kenar bulma. Seçilen görüntünün önceki ve sonraki hali yan yana görünür; özgün dosyalar değişmez. Hazırlık, başlatılan görüntü işine de uygulanır. Hazırlanan kopyalar yeni bir klasöre, işlemlerin Python kodu .py dosyasına kaydedilir. Bütün projenin Python koduna görüntü hazırlığı da girer.
 
 Düzeltme: kopyası çıkarılan bir tablonun Python kodu, kopyadan önceki temizlik adımlarını göstermiyordu.
 

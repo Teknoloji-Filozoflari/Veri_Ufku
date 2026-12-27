@@ -2,6 +2,7 @@
 
 from dataclasses import asdict, dataclass
 
+from veri_ufku.modeling.image_edits import DEFAULTS, check, check_crop
 from veri_ufku.storage.project_model import ProjectError
 
 
@@ -17,6 +18,10 @@ class VisionSpec:
     model_folder: str = ""
     score_threshold: float = 0.5
     iou_thresholds: tuple = (0.5, 0.75, 0.95)
+    gray: bool = False
+    contrast: str = "none"
+    blur: float = 0
+    edges: bool = False
 
     @classmethod
     def from_dict(cls, value):
@@ -47,14 +52,8 @@ class VisionSpec:
             raise ProjectError(
                 "Sınırları aşan bir ayar var: görüntü kenarı 4–16 piksel, tur 1–50 olmalı."
             )
-        if (
-            len(spec.crop) != 4
-            or any(type(v) not in (int, float) or not 0 <= v <= 1 for v in spec.crop)
-            or not (spec.crop[0] < spec.crop[2] and spec.crop[1] < spec.crop[3])
-        ):
-            raise ProjectError(
-                "Kırpma payları görüntüden bir alan bırakmalı; karşılıklı iki kenarın toplamı %100'den az olmalı."
-            )
+        check_crop(spec.crop)
+        check(spec)
         if (
             type(spec.learning_rate) not in (int, float)
             or not 1e-6 <= spec.learning_rate <= 0.1
@@ -84,6 +83,8 @@ class VisionSpec:
         return spec
 
     def data(self):
-        return dict(
+        """Unused image steps are left out, so older records keep their digests."""
+        value = dict(
             asdict(self), crop=list(self.crop), iou_thresholds=list(self.iou_thresholds)
         )
+        return {k: v for k, v in value.items() if k not in DEFAULTS or v != DEFAULTS[k]}

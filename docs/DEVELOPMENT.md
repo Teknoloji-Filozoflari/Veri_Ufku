@@ -400,6 +400,13 @@ noneditable wheel aynı akış. GUI geliştirici fixture4GiB; default2GiB korunu
 Ortak docs/artifacts/learning/usability/Ruff/14 documentunit, ilgili import/source/neural/
 NLP/validation/registry testleri ve installed smoke gerekir. [Kapsam/kanıt](evidence/PHASE57.md).
 
+Görüntü hazırlığı (kırpma → gri ton → kontrast → bulanıklaştırma → kenar bulma)
+`modeling/image_edits.py` içindedir; önizleme, kopyalar ve `VisionSpec` aynı işlevi çağırır.
+Kullanılmayan adımlar kayda yazılmaz, bu yüzden eski kayıtların özeti değişmez. Uygulama
+dışında çalışan kod `exports/image_python.py` içinden gelir. Birinde yapılan değişiklik ötekine
+de yazılır: `.venv/bin/pytest -q tests/test_image_edits.py tests/test_image_edits_gui.py`
+iki sonucu piksel piksel karşılaştırır.
+
 ## Faz58 yerel ses
 
 SoundFile0.13.1 core, optional `audio-speech` extra Vosk0.3.45. `uv sync --locked --group dev --all-extras`

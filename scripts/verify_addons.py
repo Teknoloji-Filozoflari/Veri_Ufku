@@ -43,6 +43,8 @@ IN_APP_TESTS = {
         "tests/test_charts.py",
         "tests/test_classification.py",
         "tests/test_exports.py",
+        "tests/test_image_edits.py::test_copies_hold_the_prepared_pixels_and_keep_the_class_folders",
+        "tests/test_image_edits.py::test_each_step_on_known_pixels",
         "tests/test_lifecycle.py",
         "tests/test_repro.py::test_profile_reference_bundle_exact_and_reopen_hash",
         "tests/test_workflow.py::test_compute_cache_and_branch_failure",

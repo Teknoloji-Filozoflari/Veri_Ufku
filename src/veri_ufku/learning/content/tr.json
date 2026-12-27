@@ -17755,7 +17755,7 @@
     },
     {
       "id": "vision-images",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Görüntü, bbox ve mask",
       "category": "Modelleme",
@@ -17774,6 +17774,21 @@
           "kind": "paragraph",
           "heading": "Görüntü, bbox ve mask",
           "text": "Görüntü RGB/L pixel dizisidir. Bbox half-open XYXY dikdörtgen; mask her pixelin class indexidir."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Görüntüyü hazırlamak",
+          "text": "Kırpma gereksiz kenarı atar. Gri ton rengi bırakır, yalnız parlaklık kalır. Kontrast açmak soluk görüntüyü canlandırır. Bulanıklaştırma küçük gürültüyü yumuşatır. Kenar bulma, parlaklığın hızlı değiştiği yerleri beyaz çizer (Sobel)."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Sıra neden önemli?",
+          "text": "Aynı işlemler başka sırayla başka sonuç verir. Bulanıklaştırma kenar bulmadan önce gelirse gürültü kenar sanılmaz. Uygulama hep aynı sırayı kullanır: kırpma, gri ton, kontrast, bulanıklaştırma, kenar bulma. Özgün dosyalar değişmez."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Modele etkisi",
+          "text": "Hazırlık her zaman başarıyı artırmaz. Sınıfı renk ayırıyorsa gri ton bilgiyi siler. Bir ayarı, hazırlıksız sonuçla karşılaştırıp öyle seç. Eğittiğin model yeni görüntüleri de aynı adımlarla hazırlar."
         },
         {
           "kind": "note",
