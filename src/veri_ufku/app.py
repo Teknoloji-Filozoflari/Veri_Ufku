@@ -489,6 +489,7 @@ def create_application():
     addons.installedChanged.connect(ranking.rankingChanged)
     addons.installedChanged.connect(model_screening.screeningChanged)
     addons.installedChanged.connect(validation.familiesChanged)
+    addons.installedChanged.connect(time_series.networkChanged)
     from veri_ufku.ui.module_manager import ModuleManagerController
 
     modules = ModuleManagerController(paths)
