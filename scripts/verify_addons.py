@@ -50,7 +50,7 @@ IN_APP_TESTS = {
         "tests/test_workflow.py::test_compute_cache_and_branch_failure",
         "tests/test_workflow.py::test_headless_shared_worker",
     ),
-    "neural": ("tests/test_neural.py",),
+    "neural": ("tests/test_neural.py", "tests/test_recurrent.py"),
     "harita": ("tests/test_geo.py",),
     "bayes": ("tests/test_bayes.py",),
     "baglayicilar": (

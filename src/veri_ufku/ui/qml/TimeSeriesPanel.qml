@@ -20,7 +20,9 @@ Card {
     // Üstel düzleştirme ve basit yöntemler temel hesapta, ötekiler gelişmiş hesapta çalışır.
     readonly property bool simple: goal === "forecast" && ["level", "trend", "seasonal", "none"].includes(method)
     readonly property bool usesSeason: ["seasonal", "sarima", "sarimax", "seasonal-naive"].includes(method)
-        || checks.includes("decomposition") || checks.includes("stl")
+        || (goal === "diagnostics" && (checks.includes("decomposition") || checks.includes("stl")))
+    readonly property bool network: ["rnn", "lstm"].includes(method)
+    readonly property bool networkMissing: network && !timeSeries.networkAvailable
     property var checks: ["decomposition", "acf"]
     property var known: []
     // Etkenin verinin bittiği tarihten sonraki değerleri: sütun kimliği → yazılan metin.
@@ -117,6 +119,9 @@ Card {
         }
         if (hasAhead)
             result.future_values = ahead
+        if (network)
+            result.network = {lookback: lookback.value, hidden: hidden.value, layers: layers.value,
+                epochs: epochs.value, learning_rate: learningRate.value / 1000}
         return result
     }
 
@@ -188,6 +193,12 @@ Card {
             clusters.value = a.clusters
             seed.value = a.seed
             confidence.value = Math.round(100 - a.alpha * 100)
+            const n = a.network || {}
+            lookback.value = n.lookback || 12
+            hidden.value = n.hidden || 16
+            layers.value = n.layers || 1
+            epochs.value = n.epochs || 150
+            learningRate.value = Math.round((n.learning_rate || .01) * 1000)
         }
     }
 
@@ -202,7 +213,7 @@ Card {
             return qsTr("Bu veride ölçüm olarak kullanılacak sayısal sütun yok.")
         if (goal === "diagnostics" && !checks.length)
             return qsTr("En az bir inceleme seç.")
-        if (usesSeason && (goal === "forecast" || goal === "diagnostics") && season.value < 2)
+        if (usesSeason && season.value < 2)
             return qsTr("Bu seçim için mevsim uzunluğunu yaz. Örnek: günlük veride 7, aylık veride 12.")
         if (method === "sarimax" && !known.concat(past).length)
             return qsTr("Dış etken olarak en az bir sütun ekle.")
@@ -289,6 +300,15 @@ Card {
                 classification: qsTr("Her seriyi tek örnek sayar ve bilinen sınıflardan birine yerleştirir."),
                 signal: qsTr("Ses, titreşim ya da sensör ölçümü gibi sık ölçülmüş veriler içindir.")
             })[panel.goal]
+    }
+
+    StateNotice {
+        objectName: "temporalNetworkMissing"
+        visible: panel.networkMissing
+        kind: "unavailable"
+        heading: qsTr("Sinir ağı eklentisi kurulu değil")
+        detail: qsTr("Modüller ekranından «Sinir ağı» eklentisini kur, sonra buraya dön.")
+        Layout.fillWidth: true
     }
 
     SectionLabel { text: qsTr("2. Sütunları seç") }
@@ -587,7 +607,7 @@ Card {
             }
             NumberBox {
                 id: lags
-                visible: !panel.simple && !["classification", "clustering"].includes(panel.goal)
+                visible: !panel.simple && !panel.network && !["classification", "clustering"].includes(panel.goal)
                 name: "temporalLags"
                 label: qsTr("Bakılan geçmiş dönem sayısı")
                 from: 1; to: 12; value: 4
@@ -666,13 +686,57 @@ Card {
                 onValueChanged: panel.touched()
             }
             NumberBox {
+                id: lookback
+                visible: panel.network
+                name: "temporalLookback"
+                label: qsTr("Ağ kaç dönem geriye baksın?")
+                from: 2; to: 60; value: 12
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
+                id: hidden
+                visible: panel.network
+                name: "temporalHidden"
+                label: qsTr("Ağın bellek boyutu")
+                from: 4; to: 64; value: 16; stepSize: 4
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
+                id: layers
+                visible: panel.network
+                name: "temporalLayers"
+                label: qsTr("Katman sayısı")
+                from: 1; to: 2; value: 1
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
+                id: epochs
+                visible: panel.network
+                name: "temporalEpochs"
+                label: qsTr("En çok kaç eğitim turu?")
+                from: 10; to: 500; value: 150; stepSize: 10
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
+                id: learningRate
+                visible: panel.network
+                name: "temporalLearningRate"
+                label: qsTr("Öğrenme hızı (binde)")
+                from: 1; to: 100; value: 10
+                onValueChanged: panel.touched()
+            }
+            NumberBox {
                 id: seed
-                visible: panel.goal === "clustering"
+                visible: panel.goal === "clustering" || panel.network
                 name: "temporalSeed"
                 label: qsTr("Rastgelelik numarası")
                 from: 0; to: 2147483647; value: 53
                 onValueChanged: panel.touched()
             }
+        }
+        HintText {
+            visible: details.checked && panel.network
+            text: qsTr("Ağ, son dönemlerde yanılması azalmayınca en çok tur sayısını beklemeden durur. Büyük bellek ve çok katman kısa seride ezberlemeye yol açabilir.")
         }
     }
     SignalPanel {
@@ -696,7 +760,7 @@ Card {
                     clustering: qsTr("Serileri grupla"), classification: qsTr("Serileri sınıflandır"),
                     signal: qsTr("Sinyali incele")})[panel.goal]
             primary: true
-            enabled: !panel.missing && panel.allColumns.length > 0 && !timeSeries.busy && !projects.busy && !projects.readOnly
+            enabled: !panel.missing && !panel.networkMissing && panel.allColumns.length > 0 && !timeSeries.busy && !projects.busy && !projects.readOnly
             onClicked: timeSeries.create(JSON.stringify(panel.spec()))
         }
         UiButton {
@@ -728,6 +792,15 @@ Card {
         visible: !!timeSeries.report.schema && (timeSeries.report.advanced || {}).schema !== "SignalRun/v1"
         report: visible ? timeSeries.report : ({})
         stale: !timeSeries.current
+    }
+    PythonCode {
+        name: "forecastPython"
+        visible: timeSeries.forecastPython.length > 0
+        title: qsTr("Bu tahminin Python kodu")
+        hint: qsTr("Veriyi okur, geçmişte aynı denemeleri yapar ve aynı ağı eğitir. Uygulama olmadan çalışır. Kod dosya yolunu ve sütun adlarını içerir; paylaşmadan önce gözden geçir.")
+        code: open ? timeSeries.forecastPython : ""
+        suggestedName: "tahmin.py"
+        onSave: function(path) { timeSeries.saveForecastPython(path) }
     }
     SignalResults {
         objectName: "signalReport"

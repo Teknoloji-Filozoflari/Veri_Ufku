@@ -6,8 +6,9 @@ import multiprocessing as mp
 import os
 import tempfile
 import time
+from pathlib import Path
 
-from PySide6.QtCore import Property, Signal, Slot
+from PySide6.QtCore import Property, QUrl, Signal, Slot
 
 from veri_ufku.jobs.admission import drained, start_controller
 from veri_ufku.modeling.time_series_contracts import TimeSeriesSpec
@@ -15,6 +16,7 @@ from veri_ufku.modeling.worker import time_series_entry
 from veri_ufku.storage.project_model import ProjectError, encode
 from veri_ufku.storage.time_series_store import check_history, finish, load, reserve
 from veri_ufku.ui.preparation import PreparationController
+from veri_ufku.ui.projects import project_error_text
 
 # Adlar docs/METIN_SOZLUGU.md kuralıyla: sade ad (yaygın terim).
 FORECAST_METHODS = [
@@ -69,6 +71,16 @@ FORECAST_METHODS = [
             "croston",
             "Seyrek talep (Croston)",
             "Çoğu dönemi sıfır olan satış ya da arıza gibi seriler içindir.",
+        ),
+        (
+            "rnn",
+            "Tekrarlayan sinir ağı (RNN)",
+            "Seriyi sırayla okuyan küçük bir ağ. Uzun seride işe yarar; kısa seride basit yöntemler çoğu zaman daha iyidir.",
+        ),
+        (
+            "lstm",
+            "Uzun hafızalı sinir ağı (LSTM)",
+            "RNN'in eskiyi daha uzun hatırlayan türü. Eğitimi daha yavaştır ve uzun seri ister.",
         ),
     )
 ]
@@ -132,6 +144,7 @@ class TimeSeriesController(PreparationController):
         self.pending_result = None
         self._message = ""
         self._groups = {}
+        self._forecast_python = (None, "")
 
     forecastMethods = Property(
         "QVariantList", lambda self: FORECAST_METHODS, constant=True
@@ -139,6 +152,67 @@ class TimeSeriesController(PreparationController):
     basicMethods = Property("QVariantList", lambda self: BASIC_METHODS, constant=True)
     checkNames = Property("QVariantList", lambda self: CHECKS, constant=True)
     signalChoices = Property("QVariantList", lambda self: SIGNAL_CHOICES, constant=True)
+
+    def network_available(self):
+        from veri_ufku.domain.capabilities import CAPABILITIES, availability
+
+        return availability(CAPABILITIES["model.temporal.lstm"])[0]
+
+    networkAvailable = Property(
+        bool, lambda self: self.network_available(), constant=True
+    )
+
+    def forecast_python(self):
+        """Runnable script for the network forecast on screen, or nothing."""
+        from veri_ufku.exports.forecast_python import forecast_python, translatable
+
+        run = self.result
+        if not run or not self.projects.store or not translatable(run):
+            return ""
+        root = Path(self.projects.store.root)
+        key = (str(root), self.record_id, run["mode"])
+        if self._forecast_python[0] != key:
+            try:
+                version = next(
+                    v
+                    for v in self.projects.draft["datasets"]
+                    if v["version_id"] == run["dataset_version"]
+                )
+                text = forecast_python(
+                    run,
+                    version["import_metadata"]["columns"],
+                    root / version["snapshot_uri"],
+                )
+            except StopIteration:
+                text = ""
+            except (OSError, KeyError, TypeError, ValueError) as error:
+                text = "# Kod hazırlanamadı: " + " ".join(
+                    project_error_text(error).split()
+                )
+            self._forecast_python = key, text
+        return self._forecast_python[1]
+
+    forecastPython = Property(
+        str, lambda self: self.forecast_python(), notify=timeSeriesChanged
+    )
+
+    @Slot(str, result=bool)
+    def saveForecastPython(self, path):
+        from veri_ufku.exports.files import publish_text
+
+        try:
+            text = self.forecast_python()
+            if not text:
+                raise ProjectError("Önce bir tahmin hesapla.")
+            target = QUrl(path).toLocalFile() if path.startswith("file:") else path
+            saved = publish_text(text, target, self.projects.store.root, ".py")
+            self._error = ""
+            self._message = f"Kod kaydedildi: {saved}"
+            self.changed.emit()
+            return True
+        except (OSError, TypeError, ValueError) as error:
+            self.fail(error)
+            return False
 
     def run_label(self, item, number):
         run = item["time_series"]

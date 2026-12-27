@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "content_version": 103,
+  "content_version": 104,
   "locale": "tr",
   "articles": [
     {
@@ -17020,6 +17020,68 @@
       "try_action": null
     },
     {
+      "id": "temporal-network",
+      "content_version": 1,
+      "locale": "tr",
+      "title": "RNN ve LSTM ile tahmin",
+      "category": "Modelleme",
+      "summary": "Son dönemleri sırayla okuyup bir sonraki dönemi tahmin eden küçük sinir ağları.",
+      "purpose": "Serinin geçmişindeki kalıbı, elle kural yazmadan öğrenmek ve basit tahminle karşılaştırmak.",
+      "when": "Yüzlerce dönemlik düzenli bir serin varsa ve basit yöntemler kalıbı kaçırıyorsa.",
+      "when_not": "Seri kısaysa ya da son değeri tekrarlamak zaten daha az yanılıyorsa.",
+      "example": {
+        "before": "Günlük satışın son 12 günü: 40, 42, 41, ... Yarın bilinmiyor.",
+        "after": "Ağ 12 günü sırayla okur ve yarını tahmin eder. Bir sonraki gün için kendi tahminini de okuduğu dönemlere katar."
+      },
+      "interpretation": "Ortalama sapma, basit yöntemlerin ortalama sapmasıyla yan yana okunur. Ağ onlardan daha az yanılmıyorsa basit yöntemi seçmek doğru karardır.",
+      "common_mistake": "Ağ daha karmaşık diye daha iyi sanmak ya da son sınava bakıp ayarları yeniden değiştirmek.",
+      "guide": [
+        {
+          "kind": "paragraph",
+          "heading": "RNN ile LSTM arasındaki fark",
+          "text": "RNN her dönemde küçük bir belleği günceller; eski dönemler çabuk silinir. LSTM neyi tutacağını ve neyi unutacağını da öğrenir. Uzun kalıplarda daha uygundur, ama daha çok veri ve süre ister."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Ayarlar",
+          "text": "Geriye bakılan dönem, ağın her tahminde okuduğu geçmiştir; haftalık kalıp için en az 7 gün gerekir. Bellek büyüdükçe ağ daha çok ayrıntı öğrenir, ama ezberleme riski de artar. Öğrenme hızı küçükse eğitim yavaşlar, büyükse kararsızlaşır."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Eğitim ne zaman durur?",
+          "text": "Geçmişin en yeni beşte biri kenarda tutulur. Ağ bu bölümde daha az yanılmaz olunca kaç tur gerektiği belli olur; sonra bütün geçmişle o kadar tur yeniden eğitilir. Son sınav dönemleri bu seçime hiç girmez."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Alt ve üst sınır",
+          "text": "Sınırlar, ağın kenarda tutulan dönemlerdeki yanılmasından hesaplanır ve ileri gittikçe değişir. Yaklaşıktır: gelecek geçmişe benzemezse gerçek değer sınırların dışında kalabilir."
+        }
+      ],
+      "related": [
+        "timeseries-validation",
+        "temporal-horizon",
+        "neural-training"
+      ],
+      "contexts": [
+        "model.temporal.rnn",
+        "model.temporal.lstm"
+      ],
+      "sources": [
+        {
+          "title": "PyTorch LSTM",
+          "reference": "https://docs.pytorch.org/docs/stable/generated/torch.nn.LSTM.html",
+          "reviewed": "2026-12-27"
+        },
+        {
+          "title": "Forecasting Principles and Practice",
+          "reference": "https://otexts.com/fpp3/nnetar.html",
+          "reviewed": "2026-12-27"
+        }
+      ],
+      "critical": "Her seri kendi ağıyla ve yalnız kendi geçmişiyle eğitilir. Eğitilmiş ağ saklanmaz; aynı veri, ayar ve rastgelelik numarasıyla yeniden hesaplanır.",
+      "try_action": null
+    },
+    {
       "id": "temporal-exogenous",
       "content_version": 1,
       "locale": "tr",
@@ -24215,6 +24277,8 @@
     "model.temporal.croston": "temporal-advanced",
     "model.temporal.classification": "temporal-advanced",
     "model.temporal.clustering": "temporal-advanced",
+    "model.temporal.rnn": "temporal-network",
+    "model.temporal.lstm": "temporal-network",
     "signal.sampling": "signal-sampling",
     "model.signal.schema": "signal-sampling",
     "model.signal.resample": "signal-sampling",
