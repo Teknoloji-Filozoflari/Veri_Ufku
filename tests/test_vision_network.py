@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 from contextlib import closing
+from functools import partial
 
 import numpy as np
 import pytest
@@ -62,8 +63,8 @@ def stripes(folder, seed=57, n=60, prefix="bankA", human=True):
     )
 
 
-def striped(tmp_path, monkeypatch, **options):
-    monkeypatch.setattr(test_vision, "images", stripes)
+def striped(tmp_path, monkeypatch, n=60, **options):
+    monkeypatch.setattr(test_vision, "images", partial(stripes, n=n))
     return fixture(tmp_path, **options)
 
 
