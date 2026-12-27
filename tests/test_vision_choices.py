@@ -22,6 +22,8 @@ from veri_ufku.storage.project_model import ProjectError
         (dict(size=65, network="large"), "16–64"),
         (dict(network="huge"), "ayar"),
         (dict(network=["large"]), "ayar"),
+        (dict(relearn="none"), "ayar"),
+        (dict(relearn="all"), "kayıtlı modelden"),
         (dict(task="detection", size=16, network="large"), "sınıf tahmininde"),
     ],
 )
@@ -49,6 +51,7 @@ def test_training_code_reads_well_for_both_networks(tmp_path):
                 run["metrics"]["small_network_accuracy"] = 0.8
             text = vision_python(store.state, run, store.root.__truediv__)
             ast.parse(text)
+            assert "modeli_oku" not in text and "import hashlib" not in text
             assert ("büyük_cnn(" in text) == (network == "large")
             assert "küçük_cnn" in text and "veri_ufku" not in text
             assert all(len(line) < 100 for line in text.splitlines() if "/" not in line)
@@ -69,6 +72,15 @@ def test_training_code_reads_well_for_both_networks(tmp_path):
             "Görüntü 1: Sınıf tahmini",
             "Görüntü 2: Sınıf tahmini (büyük CNN)",
         ]
+        run["vision_spec"] = VisionSpec(
+            task="transfer", size=16, network="large", model_folder=str(tmp_path)
+        ).data()
+        run["metrics"]["scratch_accuracy"] = 0.7
+        run["pretrained"] = dict(sha256="0" * 64)
+        resumed = vision_python(store.state, run, store.root.__truediv__)
+        ast.parse(resumed)
+        assert "import hashlib" in resumed and "sabit=12" in resumed
+        assert "küçük_cnn" not in resumed
         stopped = dict(run, status="canceled")
         assert vision_python(store.state, stopped, store.root.__truediv__) == ""
-        (tmp_path / "kod.py").write_text(text)
+        (tmp_path / "kod.py").write_text(resumed)

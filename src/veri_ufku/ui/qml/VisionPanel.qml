@@ -20,7 +20,7 @@ Card {
     readonly property var tasks: ["scan", "classification", "transfer", "detection", "segmentation"]
     readonly property string currentTask: tasks[Math.max(0, task.currentIndex)]
     readonly property bool learnsClasses: currentTask === "classification" || currentTask === "transfer"
-    readonly property bool large: learnsClasses && networkSize.currentIndex === 1
+    readonly property bool large: currentTask === "classification" && networkSize.currentIndex === 1
     readonly property var sizes: large ? [16, 64] : [4, 16]
     // Ağ değişince eski kenar yeni sınıra uymayabilir; ikisi de o ağın başlangıç değerine döner.
     onLargeChanged: {
@@ -30,7 +30,7 @@ Card {
     readonly property var taskNotes: ({
         scan: qsTr("Bozuk ya da birbirinin kopyası olan görüntüleri arar ve modelin göreceği küçük hali gösterir. Model eğitilmez."),
         classification: qsTr("Her görüntünün hangi sınıfa ait olduğunu öğrenir. Her sınıftan onaylı görüntü gerekir."),
-        transfer: qsTr("Daha önce kaydettiğin bir görüntü modelinden başlar; az görüntüyle yetinebilir."),
+        transfer: qsTr("Daha önce kaydettiğin bir görüntü modelinden başlar; az görüntüyle yetinebilir. Ağın büyüklüğünü ve görüntü kenarını dosyadan alır. Hazırlık ayarlarını o modeldeki gibi seç."),
         detection: qsTr("Nesnenin yerini çerçeveyle gösterir. Yalnız renge bakar; YOLO gibi hazır bir ağ değildir."),
         segmentation: qsTr("Görüntüyü renge göre bölgelere ayırır. U-Net gibi hazır bir ağ değildir.")
     })
@@ -45,10 +45,11 @@ Card {
     function config() {
         let prepared = preparation.settings
         return {
-            task: currentTask, size: Number(size.text), crop: prepared.crop, gray: prepared.gray,
+            task: currentTask, size: currentTask === "transfer" ? 8 : Number(size.text), crop: prepared.crop, gray: prepared.gray,
             contrast: prepared.contrast, blur: prepared.blur, edges: prepared.edges, flip: flip.checked && learnsClasses,
             epochs: Number(epochs.text), seed: Number(seed.text), learning_rate: large ? 0.003 : 0.01,
-            network: large ? "large" : "small", model_folder: folder.text,
+            network: large ? "large" : "small",
+            relearn: currentTask === "transfer" ? ["head", "last", "all"][relearn.currentIndex] : "head", model_folder: folder.text,
             score_threshold: decimal(score.text), iou_thresholds: decimals(iou.text)
         }
     }
@@ -75,6 +76,9 @@ Card {
             if (m.small_network_accuracy !== undefined)
                 text += "\n" + Format.fill(qsTr("Aynı görüntülerle eğitilen küçük CNN: %1."), [Format.percent(m.small_network_accuracy)])
                     + (m.accuracy > m.small_network_accuracy ? "" : " " + qsTr("Büyük ağ burada bir şey kazandırmadı; küçük ağ yeterli."))
+            if (m.scratch_accuracy !== undefined)
+                text += "\n" + Format.fill(qsTr("Aynı ağ, aynı görüntülerle sıfırdan: %1."), [Format.percent(m.scratch_accuracy)])
+                    + (m.accuracy > m.scratch_accuracy ? "" : " " + qsTr("Kayıtlı modelden başlamak burada bir şey kazandırmadı."))
             return text + (m.accuracy > m.baseline_accuracy ? "" : "\n" + qsTr("Model başlangıç modelinden iyi değil; daha çok görüntü ya da daha büyük kenar dene."))
         }
         if (m.map !== undefined)
@@ -248,16 +252,35 @@ Card {
                 }
             }
             UiCombo {
+                id: relearn
+                objectName: "visionRelearn"
+                visible: panel.currentTask === "transfer"
+                accessibleLabel: qsTr("Hangi bölüm yeniden öğrensin?")
+                model: [qsTr("Yalnız son karar katmanı"), qsTr("Son evrişim katmanı ve karar katmanı"), qsTr("Bütün ağ")]
+                Layout.fillWidth: true
+            }
+            UiLabel {
+                objectName: "visionRelearnNote"
+                visible: panel.currentTask === "transfer"
+                text: [qsTr("Görüntün azsa bunu seç. Modelin öğrendiği kenar ve dokular olduğu gibi kalır."),
+                       qsTr("Yeni görüntüler eskilere benziyor ama ayrıntıları farklıysa dene."),
+                       qsTr("Çok görüntün varsa ya da yeni görüntüler eskilerden farklıysa dene. Az görüntüde ezberleyebilir.")][relearn.currentIndex]
+                    + " " + qsTr("Aynı ağ bir de sıfırdan eğitilir ve ikisi kıyaslanır.")
+                color: Theme.secondary
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+            }
+            UiCombo {
                 id: networkSize
                 objectName: "visionNetworkSize"
-                visible: panel.learnsClasses
+                visible: panel.currentTask === "classification"
                 accessibleLabel: qsTr("Ağın büyüklüğü")
                 model: [qsTr("Küçük CNN: tek katman, küçük görüntü"), qsTr("Büyük CNN: üç katman, daha ayrıntılı görüntü")]
                 Layout.fillWidth: true
             }
             UiLabel {
                 objectName: "visionNetworkNote"
-                visible: panel.learnsClasses
+                visible: panel.currentTask === "classification"
                 text: panel.large
                     ? qsTr("Kenar, doku ve biçim gibi ayrıntıları öğrenebilir. Daha çok görüntü ve süre ister. Aynı görüntülerle küçük ağı da eğitir ve ikisini kıyaslar.")
                     : qsTr("Sınıfları renk ya da kabaca biçim ayırıyorsa yeterlidir. Önce bunu dene.")
@@ -273,6 +296,7 @@ Card {
                 UiTextField {
                     id: size
                     objectName: "visionSize"
+                    visible: panel.currentTask !== "transfer"
                     label: Format.fill(qsTr("Küçültülmüş görüntü kenarı (%1–%2 piksel)"), panel.sizes)
                     text: "8"
                     Layout.fillWidth: true

@@ -482,8 +482,7 @@ def preamble(sections):
     if has(whole, "combinations"):
         plains.append("from itertools import combinations")
     standard, pillow = images.image_imports(whole)
-    if has(whole, "copy"):
-        standard.append("import copy")
+    standard = vision.standard_imports(whole, standard)
     first = list(dict.fromkeys([*first, *plains, *standard]))
     first.sort(key=lambda i: (i.startswith("from"), i))
     needed = ["polars"]

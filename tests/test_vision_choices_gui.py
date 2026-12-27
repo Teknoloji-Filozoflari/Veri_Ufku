@@ -59,5 +59,18 @@ def test_network_choice_limits_comparison_and_code(tmp_path, monkeypatch):
             CAPTURE(app, window, projects, vision, "network-choice")
         combo.setProperty("currentIndex", 0)
         spin(app, lambda: size.property("text") == "8")
+        combo.setProperty("currentIndex", 1)
+        found("visionTask").setProperty("currentIndex", 2)
+        relearn = found("visionRelearn")
+        spin(app, lambda: relearn.property("visible"))
+        assert not combo.property("visible") and not size.property("visible")
+        run = dict(run, metrics=dict(accuracy=0.8, baseline_accuracy=0.5, n=8))
+        run["metrics"]["scratch_accuracy"] = 0.6
+        vision.active = run
+        vision.changed.emit()
+        text = found("visionSummary").property("text")
+        assert "sıfırdan: %60" in text and "kazandırmadı" not in text
+        if CAPTURE:
+            CAPTURE(app, window, projects, vision, "relearn")
     finally:
         teardown(app, window)

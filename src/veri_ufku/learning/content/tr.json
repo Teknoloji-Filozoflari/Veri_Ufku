@@ -17796,6 +17796,11 @@
           "text": "Küçük CNN tek katmanlıdır ve 4–16 piksellik görüntüyle çalışır; rengin ya da kaba biçimin ayırdığı sınıflara yeter. Büyük CNN üç katmanlıdır, 16–64 piksellik görüntüyle ince çizgi ve dokuyu da öğrenebilir; daha çok görüntü ve süre ister. Büyük ağ seçilince küçük ağ da aynı görüntülerle eğitilir. Büyük ağ daha başarılı değilse küçüğü seç."
         },
         {
+          "kind": "paragraph",
+          "heading": "Kayıtlı modelden devam etmek",
+          "text": "Bir modelin öğrendiği kenar ve dokular yeni bir işte de işe yarayabilir. Görüntün azsa yalnız son karar katmanını yeniden eğit. Görüntün çoksa ya da yeni görüntüler farklıysa son evrişim katmanını veya bütün ağı da aç; o zaman öğrenme adımları küçültülür. Aynı ağ bir de sıfırdan eğitilir: kayıtlı modelden başlamak daha başarılı değilse sıfırdan eğitmek yeter."
+        },
+        {
           "kind": "note",
           "heading": "Sınır",
           "text": "EXIF oriented koordinatları kullan; bozuk/büyük resim reddedilir. Model/proposed annotation insan ground truth değildir."

@@ -9,7 +9,7 @@ from pathlib import Path
 from veri_ufku.exports import image_python as images
 from veri_ufku.exports.cleaning_python import bare, has, plain, quote
 from veri_ufku.exports.model_python import shown
-from veri_ufku.modeling.vision_contracts import NETWORKS
+from veri_ufku.modeling.vision_contracts import FROZEN, NETWORKS
 
 NAMES = dict(small="Küçük CNN", large="Büyük CNN")
 HELPERS = {
@@ -49,12 +49,44 @@ def sayıya_çevir(görüntüler):
     pikseller = np.stack([np.asarray(g) for g in görüntüler]).astype(np.float32)
     return (torch.from_numpy(pikseller / 255).permute(0, 3, 1, 2) - 0.5) / 0.5
 ''',
+    "modeli_oku": '''
+def modeli_oku(dosya, özet):
+    """Uygulamanın kaydettiği modelin sayıları; dosya değiştiyse durur."""
+    içerik = Path(dosya).read_bytes()
+    if hashlib.sha256(içerik).hexdigest() != özet:
+        raise SystemExit(f"Model dosyası eğitimdeki dosya değil: {dosya}")
+    return {
+        ad: torch.tensor(v["data"]).reshape(v["shape"])
+        for ad, v in json.loads(içerik)["weights"]["pairs"]
+    }
+''',
     "cnn_eğit": '''
-def cnn_eğit(kur, sınıf_sayısı, X, y, X_doğrulama, y_doğrulama, tur, hız, tohum, çevir):
+def cnn_eğit(
+    kur,
+    sınıf_sayısı,
+    X,
+    y,
+    X_doğrulama,
+    y_doğrulama,
+    tur,
+    hız,
+    tohum,
+    çevir,
+    hazır=None,
+    sabit=0,
+):
     """Doğrulama görüntülerinde en az yanıldığı turdaki ağı geri verir."""
     torch.manual_seed(tohum)
     ağ = kur(sınıf_sayısı)
-    adımlayıcı = torch.optim.Adam(ağ.parameters(), lr=hız)
+    if hazır:
+        # Son katman dışında kayıtlı modelden başlar; ilk `sabit` parça değişmez.
+        durum = ağ.state_dict()
+        for ad in ağ[:-1].state_dict():
+            durum[ad] = hazır[ad]
+        ağ.load_state_dict(durum)
+        ağ[:sabit].requires_grad_(False)
+    öğrenen = [p for p in ağ.parameters() if p.requires_grad]
+    adımlayıcı = torch.optim.Adam(öğrenen, lr=hız)
     kura = torch.Generator().manual_seed(tohum + 1)
     yanılma = nn.CrossEntropyLoss()
     en_iyi, en_az = None, float("inf")
@@ -92,9 +124,9 @@ BUILDERS = dict(small="küçük_cnn", large="büyük_cnn")
 
 
 def translatable(run):
-    """A finished class prediction; one continued from a saved model has no code yet."""
+    """A finished class prediction, from scratch or continued from a saved model."""
     return bool(
-        run["vision_spec"]["task"] == "classification"
+        run["vision_spec"]["task"] in ("classification", "transfer")
         and run.get("mode") != "annotation_revision"
         and run["status"] == "completed"
         and run.get("model_weights")
@@ -134,8 +166,35 @@ def training_cells(run, number):
         f"X_doğrulama = sayıya_çevir([{pictures}[ad] for ad, _ in doğrulama])",
         "y_doğrulama = torch.tensor([sınıflar.index(sınıf) for _, sınıf in doğrulama])",
     ]
-    used = [network] + (["small"] if "small_network_accuracy" in metrics else [])
-    fit = [
+    rate, base = spec["learning_rate"], NETWORKS[network]["learning_rate"]
+    chosen = NAMES[network]
+    plan = [(chosen, network, rate, "")]
+    measured = [f"{chosen} {shown(metrics['accuracy'])}"]
+    fit = []
+    if spec["task"] == "transfer":
+        chosen = "Kayıtlı modelden devam eden ağ"
+        frozen = FROZEN[network][spec.get("relearn", "head")]
+        plan = [
+            (chosen, network, rate, f", hazır=hazır, sabit={frozen}"),
+            ("Sıfırdan başlayan ağ", network, base, ""),
+        ]
+        measured = [
+            f"kayıtlı modelden devam {shown(metrics['accuracy'])}",
+            f"sıfırdan başlayan {shown(metrics.get('scratch_accuracy'))}",
+        ]
+        path = str(Path(spec["model_folder"]) / "model.json")
+        fit += [
+            "# Devam edilen model",
+            f"dosya = {quote(path)}",
+            f"özet = {quote(run['pretrained']['sha256'])}",
+            "hazır = modeli_oku(dosya, özet)",
+            "",
+        ]
+    elif "small_network_accuracy" in metrics:
+        rival = NETWORKS["small"]["learning_rate"]
+        plan.append((NAMES["small"], "small", rival, ""))
+        measured.append(f"Küçük CNN {shown(metrics['small_network_accuracy'])}")
+    fit += [
         "# Aynı bilgisayarda her çalıştırma aynı sonucu versin",
         f"torch.set_num_threads({threads})",
         "torch.backends.mkldnn.enabled = False",
@@ -148,19 +207,13 @@ def training_cells(run, number):
         "veriler = (len(sınıflar), X, y, X_doğrulama, y_doğrulama)",
         "ağlar = {",
     ]
-    for item in used:
-        rate = (
-            spec["learning_rate"]
-            if item == network
-            else NETWORKS[item]["learning_rate"]
-        )
-        fit.append(
-            f'    "{NAMES[item]}": cnn_eğit({BUILDERS[item]}, *veriler, hız={rate!r}, **ayarlar),'
-        )
+    for title, item, speed, start in plan:
+        fit += [
+            f'    "{title}": cnn_eğit(',
+            f"        {BUILDERS[item]}, *veriler, hız={speed!r}{start}, **ayarlar",
+            "    ),",
+        ]
     fit.append("}")
-    measured = [f"{NAMES[network]} {shown(metrics['accuracy'])}"]
-    if len(used) > 1:
-        measured.append(f"Küçük CNN {shown(metrics['small_network_accuracy'])}")
     measured.append(f"en sık sınıf {shown(metrics['baseline_accuracy'])}")
     scores = [
         "gerçek = y_doğrulama.numpy()",
@@ -171,7 +224,7 @@ def training_cells(run, number):
         "oran = (gerçek == en_sık).mean()",
         'print(f"Hep en sık sınıfı söylemek: doğru bilme oranı {oran:.6g}")',
         "",
-        f'tahmin = sınıfları_bul(ağlar["{NAMES[network]}"], X_doğrulama)',
+        f'tahmin = sınıfları_bul(ağlar["{chosen}"], X_doğrulama)',
         "for sıra, sınıf in enumerate(sınıflar):",
         "    sayılar = np.bincount(tahmin[gerçek == sıra], minlength=len(sınıflar))",
         '    print("Gerçekte", sınıf, dict(zip(sınıflar, sayılar.tolist())))',
@@ -183,6 +236,12 @@ def training_cells(run, number):
 
 def helpers_for(code):
     return [text.strip("\n") for name, text in HELPERS.items() if has(code, name)]
+
+
+def standard_imports(code, others=()):
+    """Sorted standard library lines; `others` come from the image helpers."""
+    lines = [f"import {m}" for m in ("copy", "hashlib") if has(code, m)]
+    return sorted([*lines, *others], key=lambda i: (i.startswith("from"), i))
 
 
 def torch_imports(code):
@@ -213,8 +272,7 @@ def vision_python(state, run, path_of):
             "# Gerekli paketler: pip install numpy pillow torch",
             f"# Uygulama torch {used} kullandı; başka sürümde sayılar biraz oynayabilir.",
             "",
-            "import copy",
-            *first,
+            *standard_imports(whole, first),
             "",
             "import numpy as np",
             "import torch",
