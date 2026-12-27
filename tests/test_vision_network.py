@@ -117,14 +117,13 @@ def test_large_model_file_transfer_and_mismatch(tmp_path, monkeypatch):
 def test_cancel_while_the_small_network_is_compared(tmp_path, monkeypatch):
     store, r, work, _ = striped(tmp_path, monkeypatch)
 
-    class Stop(Control):
-        def progress(self, message, *rest):
-            if "Karşılaştırma" in message:
-                raise Canceled
+    def stop(message, *rest):
+        if "Karşılaştırma" in message:
+            raise Canceled
 
     with closing(store):
         spec = VisionSpec(size=16, epochs=1, **LARGE)
-        out = calculate(r, spec.data(), work, Stop())
+        out = calculate(r, spec.data(), work, Control(progress=stop))
         assert out["status"] == "canceled"
         assert not out["model_weights"] and not out["metrics"]
 
