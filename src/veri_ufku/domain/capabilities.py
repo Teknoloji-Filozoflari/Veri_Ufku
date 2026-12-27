@@ -2823,7 +2823,7 @@ for _vision in ("scan", "classification", "transfer", "detection", "segmentation
         help_links=("vision-images", "vision-iou"),
         requirement_ids=tuple("F57-S00" + str(i) for i in range(1, 5)),
         evidence_refs=("docs/evidence/PHASE57.md",),
-        deterministic_policy="immutable image hash/RowId/SourceRecordId; human labels; duplicate/subject/video whole-group split; crop recorded; no auto download",
+        deterministic_policy="immutable image hash/RowId/SourceRecordId; human labels; duplicate/subject/video whole-group split; crop/gray/contrast/blur/edges recorded in fixed order; no auto download",
     )
 CAPABILITIES["import.image-dataset"] = Capability(
     "import.image-dataset",

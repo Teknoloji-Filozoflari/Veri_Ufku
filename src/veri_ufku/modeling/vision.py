@@ -23,6 +23,7 @@ from veri_ufku.importers.delimited import Control
 from veri_ufku.importers.images import annotation, decode, decode_mask, json_data, near
 from veri_ufku.importers.sources import safe_member
 from veri_ufku.jobs.workers import Canceled
+from veri_ufku.modeling.image_edits import DEFAULTS, crop_box, prepare
 from veri_ufku.modeling.neural import (
     architecture,
     framework,
@@ -42,13 +43,9 @@ LIMIT = 16 * 1024**2
 
 def transform(pixels, spec, mask=None):
     h, w = pixels.shape[:2]
-    x1, y1, x2, y2 = [int(v * s) for v, s in zip(spec.crop, (w, h, w, h), strict=True)]
-    if x1 >= x2 or y1 >= y2:
-        raise ProjectError(
-            "Kırpma sonrası görüntüden geriye bir şey kalmıyor. Kırpma paylarını küçült."
-        )
+    x1, y1, x2, y2 = crop_box(spec.crop, w, h)
     rgb = np.asarray(
-        Image.fromarray(pixels[y1:y2, x1:x2]).resize(
+        Image.fromarray(prepare(pixels, spec)).resize(
             (spec.size, spec.size), Image.Resampling.BILINEAR
         ),
         dtype=np.uint8,
@@ -395,6 +392,7 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
         transform=dict(
             resize=[spec.size, spec.size],
             crop=spec.crop,
+            **{k: v for k, v in spec.data().items() if k in DEFAULTS},
             normalization="RGB/255 then fixed mean0.5/std0.5 for CNN; pixel model RGB/255",
             orientation="EXIF-oriented source; bbox/mask already oriented",
             augmentation="horizontal flip train only" if spec.flip else "none",

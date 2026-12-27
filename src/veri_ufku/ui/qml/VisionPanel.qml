@@ -35,13 +35,11 @@ Card {
     function decimals(text) {
         return String(text).split(";").filter(function(v) { return v.trim().length > 0 }).map(decimal)
     }
-    function cropBox() {
-        return [decimal(cropLeft.text) / 100, decimal(cropTop.text) / 100,
-                1 - decimal(cropRight.text) / 100, 1 - decimal(cropBottom.text) / 100]
-    }
     function config() {
+        let prepared = preparation.settings
         return {
-            task: currentTask, size: Number(size.text), crop: cropBox(), flip: flip.checked && learnsClasses,
+            task: currentTask, size: Number(size.text), crop: prepared.crop, gray: prepared.gray,
+            contrast: prepared.contrast, blur: prepared.blur, edges: prepared.edges, flip: flip.checked && learnsClasses,
             epochs: Number(epochs.text), seed: Number(seed.text), learning_rate: 0.01, model_folder: folder.text,
             score_threshold: decimal(score.text), iou_thresholds: decimals(iou.text)
         }
@@ -192,7 +190,16 @@ Card {
             Layout.fillWidth: true
         }
 
-        // --- 2. İş ---
+        // --- 2. Hazırlık ---
+        VisionEdits {
+            id: preparation
+            objectName: "visionEdits"
+            wide: panel.width > 600 * Theme.scale
+            enabled: !visionAnalysis.busy
+            Layout.fillWidth: true
+        }
+
+        // --- 3. İş ---
         ColumnLayout {
             enabled: !visionAnalysis.busy
             Layout.fillWidth: true
@@ -276,7 +283,7 @@ Card {
             UiCheckBox {
                 id: more
                 objectName: "visionMore"
-                text: qsTr("Kırpma ve rastgelelik ayarını göster")
+                text: qsTr("Rastgelelik ayarını göster")
                 Layout.fillWidth: true
             }
             GridLayout {
@@ -285,10 +292,6 @@ Card {
                 columnSpacing: Theme.md
                 rowSpacing: Theme.sm
                 Layout.fillWidth: true
-                UiTextField { id: cropLeft; objectName: "visionCropLeft"; label: qsTr("Soldan kırp (%)"); text: "0"; Layout.fillWidth: true }
-                UiTextField { id: cropRight; objectName: "visionCropRight"; label: qsTr("Sağdan kırp (%)"); text: "0"; Layout.fillWidth: true }
-                UiTextField { id: cropTop; objectName: "visionCropTop"; label: qsTr("Üstten kırp (%)"); text: "0"; Layout.fillWidth: true }
-                UiTextField { id: cropBottom; objectName: "visionCropBottom"; label: qsTr("Alttan kırp (%)"); text: "0"; Layout.fillWidth: true }
                 UiTextField { id: seed; objectName: "visionSeed"; label: qsTr("Rastgelelik numarası"); text: "57"; Layout.fillWidth: true }
             }
             UiButton {
@@ -335,7 +338,7 @@ Card {
             Layout.fillWidth: true
         }
 
-        // --- 3. Sonuç ---
+        // --- 4. Sonuç ---
         UiLabel {
             objectName: "visionSummary"
             text: panel.result.status
@@ -442,7 +445,7 @@ Card {
             }
         }
 
-        // --- 4. Etiket onayı ---
+        // --- 5. Etiket onayı ---
         ColumnLayout {
             visible: !!panel.result.status
             Layout.fillWidth: true
@@ -525,7 +528,7 @@ Card {
             }
         }
 
-        // --- 5. Yeni görüntüler ve kayıtlar ---
+        // --- 6. Yeni görüntüler ve kayıtlar ---
         ColumnLayout {
             Layout.fillWidth: true
             spacing: Theme.sm
@@ -566,7 +569,7 @@ Card {
             }
         }
 
-        // --- 6. Dosyalar ---
+        // --- 7. Dosyalar ---
         UiCheckBox {
             id: files
             objectName: "visionFiles"

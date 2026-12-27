@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from veri_ufku.importers.images import annotation, decode_mask
+from veri_ufku.modeling.image_edits import DEFAULTS
 from veri_ufku.modeling.validation import digest
 from veri_ufku.modeling.vision import parse_weights
 from veri_ufku.storage.experiment_store import capture
@@ -211,6 +212,16 @@ def write_new(target, payload):
         f.write(raw)
 
 
+def preparation_note(spec):
+    """How the training images were prepared; empty when they were used as they are."""
+    used = {k: spec[k] for k in ("crop", *DEFAULTS) if k in spec}
+    if used.get("crop") == [0, 0, 1, 1]:
+        del used["crop"]
+    if not used:
+        return ""
+    return "; images prepared in this order: " + json.dumps(used, sort_keys=False)
+
+
 def export_weights(data, target, license_text, dataset_note):
     if (
         data.get("model_kind") != "tiny_rgb_cnn/v1"
@@ -245,7 +256,8 @@ def export_weights(data, target, license_text, dataset_note):
         training_catalog=catalog,
         license=license_text,
         training_dataset=dataset_note,
-        assumptions="Closed local tiny CNN, RGB/255 then mean0.5/std0.5, not ImageNet pretrained; provenance author supplied; no quality guarantee",
+        assumptions="Closed local tiny CNN, RGB/255 then mean0.5/std0.5, not ImageNet pretrained; provenance author supplied; no quality guarantee"
+        + preparation_note(data["vision_spec"]),
     )
     parse_weights(json.dumps(payload).encode())
     write_new(target, payload)

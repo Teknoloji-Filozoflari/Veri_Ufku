@@ -2,6 +2,8 @@
 
 import ast
 import json
+import subprocess
+import sys
 from contextlib import closing
 
 import polars as pl
@@ -16,6 +18,7 @@ from test_model_python import only, table
 from test_operations import request_for
 from test_preparation import request
 from test_relational import add_source, join_params
+from test_vision import fixture
 
 from veri_ufku.analytics.text_contracts import TextSpec
 from veri_ufku.charts.contracts import ChartSpec
@@ -26,6 +29,8 @@ from veri_ufku.modeling.baseline import calculate as train
 from veri_ufku.modeling.contracts import PreparationSpec
 from veri_ufku.modeling.preparation import calculate as preparation
 from veri_ufku.modeling.validation import ValidationSpec
+from veri_ufku.modeling.vision import calculate as look
+from veri_ufku.modeling.vision_contracts import VisionSpec
 from veri_ufku.operations.cleaning_contracts import defaults
 from veri_ufku.operations.contracts import active_datasets, build
 from veri_ufku.operations.engine import calculate
@@ -289,3 +294,53 @@ def test_an_empty_project_and_the_notebook_format(tmp_path):
             ast.parse("".join(cell["source"]))
         else:
             assert set(cell) == {"cell_type", "id", "metadata", "source"}
+
+
+def test_image_preparation_enters_the_project_file(tmp_path):
+    store, r, work, folder = fixture(tmp_path)
+    with closing(store):
+        used = dict(crop=(0.1, 0, 1, 0.9), gray=True, contrast="stretch", blur=1)
+        runs = [
+            look(r, VisionSpec(task=task, size=12, **steps).data(), work)
+            for task, steps in (
+                ("scan", dict(used, edges=True)),
+                ("scan", dict(used, edges=True)),
+                ("detection", used),
+                ("scan", {}),
+            )
+        ]
+        runs.append(dict(runs[2], mode="annotation_revision"))
+        for run_ in runs:
+            keep(store, r, "neural", run_)
+        project = exported(store)
+        titles = [s.title for s in project.sections if s.title.startswith("Görüntü")]
+        assert titles == [
+            "Görüntü 1: Görüntüleri denetleme",
+            "Görüntü 2: Nesne bulma",
+            "Görüntü 3: Görüntüleri denetleme",
+            "Görüntü 4: Nesne bulma, etiket onayı",
+        ]
+        text = " ".join(project.missing)
+        assert "Görüntü 2: Nesne bulma: eğitimin kodu yok" in text
+        assert "Görüntü 4" in text and "Görüntü 1" not in text
+        # İlk çalıştırmanın gördüğü küçük görüntüler, uygulama dışında da aynı.
+        code = project.python() + "\n".join(
+            [
+                "",
+                "import json",
+                "son = [görüntüler_1, görüntüler_2, görüntüler_3]",
+                "pikseller = [{a: np.asarray(g).tolist() for a, g in s.items()} for s in son]",
+                'Path("bak.json").write_text(json.dumps(pikseller))',
+            ]
+        )
+        outside(project, tmp_path / "dışarıda")
+        (tmp_path / "kod.py").write_text(code, encoding="utf-8")
+        subprocess.run(
+            [sys.executable, "-I", "-X", "utf8", "kod.py"], cwd=tmp_path, check=True
+        )
+        seen = json.loads((tmp_path / "bak.json").read_text())
+        for pixels, made in zip(seen, (runs[0], runs[2], runs[3]), strict=True):
+            members = {v["row_id"]: v["member"] for v in made["images"]}
+            assert len(pixels) == len(members) == 40
+            for shown in made["transform"]["preview"]:
+                assert pixels[members[shown["row_id"]]] == shown["transformed"]
