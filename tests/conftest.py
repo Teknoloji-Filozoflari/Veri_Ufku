@@ -165,7 +165,13 @@ EXTRA_TESTS = {
         "test_geo_world",
     ),
     "pymc": ("test_bayes", "test_bayes_gui"),
-    "torch": ("test_neural", "test_neural_gui", "test_vision", "test_vision_gui"),
+    "torch": (
+        "test_neural",
+        "test_neural_gui",
+        "test_vision",
+        "test_vision_gui",
+        "test_vision_network",
+    ),
 }
 # Dosyanın geri kalanı ek paket olmadan da çalışır; yalnız bu testler ister.
 EXTRA_TEST_ITEMS = {

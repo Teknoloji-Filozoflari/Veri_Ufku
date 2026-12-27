@@ -11,6 +11,7 @@ from veri_ufku.importers.images import annotation, decode_mask
 from veri_ufku.modeling.image_edits import DEFAULTS
 from veri_ufku.modeling.validation import digest
 from veri_ufku.modeling.vision import parse_weights
+from veri_ufku.modeling.vision_contracts import KINDS
 from veri_ufku.storage.experiment_store import capture
 from veri_ufku.storage.neural_store import publish
 from veri_ufku.storage.project_model import ProjectError, uid
@@ -224,7 +225,7 @@ def preparation_note(spec):
 
 def export_weights(data, target, license_text, dataset_note):
     if (
-        data.get("model_kind") != "tiny_rgb_cnn/v1"
+        data.get("model_kind") not in KINDS
         or not data.get("model_weights")
         or not license_text
         or not dataset_note
@@ -249,14 +250,14 @@ def export_weights(data, target, license_text, dataset_note):
         item["identity_policy"] = "sha256"
     payload = dict(
         schema="VisionWeights/v1",
-        architecture="tiny_rgb_cnn/v1",
+        architecture=data["model_kind"],
         size=data["vision_spec"]["size"],
         labels=data["model_labels"],
         weights=data["model_weights"],
         training_catalog=catalog,
         license=license_text,
         training_dataset=dataset_note,
-        assumptions="Closed local tiny CNN, RGB/255 then mean0.5/std0.5, not ImageNet pretrained; provenance author supplied; no quality guarantee"
+        assumptions=f"Closed local {KINDS[data['model_kind']]} CNN, RGB/255 then mean0.5/std0.5, not ImageNet pretrained; provenance author supplied; no quality guarantee"
         + preparation_note(data["vision_spec"]),
     )
     parse_weights(json.dumps(payload).encode())

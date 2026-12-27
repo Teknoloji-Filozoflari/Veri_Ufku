@@ -13,6 +13,7 @@ Son incelemede çıkan sekiz eksik tamamlandı:
 - Zaman serisinde bütün yöntemler ileri tarihleri alt ve üst sınırlarıyla tahmin eder.
 - Kayıtlı modelin tahminleri Excel ve CSV dosyasına Türkçe sütun adlarıyla kaydedilir. Parquet dosyası eskisi gibidir.
 - Görüntü kartına hazırlık bölümü eklendi: kırpma, gri ton, kontrast, bulanıklaştırma ve kenar bulma. Seçilen görüntünün önceki ve sonraki hali yan yana görünür; özgün dosyalar değişmez. Hazırlık, başlatılan görüntü işine de uygulanır. Hazırlanan kopyalar yeni bir klasöre, işlemlerin Python kodu .py dosyasına kaydedilir. Bütün projenin Python koduna görüntü hazırlığı da girer.
+- Görüntülerin sınıfını tahmin ederken büyük CNN de seçilebilir (Sinir ağı eklentisiyle): üç katmanlıdır ve 16–64 piksellik görüntüyle çalışır. Aynı görüntülerle küçük ağ da eğitilir ve ikisinin başarısı yan yana gösterilir. İki ağın eğitim kodu kartta görünür, .py dosyasına kaydedilir ve bütün projenin koduna girer.
 
 Düzeltme: kopyası çıkarılan bir tablonun Python kodu, kopyadan önceki temizlik adımlarını göstermiyordu.
 

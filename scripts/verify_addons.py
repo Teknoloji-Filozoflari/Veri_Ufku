@@ -50,7 +50,13 @@ IN_APP_TESTS = {
         "tests/test_workflow.py::test_compute_cache_and_branch_failure",
         "tests/test_workflow.py::test_headless_shared_worker",
     ),
-    "neural": ("tests/test_neural.py",),
+    "neural": (
+        "tests/test_neural.py",
+        # The script test starts a separate Python, which the packaged app lacks.
+        "tests/test_vision_network.py::test_large_network_learns_what_color_cannot_tell",
+        "tests/test_vision_network.py::test_large_model_file_transfer_and_mismatch",
+        "tests/test_vision_network.py::test_cancel_while_the_small_network_is_compared",
+    ),
     "harita": ("tests/test_geo.py",),
     "bayes": ("tests/test_bayes.py",),
     "baglayicilar": (

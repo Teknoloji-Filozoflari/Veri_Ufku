@@ -14,6 +14,7 @@ from veri_ufku.exports import analysis_python as analysis
 from veri_ufku.exports import cleaning_python as cleaning
 from veri_ufku.exports import image_python as images
 from veri_ufku.exports import model_python as models
+from veri_ufku.exports import vision_python as vision
 from veri_ufku.exports.cleaning_python import NoTranslation, Table, bare, has, plain
 from veri_ufku.exports.report_view import _model_name as model_name
 from veri_ufku.operations.contracts import active_datasets
@@ -224,6 +225,8 @@ def record_name(kind, record):
     if kind == "vision":
         run = record["neural"]
         name = IMAGE_TASKS.get(run["vision_spec"]["task"], "Görüntü çalışması")
+        if run["vision_spec"].get("network") == "large":
+            name += " (büyük CNN)"
         review = run.get("mode") == "annotation_revision"
         return f"{name}, etiket onayı" if review else name
     if record.get("capability_id") == "dataset.missing_impact":
@@ -376,7 +379,9 @@ def compose(state, path_of, load_run):
             source = images.image_source(
                 state, results.versions[run["dataset_version"]], path_of
             )
-            key = json.dumps([name, run["vision_spec"], source[0]["id"]])
+            trained = vision.translatable(run)
+            labels = [r["annotation"]["label"] for r in run["images"]] * trained
+            key = json.dumps([name, run["vision_spec"], source[0]["id"], labels])
             if key in seen:
                 repeated += 1
                 continue
@@ -384,10 +389,12 @@ def compose(state, path_of, load_run):
             counts[label] = number = counts.get(label, 0) + 1
             title = f"{label} {number}: {name}"
             note = ""
-            if run["vision_spec"]["task"] != "scan":
+            if run["vision_spec"]["task"] != "scan" and not trained:
                 note = "Yalnız görüntülerin hazırlığı var; eğitimin ve sonucun Python karşılığı hazır değil."
                 missing.append(f"{title}: eğitimin kodu yok, görüntü hazırlığı var")
             cells = images.run_cells(source, run["vision_spec"], number)
+            if trained:
+                cells += vision.training_cells(run, number)
             sections.append(Section(title, cells, note))
             previous = None
             continue
@@ -457,6 +464,7 @@ def preamble(sections):
         (analysis.HELPERS, ("Grafik ", "Test ", "Özet ")),
         (models.HELPERS, ("Model ",)),
         (images.HELPERS, ("Görüntü ",)),
+        (vision.HELPERS, ("Görüntü ",)),
     ):
         texts.update(source)
         part = bare(joined(s for s in sections if s.title.startswith(starts)))
@@ -474,6 +482,8 @@ def preamble(sections):
     if has(whole, "combinations"):
         plains.append("from itertools import combinations")
     standard, pillow = images.image_imports(whole)
+    if has(whole, "copy"):
+        standard.append("import copy")
     first = list(dict.fromkeys([*first, *plains, *standard]))
     first.sort(key=lambda i: (i.startswith("from"), i))
     needed = ["polars"]
@@ -499,6 +509,9 @@ def preamble(sections):
     if any("sklearn" in i for i in third):
         needed.append("scikit-learn")
     needed += [p for p in packages if p in ("catboost", "lightgbm", "xgboost")]
+    if network := vision.torch_imports(whole):
+        third += network
+        needed.append("torch")
     return [*first, *([""] if first else []), *common, *third], helpers, needed
 
 

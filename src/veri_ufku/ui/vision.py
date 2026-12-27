@@ -7,8 +7,10 @@ import os
 import tempfile
 import threading
 import time
+from pathlib import Path
+from zipfile import BadZipFile
 
-from PySide6.QtCore import Property, Signal, Slot
+from PySide6.QtCore import Property, QUrl, Signal, Slot
 
 from veri_ufku.analytics.nlp_models import download
 from veri_ufku.importers.delimited import Control
@@ -27,6 +29,7 @@ from veri_ufku.storage.vision_store import (
     review,
 )
 from veri_ufku.ui.neural import STATUS_NAMES, NeuralController, waiting_labels
+from veri_ufku.ui.projects import project_error_text
 
 # Kayıt listelerinde görünen adlar; kayıtlı değerler değişmez.
 TASK_NAMES = {
@@ -45,6 +48,8 @@ LABEL_STATUS = {
 
 def run_label(run):
     task = TASK_NAMES.get(run["vision_spec"]["task"], "Görüntü işi")
+    if run["vision_spec"].get("network") == "large":
+        task += " (büyük CNN)"
     if run.get("mode") == "annotation_revision":
         return task + " · etiket onayı"
     return task + " · " + STATUS_NAMES.get(run["status"], run["status"])
@@ -57,6 +62,7 @@ class VisionController(NeuralController):
     def __init__(self, data, projects, preparation, cache, budget, parent=None):
         super().__init__(data, projects, preparation, cache, budget, parent)
         self.changed.connect(self.visionChanged)
+        self._training_python = None, ""
 
     def record_schema(self):
         return "VisionRun/v1"
@@ -102,6 +108,54 @@ class VisionController(NeuralController):
         ),
         notify=visionChanged,
     )
+
+    def training_python(self):
+        """Runnable script for the class prediction on screen, or nothing."""
+        from veri_ufku.exports.vision_python import translatable, vision_python
+
+        run = self.active
+        if (
+            not run
+            or run.get("schema") != "VisionRun/v1"
+            or not self.projects.store
+            or not translatable(run)
+        ):
+            return ""
+        root = Path(self.projects.store.root)
+        key = str(root), run["run_id"]
+        if self._training_python[0] != key:
+            try:
+                text = vision_python(self.projects.draft, run, root.__truediv__)
+            except StopIteration:
+                text = ""
+            except (OSError, KeyError, TypeError, ValueError, BadZipFile) as error:
+                text = "# Kod hazırlanamadı: " + " ".join(
+                    project_error_text(error).split()
+                )
+            self._training_python = key, text
+        return self._training_python[1]
+
+    trainingPython = Property(
+        str, lambda self: self.training_python(), notify=visionChanged
+    )
+
+    @Slot(str, result=bool)
+    def saveTrainingPython(self, path):
+        from veri_ufku.exports.files import publish_text
+
+        try:
+            text = self.training_python()
+            if not text:
+                raise ProjectError("Önce bir görüntü modeli eğit.")
+            target = QUrl(path).toLocalFile() if path.startswith("file:") else path
+            saved = publish_text(text, target, self.projects.store.root, ".py")
+            self._error = ""
+            self._message = f"Kod kaydedildi: {saved}"
+            self.changed.emit()
+            return True
+        except (OSError, TypeError, ValueError) as error:
+            self.fail(error)
+            return False
 
     def saved(self):
         return [

@@ -2803,7 +2803,7 @@ for _vision in ("scan", "classification", "transfer", "detection", "segmentation
         ExecutionKind.CPU,
         "Local image " + _vision,
         kind="model",
-        backend="tiny RGB CNN"
+        backend="small or large RGB CNN"
         if _vision in ("classification", "transfer")
         else "native RGB pixel logistic"
         if _vision in ("detection", "segmentation")

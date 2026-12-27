@@ -5,6 +5,13 @@ from dataclasses import asdict, dataclass
 from veri_ufku.modeling.image_edits import DEFAULTS, check, check_crop
 from veri_ufku.storage.project_model import ProjectError
 
+# Sınıf tahminindeki iki ağ. `kind` kayıtta ve model dosyasında yazan addır.
+NETWORKS = {
+    "small": dict(kind="tiny_rgb_cnn/v1", sizes=(4, 16), learning_rate=0.01),
+    "large": dict(kind="deep_rgb_cnn/v1", sizes=(16, 64), learning_rate=0.003),
+}
+KINDS = {v["kind"]: k for k, v in NETWORKS.items()}
+
 
 @dataclass(frozen=True)
 class VisionSpec:
@@ -22,6 +29,7 @@ class VisionSpec:
     contrast: str = "none"
     blur: float = 0
     edges: bool = False
+    network: str = "small"
 
     @classmethod
     def from_dict(cls, value):
@@ -42,7 +50,8 @@ class VisionSpec:
             spec.task
             not in ("scan", "classification", "transfer", "detection", "segmentation")
             or type(spec.size) is not int
-            or not 4 <= spec.size <= 16
+            or type(spec.network) is not str
+            or spec.network not in NETWORKS
             or type(spec.epochs) is not int
             or not 1 <= spec.epochs <= 50
             or type(spec.seed) is not int
@@ -50,8 +59,13 @@ class VisionSpec:
             or type(spec.flip) is not bool
         ):
             raise ProjectError(
-                "Sınırları aşan bir ayar var: görüntü kenarı 4–16 piksel, tur 1–50 olmalı."
+                "Sınırları aşan bir ayar var: görüntü kenarı tam sayı, tur 1–50 olmalı."
             )
+        if spec.network != "small" and spec.task not in ("classification", "transfer"):
+            raise ProjectError("Büyük ağ yalnız sınıf tahmininde kullanılır.")
+        low, high = NETWORKS[spec.network]["sizes"]
+        if not low <= spec.size <= high:
+            raise ProjectError(f"Bu seçimde görüntü kenarı {low}–{high} piksel olmalı.")
         check_crop(spec.crop)
         check(spec)
         if (
@@ -83,8 +97,9 @@ class VisionSpec:
         return spec
 
     def data(self):
-        """Unused image steps are left out, so older records keep their digests."""
+        """Unused choices are left out, so older records keep their digests."""
         value = dict(
             asdict(self), crop=list(self.crop), iou_thresholds=list(self.iou_thresholds)
         )
-        return {k: v for k, v in value.items() if k not in DEFAULTS or v != DEFAULTS[k]}
+        unused = dict(DEFAULTS, network="small")
+        return {k: v for k, v in value.items() if k not in unused or v != unused[k]}

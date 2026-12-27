@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "content_version": 103,
+  "content_version": 104,
   "locale": "tr",
   "articles": [
     {
@@ -17755,7 +17755,7 @@
     },
     {
       "id": "vision-images",
-      "content_version": 2,
+      "content_version": 3,
       "locale": "tr",
       "title": "Görüntü, bbox ve mask",
       "category": "Modelleme",
@@ -17789,6 +17789,11 @@
           "kind": "paragraph",
           "heading": "Modele etkisi",
           "text": "Hazırlık her zaman başarıyı artırmaz. Sınıfı renk ayırıyorsa gri ton bilgiyi siler. Bir ayarı, hazırlıksız sonuçla karşılaştırıp öyle seç. Eğittiğin model yeni görüntüleri de aynı adımlarla hazırlar."
+        },
+        {
+          "kind": "paragraph",
+          "heading": "Küçük ağ mı, büyük ağ mı?",
+          "text": "Küçük CNN tek katmanlıdır ve 4–16 piksellik görüntüyle çalışır; rengin ya da kaba biçimin ayırdığı sınıflara yeter. Büyük CNN üç katmanlıdır, 16–64 piksellik görüntüyle ince çizgi ve dokuyu da öğrenebilir; daha çok görüntü ve süre ister. Büyük ağ seçilince küçük ağ da aynı görüntülerle eğitilir. Büyük ağ daha başarılı değilse küçüğü seç."
         },
         {
           "kind": "note",
@@ -22649,7 +22654,7 @@
     },
     {
       "id": "dl-cnn",
-      "content_version": 1,
+      "content_version": 2,
       "locale": "tr",
       "title": "Evrişimli sinir ağı (CNN): evrişim, dolgu, adım ve havuzlama",
       "category": "Modelleme",
@@ -22697,7 +22702,7 @@
         {
           "kind": "paragraph",
           "heading": "Veri_Ufku’da",
-          "text": "Görüntü şablonu 3×3 filtreli (4 filtre, dolgu 1) bir evrişim, ReLU, 2×2’ye ortalama havuzlama ve doğrusal çıkıştan oluşur. Görüntülerin gerçek piksel sırası korunmalıdır; ayrıntılar Tablo MLP ve görüntü CNN şeması makalesindedir."
+          "text": "Küçük CNN 3×3 filtreli (4 filtre, dolgu 1) bir evrişim, ReLU, 2×2’ye ortalama havuzlama ve doğrusal çıkıştan oluşur. Büyük CNN’de art arda üç evrişim bloğu vardır: 16, 32 ve 64 filtre; her blok maks havuzlamayla kenarı yarıya indirir. Görüntülerin gerçek piksel sırası korunmalıdır; ayrıntılar Tablo MLP ve görüntü CNN şeması makalesindedir."
         }
       ],
       "related": [

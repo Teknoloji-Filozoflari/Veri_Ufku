@@ -33,12 +33,90 @@ from veri_ufku.modeling.neural import (
 )
 from veri_ufku.modeling.neural_contracts import NeuralSpec
 from veri_ufku.modeling.validation import ValidationSpec, digest, split_plan
-from veri_ufku.modeling.vision_contracts import VisionSpec
+from veri_ufku.modeling.vision_contracts import KINDS, NETWORKS, VisionSpec
 from veri_ufku.modeling.vision_metrics import detection_metrics, segmentation_metrics
 from veri_ufku.storage.project_model import ProjectError
 from veri_ufku.storage.project_store import file_hash
 
 LIMIT = 16 * 1024**2
+# Büyük ağın bloklarındaki filtre sayısı; her blok kenarı yarıya indirir.
+FILTERS = (16, 32, 64)
+# Kayıtlı modelden devam ederken hazır alınan ve değişmeyen ilk parçalar.
+FROZEN = dict(small=1, large=4 * len(FILTERS))
+
+
+def build_network(network, size, outputs):
+    """The two closed image networks; the small one is unchanged since VisionRun/v1."""
+    if network == "small":
+        spec = NeuralSpec(
+            template="cnn", image_shape=(3, size, size), image_ack="local RGB images"
+        )
+        return architecture(spec, 3 * size**2, outputs)
+    nn = framework().nn
+    parts, channels = [], 3
+    for wide in FILTERS:
+        # GroupNorm görüntüyü tek başına ölçekler: 8'lik küçük gruplarda BatchNorm oynar.
+        parts += [
+            nn.Conv2d(channels, wide, 3, padding=1),
+            nn.GroupNorm(4, wide),
+            nn.ReLU(),
+            nn.MaxPool2d(2),
+        ]
+        channels = wide
+    return nn.Sequential(
+        *parts, nn.AdaptiveAvgPool2d(1), nn.Flatten(), nn.Linear(channels, outputs)
+    )
+
+
+def fit_network(model, spec, x, y, parts, rate, control, after=lambda *a: None):
+    """Train on parts[0]; return the weights of the round with the least error on parts[1]."""
+    t = framework()
+    a, b = parts
+    optimizer = t.optim.Adam(
+        [v for v in model.parameters() if v.requires_grad], lr=rate
+    )
+    rng = t.Generator().manual_seed(spec.seed + 1)
+    criterion = t.nn.CrossEntropyLoss()
+    best = None
+    best_loss = float("inf")
+    for epoch in range(spec.epochs):
+        model.train()
+        loader = t.utils.data.DataLoader(
+            t.utils.data.TensorDataset(x[a], y[a]),
+            batch_size=8,
+            shuffle=True,
+            generator=rng,
+            num_workers=0,
+        )
+        for xb, yb in loader:
+            control.check()
+            if spec.flip:
+                flip = t.rand(len(xb), generator=rng) < 0.5
+                xb = xb.clone()
+                xb[flip] = xb[flip].flip(-1)
+            optimizer.zero_grad(set_to_none=True)
+            loss = criterion(model(xb), yb)
+            loss.backward()
+            t.nn.utils.clip_grad_norm_(model.parameters(), 5, error_if_nonfinite=True)
+            optimizer.step()
+        model.eval()
+        with t.no_grad():
+            tl = float(criterion(model(x[a]), y[a]))
+            vl = float(criterion(model(x[b]), y[b]))
+        if not np.isfinite(tl + vl):
+            raise ProjectError("Eğitim sonuç vermedi: hata değeri hesaplanamadı.")
+        if vl < best_loss:
+            best_loss = vl
+            best = copy.deepcopy(model.state_dict())
+        after(epoch + 1, tl, vl, optimizer, rng, best)
+    return best
+
+
+def probabilities(model, weights, x):
+    validate_weights(model, weights)
+    model.eval()
+    with framework().no_grad():
+        return model(x).softmax(1).numpy()
 
 
 def transform(pixels, spec, mask=None):
@@ -90,6 +168,11 @@ def boxes_after(boxes, crop, size):
     return out, excluded
 
 
+def in_range(network, size):
+    low, high = NETWORKS[network]["sizes"]
+    return low <= size <= high
+
+
 def parse_weights(raw):
     if len(raw) > LIMIT:
         raise ProjectError("Model dosyası 16 MB sınırını aşıyor.")
@@ -109,9 +192,10 @@ def parse_weights(raw):
             "assumptions",
         }
         or model["schema"] != "VisionWeights/v1"
-        or model["architecture"] != "tiny_rgb_cnn/v1"
+        or not isinstance(model["architecture"], str)
+        or model["architecture"] not in KINDS
         or type(model["size"]) is not int
-        or not 4 <= model["size"] <= 16
+        or not in_range(KINDS[model["architecture"]], model["size"])
         or not isinstance(model["labels"], list)
         or not 2 <= len(model["labels"]) <= 16
         or any(not isinstance(v, str) or not v or len(v) > 100 for v in model["labels"])
@@ -141,13 +225,10 @@ def parse_weights(raw):
         ):
             raise ProjectError("Model dosyasındaki eğitim görüntüsü kaydı bozuk.")
     # Closed tensor tree only; backend availability is checked on actual use.
-    s = NeuralSpec(
-        template="cnn",
-        image_shape=(3, model["size"], model["size"]),
-        image_ack="actual RGB image",
-    )
     validate_weights(
-        architecture(s, 3 * model["size"] ** 2, len(model["labels"])),
+        build_network(
+            KINDS[model["architecture"]], model["size"], len(model["labels"])
+        ),
         unpack(model["weights"]),
     )
     return model
@@ -483,12 +564,8 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
                 raise ProjectError(
                     "Eğitim kısmında en az iki sınıf olmalı ve doğrulamadaki her sınıf eğitimde de bulunmalı. Az görüntülü sınıfa görüntü ekle."
                 )
-            ns = NeuralSpec(
-                template="cnn",
-                image_shape=(3, spec.size, spec.size),
-                image_ack="verified local RGB images",
-            )
-            model = architecture(ns, 3 * spec.size**2, len(labels))
+            model = build_network(spec.network, spec.size, len(labels))
+            ready = model[: FROZEN[spec.network]]
             pretrained = None
             if spec.task == "transfer":
                 pretrained, info = local_weights(spec.model_folder)
@@ -511,23 +588,25 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
                     raise ProjectError(
                         "Kayıtlı modelin eğitim görüntüleri bu verinin sınav görüntüleriyle örtüşüyor. Sonuç yanıltıcı olacağı için aktarım yapılmadı."
                     )
+                saved = KINDS[pretrained["architecture"]]
+                if saved != spec.network:
+                    name = "büyük" if saved == "large" else "küçük"
+                    raise ProjectError(
+                        f"Kayıtlı model {name} ağla eğitilmiş. Ağ olarak {name} CNN'i seç."
+                    )
                 if pretrained["size"] != spec.size:
                     raise ProjectError(
                         "Görüntü kenarı kayıtlı modelinkiyle aynı olmalı."
                     )
                 old = unpack(pretrained["weights"])
                 current = model.state_dict()
-                for key in ("0.weight", "0.bias"):
+                for key in ready.state_dict():
                     current[key] = old[key]
                 validate_weights(model, current)
-                for param in model[0].parameters():
+                for param in ready.parameters():
                     param.requires_grad_(False)
                 data["pretrained"] = info
-            before = pack(model[0].state_dict())
-            optimizer = t.optim.Adam(
-                [v for v in model.parameters() if v.requires_grad],
-                lr=spec.learning_rate,
-            )
+            before = pack(ready.state_dict())
             x = t.from_numpy(rgb.astype(np.float32) / 255).permute(0, 3, 1, 2)
             x = (x - 0.5) / 0.5
             y = t.tensor(
@@ -539,47 +618,14 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
                 ],
                 dtype=t.int64,
             )
-            rng = t.Generator().manual_seed(spec.seed + 1)
-            criterion = t.nn.CrossEntropyLoss()
-            best = None
-            best_loss = float("inf")
-            for epoch in range(spec.epochs):
-                model.train()
-                loader = t.utils.data.DataLoader(
-                    t.utils.data.TensorDataset(x[a], y[a]),
-                    batch_size=8,
-                    shuffle=True,
-                    generator=rng,
-                    num_workers=0,
-                )
-                for xb, yb in loader:
-                    control.check()
-                    if spec.flip:
-                        flip = t.rand(len(xb), generator=rng) < 0.5
-                        xb = xb.clone()
-                        xb[flip] = xb[flip].flip(-1)
-                    optimizer.zero_grad(set_to_none=True)
-                    loss = criterion(model(xb), yb)
-                    loss.backward()
-                    t.nn.utils.clip_grad_norm_(
-                        model.parameters(), 5, error_if_nonfinite=True
-                    )
-                    optimizer.step()
-                model.eval()
-                with t.no_grad():
-                    tl = float(criterion(model(x[a]), y[a]))
-                    vl = float(criterion(model(x[b]), y[b]))
-                if not np.isfinite(tl + vl):
-                    raise ProjectError(
-                        "Eğitim sonuç vermedi: hata değeri hesaplanamadı."
-                    )
-                if vl < best_loss:
-                    best_loss = vl
-                    best = copy.deepcopy(model.state_dict())
-                data["epoch"] = epoch + 1
+            compared = spec.network == "large"
+            rounds = spec.epochs * (2 if compared else 1)
+
+            def after(epoch, tl, vl, optimizer, rng, best):
+                data["epoch"] = epoch
                 data["curves"].append(
                     dict(
-                        epoch=epoch + 1,
+                        epoch=epoch,
                         training_loss=tl,
                         validation_loss=vl,
                         train_n=len(a),
@@ -595,12 +641,13 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
                     )
                 )
                 emit("running")
-                control.progress("Görüntü modeli eğitiliyor", epoch + 1, spec.epochs)
-            validate_weights(model, best)
-            model.eval()
-            with t.no_grad():
-                prob = model(x[b]).softmax(1).numpy()
-                pred = prob.argmax(1)
+                control.progress("Görüntü modeli eğitiliyor", epoch, rounds)
+
+            best = fit_network(
+                model, spec, x, y, (a, b), spec.learning_rate, control, after
+            )
+            prob = probabilities(model, best, x[b])
+            pred = prob.argmax(1)
             truth = y[b].numpy()
             baseline = (
                 DummyClassifier(strategy="prior")
@@ -618,11 +665,32 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
                 loss="cross_entropy",
                 scope="same holdout; final test untouched",
             )
+            if compared:
+                # Büyük ağ, aynı görüntülerde küçük ağı da geçmeli.
+                t.manual_seed(spec.seed)
+                small = build_network("small", spec.size, len(labels))
+                found = fit_network(
+                    small,
+                    spec,
+                    x,
+                    y,
+                    (a, b),
+                    NETWORKS["small"]["learning_rate"],
+                    control,
+                    lambda epoch, *_: control.progress(
+                        "Karşılaştırma için küçük ağ eğitiliyor",
+                        spec.epochs + epoch,
+                        rounds,
+                    ),
+                )
+                data["metrics"]["small_network_accuracy"] = float(
+                    accuracy_score(truth, probabilities(small, found, x[b]).argmax(1))
+                )
             data["model_weights"] = pack(best)
-            data["model_kind"] = "tiny_rgb_cnn/v1"
+            data["model_kind"] = NETWORKS[spec.network]["kind"]
             data["model_labels"] = labels
             data["backbone_frozen"] = (
-                before == pack(model[0].state_dict()) if pretrained else False
+                before == pack(ready.state_dict()) if pretrained else False
             )
             data["predictions"] = [
                 dict(
@@ -637,6 +705,7 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
             data["environment"].update(
                 torch=str(t.__version__),
                 cuda=t.version.cuda,
+                cpu_threads=control.budget.worker_threads,
                 determinism="fixed CPU/thread/seed only; no cross-device guarantee",
             )
         else:
@@ -734,32 +803,12 @@ def predict(data, request, control=None):
     if data["status"] != "completed" or not data["model_weights"]:
         raise ProjectError("Önce tamamlanmış bir görüntü modelini aç.")
     f, records, rgb, _, _, _ = catalog_arrays(request, spec, control)
-    if data["model_kind"] == "tiny_rgb_cnn/v1":
+    if data["model_kind"] in KINDS:
         t = framework()
         t.set_num_threads(control.budget.worker_threads)
-        model = architecture(
-            NeuralSpec(
-                template="cnn",
-                image_shape=(3, spec.size, spec.size),
-                image_ack="actual RGB",
-            ),
-            3 * spec.size**2,
-            len(data["model_labels"]),
-        )
-        validate_weights(model, unpack(data["model_weights"]))
-        model.eval()
-        with t.no_grad():
-            values = (
-                model(
-                    (
-                        t.from_numpy(rgb.astype(np.float32) / 255).permute(0, 3, 1, 2)
-                        - 0.5
-                    )
-                    / 0.5
-                )
-                .softmax(1)
-                .numpy()
-            )
+        model = build_network(spec.network, spec.size, len(data["model_labels"]))
+        x = t.from_numpy(rgb.astype(np.float32) / 255).permute(0, 3, 1, 2)
+        values = probabilities(model, unpack(data["model_weights"]), (x - 0.5) / 0.5)
         predictions = [
             dict(
                 row_id=r["row_id"],
