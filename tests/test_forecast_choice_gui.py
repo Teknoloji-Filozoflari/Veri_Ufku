@@ -48,3 +48,18 @@ def test_missing_add_on_is_named_before_the_run(card):
     ready = series.networkAvailable
     assert control(window, "temporalNetworkMissing").property("visible") is not ready
     assert control(window, "timeSeriesRun").property("enabled") is ready
+
+
+def test_the_card_opens_up_once_the_add_on_is_there(card, monkeypatch):
+    app, window, series = card
+    present = []
+    monkeypatch.setattr(type(series), "network_available", lambda self: bool(present))
+    engine = app._veri_ufku_resources[0]
+    engine._addon_resources.installedChanged.emit()
+    choose(app, window, "timeSeriesModel", "Uzun hafızalı sinir ağı (LSTM)")
+    assert not control(window, "timeSeriesRun").property("enabled")
+    present.append(True)
+    engine._addon_resources.installedChanged.emit()
+    app.processEvents()
+    assert control(window, "timeSeriesRun").property("enabled")
+    assert not control(window, "temporalNetworkMissing").property("visible")

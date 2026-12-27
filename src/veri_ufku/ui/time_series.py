@@ -129,6 +129,7 @@ def signal_token(value):
 
 class TimeSeriesController(PreparationController):
     timeSeriesChanged = Signal()
+    networkChanged = Signal()
     restoreRequested = Signal(str)
     selectTemporal = Signal(str)
     selectSignal = Signal(str)
@@ -159,7 +160,7 @@ class TimeSeriesController(PreparationController):
         return availability(CAPABILITIES["model.temporal.lstm"])[0]
 
     networkAvailable = Property(
-        bool, lambda self: self.network_available(), constant=True
+        bool, lambda self: self.network_available(), notify=networkChanged
     )
 
     def forecast_python(self):

@@ -6,6 +6,7 @@ import sys
 from contextlib import closing
 from dataclasses import replace
 from datetime import date, timedelta
+from threading import Event
 
 import numpy as np
 import polars as pl
@@ -13,7 +14,7 @@ import pytest
 from test_dataset import column, prepare
 from test_temporal import fixture
 
-from veri_ufku.importers.delimited import Control
+from veri_ufku.importers.delimited import Canceled, Control
 from veri_ufku.modeling import recurrent
 from veri_ufku.modeling.neural import framework
 from veri_ufku.modeling.temporal_contracts import NETWORK, TemporalSpec
@@ -57,16 +58,15 @@ def test_constant_and_short_series_and_cancel():
     assert p.tolist() == [4.0] * 3 and sd is None
     with pytest.raises(ProjectError, match="en az 36 dönem"):
         recurrent.predict("rnn", np.arange(35.0), 3, START, 1, Control())
-    control = Control()
-    control.cancel.set()
-    with pytest.raises(Exception) as stopped:
-        recurrent.predict("lstm", np.arange(60.0), 3, START, 1, control)
-    assert not isinstance(stopped.value, AttributeError)
+    stop = Event()
+    stop.set()
+    with pytest.raises(Canceled):
+        recurrent.predict("lstm", np.arange(60.0), 3, START, 1, Control(stop))
 
 
 @pytest.mark.parametrize("kind", ["rnn", "lstm"])
 def test_backtest_does_not_see_later_values(tmp_path, kind):
-    store, r, work, base = fixture(tmp_path, kind, network=SMALL)
+    store, r, work, base = fixture(tmp_path, kind, network=SMALL, diagnostics=[])
     with closing(store):
         a = calculate(r, base.data(), work)
         validate_run(a, store.state["datasets"][-1])
@@ -108,7 +108,13 @@ def wave_project(tmp_path, kind):
         for name, period, e in (("b", 9, noise[0]), ("a", 12, noise[1]))
     ]
     store, r, work = prepare(tmp_path, pl.concat(parts).sample(fraction=1, seed=1))
-    extra = TemporalSpec(method=kind, gap=1, embargo=1, network=SMALL | {"epochs": 80})
+    extra = TemporalSpec(
+        method=kind,
+        gap=1,
+        embargo=1,
+        network=SMALL | {"epochs": 80},
+        diagnostics=[],
+    )
     base = TimeSeriesSpec(
         date=column(r, "gün"),
         measurement=column(r, 'satış "adet"'),

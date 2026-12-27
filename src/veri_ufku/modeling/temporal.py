@@ -119,6 +119,8 @@ def scores(actual, pred, history, period=1, distribution=None, alpha=0.2):
 
 
 def diagnostics(y, base, extra, control):
+    if not extra.diagnostics:
+        return {}
     _mod = require("statsmodels.tsa.seasonal")
     STL = _mod.STL
     seasonal_decompose = _mod.seasonal_decompose
@@ -732,7 +734,7 @@ def calculate(request, base, workspace, control=None):
         from veri_ufku.modeling.neural import framework
 
         framework()
-    packages = ("statsmodels", *(("torch",) if networks else ()))
+    packages = ("torch",) if networks else ("statsmodels",)
     access = datetime.now(UTC).isoformat()
     ids = {
         base.date,

@@ -9,9 +9,10 @@ import numpy as np
 import pytest
 from test_temporal import fixture
 
+from veri_ufku.domain.capabilities import CAPABILITIES
 from veri_ufku.exports import forecast_python as module
 from veri_ufku.exports.project_python import Project
-from veri_ufku.modeling import neural, recurrent
+from veri_ufku.modeling import neural, recurrent, temporal
 from veri_ufku.modeling.temporal_contracts import NETWORK, TemporalSpec
 from veri_ufku.modeling.time_series import calculate
 from veri_ufku.storage.project_model import ProjectError
@@ -65,6 +66,28 @@ def test_long_look_back_on_a_short_series_says_what_to_do(tmp_path, pretend):
     with closing(store):
         with pytest.raises(ProjectError, match="en az 84 dönem"):
             calculate(r, base.data(), work)
+
+
+def test_the_neural_add_on_alone_is_enough(tmp_path, pretend, monkeypatch):
+    """The packaged app has statsmodels only with another add-on."""
+    version = importlib.metadata.version
+
+    def without(name):
+        if name == "statsmodels":
+            raise importlib.metadata.PackageNotFoundError(name)
+        return version(name)
+
+    def refuse(module):
+        raise AssertionError(module)
+
+    monkeypatch.setattr(importlib.metadata, "version", without)
+    monkeypatch.setattr(temporal, "require", refuse)
+    store, r, work, base = fixture(tmp_path, "lstm", diagnostics=[])
+    with closing(store):
+        run = calculate(r, base.data(), work)
+        assert not any(g["invalid_models"] for g in run["groups"])
+        calculate(dict(r, mode="final", development=run), base.data(), work)
+    assert "statsmodels" not in CAPABILITIES["model.temporal.lstm"].dependencies
 
 
 def names_of(text):

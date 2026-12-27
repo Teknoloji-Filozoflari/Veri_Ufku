@@ -2656,8 +2656,12 @@ for _method in (
         backend="torch2.13.0+cpu"
         if _method in ("rnn", "lstm")
         else "statsmodels/native/sklearn",
-        dependencies=("statsmodels", "sklearn", "scipy", "polars")
-        + (("torch",) if _method in ("rnn", "lstm") else ()),
+        dependencies=(
+            "torch" if _method in ("rnn", "lstm") else "statsmodels",
+            "sklearn",
+            "scipy",
+            "polars",
+        ),
         supports=(
             ("cancel", True),
             ("group", True),
