@@ -168,6 +168,8 @@ EXTRA_TESTS = {
     "torch": (
         "test_neural",
         "test_neural_gui",
+        "test_recurrent",
+        "test_recurrent_gui",
         "test_vision",
         "test_vision_gui",
         "test_vision_network",

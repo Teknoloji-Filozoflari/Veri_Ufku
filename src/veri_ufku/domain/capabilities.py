@@ -2640,6 +2640,8 @@ for _method in (
     "croston",
     "classification",
     "clustering",
+    "rnn",
+    "lstm",
 ):
     _id = "model.temporal." + _method
     CAPABILITIES[_id] = Capability(
@@ -2651,8 +2653,15 @@ for _method in (
         input_schema="Immutable regular temporal panel, preserved group/RowId, explicit availability",
         parameter_schema="TimeSeriesSpec/v1 advanced TemporalSpec/v1",
         output_type="TimeSeriesRun/v1 safe JSON, actual model/origin/horizon metrics",
-        backend="statsmodels/native/sklearn",
-        dependencies=("statsmodels", "sklearn", "scipy", "polars"),
+        backend="torch2.13.0+cpu"
+        if _method in ("rnn", "lstm")
+        else "statsmodels/native/sklearn",
+        dependencies=(
+            "torch" if _method in ("rnn", "lstm") else "statsmodels",
+            "sklearn",
+            "scipy",
+            "polars",
+        ),
         supports=(
             ("cancel", True),
             ("group", True),
@@ -2958,6 +2967,8 @@ def availability(capability):
     ) or capability.capability_id in (
         "model.vision.classification",
         "model.vision.transfer",
+        "model.temporal.rnn",
+        "model.temporal.lstm",
     ):
         from importlib.metadata import PackageNotFoundError, version
 

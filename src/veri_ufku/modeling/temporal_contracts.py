@@ -15,6 +15,17 @@ FORECASTERS = (
     "var",
     "global-ridge",
     "croston",
+    "rnn",
+    "lstm",
+)
+NETWORKS = ("rnn", "lstm")
+# name: (start value, lowest, highest, text on screen)
+NETWORK = dict(
+    lookback=(12, 2, 60, "Ağın geriye baktığı dönem"),
+    hidden=(16, 4, 64, "Ağın bellek boyutu"),
+    layers=(1, 1, 2, "Katman sayısı"),
+    epochs=(150, 10, 500, "En çok eğitim turu"),
+    learning_rate=(0.01, 0.001, 0.1, "Öğrenme hızı"),
 )
 
 LABELS = dict(
@@ -54,12 +65,18 @@ class TemporalSpec:
     change_penalty: float = 3.0
     # Known factors after the end of the data: column id -> one number per period.
     future_values: dict[str, list[float]] = field(default_factory=dict)
+    # RNN and LSTM settings that differ from NETWORK's start values.
+    network: dict[str, float] = field(default_factory=dict)
 
     def data(self):
         data = asdict(self)
-        if not self.future_values:
-            data.pop("future_values")
+        for name in ("future_values", "network"):
+            if not data[name]:
+                data.pop(name)
         return data
+
+    def network_options(self):
+        return {name: v[0] for name, v in NETWORK.items()} | self.network
 
     @classmethod
     def from_dict(cls, data, base=None, columns=None):
@@ -166,6 +183,22 @@ class TemporalSpec:
             raise ProjectError(
                 "Her etken için, tahmin edilecek dönem sayısı kadar gelecek değer yaz."
             )
+        if not isinstance(self.network, dict) or set(self.network) - set(NETWORK):
+            raise ProjectError("Ağ ayarları okunamadı.")
+        if self.network and self.method not in NETWORKS:
+            raise ProjectError("Ağ ayarları yalnız RNN ve LSTM yöntemleri içindir.")
+        for name, value in self.network.items():
+            _, low, high, label = NETWORK[name]
+            whole = name != "learning_rate"
+            if (
+                type(value) not in ((int,) if whole else (int, float))
+                or not low <= value <= high
+            ):
+                raise ProjectError(
+                    f"{label} {low} ile {high} arasında tam sayı olmalı."
+                    if whole
+                    else f"{label} 0,001 ile 0,1 arasında olmalı."
+                )
         if self.method != "sarimax" and (self.known_future or self.past_covariates):
             raise ProjectError(
                 "Dış etken yalnız “Dış etkenlerle (SARIMAX)” yönteminde kullanılır."

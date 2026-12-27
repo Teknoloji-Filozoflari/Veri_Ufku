@@ -12,6 +12,7 @@ from pathlib import Path
 
 from veri_ufku.exports import analysis_python as analysis
 from veri_ufku.exports import cleaning_python as cleaning
+from veri_ufku.exports import forecast_python as forecasts
 from veri_ufku.exports import image_python as images
 from veri_ufku.exports import model_python as models
 from veri_ufku.exports import vision_python as vision
@@ -20,7 +21,7 @@ from veri_ufku.exports.report_view import _model_name as model_name
 from veri_ufku.operations.contracts import active_datasets
 
 UNTRANSLATED = (NoTranslation, KeyError, ValueError, TypeError)
-RUNNABLE = ("chart", "analysis", "baseline", "profile")
+RUNNABLE = ("chart", "analysis", "baseline", "profile", "time_series")
 # Sonuç taşımayan kayıtlar: günlükler, planlar ve zaten kaydedilmiş çıktı dosyaları.
 BOOKKEEPING = (
     "dashboard",
@@ -222,6 +223,10 @@ def record_name(kind, record):
         return plain(name[:1].upper() + name[1:])
     if kind == "profile":
         return "Sütun özeti: " + plain(record["profile"].get("column_name") or "")
+    if kind == "time_series" and forecasts.translatable(record[kind]):
+        run = record[kind]
+        name = run["advanced"]["spec"]["method"].upper() + " ile tahmin"
+        return name + (", son sınav" if run["mode"] == "final" else "")
     if kind == "vision":
         run = record["neural"]
         name = IMAGE_TASKS.get(run["vision_spec"]["task"], "Görüntü çalışması")
@@ -264,6 +269,9 @@ class Results:
             return analysis.test_code(record["analysis"], table, var)
         if kind == "profile":
             return analysis.profile_code(record["profile"], table, var)
+        if kind == "time_series" and forecasts.translatable(record[kind]):
+            parts = forecasts.cells(record[kind], table.names, var)
+            return [line for part in parts for line in [*part, ""]][:-1]
         raise NoTranslation
 
     def model(self, record, var):
@@ -373,6 +381,8 @@ def compose(state, path_of, load_run):
     built = {}
     for kind, record, ok in records:
         label = titles.get(kind, "Sonuç")
+        if kind == "time_series" and ok:
+            label = "Tahmin"
         name = record_name(kind, record)
         if kind == "vision" and ok:
             run = record["neural"]
@@ -465,6 +475,7 @@ def preamble(sections):
         (models.HELPERS, ("Model ",)),
         (images.HELPERS, ("Görüntü ",)),
         (vision.HELPERS, ("Görüntü ",)),
+        (forecasts.HELPERS, ("Tahmin ",)),
     ):
         texts.update(source)
         part = bare(joined(s for s in sections if s.title.startswith(starts)))
@@ -473,6 +484,8 @@ def preamble(sections):
         used.append("sonlu")
     helpers = [texts[n].strip("\n") for n in texts if n in used]
     if fixed := images.constants(code + "\n".join(bare(h) for h in helpers)):
+        helpers.insert(0, "\n".join(fixed))
+    if fixed := forecasts.constants("\n".join(bare(h) for h in helpers)):
         helpers.insert(0, "\n".join(fixed))
     whole = "\n".join(bare(h) for h in helpers) + "\n" + code
     first, third, packages = models.model_imports(whole)
@@ -509,7 +522,7 @@ def preamble(sections):
     if any("sklearn" in i for i in third):
         needed.append("scikit-learn")
     needed += [p for p in packages if p in ("catboost", "lightgbm", "xgboost")]
-    if network := vision.torch_imports(whole):
+    if network := forecasts.torch_imports(whole):
         third += network
         needed.append("torch")
     return [*first, *([""] if first else []), *common, *third], helpers, needed

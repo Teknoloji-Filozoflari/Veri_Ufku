@@ -219,7 +219,7 @@ STAGES = (
             (
                 "timeseries",
                 "Zaman serisi",
-                "timeseries-frequency timeseries-seasonality timeseries-lag timeseries-validation temporal-advanced temporal-exogenous temporal-horizon temporal-hierarchy temporal-regime signal-sampling signal-spectrum signal-filter signal-windows ts-stationarity-adf-kpss",
+                "timeseries-frequency timeseries-seasonality timeseries-lag timeseries-validation temporal-advanced temporal-network temporal-exogenous temporal-horizon temporal-hierarchy temporal-regime signal-sampling signal-spectrum signal-filter signal-windows ts-stationarity-adf-kpss",
             ),
             (
                 "clustering",

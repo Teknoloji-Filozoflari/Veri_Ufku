@@ -185,11 +185,6 @@ def helpers_for(code):
     return [text.strip("\n") for name, text in HELPERS.items() if has(code, name)]
 
 
-def torch_imports(code):
-    lines = ["import torch"] if has(code, "torch") else []
-    return lines + (["from torch import nn"] if has(code, "nn") else [])
-
-
 def vision_python(state, run, path_of):
     """Whole script for one saved run; empty text when it has no code."""
     if not translatable(run):

@@ -19,7 +19,7 @@ from veri_ufku.analytics.dataset import checked
 from veri_ufku.domain.contracts import Provenance
 from veri_ufku.importers.delimited import Control
 from veri_ufku.modeling import forecast_interval as band
-from veri_ufku.modeling.temporal_contracts import TemporalSpec
+from veri_ufku.modeling.temporal_contracts import NETWORKS, TemporalSpec
 from veri_ufku.storage.project_model import ProjectError, digest, encode, uid
 
 
@@ -37,6 +37,12 @@ def origins(n, base, extra, mode):
         raise ProjectError(
             "Seri bu ayarlar için çok kısa. Deneme sayısını, tahmin edilecek dönemi ya da boşluğu azalt."
         )
+    if extra.task == "forecast" and extra.method in NETWORKS:
+        from veri_ufku.modeling.recurrent import MINIMUM_WINDOWS, short_series
+
+        lookback = extra.network_options()["lookback"]
+        if first - gap < lookback + MINIMUM_WINDOWS:
+            raise ProjectError(short_series(lookback))
     return [
         (start - gap, start, base.horizon) for start in range(first, dev, base.horizon)
     ]
@@ -113,6 +119,8 @@ def scores(actual, pred, history, period=1, distribution=None, alpha=0.2):
 
 
 def diagnostics(y, base, extra, control):
+    if not extra.diagnostics:
+        return {}
     _mod = require("statsmodels.tsa.seasonal")
     STL = _mod.STL
     seasonal_decompose = _mod.seasonal_decompose
@@ -337,6 +345,14 @@ def predict(method, history, steps, base, extra, control, exog=None, var=None):
         else:
             cov = fit.forecast_cov(steps)
         distribution = dict(sd=np.sqrt(cov[:, 0, 0]).tolist())
+    elif method in NETWORKS:
+        from veri_ufku.modeling import recurrent
+
+        p, sd, training = recurrent.predict(
+            method, y, steps, extra.network_options(), extra.seed, control
+        )
+        distribution = dict(sd=sd) if sd else None
+        metadata.update(training)
     else:
         if exog and extra.past_covariates:
             y = y[extra.lags :]
@@ -712,6 +728,13 @@ def calculate(request, base, workspace, control=None):
             "Bu yöntem en çok 4.000 satır, 8 seri ve seri başına 1.000 dönemle çalışır. Veriyi daralt ya da üstel düzleştirmeyi seç."
         )
     checked(request, control)
+    networks = extra.task == "forecast" and extra.method in NETWORKS
+    if networks:
+        # A missing add-on is one clear message, not a failed method per series.
+        from veri_ufku.modeling.neural import framework
+
+        framework()
+    packages = ("torch",) if networks else ("statsmodels",)
     access = datetime.now(UTC).isoformat()
     ids = {
         base.date,
@@ -1082,7 +1105,7 @@ def calculate(request, base, workspace, control=None):
     ident = "ts:" + uid()
     created = datetime.now(UTC).isoformat()
     capture_data = capture(dict(spec=base.data()))
-    for package in ("statsmodels", "pandas"):
+    for package in (*packages, "pandas"):
         capture_data["environment"][package] = importlib.metadata.version(package)
     capture_data["environment_hash"] = digest(encode(capture_data["environment"]))
     capture_data["config_scope"] = (
@@ -1109,11 +1132,13 @@ def calculate(request, base, workspace, control=None):
             config_revision=0,
             capability_id=capability_id,
             parameters_hash=digest(encode(base.data())),
-            environment=(("statsmodels", importlib.metadata.version("statsmodels")),),
+            environment=tuple((p, importlib.metadata.version(p)) for p in packages),
             created_at=created,
             scope="chronological origin fit; development diagnostics only; no final target choice",
             seed=extra.seed,
-            seed_reason="seeded whole-series KMeans; deterministic numerical forecasting otherwise",
+            seed_reason="seeded network start weights, float64 on one CPU thread"
+            if networks
+            else "seeded whole-series KMeans; deterministic numerical forecasting otherwise",
             source_snapshot_ids=(request["source_snapshot_id"],),
         )
     )
