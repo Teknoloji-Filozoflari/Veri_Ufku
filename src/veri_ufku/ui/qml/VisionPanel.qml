@@ -20,6 +20,13 @@ Card {
     readonly property var tasks: ["scan", "classification", "transfer", "detection", "segmentation"]
     readonly property string currentTask: tasks[Math.max(0, task.currentIndex)]
     readonly property bool learnsClasses: currentTask === "classification" || currentTask === "transfer"
+    readonly property bool large: learnsClasses && networkSize.currentIndex === 1
+    readonly property var sizes: large ? [16, 64] : [4, 16]
+    // Ağ değişince eski kenar yeni sınıra uymayabilir; ikisi de o ağın başlangıç değerine döner.
+    onLargeChanged: {
+        size.text = large ? "32" : "8"
+        epochs.text = large ? "20" : "6"
+    }
     readonly property var taskNotes: ({
         scan: qsTr("Bozuk ya da birbirinin kopyası olan görüntüleri arar ve modelin göreceği küçük hali gösterir. Model eğitilmez."),
         classification: qsTr("Her görüntünün hangi sınıfa ait olduğunu öğrenir. Her sınıftan onaylı görüntü gerekir."),
@@ -40,7 +47,8 @@ Card {
         return {
             task: currentTask, size: Number(size.text), crop: prepared.crop, gray: prepared.gray,
             contrast: prepared.contrast, blur: prepared.blur, edges: prepared.edges, flip: flip.checked && learnsClasses,
-            epochs: Number(epochs.text), seed: Number(seed.text), learning_rate: 0.01, model_folder: folder.text,
+            epochs: Number(epochs.text), seed: Number(seed.text), learning_rate: large ? 0.003 : 0.01,
+            network: large ? "large" : "small", model_folder: folder.text,
             score_threshold: decimal(score.text), iou_thresholds: decimals(iou.text)
         }
     }
@@ -64,6 +72,9 @@ Card {
         let m = panel.result.metrics || {}
         if (m.accuracy !== undefined) {
             let text = Format.fill(qsTr("Doğrulamadaki %1 görüntünün %2 kadarını doğru bildi. Hep en sık sınıfı söyleyen başlangıç modeli: %3."), [m.n, Format.percent(m.accuracy), Format.percent(m.baseline_accuracy)])
+            if (m.small_network_accuracy !== undefined)
+                text += "\n" + Format.fill(qsTr("Aynı görüntülerle eğitilen küçük CNN: %1."), [Format.percent(m.small_network_accuracy)])
+                    + (m.accuracy > m.small_network_accuracy ? "" : " " + qsTr("Büyük ağ burada bir şey kazandırmadı; küçük ağ yeterli."))
             return text + (m.accuracy > m.baseline_accuracy ? "" : "\n" + qsTr("Model başlangıç modelinden iyi değil; daha çok görüntü ya da daha büyük kenar dene."))
         }
         if (m.map !== undefined)
@@ -209,7 +220,7 @@ Card {
                 id: task
                 objectName: "visionTask"
                 accessibleLabel: qsTr("Görüntü işi")
-                model: [qsTr("Görüntüleri denetle ve önizle"), qsTr("Sınıfını tahmin et (küçük CNN)"), qsTr("Kayıtlı modelden devam et (aktarım)"), qsTr("Nesnenin yerini bul (renge göre)"), qsTr("Bölgelere ayır (renge göre)")]
+                model: [qsTr("Görüntüleri denetle ve önizle"), qsTr("Sınıfını tahmin et (CNN)"), qsTr("Kayıtlı modelden devam et (aktarım)"), qsTr("Nesnenin yerini bul (renge göre)"), qsTr("Bölgelere ayır (renge göre)")]
                 Layout.fillWidth: true
             }
             UiLabel {
@@ -236,6 +247,24 @@ Card {
                     onClicked: modelPicker.open()
                 }
             }
+            UiCombo {
+                id: networkSize
+                objectName: "visionNetworkSize"
+                visible: panel.learnsClasses
+                accessibleLabel: qsTr("Ağın büyüklüğü")
+                model: [qsTr("Küçük CNN: tek katman, küçük görüntü"), qsTr("Büyük CNN: üç katman, daha ayrıntılı görüntü")]
+                Layout.fillWidth: true
+            }
+            UiLabel {
+                objectName: "visionNetworkNote"
+                visible: panel.learnsClasses
+                text: panel.large
+                    ? qsTr("Kenar, doku ve biçim gibi ayrıntıları öğrenebilir. Daha çok görüntü ve süre ister. Aynı görüntülerle küçük ağı da eğitir ve ikisini kıyaslar.")
+                    : qsTr("Sınıfları renk ya da kabaca biçim ayırıyorsa yeterlidir. Önce bunu dene.")
+                color: Theme.secondary
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+            }
             GridLayout {
                 columns: panel.width > 600 * Theme.scale ? 2 : 1
                 columnSpacing: Theme.md
@@ -244,7 +273,7 @@ Card {
                 UiTextField {
                     id: size
                     objectName: "visionSize"
-                    label: qsTr("Küçültülmüş görüntü kenarı (4–16 piksel)")
+                    label: Format.fill(qsTr("Küçültülmüş görüntü kenarı (%1–%2 piksel)"), panel.sizes)
                     text: "8"
                     Layout.fillWidth: true
                 }
@@ -445,6 +474,16 @@ Card {
             }
         }
 
+        PythonCode {
+            name: "visionTraining"
+            visible: visionAnalysis.trainingPython.length > 0
+            title: qsTr("Bu eğitimin Python kodu")
+            hint: qsTr("Görüntüleri aynı biçimde hazırlar, aynı ağı eğitir ve başarısını ölçer. Uygulama olmadan çalışır. Kod klasör yolunu ve dosya adlarını içerir; paylaşmadan önce gözden geçir.")
+            code: open ? visionAnalysis.trainingPython : ""
+            suggestedName: "goruntu_modeli.py"
+            onSave: function(path) { visionAnalysis.saveTrainingPython(path) }
+        }
+
         // --- 5. Etiket onayı ---
         ColumnLayout {
             visible: !!panel.result.status
@@ -621,7 +660,7 @@ Card {
             UiButton {
                 objectName: "visionWeights"
                 text: qsTr("Modeli kaydet")
-                enabled: !visionAnalysis.busy && panel.result.model_kind === "tiny_rgb_cnn/v1" && weightPath.text.length > 0
+                enabled: !visionAnalysis.busy && ["tiny_rgb_cnn/v1", "deep_rgb_cnn/v1"].includes(panel.result.model_kind) && weightPath.text.length > 0
                 onClicked: visionAnalysis.exportWeights(weightPath.text, license.text, datasetNote.text)
             }
             UiCheckBox {

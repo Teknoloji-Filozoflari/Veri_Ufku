@@ -129,6 +129,27 @@ def test_real_gui_task_reopen_and_new_data(tmp_path, monkeypatch, task):
         teardown(app, window)
 
 
+def test_real_gui_large_network(tmp_path, monkeypatch):
+    app, window, projects, _, vision, _ = imported(tmp_path, monkeypatch)
+    try:
+        window.findChild(QObject, "visionNetworkSize").setProperty("currentIndex", 1)
+        window.findChild(QObject, "visionSize").setProperty("text", "16")
+        window.findChild(QObject, "visionEpochs").setProperty("text", "3")
+        window.findChild(QObject, "visionRun").clicked.emit()
+        spin(app, lambda: not vision.busy, timeout=90000)
+        assert not vision.errorText, vision.errorText
+        assert vision.active["status"] == "completed"
+        assert vision.active["model_kind"] == "deep_rgb_cnn/v1"
+        assert "small_network_accuracy" in vision.active["metrics"]
+        target = tmp_path / "egitim.py"
+        assert vision.saveTrainingPython(str(target)), vision.errorText
+        assert "büyük_cnn(" in target.read_text(encoding="utf-8")
+        if CAPTURE:
+            CAPTURE(app, window, projects, vision, "large-network")
+    finally:
+        teardown(app, window)
+
+
 def test_real_gui_review_export_and_cancel(tmp_path, monkeypatch):
     app, window, projects, _, vision, _ = imported(tmp_path, monkeypatch)
     try:

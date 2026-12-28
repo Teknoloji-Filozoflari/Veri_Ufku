@@ -172,6 +172,7 @@ EXTRA_TESTS = {
         "test_recurrent_gui",
         "test_vision",
         "test_vision_gui",
+        "test_vision_network",
     ),
 }
 # Dosyanın geri kalanı ek paket olmadan da çalışır; yalnız bu testler ister.
