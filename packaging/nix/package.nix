@@ -99,6 +99,14 @@ let
     ];
   };
   version = (builtins.fromTOML (builtins.readFile ../../pyproject.toml)).project.version;
+  # NixOS dışında ekran kartı sürücüsü bu yoldan bulunamaz; pencere Mesa ile açılır.
+  softwareGraphics = pkgs.writeText "veri-ufku-graphics.sh" ''
+    export __GLX_VENDOR_LIBRARY_NAME=mesa
+    export __EGL_VENDOR_LIBRARY_DIRS=${pkgs.mesa}/share/glvnd/egl_vendor.d
+    export LIBGL_DRIVERS_PATH=${pkgs.mesa}/lib/dri
+    export GBM_BACKENDS_PATH=${pkgs.mesa}/lib/gbm
+    export LD_LIBRARY_PATH=${pkgs.mesa}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+  '';
   qt = "${environment}/lib/python3.13/site-packages/PySide6/Qt";
 in
 runCommand "veri-ufku-${version}"
@@ -126,6 +134,7 @@ runCommand "veri-ufku-${version}"
         --set QML_IMPORT_PATH "${qt}/qml" \
         --set QML2_IMPORT_PATH "${qt}/qml" \
         --set-default FONTCONFIG_FILE "${pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; }}" \
+        --run '[ -e /run/opengl-driver ] || . ${softwareGraphics}' \
         --prefix LD_LIBRARY_PATH : "${
           lib.makeLibraryPath [
             pkgs.stdenv.cc.cc.lib
