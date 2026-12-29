@@ -20,6 +20,8 @@ MACOS = sys.platform == "darwin"
 PINNED_DIRECTORIES = not (WINDOWS or MACOS)
 # The same tested PyTorch release; macOS wheels have no CUDA twin, so no "+cpu" label.
 TORCH_VERSION = "2.13.0" if MACOS else "2.13.0+cpu"
+# Vosk 0.3.45 was never published for macOS (packaging/macos/requirements.txt).
+VOSK_VERSION = "0.3.44" if MACOS else "0.3.45"
 
 # Flags missing on Windows become no-ops; O_BINARY stops CRT newline translation.
 O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)

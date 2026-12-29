@@ -7,13 +7,14 @@ from pathlib import Path
 
 import numpy as np
 
+from veri_ufku.compat import VOSK_VERSION
 from veri_ufku.importers.images import json_data
 from veri_ufku.storage.project_model import ProjectError
 
 
 def local_model(folder, language):
     try:
-        if importlib.metadata.version("vosk") != "0.3.45":
+        if importlib.metadata.version("vosk") != VOSK_VERSION:
             raise ProjectError(
                 "Bu bilgisayardaki Vosk sürümü uymuyor; yazıya çevirme kullanılamıyor."
             )
@@ -140,7 +141,7 @@ def output(results, origin, duration, metadata):
         text=text,
         words=words,
         confidence=None,
-        backend="vosk0.3.45",
+        backend="vosk" + VOSK_VERSION,
         model_metadata=metadata,
         scope="local transcription, no diarization/event detection; backend word confidence not calibrated correctness",
     )

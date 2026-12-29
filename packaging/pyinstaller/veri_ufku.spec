@@ -21,7 +21,12 @@ for name in core_distributions():
 # uygulamanın çağırdığını görür; kalanı burada eklenir (bkz. scripts/package_contents.py).
 hiddenimports = collect_submodules("veri_ufku") + stdlib_modules() + core_modules()
 # Bu iki paket kitaplığını dosya yolundan açar; PyInstaller onu da göremez.
-binaries = collect_dynamic_libs("vosk") + collect_dynamic_libs("_soundfile_data")
+# Vosk'un macOS kitaplığının uzantısı .dyld'dir.
+binaries = collect_dynamic_libs("_soundfile_data") + collect_dynamic_libs(
+    "vosk", search_patterns=["*.dll", "*.dylib", "lib*.so", "lib*.dyld"]
+)
+if not any(Path(source).name.startswith("libvosk") for source, _ in binaries):
+    raise SystemExit("Vosk kitaplığı bulunamadı")
 
 a = Analysis(
     ["veri_ufku_launcher.py"],

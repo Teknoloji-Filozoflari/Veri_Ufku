@@ -10,7 +10,7 @@ from veri_ufku.charts.contracts import MULTIVARIATE_KINDS as _multi_kinds
 from veri_ufku.charts.contracts import (
     WEIGHT_KINDS as _weight_kinds,
 )
-from veri_ufku.compat import TORCH_VERSION
+from veri_ufku.compat import TORCH_VERSION, VOSK_VERSION
 from veri_ufku.domain.contracts import Capability, ExecutionKind
 from veri_ufku.domain.contracts import InputRole as _DagRole
 from veri_ufku.domain.contracts import InputSchema as _DagInput
@@ -2859,7 +2859,7 @@ for _audio in ("features", "classification", "transcribe"):
         kind="model",
         backend="SoundFile/SciPy/sklearn"
         if _audio != "transcribe"
-        else "optional local Vosk0.3.45; model required, runtime unvalidated",
+        else f"optional local Vosk{VOSK_VERSION}; model required, runtime unvalidated",
         dependencies=("soundfile", "scipy", "sklearn")
         if _audio != "transcribe"
         else ("soundfile", "vosk"),
