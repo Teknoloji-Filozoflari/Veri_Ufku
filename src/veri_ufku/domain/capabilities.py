@@ -10,6 +10,7 @@ from veri_ufku.charts.contracts import MULTIVARIATE_KINDS as _multi_kinds
 from veri_ufku.charts.contracts import (
     WEIGHT_KINDS as _weight_kinds,
 )
+from veri_ufku.compat import TORCH_VERSION
 from veri_ufku.domain.contracts import Capability, ExecutionKind
 from veri_ufku.domain.contracts import InputRole as _DagRole
 from veri_ufku.domain.contracts import InputSchema as _DagInput
@@ -2653,7 +2654,7 @@ for _method in (
         input_schema="Immutable regular temporal panel, preserved group/RowId, explicit availability",
         parameter_schema="TimeSeriesSpec/v1 advanced TemporalSpec/v1",
         output_type="TimeSeriesRun/v1 safe JSON, actual model/origin/horizon metrics",
-        backend="torch2.13.0+cpu"
+        backend="torch" + TORCH_VERSION
         if _method in ("rnn", "lstm")
         else "statsmodels/native/sklearn",
         dependencies=(
@@ -2785,7 +2786,7 @@ for _template in ("mlp", "cnn"):
         ExecutionKind.CPU,
         "cpu_tensor_" + _template,
         kind="model",
-        backend="torch2.13.0+cpu",
+        backend="torch" + TORCH_VERSION,
         dependencies=("torch",),
         input_schema="Numeric DatasetVersion/v7; explicit CNN NCHW row-major schema",
         output_type="NeuralRun/v1 safe full-state JSON checkpoint",
@@ -2973,10 +2974,10 @@ def availability(capability):
         from importlib.metadata import PackageNotFoundError, version
 
         try:
-            if version("torch") != "2.13.0+cpu":
+            if version("torch") != TORCH_VERSION:
                 return (
                     False,
-                    "Doğrulanmış torch2.13.0+cpu yok. Modüller ekranından “Sinir ağı” eklentisini indirin.",
+                    f"Doğrulanmış torch{TORCH_VERSION} yok. Modüller ekranından “Sinir ağı” eklentisini indirin.",
                 )
         except PackageNotFoundError:
             return (

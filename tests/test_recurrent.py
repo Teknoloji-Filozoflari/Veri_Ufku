@@ -14,6 +14,7 @@ import pytest
 from test_dataset import column, prepare
 from test_temporal import fixture
 
+from veri_ufku.compat import TORCH_VERSION
 from veri_ufku.importers.delimited import Canceled, Control
 from veri_ufku.modeling import recurrent
 from veri_ufku.modeling.neural import framework
@@ -75,7 +76,7 @@ def test_backtest_does_not_see_later_values(tmp_path, kind):
             assert {m["method"] for m in group["comparisons"]} == {"naive", kind}
             assert len(group["future_forecast"]) == 3
             fold = next(f for f in group["folds"] if f["method"] == kind)
-            assert fold["backend"]["torch"] == "2.13.0+cpu"
+            assert fold["backend"]["torch"] == TORCH_VERSION
         assert dict(a["advanced"]["provenance"]["environment"])["torch"]
         held = date(2024, 1, 1) + timedelta(days=72)
         changed = pl.read_parquet(r["path"]).with_columns(

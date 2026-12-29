@@ -71,20 +71,26 @@ def forecast_with_spread(history, steps, method, period, control):
         result = np.resize(y[-period:], steps)
         sd = band.naive_sd(y, steps, period)
     else:
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            fit = ExponentialSmoothing(
-                y,
-                trend="add" if method in ("trend", "seasonal") else None,
-                seasonal="add" if method == "seasonal" else None,
-                seasonal_periods=period if method == "seasonal" else None,
-                initialization_method="estimated",
-                missing="raise",
-            ).fit(optimized=True, use_brute=False)
-            result = np.asarray(fit.forecast(steps), float)
-        if any(
-            "converg" in str(w.message).lower() for w in caught
-        ) or not fit.mle_retvals.get("success", True):
+        # The default search can stop on rounding noise alone, which depends on the
+        # processor. Another search may finish; none is accepted unless it converged.
+        for search in (None, "SLSQP", "least_squares"):
+            control.check()
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                fit = ExponentialSmoothing(
+                    y,
+                    trend="add" if method in ("trend", "seasonal") else None,
+                    seasonal="add" if method == "seasonal" else None,
+                    seasonal_periods=period if method == "seasonal" else None,
+                    initialization_method="estimated",
+                    missing="raise",
+                ).fit(optimized=True, use_brute=False, method=search)
+                result = np.asarray(fit.forecast(steps), float)
+            if fit.mle_retvals.get("success", True) and not any(
+                "converg" in str(w.message).lower() for w in caught
+            ):
+                break
+        else:
             raise ProjectError("Üstel düzleştirme kararlı bir sonuca ulaşamadı.")
         sd = band.smoothing_sd(
             fit,

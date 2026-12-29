@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 from test_temporal import fixture
 
+from veri_ufku.compat import TORCH_VERSION
 from veri_ufku.domain.capabilities import CAPABILITIES
 from veri_ufku.exports import forecast_python as module
 from veri_ufku.exports.project_python import Project
@@ -26,7 +27,7 @@ def pretend(monkeypatch):
     monkeypatch.setattr(
         importlib.metadata,
         "version",
-        lambda name: "2.13.0+cpu" if name == "torch" else version(name),
+        lambda name: TORCH_VERSION if name == "torch" else version(name),
     )
     monkeypatch.setattr(
         recurrent,
@@ -125,7 +126,7 @@ def test_script_and_project_file_are_complete(tmp_path, pretend, season):
             text = module.forecast_python(value, r["columns"], r["path"])
             used = names_of(text)
             assert {"serileri_ayır", "basit_tahmin", "ağla_tahmin", "torch"} <= used
-            assert "bellek=8" in text and "2.13.0+cpu" in text
+            assert "bellek=8" in text and TORCH_VERSION in text
             assert ("Geçen mevsimi tekrarla" in text) is bool(season)
             store.state["results"].append(
                 dict(

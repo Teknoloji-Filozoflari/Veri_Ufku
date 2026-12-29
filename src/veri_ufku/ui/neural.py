@@ -10,6 +10,7 @@ from collections import Counter
 
 from PySide6.QtCore import Property, Signal, Slot
 
+from veri_ufku.compat import TORCH_VERSION
 from veri_ufku.jobs.admission import start_controller
 from veri_ufku.modeling.neural_contracts import NeuralSpec
 from veri_ufku.modeling.validation import ValidationSpec
@@ -94,7 +95,7 @@ class NeuralController(PreparationController):
         import importlib.metadata
 
         try:
-            return importlib.metadata.version("torch") == "2.13.0+cpu"
+            return importlib.metadata.version("torch") == TORCH_VERSION
         except importlib.metadata.PackageNotFoundError:
             return False
 

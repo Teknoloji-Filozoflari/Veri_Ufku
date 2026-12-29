@@ -18,6 +18,8 @@ WINDOWS = os.name == "nt"
 MACOS = sys.platform == "darwin"
 # Only /proc/self/fd lets SQLite and Arrow open a file below a pinned directory.
 PINNED_DIRECTORIES = not (WINDOWS or MACOS)
+# The same tested PyTorch release; macOS wheels have no CUDA twin, so no "+cpu" label.
+TORCH_VERSION = "2.13.0" if MACOS else "2.13.0+cpu"
 
 # Flags missing on Windows become no-ops; O_BINARY stops CRT newline translation.
 O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)

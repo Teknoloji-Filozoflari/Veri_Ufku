@@ -31,6 +31,7 @@ import pytest
 # Qt import'undan önce ayarlanmalı.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from veri_ufku.compat import TORCH_VERSION  # noqa: E402
 from veri_ufku.domain.contracts import ComputeBudget  # noqa: E402
 
 
@@ -182,7 +183,7 @@ EXTRA_TEST_ITEMS = {
         "test_frozen_package_carries_what_addons_and_dynamic_imports_need",
     ),
 }
-PINNED = {"torch": "2.13.0+cpu"}
+PINNED = {"torch": TORCH_VERSION}
 _SKIPPED: dict[str, str] = {}
 
 

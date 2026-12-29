@@ -16,6 +16,7 @@ from sklearn.metrics import accuracy_score, mean_absolute_error
 
 from veri_ufku.addons.lazy import require
 from veri_ufku.analytics.dataset import checked
+from veri_ufku.compat import TORCH_VERSION
 from veri_ufku.domain.contracts import Provenance
 from veri_ufku.importers.delimited import Control
 from veri_ufku.jobs.workers import Canceled
@@ -31,7 +32,7 @@ MAX_BYTES = 16 * 1024**2
 def framework():
     torch = require("torch")
 
-    if str(torch.__version__) != "2.13.0+cpu":
+    if str(torch.__version__) != TORCH_VERSION:
         raise ProjectError(
             "Sinir ağı eklentisinin sürümü uygun değil. Modüller ekranından eklentiyi yeniden kur."
         )
