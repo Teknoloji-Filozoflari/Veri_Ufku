@@ -191,6 +191,8 @@ def run(args):
                     "currentIndex",
                     1 if method == "random" else 2 if method == "stratified" else 0,
                 )
+                # Yeni kaynak dosyası arka planda proje yenilemesi başlatabilir.
+                wait(projects)
                 button = window.findChild(QObject, "validationRun")
                 assert button.property("enabled")
                 button.clicked.emit()
