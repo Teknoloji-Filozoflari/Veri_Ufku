@@ -76,14 +76,18 @@ def check_libraries(bundle: Path) -> None:
         )
 
 
-def stage(bundle: Path, target: Path) -> Path:
-    """The /usr tree that all packages share; big files are links, not copies."""
+def link(source: str, copy: str) -> None:
+    os.link(source, copy, follow_symlinks=False)
+
+
+def stage(bundle: Path, target: Path, place=link) -> Path:
+    """The /usr tree that all packages share; big files are links by default."""
     usr = target / "usr"
     shutil.copytree(
         bundle,
         usr / "lib/veri-ufku",
         symlinks=True,
-        copy_function=lambda source, copy: os.link(source, copy, follow_symlinks=False),
+        copy_function=place,
     )
     small = {
         "bin/veri-ufku": FILES / "veri-ufku",
@@ -196,12 +200,17 @@ def main() -> int:
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     check_libraries(args.bundle)
-    # Next to the output, not in /tmp: the trees are hard links to the same files.
+    # Next to the output, not in /tmp: two trees are hard links to the same files. The
+    # .deb has its own copies, because rpmbuild adds and removes links while tar reads,
+    # and tar then stops with "file changed as we read it".
     with tempfile.TemporaryDirectory(dir=out) as scratch:
         trees = {
             kind: stage(args.bundle.resolve(), Path(scratch, kind))
-            for kind in ("appimage", "deb", "rpm")
+            for kind in ("appimage", "rpm")
         }
+        trees["deb"] = stage(
+            args.bundle.resolve(), Path(scratch, "deb"), place=shutil.copy2
+        )
         tools = (args.appimagetool.resolve(), args.appimage_runtime.resolve())
         jobs = {
             build_appimage: (
