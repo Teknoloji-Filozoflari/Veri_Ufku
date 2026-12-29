@@ -43,9 +43,9 @@ parts:
   # The PyInstaller folder that the Linux job built and tested.
   app:
     plugin: dump
-    source: build/bundle/Veri_Ufku
+    source: build/bundle
     organize:
-      '*': usr/lib/veri-ufku/
+      Veri_Ufku: usr/lib/veri-ufku
     build-attributes: [no-patchelf]
     stage-packages:
       - fontconfig-config

@@ -221,6 +221,8 @@ jobs:
         image: ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:26.04", "fedora:43", "opensuse/tumbleweed"]
     container:
       image: ${{ matrix.image }}
+      # Uygulama projeyi yalnız bilinen dosya sistemlerine yazar; kapsayıcının kendisi overlay'dir.
+      volumes: ["/mnt/ev:/home"]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # official v4.2.2
         with:
@@ -347,7 +349,7 @@ jobs:
           TMPDIR="$HOME/deneme" uv run --no-sync python scripts/verify_addons.py packages --app /snap/bin/veri-ufku
       - name: What the sandbox refused
         if: always()
-        run: sudo journalctl -k --no-pager | grep -E 'apparmor="DENIED"|SECCOMP' | grep -i veri-ufku | sed -E 's/.*(apparmor=|type=1326)/\1/; s/pid=[0-9]+//' | sort | uniq -c | sort -rn | head -40
+        run: sudo journalctl -k --no-pager | grep -E 'apparmor="DENIED"|SECCOMP' | grep -i veri-ufku | sed -E 's/.*(apparmor=|type=1326)/\1/; s/pid=[0-9]+//' | sort | uniq -c | sort -rn | head -40 || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Veri_Ufku-linux-snap
@@ -434,7 +436,12 @@ jobs:
           sh scripts/check_installed.sh veri-ufku
   publish:
     # Yalnız main: herkesin Releases sayfasından indirebileceği güncel önizleme.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # GitHub'da boş Mac bulunamadığı olur; o zaman diğerleri yenilenir, eski macOS paketi kalır.
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && needs.tests.result == 'success' && needs.package.result == 'success'
+      && needs.linux-package.result == 'success' && needs.linux-install.result == 'success'
+      && needs.linux-tests.result == 'success' && needs.snap.result == 'success'
     needs: [tests, package, linux-package, linux-install, linux-tests, snap, macos]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -447,7 +454,7 @@ jobs:
           path: src-tree
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          pattern: Veri_Ufku-*
+          pattern: ${{ needs.macos.result == 'success' && 'Veri_Ufku-*' || 'Veri_Ufku-!(*macos*)' }}
           merge-multiple: true
       - name: Update onizleme pre-release
         env:
@@ -475,10 +482,17 @@ jobs:
             gh release create onizleme --prerelease --target "$GITHUB_SHA" \
               --title "$title" --notes "$notes"
           fi
-          python3 src-tree/scripts/merge_addon_index.py .
-          packages=(Veri_Ufku-Setup-x64.exe Veri_Ufku-windows-x64.zip Veri_Ufku-macos-arm64.zip
+          mkdir published
+          gh release download onizleme --dir published --pattern addons-index.json || true
+          if [ ! -f Veri_Ufku-macos-arm64.zip ]; then
+            gh release download onizleme --pattern Veri_Ufku-macos-arm64.zip || true
+          fi
+          python3 src-tree/scripts/merge_addon_index.py . published/addons-index.json
+          packages=(Veri_Ufku-Setup-x64.exe Veri_Ufku-windows-x64.zip
             Veri_Ufku-x86_64.AppImage veri-ufku_amd64.deb veri-ufku.x86_64.rpm veri-ufku_amd64.snap
             Veri_Ufku-linux-x64.tar.gz)
-          if [ -f Veri_Ufku-windows-x64.msix ]; then packages+=(Veri_Ufku-windows-x64.msix); fi
+          for optional in Veri_Ufku-windows-x64.msix Veri_Ufku-macos-arm64.zip; do
+            if [ -f "$optional" ]; then packages+=("$optional"); fi
+          done
           sha256sum "${packages[@]}" > SHA256SUMS
           gh release upload onizleme "${packages[@]}" addon-*.zip addons-index.json SHA256SUMS --clobber

@@ -113,6 +113,8 @@ def build_appimage(tree: Path, output: Path, tool: Path, runtime: Path) -> None:
     (tree / ".DirIcon").symlink_to(f"{APP_ID}.png")
     environment = {**os.environ, "ARCH": "x86_64", "APPIMAGE_EXTRACT_AND_RUN": "1"}
     command = [str(tool), "--no-appstream", "--runtime-file", str(runtime)]
+    for option in ("-Xcompression-level", "19", "-b", "256K"):
+        command += ["--mksquashfs-opt", option]
     subprocess.run([*command, str(tree), str(output)], check=True, env=environment)
     output.chmod(0o755)
 
@@ -139,7 +141,8 @@ Description: Local and offline data science workspace
 """,
         encoding="utf-8",
     )
-    command = ["dpkg-deb", "-Zxz", "-z6", "--root-owner-group", "--build"]
+    # Zstandard: xz took over ten minutes here and is slow to install. Debian 12 reads it.
+    command = ["dpkg-deb", "-Zzstd", "-z19", "--root-owner-group", "--build"]
     subprocess.run([*command, str(tree), str(output)], check=True)
 
 
@@ -185,10 +188,18 @@ def main() -> int:
             for kind in ("appimage", "deb", "rpm")
         }
         tools = (args.appimagetool.resolve(), args.appimage_runtime.resolve())
-        appimage = out / "Veri_Ufku-x86_64.AppImage"
-        build_appimage(trees["appimage"], appimage, *tools)
-        build_deb(trees["deb"], out / "veri-ufku_amd64.deb", version, number)
-        build_rpm(trees["rpm"], out / "veri-ufku.x86_64.rpm", version, number)
+        jobs = {
+            build_appimage: (
+                trees["appimage"],
+                out / "Veri_Ufku-x86_64.AppImage",
+                *tools,
+            ),
+            build_deb: (trees["deb"], out / "veri-ufku_amd64.deb", version, number),
+            build_rpm: (trees["rpm"], out / "veri-ufku.x86_64.rpm", version, number),
+        }
+        with ThreadPoolExecutor() as pool:
+            for job in [pool.submit(build, *what) for build, what in jobs.items()]:
+                job.result()
     for path in sorted(out.iterdir()):
         print(f"{path.name} {path.stat().st_size / 1e6:.1f} MB")
     return 0
