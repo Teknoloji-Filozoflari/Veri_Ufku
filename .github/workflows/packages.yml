@@ -433,7 +433,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes xvfb
           export PATH="$PWD/result/bin:$PATH"
-          sh scripts/check_installed.sh veri-ufku
+          sh scripts/check_installed.sh veri-ufku "$PWD/result/libexec/veri-ufku-python"
   publish:
     # Yalnız main: herkesin Releases sayfasından indirebileceği güncel önizleme.
     # GitHub'da boş Mac bulunamadığı olur; o zaman diğerleri yenilenir, eski macOS paketi kalır.
