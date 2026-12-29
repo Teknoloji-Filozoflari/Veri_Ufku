@@ -196,7 +196,7 @@ def main(folder: str, app: Path | None = None) -> int:
         with tempfile.TemporaryDirectory() as extra, ThreadPoolExecutor(2) as pool:
             pytest = pytest_folder(Path(extra))
             jobs = [
-                pool.submit(verify_in_app, app.resolve(), archive, pytest)
+                pool.submit(verify_in_app, app.absolute(), archive, pytest)
                 for archive in (None, *archives)
             ]
             failures += sum(not job.result() for job in jobs)
