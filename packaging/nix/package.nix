@@ -73,6 +73,10 @@ let
         "shiboken6"
         "pyside6-essentials"
       ];
+      # Kilitli paketler içinde yalnız kaynağı yayımlanan tek paket.
+      srt = prev.srt.overrideAttrs (old: {
+        nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ final.resolveBuildSystem { setuptools = [ ]; };
+      });
     };
 
   pythonSet = (callPackage pyproject-nix.build.packages { python = python313; }).overrideScope (
