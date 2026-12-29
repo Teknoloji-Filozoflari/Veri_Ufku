@@ -10,6 +10,15 @@ NETWORKS = {
     "small": dict(kind="tiny_rgb_cnn/v1", sizes=(4, 16), learning_rate=0.01),
     "large": dict(kind="deep_rgb_cnn/v1", sizes=(16, 64), learning_rate=0.003),
 }
+# Büyük ağın bloklarındaki filtre sayısı; her blok kenarı yarıya indirir.
+FILTERS = (16, 32, 64)
+# Kayıtlı modelden devam ederken hazır alınan ve değişmeyen ilk parçalar.
+FROZEN = dict(
+    small=dict(head=1, last=0, all=0),
+    large=dict(head=4 * len(FILTERS), last=4 * (len(FILTERS) - 1), all=0),
+)
+# Kayıtlı modelden devam ederken ağın hangi bölümü yeniden öğrenir.
+RELEARN = ("head", "last", "all")
 KINDS = {v["kind"]: k for k, v in NETWORKS.items()}
 
 
@@ -30,6 +39,7 @@ class VisionSpec:
     blur: float = 0
     edges: bool = False
     network: str = "small"
+    relearn: str = "head"
 
     @classmethod
     def from_dict(cls, value):
@@ -52,6 +62,7 @@ class VisionSpec:
             or type(spec.size) is not int
             or type(spec.network) is not str
             or spec.network not in NETWORKS
+            or spec.relearn not in RELEARN
             or type(spec.epochs) is not int
             or not 1 <= spec.epochs <= 50
             or type(spec.seed) is not int
@@ -63,6 +74,10 @@ class VisionSpec:
             )
         if spec.network != "small" and spec.task not in ("classification", "transfer"):
             raise ProjectError("Büyük ağ yalnız sınıf tahmininde kullanılır.")
+        if spec.relearn != "head" and spec.task != "transfer":
+            raise ProjectError(
+                "Yeniden öğrenecek bölüm yalnız kayıtlı modelden devam ederken seçilir."
+            )
         low, high = NETWORKS[spec.network]["sizes"]
         if not low <= spec.size <= high:
             raise ProjectError(f"Bu seçimde görüntü kenarı {low}–{high} piksel olmalı.")
@@ -101,5 +116,5 @@ class VisionSpec:
         value = dict(
             asdict(self), crop=list(self.crop), iou_thresholds=list(self.iou_thresholds)
         )
-        unused = dict(DEFAULTS, network="small")
+        unused = dict(DEFAULTS, network="small", relearn="head")
         return {k: v for k, v in value.items() if k not in unused or v != unused[k]}

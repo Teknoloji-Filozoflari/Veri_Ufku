@@ -33,16 +33,20 @@ from veri_ufku.modeling.neural import (
 )
 from veri_ufku.modeling.neural_contracts import NeuralSpec
 from veri_ufku.modeling.validation import ValidationSpec, digest, split_plan
-from veri_ufku.modeling.vision_contracts import KINDS, NETWORKS, VisionSpec
+from veri_ufku.modeling.vision_contracts import (
+    FILTERS,
+    FROZEN,
+    KINDS,
+    NETWORKS,
+    VisionSpec,
+)
 from veri_ufku.modeling.vision_metrics import detection_metrics, segmentation_metrics
 from veri_ufku.storage.project_model import ProjectError
 from veri_ufku.storage.project_store import file_hash
 
 LIMIT = 16 * 1024**2
-# Büyük ağın bloklarındaki filtre sayısı; her blok kenarı yarıya indirir.
-FILTERS = (16, 32, 64)
-# Kayıtlı modelden devam ederken hazır alınan ve değişmeyen ilk parçalar.
-FROZEN = dict(small=1, large=4 * len(FILTERS))
+# Hazır filtreler de öğrenecekse adımlar küçülür; bildiklerini bir anda unutmasınlar.
+GENTLE = 0.3
 
 
 def build_network(network, size, outputs):
@@ -65,6 +69,17 @@ def build_network(network, size, outputs):
         channels = wide
     return nn.Sequential(
         *parts, nn.AdaptiveAvgPool2d(1), nn.Flatten(), nn.Linear(channels, outputs)
+    )
+
+
+def resumed(spec, saved):
+    """The saved model decides the network and the image size; the person need not know them."""
+    network = KINDS[saved["architecture"]]
+    rate = NETWORKS[network]["learning_rate"]
+    if spec.relearn != "head":
+        rate = round(rate * GENTLE, 6)
+    return VisionSpec.from_dict(
+        dict(spec.data(), network=network, size=saved["size"], learning_rate=rate)
     )
 
 
@@ -423,6 +438,10 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
     control = control or Control()
     spec = VisionSpec.from_dict(parameters)
     start = time.monotonic()
+    pretrained = info = None
+    if spec.task == "transfer":
+        pretrained, info = local_weights(spec.model_folder)
+        spec = resumed(spec, pretrained)
     f, records, rgb, masks, boxes, excluded = catalog_arrays(request, spec, control)
     protocol, plan, parts = plan_for(request, spec, f, records)
     a, b, _, _, _ = parts
@@ -565,10 +584,8 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
                     "Eğitim kısmında en az iki sınıf olmalı ve doğrulamadaki her sınıf eğitimde de bulunmalı. Az görüntülü sınıfa görüntü ekle."
                 )
             model = build_network(spec.network, spec.size, len(labels))
-            ready = model[: FROZEN[spec.network]]
-            pretrained = None
-            if spec.task == "transfer":
-                pretrained, info = local_weights(spec.model_folder)
+            ready = model[: FROZEN[spec.network][spec.relearn]]
+            if pretrained:
                 held = [records[i] for i in np.concatenate((b, parts[3]))]
                 if any(
                     near(p, h)
@@ -588,19 +605,9 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
                     raise ProjectError(
                         "Kayıtlı modelin eğitim görüntüleri bu verinin sınav görüntüleriyle örtüşüyor. Sonuç yanıltıcı olacağı için aktarım yapılmadı."
                     )
-                saved = KINDS[pretrained["architecture"]]
-                if saved != spec.network:
-                    name = "büyük" if saved == "large" else "küçük"
-                    raise ProjectError(
-                        f"Kayıtlı model {name} ağla eğitilmiş. Ağ olarak {name} CNN'i seç."
-                    )
-                if pretrained["size"] != spec.size:
-                    raise ProjectError(
-                        "Görüntü kenarı kayıtlı modelinkiyle aynı olmalı."
-                    )
                 old = unpack(pretrained["weights"])
                 current = model.state_dict()
-                for key in ready.state_dict():
+                for key in model[:-1].state_dict():
                     current[key] = old[key]
                 validate_weights(model, current)
                 for param in ready.parameters():
@@ -618,8 +625,23 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
                 ],
                 dtype=t.int64,
             )
-            compared = spec.network == "large"
-            rounds = spec.epochs * (2 if compared else 1)
+            # Kayıtlı modelden başlamak, aynı ağa sıfırdan başlamayı geçmeli; büyük ağ da küçüğü.
+            other = (
+                dict(
+                    network=spec.network,
+                    metric="scratch_accuracy",
+                    note="Karşılaştırma için aynı ağ sıfırdan eğitiliyor",
+                )
+                if pretrained
+                else dict(
+                    network="small",
+                    metric="small_network_accuracy",
+                    note="Karşılaştırma için küçük ağ eğitiliyor",
+                )
+                if spec.network == "large"
+                else None
+            )
+            rounds = spec.epochs * (2 if other else 1)
 
             def after(epoch, tl, vl, optimizer, rng, best):
                 data["epoch"] = epoch
@@ -665,32 +687,33 @@ def calculate(request, parameters, work, control=None, checkpoint=lambda v: None
                 loss="cross_entropy",
                 scope="same holdout; final test untouched",
             )
-            if compared:
-                # Büyük ağ, aynı görüntülerde küçük ağı da geçmeli.
+            if other:
                 t.manual_seed(spec.seed)
-                small = build_network("small", spec.size, len(labels))
+                rival = build_network(other["network"], spec.size, len(labels))
                 found = fit_network(
-                    small,
+                    rival,
                     spec,
                     x,
                     y,
                     (a, b),
-                    NETWORKS["small"]["learning_rate"],
+                    NETWORKS[other["network"]]["learning_rate"],
                     control,
                     lambda epoch, *_: control.progress(
-                        "Karşılaştırma için küçük ağ eğitiliyor",
+                        other["note"],
                         spec.epochs + epoch,
                         rounds,
                     ),
                 )
-                data["metrics"]["small_network_accuracy"] = float(
-                    accuracy_score(truth, probabilities(small, found, x[b]).argmax(1))
+                data["metrics"][other["metric"]] = float(
+                    accuracy_score(truth, probabilities(rival, found, x[b]).argmax(1))
                 )
             data["model_weights"] = pack(best)
             data["model_kind"] = NETWORKS[spec.network]["kind"]
             data["model_labels"] = labels
             data["backbone_frozen"] = (
-                before == pack(ready.state_dict()) if pretrained else False
+                before == pack(ready.state_dict())
+                if pretrained and spec.relearn == "head"
+                else False
             )
             data["predictions"] = [
                 dict(

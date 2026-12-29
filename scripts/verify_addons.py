@@ -54,7 +54,7 @@ IN_APP_TESTS = {
         "tests/test_neural.py",
         # The script test starts a separate Python, which the packaged app lacks.
         "tests/test_vision_network.py::test_large_network_learns_what_color_cannot_tell",
-        "tests/test_vision_network.py::test_large_model_file_transfer_and_mismatch",
+        "tests/test_vision_network.py::test_saved_large_model_goes_on_learning",
         "tests/test_vision_network.py::test_cancel_while_the_small_network_is_compared",
         "tests/test_recurrent.py::test_network_learns_a_pattern_the_simple_method_misses",
         "tests/test_recurrent.py::test_same_seed_same_numbers_and_threads_are_given_back",
