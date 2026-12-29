@@ -393,18 +393,20 @@ jobs:
           "$app" --smoke-test
           env -u QT_QPA_PLATFORM -u QT_QUICK_BACKEND "$app" --smoke-test
           "$app" -c "$(cat scripts/installed_probe.py)"
-      - name: Core tests from source (storage, jobs, export, journey)
-        if: always()
-        run: |
-          uv run --no-sync python -m pytest -q -p no:cacheprovider --durations=10 \
-            tests/test_config.py tests/test_projects.py tests/test_jobs.py \
-            tests/test_exports.py tests/test_search_store.py tests/test_privacy.py \
-            tests/test_workflow.py tests/test_journey_gui.py
       - name: Build add-on archives and use them in the installed app
         if: always()
         run: |
           uv run --no-sync python scripts/build_addons.py --out dist/addons
           uv run --no-sync python scripts/verify_addons.py dist/addons --app /Applications/Veri_Ufku.app/Contents/MacOS/Veri_Ufku
+      - name: Core tests from source (storage, jobs, export, journey)
+        if: always()
+        # test_workflow.py ileri istatistik ister; pakete girmesin diye en sonda kurulur.
+        run: |
+          uv sync --locked --inexact --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech --extra statistics-advanced --no-install-package vosk
+          uv run --no-sync python -m pytest -q -p no:cacheprovider --durations=10 \
+            tests/test_config.py tests/test_projects.py tests/test_jobs.py \
+            tests/test_exports.py tests/test_search_store.py tests/test_privacy.py \
+            tests/test_workflow.py tests/test_journey_gui.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Veri_Ufku-addons-macos
