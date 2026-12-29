@@ -35,3 +35,8 @@ htmlcov/
 # Windows PyInstaller çıktıları
 packaging/pyinstaller/build/
 packaging/pyinstaller/dist/
+
+# Yerel paket çıktıları
+/result
+/result-*
+/*.snap

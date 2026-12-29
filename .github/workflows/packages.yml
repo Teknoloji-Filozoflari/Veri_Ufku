@@ -1,6 +1,6 @@
-name: Veri_Ufku Windows and Linux packages
-# Windows'ta doğal (WSL'siz) çalışmayı denetler; Windows ve Linux için indirilebilir paket üretir.
-# main'e her itmede "onizleme" ön sürümündeki Windows .zip ve Linux .tar.gz güncellenir.
+name: Veri_Ufku Windows, Linux and macOS packages
+# Windows'ta doğal (WSL'siz) çalışmayı denetler; Windows, Linux ve macOS paketlerini üretir,
+# her birini kurup açar. main'e her itmede "onizleme" ön sürümündeki dosyalar güncellenir.
 on:
   push:
     branches: [main]
@@ -46,7 +46,7 @@ jobs:
   package:
     # Testlerden bağımsız koşar; paket hatası ayrı görünür.
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 80
     env:
       QT_QPA_PLATFORM: offscreen
       QT_QUICK_BACKEND: software
@@ -88,6 +88,21 @@ jobs:
           cp README.md LICENSE packaging/pyinstaller/dist/Veri_Ufku/
           cd packaging/pyinstaller/dist
           7z a -tzip ../../../Veri_Ufku-windows-x64.zip Veri_Ufku > /dev/null
+      - name: Build the installer (Inno Setup, current user only)
+        run: uv run --no-sync python scripts/build_windows_installer.py --build-number "$GITHUB_RUN_NUMBER"
+      - name: Sign the installer (only when the certificate secret exists)
+        env:
+          VU_PFX_BASE64: ${{ secrets.VU_SIGN_PFX_BASE64 }}
+          VU_SIGN_PASSWORD: ${{ secrets.VU_SIGN_PASSWORD }}
+        run: |
+          if [ -z "$VU_PFX_BASE64" ]; then echo "İmza sertifikası tanımlı değil; imzasız."; exit 0; fi
+          echo "$VU_PFX_BASE64" | base64 -d > "$RUNNER_TEMP/sign.pfx"
+          signtool=$(ls /c/Program\ Files\ \(x86\)/Windows\ Kits/10/bin/*/x64/signtool.exe | tail -1)
+          "$signtool" sign //fd SHA256 //f "$RUNNER_TEMP/sign.pfx" //p "$VU_SIGN_PASSWORD" \
+            //tr http://timestamp.digicert.com //td SHA256 Veri_Ufku-Setup-x64.exe
+          rm -f "$RUNNER_TEMP/sign.pfx"
+      - name: Install, open in a native window, uninstall
+        run: uv run --no-sync python scripts/build_windows_installer.py --test
       - name: Build add-on archives (torch, maps, Bayes, connectors, statsmodels, boosting)
         run: |
           uv run --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech --frozen python scripts/build_addons.py --out dist/addons
@@ -115,7 +130,10 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Veri_Ufku-windows-x64
-          path: Veri_Ufku-windows-x64.zip
+          path: |
+            Veri_Ufku-windows-x64.zip
+            Veri_Ufku-Setup-x64.exe
+          compression-level: 0
           retention-days: 30
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -124,7 +142,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
   linux-package:
-    runs-on: ubuntu-24.04
+    # Paketler derlendiği sistemin glibc'sini ister: desteklenen en eski Ubuntu (glibc 2.35).
+    runs-on: ubuntu-22.04
     timeout-minutes: 60
     env:
       QT_QPA_PLATFORM: offscreen
@@ -136,7 +155,10 @@ jobs:
       - name: Install Qt native runtime libraries
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y libegl1 libgl1
+          # Qt'nin X11 parçaları pakete girer; yoksa masaüstünde ayrıca kurulmaları gerekir.
+          sudo apt-get install --no-install-recommends -y libegl1 libgl1 rpm \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 \
+            libxcb-shape0 libxcb-util1 libxcb-xinerama0 libxcb-xkb1 libxkbcommon-x11-0
       - name: Install fixed uv tool
         run: python3 -m pip install uv==0.12.23
       - name: Resolve fixed Python and install locked runtime dependencies
@@ -152,6 +174,21 @@ jobs:
         run: |
           cp README.md LICENSE packaging/pyinstaller/dist/Veri_Ufku/
           tar -C packaging/pyinstaller/dist -czf Veri_Ufku-linux-x64.tar.gz Veri_Ufku
+      - name: Build AppImage, .deb and .rpm from the same folder
+        run: |
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/appimagetool" \
+            https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/runtime" \
+            https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+          (cd "$RUNNER_TEMP" && sha256sum --check --strict) <<'EOF'
+          ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimagetool
+          2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  runtime
+          EOF
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          uv run --no-sync python scripts/build_linux_packages.py \
+            --bundle packaging/pyinstaller/dist/Veri_Ufku --out dist/linux \
+            --build-number "$GITHUB_RUN_NUMBER" \
+            --appimagetool "$RUNNER_TEMP/appimagetool" --appimage-runtime "$RUNNER_TEMP/runtime"
       - name: Build add-on archives
         run: |
           uv run --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech --frozen python scripts/build_addons.py --out dist/addons
@@ -165,13 +202,247 @@ jobs:
         with:
           name: Veri_Ufku-linux-x64
           path: Veri_Ufku-linux-x64.tar.gz
+          compression-level: 0
           retention-days: 30
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Veri_Ufku-linux-packages
+          path: dist/linux/*
+          compression-level: 0
+          retention-days: 30
+  linux-install:
+    # Paketi normal kullanıcı olarak açar; uygulama klasörü kullanıcıya kapalıdır.
+    needs: linux-package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:26.04", "fedora:43", "opensuse/tumbleweed"]
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # official v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: Veri_Ufku-linux-packages
+          path: packages
+      - name: Install with the system's package manager
+        run: |
+          useradd --create-home deneme
+          if command -v apt-get > /dev/null; then
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update
+            apt-get install --no-install-recommends -y xvfb ca-certificates
+            apt-get install --no-install-recommends -y ./packages/veri-ufku_amd64.deb
+          elif command -v dnf > /dev/null; then
+            dnf install -y xorg-x11-server-Xvfb util-linux ./packages/veri-ufku.x86_64.rpm
+          else
+            zypper --non-interactive install xorg-x11-server-Xvfb util-linux
+            zypper --non-interactive install --allow-unsigned-rpm ./packages/veri-ufku.x86_64.rpm
+          fi
+          du -sh /usr/lib/veri-ufku
+      - name: Open as a normal user, remove, keep the user's files
+        run: |
+          install -d -m 755 /tmp/deneme
+          cp scripts/check_installed.sh scripts/installed_probe.py /tmp/deneme/
+          runuser -u deneme -- env -i HOME=/home/deneme PATH=/usr/bin:/bin LANG=C.UTF-8 \
+            sh -c 'cd && sh /tmp/deneme/check_installed.sh veri-ufku'
+          find /home/deneme -maxdepth 4 -path '*veri_ufku*' | sort > /tmp/before
+          test -s /tmp/before
+          if command -v apt-get > /dev/null; then apt-get purge -y veri-ufku; else rpm -e veri-ufku; fi
+          test ! -e /usr/lib/veri-ufku && test ! -e /usr/bin/veri-ufku
+          find /home/deneme -maxdepth 4 -path '*veri_ufku*' | sort | diff /tmp/before -
+  linux-tests:
+    # Projenin kendi testleri kurulu .deb'in (eklentilerle) ve AppImage'ın içinde.
+    needs: linux-package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # official v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: Veri_Ufku-*linux*
+          merge-multiple: true
+          path: packages
+      - name: Test environment and package
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y xvfb ./packages/veri-ufku_amd64.deb
+          python3 -m pip install uv==0.12.23
+          uv sync --locked --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech
+          uv pip install pytest==9.1.1
+      - name: Installed .deb with every add-on
+        run: uv run --no-sync python scripts/verify_addons.py packages --app /usr/bin/veri-ufku
+      - name: AppImage from a read-only mount
+        run: |
+          chmod +x packages/Veri_Ufku-x86_64.AppImage
+          sudo ln -s "$PWD/packages/Veri_Ufku-x86_64.AppImage" /usr/local/bin/veri-ufku-appimage
+          sh scripts/check_installed.sh veri-ufku-appimage
+          mkdir empty
+          uv run --no-sync python scripts/verify_addons.py empty --app packages/Veri_Ufku-x86_64.AppImage
+      - name: Upgrade keeps one version and the user's files
+        run: |
+          mkdir -p old/DEBIAN old/usr/lib/veri-ufku/_internal
+          echo eski > old/usr/lib/veri-ufku/_internal/eski.txt
+          printf 'Package: veri-ufku\nVersion: 0.1.0+0-1\nArchitecture: amd64\nMaintainer: x <x@example.invalid>\nDescription: old\n' > old/DEBIAN/control
+          dpkg-deb --root-owner-group --build old old.deb
+          sudo apt-get install -y --allow-downgrades ./old.deb
+          sudo apt-get install -y ./packages/veri-ufku_amd64.deb
+          test ! -e /usr/lib/veri-ufku/_internal/eski.txt
+          veri-ufku --smoke-test
+  snap:
+    needs: linux-package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # official v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: Veri_Ufku-*linux*
+          merge-multiple: true
+          path: packages
+      - name: Restore the tested folder
+        run: |
+          mkdir -p build/bundle
+          tar -C build/bundle -xzf packages/Veri_Ufku-linux-x64.tar.gz
+          rm packages/Veri_Ufku-linux-x64.tar.gz packages/*.deb packages/*.rpm packages/*.AppImage
+          sed -i "s/^version: '\(.*\)'$/version: '\1+$GITHUB_RUN_NUMBER'/" snap/snapcraft.yaml
+          grep '^version' snap/snapcraft.yaml
+      - uses: canonical/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79 # v1.3.0
+        id: snapcraft
+      - name: Install strict Snap and open it
+        env:
+          SNAP_PACKAGE: ${{ steps.snapcraft.outputs.snap }}
+        run: |
+          mv "$SNAP_PACKAGE" veri-ufku_amd64.snap
+          ls -l veri-ufku_amd64.snap
+          rm -rf build
+          sudo apt-get update
+          sudo apt-get install --yes xvfb
+          sudo snap install --dangerous ./veri-ufku_amd64.snap
+          sudo snap connect veri-ufku:x11
+          snap connections veri-ufku
+          time QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software veri-ufku --smoke-test
+          time QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software veri-ufku --smoke-test
+          sh scripts/check_installed.sh veri-ufku
+      - name: Project's own tests and every add-on inside the strict Snap
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+        run: |
+          python3 -m pip install uv==0.12.23
+          uv sync --locked --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech
+          uv pip install pytest==9.1.1
+          mkdir -p "$HOME/deneme"
+          TMPDIR="$HOME/deneme" uv run --no-sync python scripts/verify_addons.py packages --app /snap/bin/veri-ufku
+      - name: What the sandbox refused
+        if: always()
+        run: sudo journalctl -k --no-pager | grep -E 'apparmor="DENIED"|SECCOMP' | grep -i veri-ufku | sed -E 's/.*(apparmor=|type=1326)/\1/; s/pid=[0-9]+//' | sort | uniq -c | sort -rn | head -40
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Veri_Ufku-linux-snap
+          path: veri-ufku_amd64.snap
+          compression-level: 0
+          retention-days: 30
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+      VU_TEST_HARD_EXIT: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # official v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install fixed uv tool and the core dependencies
+        # Kilitli vosk sürümünün macOS paketi yok; bkz. packaging/macos/requirements.txt
+        run: |
+          python3 -m pip install --break-system-packages uv==0.12.23
+          python3 -m uv sync --locked --no-dev --extra formats --extra arrays --extra audio --extra graphs --extra privacy --extra audio-speech --no-install-package vosk
+          python3 -m uv pip install --no-deps --require-hashes -r packaging/macos/requirements.txt
+          python3 -m uv pip install pytest==9.1.1 pyinstaller==6.22.3
+          echo "$(python3 -c 'import sysconfig; print(sysconfig.get_path("scripts"))')" >> "$GITHUB_PATH"
+      - name: Build Veri_Ufku.app
+        working-directory: packaging/pyinstaller
+        run: uv run --no-sync pyinstaller --noconfirm --clean veri_ufku.spec
+      - name: Zip, unpack elsewhere and open
+        run: |
+          cp README.md LICENSE packaging/pyinstaller/dist/Veri_Ufku.app/Contents/Resources/
+          codesign --force --sign - packaging/pyinstaller/dist/Veri_Ufku.app
+          codesign --verify --deep --strict packaging/pyinstaller/dist/Veri_Ufku.app
+          ditto -c -k --keepParent packaging/pyinstaller/dist/Veri_Ufku.app Veri_Ufku-macos-arm64.zip
+          ls -l Veri_Ufku-macos-arm64.zip
+          sudo ditto -x -k Veri_Ufku-macos-arm64.zip /Applications
+          sudo chown -R root:wheel /Applications/Veri_Ufku.app
+          du -sh /Applications/Veri_Ufku.app
+          defaults read /Applications/Veri_Ufku.app/Contents/Info.plist
+          app=/Applications/Veri_Ufku.app/Contents/MacOS/Veri_Ufku
+          "$app" --smoke-test
+          env -u QT_QPA_PLATFORM -u QT_QUICK_BACKEND "$app" --smoke-test
+          "$app" -c "$(cat scripts/installed_probe.py)"
+      - name: Core tests from source (storage, jobs, export, journey)
+        if: always()
+        run: |
+          uv run --no-sync python -m pytest -q -p no:cacheprovider --durations=10 \
+            tests/test_config.py tests/test_projects.py tests/test_jobs.py \
+            tests/test_exports.py tests/test_search_store.py tests/test_privacy.py \
+            tests/test_workflow.py tests/test_journey_gui.py
+      - name: Build add-on archives and use them in the installed app
+        if: always()
+        run: |
+          uv run --no-sync python scripts/build_addons.py --out dist/addons
+          uv run --no-sync python scripts/verify_addons.py dist/addons --app /Applications/Veri_Ufku.app/Contents/MacOS/Veri_Ufku
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Veri_Ufku-addons-macos
+          path: dist/addons/*
+          retention-days: 30
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Veri_Ufku-macos-arm64
+          path: Veri_Ufku-macos-arm64.zip
+          compression-level: 0
+          retention-days: 30
+  nix:
+    # Yayımlanan bir dosyası yok; flake.nix'in çalıştığını denetler.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # official v4.2.2
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@2126ae7fc54c9df00dd18f7f18754393182c73cd # v31.9.1
+      - name: Build and open
+        run: |
+          if [ ! -f flake.lock ]; then
+            nix flake lock
+            git add --intent-to-add flake.lock
+            echo "== flake.lock"; cat flake.lock
+          fi
+          nix build --print-build-logs
+          nix flake check --print-build-logs
+          nix path-info --closure-size --human-readable ./result
+          sudo apt-get update
+          sudo apt-get install --yes xvfb
+          export PATH="$PWD/result/bin:$PATH"
+          sh scripts/check_installed.sh veri-ufku
   publish:
     # Yalnız main: herkesin Releases sayfasından indirebileceği güncel önizleme.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [tests, package, linux-package]
+    needs: [tests, package, linux-package, linux-install, linux-tests, snap, macos]
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 40
     permissions:
       contents: write
     steps:
@@ -188,17 +459,31 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          title="Önizleme (Windows, macOS ve Linux)"
           notes="main dalındaki ${GITHUB_SHA::7} sürümünden otomatik üretilen önizleme paketleri.
 
-          Windows: Veri_Ufku-windows-x64.zip dosyasını indirin, Tümünü ayıkla deyin, Veri_Ufku klasöründeki Veri_Ufku.exe'yi çalıştırın.
-          Linux: Veri_Ufku-linux-x64.tar.gz dosyasını indirin, tar xzf Veri_Ufku-linux-x64.tar.gz ile açın, Veri_Ufku/Veri_Ufku dosyasını çalıştırın."
+          | Sistem | Dosya | Başlatma |
+          |---|---|---|
+          | Windows 10/11 | Veri_Ufku-Setup-x64.exe | Çift tıklayıp kurun, Başlat menüsünden açın |
+          | Windows, kurulumsuz | Veri_Ufku-windows-x64.zip | Tümünü ayıkla deyin, Veri_Ufku.exe'yi çalıştırın |
+          | macOS (Apple Silicon) | Veri_Ufku-macos-arm64.zip | Açıp Veri_Ufku.app'i Uygulamalar'a taşıyın |
+          | Debian, Ubuntu, Pardus | veri-ufku_amd64.deb | sudo apt install ./veri-ufku_amd64.deb |
+          | Fedora, openSUSE | veri-ufku.x86_64.rpm | sudo dnf install ./veri-ufku.x86_64.rpm |
+          | Her Linux | Veri_Ufku-x86_64.AppImage | Çalıştırma izni verip açın |
+          | Snap | veri-ufku_amd64.snap | sudo snap install --dangerous ./veri-ufku_amd64.snap |
+          | Linux, kurulumsuz | Veri_Ufku-linux-x64.tar.gz | Açıp Veri_Ufku/Veri_Ufku dosyasını çalıştırın |
+
+          Ayrıntılı adımlar README'de. addon-*.zip dosyalarını uygulama kendisi indirir."
           if gh release view onizleme > /dev/null 2>&1; then
-            gh release edit onizleme --notes "$notes"
+            gh release edit onizleme --title "$title" --notes "$notes"
           else
             gh release create onizleme --prerelease --target "$GITHUB_SHA" \
-              --title "Önizleme (Windows + Linux)" --notes "$notes"
+              --title "$title" --notes "$notes"
           fi
           python3 src-tree/scripts/merge_addon_index.py .
-          gh release upload onizleme Veri_Ufku-windows-x64.zip Veri_Ufku-linux-x64.tar.gz \
-            addon-*.zip addons-index.json --clobber
-          if [ -f Veri_Ufku-windows-x64.msix ]; then gh release upload onizleme Veri_Ufku-windows-x64.msix --clobber; fi
+          packages=(Veri_Ufku-Setup-x64.exe Veri_Ufku-windows-x64.zip Veri_Ufku-macos-arm64.zip
+            Veri_Ufku-x86_64.AppImage veri-ufku_amd64.deb veri-ufku.x86_64.rpm veri-ufku_amd64.snap
+            Veri_Ufku-linux-x64.tar.gz)
+          if [ -f Veri_Ufku-windows-x64.msix ]; then packages+=(Veri_Ufku-windows-x64.msix); fi
+          sha256sum "${packages[@]}" > SHA256SUMS
+          gh release upload onizleme "${packages[@]}" addon-*.zip addons-index.json SHA256SUMS --clobber

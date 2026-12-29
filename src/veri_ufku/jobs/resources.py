@@ -1,7 +1,7 @@
 """Lightweight shared RSS probe; importing it never initializes a backend.
 
 Linux reads /proc and kills through pidfd; Windows uses Toolhelp/psapi and a
-process creation time as identity against PID reuse.
+process creation time as identity against PID reuse; macOS asks libproc.
 """
 
 import os
@@ -35,6 +35,11 @@ def process_tree(pid):
         if current in found:
             continue
         found.add(current)
+        if compat.MACOS:
+            from veri_ufku.compat_macos import process_children
+
+            pending.extend(process_children(current))
+            continue
         try:
             for task in Path(f"/proc/{current}/task").iterdir():
                 pending.extend(int(p) for p in (task / "children").read_text().split())
@@ -46,6 +51,10 @@ def process_tree(pid):
 def process_identity(pid):
     if compat.WINDOWS:
         return compat.process_creation_time(pid)
+    if compat.MACOS:
+        from veri_ufku import compat_macos
+
+        return compat_macos.process_identity(pid)
     try:
         # comm may contain spaces/parentheses; fields following the final ')' are fixed.
         return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19]
@@ -59,7 +68,7 @@ def terminate_identity(pid, identity):
 
     if identity is None:
         return
-    if compat.WINDOWS:
+    if compat.WINDOWS or compat.MACOS:
         if process_identity(pid) == identity:
             compat.kill_pid(pid)
         return

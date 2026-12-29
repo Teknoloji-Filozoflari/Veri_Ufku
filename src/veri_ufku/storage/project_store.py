@@ -99,6 +99,10 @@ def filesystem(path):
     """Longest matching mount, including sandbox bind mounts. Unknown is not supported."""
     if compat.WINDOWS:
         return compat.windows_filesystem(path)
+    if compat.MACOS:
+        from veri_ufku import compat_macos
+
+        return compat_macos.filesystem(path)
     resolved = str(Path(path).resolve())
     matches = []
     for line in Path("/proc/self/mountinfo").read_text().splitlines():
@@ -115,6 +119,12 @@ def require_local(path):
         if fs not in {"ntfs", "refs"}:
             raise ProjectError(
                 f"Bu dosya sisteminde yazma doğrulanmadı ({fs}). Yerel bir NTFS sürücüsünde klasör seç."
+            )
+        return fs
+    if compat.MACOS:
+        if fs not in {"apfs", "hfs"}:
+            raise ProjectError(
+                f"Bu dosya sisteminde yazma doğrulanmadı ({fs}). Mac'in kendi diskinde bir klasör seç."
             )
         return fs
     if fs not in {"ext4", "btrfs", "tmpfs"}:
@@ -162,7 +172,7 @@ class CheckedWriter:
 
 
 def publish_directory(parent, temporary, destination):
-    """Linux renameat2 NOREPLACE: an intervening target is never overwritten."""
+    """Linux renameat2 NOREPLACE, macOS RENAME_EXCL: never overwrites a target."""
     if compat.WINDOWS:
         # MoveFileEx without REPLACE_EXISTING fails on an existing target.
         try:
@@ -174,18 +184,25 @@ def publish_directory(parent, temporary, destination):
         return
     fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        libc = ctypes.CDLL(None, use_errno=True)
-        rename = libc.renameat2
-        rename.argtypes = [
-            ctypes.c_int,
-            ctypes.c_char_p,
-            ctypes.c_int,
-            ctypes.c_char_p,
-            ctypes.c_uint,
-        ]
-        rename.restype = ctypes.c_int
-        if rename(fd, os.fsencode(temporary), fd, os.fsencode(destination), 1) != 0:
-            error = ctypes.get_errno()
+        if compat.MACOS:
+            from veri_ufku import compat_macos
+
+            error = compat_macos.rename_exclusive(fd, temporary, destination)
+        else:
+            libc = ctypes.CDLL(None, use_errno=True)
+            rename = libc.renameat2
+            rename.argtypes = [
+                ctypes.c_int,
+                ctypes.c_char_p,
+                ctypes.c_int,
+                ctypes.c_char_p,
+                ctypes.c_uint,
+            ]
+            rename.restype = ctypes.c_int
+            names = (os.fsencode(temporary), os.fsencode(destination))
+            failed = rename(fd, names[0], fd, names[1], 1) != 0
+            error = ctypes.get_errno() if failed else 0
+        if error:
             if error in {errno.EEXIST, errno.ENOTEMPTY}:
                 raise ProjectError(
                     "Farklı kaydet hedefi bu sırada oluşturulmuş; mevcut hedef korunuyor."
@@ -199,8 +216,8 @@ def publish_directory(parent, temporary, destination):
 class ProjectStore:
     def __init__(self, root):
         self.root = Path(root).resolve(strict=True)
-        if compat.WINDOWS:
-            # No directory fds: paths are revalidated against recorded identities.
+        if not compat.PINNED_DIRECTORIES:
+            # No path below a directory fd: paths are revalidated against recorded identities.
             self.root_fd = None
             self.base = self.root
         else:
@@ -230,8 +247,8 @@ class ProjectStore:
             or any(p in {"..", "."} for p in parts)
         ):
             raise ProjectError("Proje yolu geçersiz.")
-        if compat.WINDOWS:
-            return self._windows_path(parts)
+        if not compat.PINNED_DIRECTORIES:
+            return self._checked_path(parts)
         parent_fd = self.root_fd
         key_parts = []
         for part in parts[:-1]:
@@ -263,7 +280,7 @@ class ProjectStore:
             raise ProjectError("Proje içindeki sembolik bağlantılar desteklenmiyor.")
         return result
 
-    def _windows_path(self, parts):
+    def _checked_path(self, parts):
         """Path walk that refuses links/junctions and replaced directories."""
         current = self.root
         key_parts = []
@@ -1466,8 +1483,9 @@ class ProjectStore:
             candidate.save()
             # Verify the completed copy before making its directory visible.
             candidate._load("ACTIVE")
-            if compat.WINDOWS:
-                # Windows cannot rename a directory holding an open lock file.
+            if not compat.PINNED_DIRECTORIES:
+                # Windows cannot rename a directory holding an open lock file, and
+                # without a pinned directory the open copy would keep its old path.
                 candidate.close()
                 publish_directory(parent, temporary_name, target.name)
                 return ProjectStore.open(parent / target.name)
@@ -1486,7 +1504,7 @@ class ProjectStore:
             os.fsync(self.lock_fd)
             compat.unlock(self.lock_fd)
             os.close(self.lock_fd)
-        if not compat.WINDOWS:
+        if compat.PINNED_DIRECTORIES:
             for fd in self.directory_fds.values():
                 os.close(fd)
             os.close(self.root_fd)

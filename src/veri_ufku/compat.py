@@ -1,8 +1,10 @@
-"""Platform layer: Linux keeps its kernel guarantees; Windows gets honest equivalents.
+"""Platform layer: Linux keeps its kernel guarantees; the others get honest equivalents.
 
 Linux paths use openat/renameat2/flock/rlimits. Windows has no dir_fd, /proc or
 POSIX rlimits, so the same contracts are kept with path checks, mandatory byte
-locks and Win32 queries. Everything here is import-safe on both platforms.
+locks and Win32 queries. macOS has dir_fd and flock but no /proc: project paths are
+checked as on Windows and process queries go through compat_macos. Everything here is
+import-safe on every platform.
 """
 
 import json
@@ -13,6 +15,9 @@ import time
 from pathlib import Path
 
 WINDOWS = os.name == "nt"
+MACOS = sys.platform == "darwin"
+# Only /proc/self/fd lets SQLite and Arrow open a file below a pinned directory.
+PINNED_DIRECTORIES = not (WINDOWS or MACOS)
 
 # Flags missing on Windows become no-ops; O_BINARY stops CRT newline translation.
 O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
@@ -134,6 +139,10 @@ def _windows_process_handle(pid, access):
 
 def rss_bytes(pid):
     """Resident memory of pid; 0 when unknown."""
+    if MACOS:
+        from veri_ufku import compat_macos
+
+        return compat_macos.rss_bytes(pid)
     if not WINDOWS:
         try:
             with open(f"/proc/{pid}/statm") as stream:
@@ -179,7 +188,8 @@ def peak_rss_bytes():
         return rss_bytes(os.getpid())
     import resource
 
-    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return peak if MACOS else peak * 1024  # bytes on macOS, KiB on Linux
 
 
 def windows_process_children():
@@ -286,6 +296,10 @@ def pid_alive(pid):
 
 def boot_identity():
     """Per-boot identifier used to tell a stale lock from a live one."""
+    if MACOS:
+        from veri_ufku import compat_macos
+
+        return compat_macos.boot_identity()
     if not WINDOWS:
         return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     import ctypes
@@ -315,8 +329,19 @@ def windows_filesystem(path):
 
 
 def user_dirs():
-    """config, state, cache, data roots (XDG on Linux, %APPDATA% on Windows)."""
+    """config, state, cache, data roots.
+
+    XDG on Linux, %APPDATA% on Windows, ~/Library on macOS.
+    """
     home = Path.home()
+    if MACOS:
+        support = home / "Library" / "Application Support" / "veri_ufku"
+        defaults = (
+            support / "config",
+            support / "state",
+            home / "Library" / "Caches" / "veri_ufku",
+            support / "data",
+        )
     if WINDOWS:
         roaming = Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming")
         local = Path(os.environ.get("LOCALAPPDATA") or home / "AppData" / "Local")
@@ -326,6 +351,7 @@ def user_dirs():
             local / "veri_ufku" / "cache",
             local / "veri_ufku" / "data",
         )
+    if WINDOWS or MACOS:
         # An explicit XDG_*_HOME still wins (isolated tests, portable setups).
         return tuple(
             Path(os.environ[name]) / "veri_ufku" if os.environ.get(name) else default

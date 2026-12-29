@@ -1,6 +1,8 @@
-# PyInstaller spec: one-folder Windows and Linux build of Veri_Ufku.
+# PyInstaller spec: one-folder Windows and Linux build of Veri_Ufku, .app on macOS.
 # Build from the repository root:  pyinstaller packaging/pyinstaller/veri_ufku.spec
+import importlib.metadata
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -41,18 +43,26 @@ a = Analysis(
 )
 # "Ek modeller" eklentisindeki LightGBM (Windows'ta XGBoost da) OpenMP'yi kendi içinde
 # taşımaz, sistemde arar. scikit-learn'ün getirdiği kopya aranan adla da konur; böylece
-# eklenti, OpenMP kurulu olmayan bilgisayarda da açılır.
+# eklenti, OpenMP kurulu olmayan bilgisayarda da açılır. macOS'ta eklenti etkinleşirken
+# aynı kopyaya bağlanır (veri_ufku.addons.activate).
 sklearn_dir = Path(importlib.util.find_spec("sklearn").submodule_search_locations[0])
 if sys.platform == "win32":
     openmp_name, openmp = "vcomp140.dll", [sklearn_dir / ".libs" / "vcomp140.dll"]
+elif sys.platform == "darwin":
+    openmp_name, openmp = "libomp.dylib", [sklearn_dir / ".dylibs" / "libomp.dylib"]
 else:
     openmp_name = "libgomp.so.1"
     openmp = sorted((sklearn_dir.parent / "scikit_learn.libs").glob("libgomp-*.so*"))
 if len(openmp) != 1 or not openmp[0].is_file():
     raise SystemExit("scikit-learn OpenMP kitaplığı bulunamadı: " + repr(openmp))
-if not any(Path(entry[0]).name.lower() == openmp_name for entry in a.binaries
+if sys.platform != "darwin" and not any(Path(entry[0]).name.lower() == openmp_name for entry in a.binaries
            if Path(entry[0]).parent == Path(".")):
     a.binaries.append((openmp_name, str(openmp[0]), "BINARY"))
+if sys.platform.startswith("linux"):
+    # Derleme makinesinin eski C++ kitaplığı pakete girerse yeni dağıtımların ekran
+    # kartı sürücüsü açılmaz. Her masaüstü Linux'ta zaten var; paketler onu ister.
+    a.binaries = [entry for entry in a.binaries
+                  if entry[0] not in ("libstdc++.so.6", "libgcc_s.so.1")]
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
@@ -66,3 +76,22 @@ exe = EXE(
     console=False,
 )
 coll = COLLECT(exe, a.binaries, a.datas, name="Veri_Ufku")
+if sys.platform == "darwin":
+    # En eski macOS sürümünü, paketlenen kitaplıkların en yenisi belirler.
+    tags = [tag for dist in importlib.metadata.distributions()
+            for tag in re.findall(r"macosx_(\d+)_(\d+)_", dist.read_text("WHEEL") or "")]
+    oldest = max((int(major), int(minor)) for major, minor in tags)
+    version = importlib.metadata.version("veri-ufku")
+    app = BUNDLE(
+        coll,
+        name="Veri_Ufku.app",
+        icon="../../src/veri_ufku/assets/branding/logo.png",
+        bundle_identifier="org.veriufku.Veri_Ufku",
+        version=version,
+        info_plist={
+            "CFBundleVersion": version,
+            "LSApplicationCategoryType": "public.app-category.education",
+            "LSMinimumSystemVersion": ".".join(map(str, oldest)),
+            "NSHighResolutionCapable": True,
+        },
+    )

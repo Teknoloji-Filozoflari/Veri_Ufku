@@ -1,4 +1,4 @@
-"""Shared process admission for import and dataset jobs (rlimits on Linux only)."""
+"""Shared process admission for import and dataset jobs (rlimits: memory on Linux only)."""
 
 import os
 
@@ -56,14 +56,18 @@ def apply_process_limits(budget):
     # RLIMIT_DATA counts writable private memory. RLIMIT_AS would also count address
     # space that malloc arenas and threads only reserve: a 400 row IsolationForest
     # that used 470 MB was killed at the 2 GiB budget that way.
-    with open("/proc/self/status") as status:
-        baseline = next(
-            int(line.split()[1]) * 1024 for line in status if line.startswith("VmData:")
+    # macOS does not enforce either; there the supervisor's RSS probe does.
+    if not compat.MACOS:
+        with open("/proc/self/status") as status:
+            baseline = next(
+                int(line.split()[1]) * 1024
+                for line in status
+                if line.startswith("VmData:")
+            )
+        resource.setrlimit(
+            resource.RLIMIT_DATA,
+            (baseline + budget.ram_bytes, baseline + budget.ram_bytes),
         )
-    resource.setrlimit(
-        resource.RLIMIT_DATA,
-        (baseline + budget.ram_bytes, baseline + budget.ram_bytes),
-    )
     resource.setrlimit(
         resource.RLIMIT_CPU,
         (int(budget.max_wall_seconds) + 1, int(budget.max_wall_seconds) + 2),

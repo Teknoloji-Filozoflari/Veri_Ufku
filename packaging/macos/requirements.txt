@@ -1,0 +1,2 @@
+# Kilit dosyasındaki vosk 0.3.45'in macOS paketi yayımlanmadı; aynı arayüzün son macOS sürümü.
+vosk==0.3.44 --hash=sha256:029d0b3d6a5cff874c575b8a5814a4cccfb37608cff52e846c02a8c67a882801

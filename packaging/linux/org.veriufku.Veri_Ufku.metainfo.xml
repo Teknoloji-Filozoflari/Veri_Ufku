@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.veriufku.Veri_Ufku</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Veri_Ufku</name>
+  <summary>Local and offline data science workspace</summary>
+  <summary xml:lang="tr">Yerel ve çevrimdışı veri bilimi uygulaması</summary>
+  <developer id="org.veriufku">
+    <name>Teknoloji Filozofları</name>
+  </developer>
+  <description>
+    <p>Import data, clean it with reversible steps, explore it with charts, run statistical
+      analyses and train models. Everything runs on your own computer.</p>
+    <p xml:lang="tr">Veriyi içe aktar, geri alınabilir adımlarla temizle, grafiklerle keşfet,
+      istatistik çözümlemeleri yap ve model eğit. Her şey kendi bilgisayarında çalışır.</p>
+  </description>
+  <launchable type="desktop-id">org.veriufku.Veri_Ufku.desktop</launchable>
+  <url type="homepage">https://github.com/Teknoloji-Filozoflari/Veri_Ufku</url>
+  <url type="bugtracker">https://github.com/Teknoloji-Filozoflari/Veri_Ufku/issues</url>
+  <provides>
+    <binary>veri-ufku</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+</component>
