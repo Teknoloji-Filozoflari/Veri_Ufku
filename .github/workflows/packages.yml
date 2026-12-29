@@ -240,9 +240,9 @@ jobs:
             apt-get install --no-install-recommends -y xvfb ca-certificates
             apt-get install --no-install-recommends -y ./packages/veri-ufku_amd64.deb
           elif command -v dnf > /dev/null; then
-            dnf install -y xorg-x11-server-Xvfb util-linux ./packages/veri-ufku.x86_64.rpm
+            dnf install -y xorg-x11-server-Xvfb util-linux findutils diffutils ./packages/veri-ufku.x86_64.rpm
           else
-            zypper --non-interactive install xorg-x11-server-Xvfb util-linux
+            zypper --non-interactive install xorg-x11-server-Xvfb util-linux findutils diffutils
             zypper --non-interactive install --allow-unsigned-rpm ./packages/veri-ufku.x86_64.rpm
           fi
           du -sh /usr/lib/veri-ufku
