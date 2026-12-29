@@ -37,6 +37,12 @@ from veri_ufku.addons.store import META_NAME, platform_key  # noqa: E402
 PYTORCH_CPU = "https://download.pytorch.org/whl/cpu"
 # Shared native packages the add-on wheels were compiled against.
 PINNED = ("numpy", "scipy", "pyarrow", "pandas")
+# The locked builds exist for Windows and Linux only; on macOS the same release goes by
+# its ordinary name, which is a CPU build there.
+MACOS_NAMES = {"torch": "torch", "xgboost-cpu": "xgboost"}
+# macOS wheels that expect OpenMP from Homebrew. They get a neighbouring file instead,
+# which veri_ufku.addons.activate links to the copy inside the app.
+MACOS_OPENMP = ("lightgbm/lib/lib_lightgbm.dylib", "xgboost/lib/libxgboost.dylib")
 # Wheels that ship no licence text of their own; the archive must still carry it.
 LICENSES = {"catboost": ROOT / "docs/third_party/ekmodeller/catboost/LICENSE"}
 REQ = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==")
@@ -63,8 +69,33 @@ def _name(line: str) -> str:
     return re.sub(r"[-_.]+", "-", REQ.match(line).group(1)).lower()
 
 
+def _macos_requirement(line: str) -> str:
+    name = MACOS_NAMES.get(_name(line))
+    if name is None:
+        return line
+    return f"{name}==" + REQ.sub("", line).split(";")[0].strip().removesuffix("+cpu")
+
+
+def _use_neighbouring_openmp(site: Path) -> None:
+    for relative in MACOS_OPENMP:
+        library = site / relative
+        if not library.is_file():
+            continue
+        change = ["-change", "@rpath/libomp.dylib", "@loader_path/libomp.dylib"]
+        subprocess.run(["install_name_tool", *change, str(library)], check=True)
+        # Any edit breaks the signature, and Apple Silicon refuses such a library.
+        subprocess.run(["codesign", "-f", "-s", "-", str(library)], check=True)
+        linked = subprocess.run(
+            ["otool", "-L", str(library)], check=True, capture_output=True, text=True
+        ).stdout
+        if "@loader_path/libomp.dylib" not in linked:
+            raise SystemExit(f"{relative} no longer links OpenMP the known way")
+
+
 def build(spec, core_names: set[str], out: Path) -> dict:
     lines = [ln for ln in _export([spec.extra]) if _name(ln) not in core_names]
+    if sys.platform == "darwin":
+        lines = [_macos_requirement(ln) for ln in lines]
     print(
         f"[{spec.addon_id}] {len(lines)} packages:",
         ", ".join(_name(ln) for ln in lines),
@@ -90,7 +121,7 @@ def build(spec, core_names: set[str], out: Path) -> dict:
                         "--index-strategy",
                         "unsafe-best-match",
                     ]
-                    if spec.addon_id == "neural"
+                    if spec.addon_id == "neural" and sys.platform != "darwin"
                     else []
                 ),
                 "-r",
@@ -98,6 +129,8 @@ def build(spec, core_names: set[str], out: Path) -> dict:
             ],
             check=True,
         )
+        if sys.platform == "darwin":
+            _use_neighbouring_openmp(site)
         for cache in site.rglob("__pycache__"):
             shutil.rmtree(cache, ignore_errors=True)
         shutil.rmtree(site / "bin", ignore_errors=True)

@@ -28,6 +28,7 @@ if os.name != "nt":
     resource.setrlimit(resource.RLIMIT_CPU, (budget["cpu_seconds"], budget["cpu_seconds"]+1))
     resource.setrlimit(resource.RLIMIT_FSIZE, (budget["file_bytes"], budget["file_bytes"]))
     resource.setrlimit(resource.RLIMIT_NOFILE, (64,64))
+if sys.platform == "linux":
     baseline = next(int(x.split()[1])*1024 for x in Path("/proc/self/status").read_text().splitlines() if x.startswith("VmSize:"))
     resource.setrlimit(resource.RLIMIT_AS, (baseline+budget["ram_bytes"], baseline+budget["ram_bytes"]))
     os.sched_setaffinity(0, sorted(os.sched_getaffinity(0))[:budget["cpu_threads"]])

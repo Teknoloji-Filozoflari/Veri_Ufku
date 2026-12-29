@@ -51,7 +51,8 @@ def process_entry(spec, workspace, cancel, connection):
         for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
             os.environ[name] = str(spec.budget.cpu_threads)
         compat.restrict_cpus(spec.budget.cpu_threads)
-        if not compat.WINDOWS:
+        # macOS accepts no address space limit below what is already reserved.
+        if not (compat.WINDOWS or compat.MACOS):
             import resource
 
             resource.setrlimit(

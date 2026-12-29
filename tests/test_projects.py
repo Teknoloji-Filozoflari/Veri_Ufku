@@ -320,6 +320,26 @@ def test_samefile_symlink_collision_cleanup_and_fs_policy(tmp_path, monkeypatch)
     store.close()
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="mountinfo is Linux only")
+def test_filesystem_without_mount_list(tmp_path, monkeypatch):
+    """The strict Snap may not read /proc/self/mountinfo."""
+    from veri_ufku.storage import project_store
+
+    expected, read_text = project_store.filesystem(tmp_path), Path.read_text
+
+    def refuse(self, *args, **kwargs):
+        if str(self) == "/proc/self/mountinfo":
+            raise PermissionError(13, "Permission denied")
+        return read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", refuse)
+    known = {"ext4", "btrfs", "tmpfs"}
+    assert project_store.filesystem(tmp_path) == (
+        expected if expected in known else "unknown"
+    )
+    assert project_store.filesystem("/proc") == "unknown"
+
+
 def test_corrupt_active_no_blind_recovery_and_artifact_symlink(tmp_path):
     path = tmp_path / "project"
     source = tmp_path / "source"

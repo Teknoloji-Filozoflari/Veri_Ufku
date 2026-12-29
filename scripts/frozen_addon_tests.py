@@ -68,7 +68,9 @@ def main(plan):
     import veri_ufku
 
     app = Path(sys._MEIPASS).resolve()
-    assert app in Path(veri_ufku.__file__).resolve().parents, veri_ufku.__file__
+    # A macOS app keeps its data files in Resources, with links in Frameworks.
+    inside = app.parent if sys.platform == "darwin" else app
+    assert inside in Path(veri_ufku.__file__).resolve().parents, veri_ufku.__file__
     assert sys.flags.utf8_mode, (
         "the app would write Turkish text in the system code page"
     )

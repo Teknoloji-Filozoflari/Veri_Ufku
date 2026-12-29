@@ -1,0 +1,80 @@
+name: veri-ufku
+title: Veri_Ufku
+version: '0.1.0'
+base: core24
+summary: Yerel ve çevrimdışı veri bilimi uygulaması
+description: |
+  Veriyi içe aktar, geri alınabilir adımlarla temizle, grafiklerle keşfet,
+  istatistik çözümlemeleri yap ve model eğit. Her şey kendi bilgisayarında çalışır.
+grade: devel
+confinement: strict
+license: GPL-3.0-or-later
+platforms:
+  amd64:
+
+plugs:
+  # Python's process locks live in shared memory; this gives the app its own.
+  shared-memory:
+    private: true
+
+apps:
+  veri-ufku:
+    command: bin/veri-ufku
+    desktop: usr/share/applications/org.veriufku.Veri_Ufku.desktop
+    plugs:
+      - desktop
+      - desktop-legacy
+      - wayland
+      - x11
+      - opengl
+      - home
+      - removable-media
+      - network
+      - password-manager-service
+      - shared-memory
+    environment:
+      LD_LIBRARY_PATH: $SNAP/usr/lib/x86_64-linux-gnu:$SNAP/lib/x86_64-linux-gnu
+      FONTCONFIG_PATH: $SNAP/etc/fonts
+      FONTCONFIG_FILE: $SNAP/etc/fonts/fonts.conf
+      LIBGL_DRIVERS_PATH: $SNAP/usr/lib/x86_64-linux-gnu/dri
+      __EGL_VENDOR_LIBRARY_DIRS: $SNAP/usr/share/glvnd/egl_vendor.d
+
+parts:
+  # The PyInstaller folder that the Linux job built and tested.
+  app:
+    plugin: dump
+    source: build/bundle
+    organize:
+      Veri_Ufku: usr/lib/veri-ufku
+    build-attributes: [no-patchelf]
+    stage-packages:
+      - fontconfig-config
+      - fonts-dejavu-core
+      - libdrm2
+      - libegl-mesa0
+      - libegl1
+      - libgl1
+      - libgl1-mesa-dri
+      - libglx-mesa0
+      - libstdc++6
+      - libwayland-client0
+      - libwayland-cursor0
+      - libwayland-egl1
+      - libxcb1
+  launcher:
+    plugin: dump
+    source: snap/local
+    organize:
+      veri-ufku: bin/veri-ufku
+  desktop:
+    plugin: nil
+    source: .
+    override-build: |
+      branding=src/veri_ufku/assets/branding
+      share="$CRAFT_PART_INSTALL/usr/share"
+      install -Dm644 "$branding/icon-512.png" "$share/icons/hicolor/512x512/apps/org.veriufku.Veri_Ufku.png"
+      install -Dm644 packaging/linux/org.veriufku.Veri_Ufku.metainfo.xml -t "$share/metainfo"
+      install -Dm644 LICENSE "$share/doc/veri-ufku/copyright"
+      install -Dm644 "$branding/org.veriufku.Veri_Ufku.desktop" -t "$share/applications"
+      sed -i 's|^Icon=.*|Icon=${SNAP}/usr/share/icons/hicolor/512x512/apps/org.veriufku.Veri_Ufku.png|' \
+        "$share/applications/org.veriufku.Veri_Ufku.desktop"

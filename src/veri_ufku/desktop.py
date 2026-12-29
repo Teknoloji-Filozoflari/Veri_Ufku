@@ -12,6 +12,8 @@ ASSETS = Path(__file__).parent / "assets/branding"
 def install(data_home=None):
     if os.name == "nt":
         raise OSError("Windows: Başlat menüsü kısayolunu paket kurulumu oluşturur.")
+    if sys.platform == "darwin":
+        raise OSError("macOS: Veri_Ufku.app dosyasını Uygulamalar klasörüne taşı.")
     target = Path(
         data_home or os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")
     )

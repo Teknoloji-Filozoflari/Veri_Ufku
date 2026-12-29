@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /usr/lib/veri-ufku/Veri_Ufku "$@"

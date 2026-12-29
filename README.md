@@ -1,13 +1,13 @@
 <div align="center">
   <img src="src/veri_ufku/assets/branding/icon-128.png" alt="Veri_Ufku logosu" width="112" height="112">
   <h1>Veri_Ufku</h1>
-  <p><strong>Linux’ta ve Windows’ta yerel veri bilimi.</strong><br>
+  <p><strong>Windows, macOS ve Linux’ta yerel veri bilimi.</strong><br>
   Veriyi tanı → incele → görselleştir → hazırla → ölç → modelle → raporla.</p>
   <p>
     <a href="#yedi-adımlık-veri-yolculuğu">Adımlar</a> ·
     <a href="#neden-veri_ufku">Neden</a> ·
     <a href="#kurulum">Kurulum</a> ·
-    <a href="#windows">Windows</a> ·
+    <a href="#kaynaktan-çalıştırma">Kaynaktan</a> ·
     <a href="#ilk-oturum">İlk oturum</a> ·
     <a href="docs/PRO_CAPABILITY_MATRIX.md">Yetenek matrisi</a> ·
     <a href="docs/INSTALL_EN.md">English install</a>
@@ -124,12 +124,34 @@ kullanıcı kodu **açık kullanıcı eylemidir**; eski proje açılışı bunla
 
 ## Kurulum
 
-**Hazır paket (Linux ve Windows):** [Releases → Önizleme](https://github.com/Teknoloji-Filozoflari/Veri_Ufku/releases/tag/onizleme)
-sayfasında `Veri_Ufku-linux-x64.tar.gz` ve `Veri_Ufku-windows-x64.zip` bulunur. Linux'ta
-`tar xzf Veri_Ufku-linux-x64.tar.gz` ile açıp `Veri_Ufku/Veri_Ufku` dosyasını çalıştırın
-(Qt için `libegl1 libgl1` kurulu olmalı). Windows adımları [aşağıda](#windows).
+**[Releases → Önizleme](https://github.com/Teknoloji-Filozoflari/Veri_Ufku/releases/tag/onizleme)**
+sayfasındaki **Assets** bölümünden sistemine uygun dosyayı seç. Python kurman gerekmez.
 
-**Kaynaktan — gereksinim:** Linux masaüstü, Qt sistem kitaplıkları, **CPython 3.13.15**, **uv**.
+| Sistem | İndirme seçeneği | Başlatma |
+|---|---|---|
+| **Windows 10 / 11 · x64** | **`Veri_Ufku-Setup-x64.exe`** | Yükleyiciyi aç, kurulumu tamamla, Başlat menüsünden çalıştır. Yönetici izni istemez. |
+| **Windows · taşınabilir** | `Veri_Ufku-windows-x64.zip` | Zip'e sağ tıkla, **Tümünü ayıkla** de, içindeki `Veri_Ufku.exe` dosyasını aç. |
+| **macOS · Apple Silicon** | `Veri_Ufku-macos-arm64.zip` | Zip'i aç, `Veri_Ufku.app` dosyasını Uygulamalar klasörüne taşı. [İlk açılış izni](docs/INSTALL_TR.md#macos) gerekir. |
+| **Linux · AppImage** | `Veri_Ufku-x86_64.AppImage` | `chmod +x Veri_Ufku-x86_64.AppImage`, sonra çift tıkla. |
+| **Debian, Ubuntu · amd64** | `veri-ufku_amd64.deb` | `sudo apt install ./veri-ufku_amd64.deb` |
+| **Fedora · x86_64** | `veri-ufku.x86_64.rpm` | `sudo dnf install ./veri-ufku.x86_64.rpm` |
+| **Linux · Snap** | `veri-ufku_amd64.snap` | `sudo snap install --dangerous ./veri-ufku_amd64.snap` |
+| **Nix / NixOS** | [Flake ile kurulum](docs/INSTALL_TR.md#nix) | `nix run github:Teknoloji-Filozoflari/Veri_Ufku` |
+| **Linux · kurulumsuz** | `Veri_Ufku-linux-x64.tar.gz` | `tar xzf` ile aç, `Veri_Ufku/Veri_Ufku` dosyasını çalıştır. |
+
+Linux paketleri glibc 2.35 ve üzerini ister: Ubuntu 22.04, Debian 12 veya daha yeni bir sistem.
+Paketler imzasızdır; Windows SmartScreen uyarırsa **Ek bilgi → Yine de çalıştır** de.
+
+Eklentiler (Sinir ağı, Harita, Bayes ve diğerleri) uygulamanın içindeki **Modüller** ekranından indirilir.
+Güncelleme ve kaldırma projelerini, ayarlarını ve eklentilerini silmez; yalnız Snap kaldırılırken kendi veri
+alanını da kaldırır. Güncellemek için yeni dosyayı aynı yolla kur.
+
+Ayrıntılar, sistemlere göre sınırlar ve kaldırma: [Türkçe](docs/INSTALL_TR.md) · [English](docs/INSTALL_EN.md).
+`SHA256SUMS` dosyası indirdiğin paketin eksiksiz geldiğini kontrol etmek içindir.
+
+## Kaynaktan çalıştırma
+
+**Gereksinim:** **CPython 3.13.15**, **uv** ve Linux'ta Qt sistem kitaplıkları.
 
 ```bash
 # Ubuntu/Debian örneği — Qt
@@ -142,32 +164,7 @@ uv sync --locked --no-dev
 .venv/bin/veri-ufku
 ```
 
-İlk sync internet isteyebilir; kurulumdan sonra temel uygulama ve yardım çevrimdışıdır.
-Dağıtım sınırları: [Türkçe](docs/INSTALL_TR.md) · [English](docs/INSTALL_EN.md).
-
-İsteğe bağlı ekstra örnekleri:
-
-```bash
-uv sync --locked --no-dev --extra arrays --extra geospatial
-```
-
-Diğerleri: `formats`, `audio`, `graphs`, `statistics-advanced`, `bayes`, `neural`,
-`connectors`, `privacy`, `audio-speech`. Flatpak altyapısı vardır; imzalı binary
-release iddiası yoktur.
-
-## Windows
-
-WSL gerekmez; Windows 10/11 (64 bit) üzerinde doğal olarak çalışır.
-
-**En kolay yol — hazır paket:**
-
-1. [Releases → Önizleme](https://github.com/Teknoloji-Filozoflari/Veri_Ufku/releases/tag/onizleme)
-   sayfasından `Veri_Ufku-windows-x64.zip` dosyasını indirin.
-2. Zip'e sağ tıklayıp **Tümünü ayıkla** deyin (zip'in içinden çalıştırmayın).
-3. `Veri_Ufku` klasöründeki **`Veri_Ufku.exe`** dosyasını çift tıklayın.
-   İmzasız olduğu için SmartScreen uyarı verirse **Ek bilgi → Yine de çalıştır**.
-
-**Kaynaktan çalıştırma (PowerShell):**
+Windows (PowerShell):
 
 ```powershell
 # uv yoksa bir kez kurun
@@ -180,13 +177,16 @@ uv run --no-dev veri-ufku
 ```
 
 `--no-dev` önemlidir: geliştirme grubu Linux'a özel bir ruff wheel'i içerir.
-Ayarlar `%APPDATA%\veri_ufku`, önbellek ve indirilenler `%LOCALAPPDATA%\veri_ufku`
-altında tutulur. Projeleri yerel bir NTFS sürücüsüne kaydedin; ağ sürücülerinde yazma doğrulanmaz,
-OneDrive gibi eşitlenen klasörler de önerilmez.
+İlk sync internet isteyebilir; kurulumdan sonra temel uygulama ve yardım çevrimdışıdır.
 
-Windows'ta farklı olanlar: işlem bellek sınırı Linux'taki `RLIMIT_AS` yerine
-gözetmenin bellek ölçümüyle uygulanır; Flatpak/masaüstü kısayolu kurulumu
-(`--install-desktop`) yalnız Linux içindir.
+İsteğe bağlı ekstra örnekleri:
+
+```bash
+uv sync --locked --no-dev --extra arrays --extra geospatial
+```
+
+Diğerleri: `formats`, `audio`, `graphs`, `statistics-advanced`, `bayes`, `neural`,
+`connectors`, `privacy`, `audio-speech`.
 
 ## İlk oturum
 
@@ -217,7 +217,7 @@ src/veri_ufku/   Uygulama, QML, analitik
 tests/           Birim + gerçek Qt iş akışları
 scripts/         Kapı, ölçüm, paket
 docs/            Mimari, matrisi, kanıt
-packaging/       Flatpak ve PyInstaller (Windows/Linux) paket tanımları
+packaging/       Windows, macOS, Linux, Nix ve Flatpak paket tanımları
 examples/        Örnek eklenti / kullanım
 ```
 

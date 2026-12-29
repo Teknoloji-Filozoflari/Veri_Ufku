@@ -331,3 +331,31 @@ def test_each_supported_ets_candidate_has_real_baseline_comparison(tmp_path, mod
         assert all(
             p["lower"] < p["predicted"] < p["upper"] for p in g["future_forecast"]
         )
+
+
+@pytest.mark.parametrize("model", ["level", "trend", "seasonal"])
+def test_ets_goes_on_with_another_search_when_the_first_one_stops(monkeypatch, model):
+    from veri_ufku.modeling import time_series
+
+    y = example()["value"].to_list()
+    expected = time_series.forecast(y, 4, model, 4, Control())
+    real, searches, broken = time_series.ExponentialSmoothing, [], {None}
+
+    class Stops:
+        def __init__(self, *args, **kwargs):
+            self.model = real(*args, **kwargs)
+
+        def fit(self, **kwargs):
+            searches.append(kwargs["method"])
+            fit = self.model.fit(**kwargs)
+            if kwargs["method"] in broken:
+                fit.mle_retvals["success"] = False
+            return fit
+
+    monkeypatch.setattr(time_series, "ExponentialSmoothing", Stops)
+    got = time_series.forecast(y, 4, model, 4, Control())
+    assert searches[:2] == [None, "SLSQP"]
+    assert got == pytest.approx(expected, abs=0.5)
+    broken.update(("SLSQP", "least_squares"))
+    with pytest.raises(ProjectError, match="kararlı"):
+        time_series.forecast(y, 4, model, 4, Control())
