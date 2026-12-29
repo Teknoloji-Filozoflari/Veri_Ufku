@@ -113,7 +113,7 @@ def build_appimage(tree: Path, output: Path, tool: Path, runtime: Path) -> None:
     (tree / ".DirIcon").symlink_to(f"{APP_ID}.png")
     environment = {**os.environ, "ARCH": "x86_64", "APPIMAGE_EXTRACT_AND_RUN": "1"}
     command = [str(tool), "--no-appstream", "--runtime-file", str(runtime)]
-    for option in ("-Xcompression-level", "19", "-b", "256K"):
+    for option in ("-Xcompression-level", "16", "-b", "256K"):
         command += ["--mksquashfs-opt", option]
     subprocess.run([*command, str(tree), str(output)], check=True, env=environment)
     output.chmod(0o755)
@@ -144,7 +144,7 @@ Description: Local and offline data science workspace
     # Packed by hand: this system's dpkg-deb has no strong Zstandard level, and its xz
     # took ten minutes. Debian 12 and Ubuntu 22.04 read the result.
     pack = ["tar", "--owner=0", "--group=0", "--numeric-owner", "--sort=name"]
-    pack += ["--use-compress-program=zstd -19 -T0 -q"]
+    pack += ["--use-compress-program=zstd -16 -T0 -q"]
     with tempfile.TemporaryDirectory(dir=output.parent) as scratch:
         Path(scratch, "debian-binary").write_text("2.0\n", encoding="ascii")
         control, data = Path(scratch, "control.tar.zst"), Path(scratch, "data.tar.zst")

@@ -6,7 +6,7 @@
 %global __provides_exclude_from ^/usr/lib/veri-ufku/.*$
 %global __requires_exclude_from ^/usr/lib/veri-ufku/.*$
 # Zstandard on every processor: small file, fast to install.
-%global _binary_payload w19T0.zstdio
+%global _binary_payload w16T0.zstdio
 
 Name: veri-ufku
 Version: %{app_version}
