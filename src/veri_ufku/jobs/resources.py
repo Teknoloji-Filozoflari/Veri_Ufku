@@ -14,6 +14,19 @@ def rss_bytes(pid):
     return compat.rss_bytes(pid)
 
 
+def _children_by_parent():
+    """Children of every process, from the stat files that the strict Snap may read."""
+    children = {}
+    for entry in Path("/proc").iterdir():
+        if entry.name.isdigit():
+            try:
+                parent = (entry / "stat").read_text().rsplit(")", 1)[1].split()[1]
+            except (OSError, IndexError):
+                continue
+            children.setdefault(int(parent), []).append(int(entry.name))
+    return children
+
+
 def process_tree(pid):
     """Owned descendants, including children created by native libraries."""
     if compat.WINDOWS:
@@ -29,12 +42,15 @@ def process_tree(pid):
             found.add(current)
             pending.extend(c for c in children.get(current, ()) if c != current)
         return found
-    found, pending = set(), [pid]
+    found, pending, listed = set(), [pid], None
     while pending:
         current = pending.pop()
         if current in found:
             continue
         found.add(current)
+        if listed is not None:
+            pending.extend(listed.get(current, ()))
+            continue
         if compat.MACOS:
             from veri_ufku.compat_macos import process_children
 
@@ -43,6 +59,9 @@ def process_tree(pid):
         try:
             for task in Path(f"/proc/{current}/task").iterdir():
                 pending.extend(int(p) for p in (task / "children").read_text().split())
+        except PermissionError:
+            listed = _children_by_parent()
+            pending.extend(listed.get(current, ()))
         except (OSError, ValueError):
             pass
     return found

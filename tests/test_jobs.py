@@ -1,5 +1,9 @@
+import os
+import subprocess
+import sys
 import time
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -183,6 +187,27 @@ def test_scratch_reservation_queues_jobs_instead_of_overcommitting(tmp_path):
         assert instance.peak_io_jobs == 1
     finally:
         assert instance.shutdown()
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="/proc is Linux only")
+def test_process_tree_without_children_files(monkeypatch):
+    """The strict Snap may not read /proc/PID/task/TID/children."""
+    from veri_ufku.jobs.resources import process_tree
+
+    command = "sleep 30 & echo $!; wait"
+    with subprocess.Popen(["sh", "-c", command], stdout=subprocess.PIPE) as parent:
+        child = int(parent.stdout.readline())
+        assert process_tree(parent.pid) == {parent.pid, child}
+        read_text = Path.read_text
+
+        def refuse(self, *args, **kwargs):
+            if self.name == "children":
+                raise PermissionError(13, "Permission denied")
+            return read_text(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", refuse)
+        assert process_tree(parent.pid) == {parent.pid, child}
+        os.kill(child, 9)
 
 
 def test_supervisor_filesystem_failure_stops_workers_safely(manager, monkeypatch):

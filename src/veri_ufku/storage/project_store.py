@@ -95,6 +95,18 @@ def source_fingerprint(path):
     return first
 
 
+def _filesystem_type(path):
+    """What statfs says. The strict Snap may not read the mount list, but may ask this.
+
+    ext2, ext3 and ext4 share one number, so all three read as ext4 here.
+    """
+    buffer = (ctypes.c_long * 64)()
+    if ctypes.CDLL(None).statfs(os.fsencode(Path(path).resolve()), buffer) != 0:
+        return "unknown"
+    names = {0xEF53: "ext4", 0x9123683E: "btrfs", 0x01021994: "tmpfs"}
+    return names.get(buffer[0] & 0xFFFFFFFF, "unknown")
+
+
 def filesystem(path):
     """Longest matching mount, including sandbox bind mounts. Unknown is not supported."""
     if compat.WINDOWS:
@@ -105,7 +117,11 @@ def filesystem(path):
         return compat_macos.filesystem(path)
     resolved = str(Path(path).resolve())
     matches = []
-    for line in Path("/proc/self/mountinfo").read_text().splitlines():
+    try:
+        mounts = Path("/proc/self/mountinfo").read_text()
+    except PermissionError:
+        return _filesystem_type(path)
+    for line in mounts.splitlines():
         left, right = line.split(" - ", 1)
         mount = left.split()[4].replace("\\040", " ")
         if resolved == mount or resolved.startswith(mount.rstrip("/") + "/"):
