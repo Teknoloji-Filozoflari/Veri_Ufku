@@ -23,6 +23,7 @@ let
     glib
     libdrm
     libgbm
+    krb5.lib
     libGL
     libpulseaudio
     libxkbcommon
@@ -49,6 +50,7 @@ let
     xorg.xcbutilrenderutil
     xorg.xcbutilwm
     zlib
+    zstd
   ];
   qtOverrides =
     final: prev:

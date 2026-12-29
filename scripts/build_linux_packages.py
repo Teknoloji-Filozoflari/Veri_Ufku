@@ -141,9 +141,24 @@ Description: Local and offline data science workspace
 """,
         encoding="utf-8",
     )
-    # Zstandard: xz took over ten minutes here and is slow to install. Debian 12 reads it.
-    command = ["dpkg-deb", "-Zzstd", "-z19", "--root-owner-group", "--build"]
-    subprocess.run([*command, str(tree), str(output)], check=True)
+    # Packed by hand: this system's dpkg-deb has no strong Zstandard level, and its xz
+    # took ten minutes. Debian 12 and Ubuntu 22.04 read the result.
+    pack = ["tar", "--owner=0", "--group=0", "--numeric-owner", "--sort=name"]
+    pack += ["--use-compress-program=zstd -19 -T0 -q"]
+    with tempfile.TemporaryDirectory(dir=output.parent) as scratch:
+        Path(scratch, "debian-binary").write_text("2.0\n", encoding="ascii")
+        control, data = Path(scratch, "control.tar.zst"), Path(scratch, "data.tar.zst")
+        subprocess.run(
+            [*pack, "-C", str(tree / "DEBIAN"), "-cf", str(control), "."], check=True
+        )
+        subprocess.run(
+            [*pack, "-C", str(tree), "--exclude=./DEBIAN", "-cf", str(data), "."],
+            check=True,
+        )
+        output.unlink(missing_ok=True)
+        members = ["debian-binary", control.name, data.name]
+        subprocess.run(["ar", "qcS", str(output), *members], check=True, cwd=scratch)
+    subprocess.run(["dpkg-deb", "--info", str(output)], check=True)
 
 
 def build_rpm(tree: Path, output: Path, version: str, number: int) -> None:

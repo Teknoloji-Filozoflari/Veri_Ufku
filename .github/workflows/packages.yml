@@ -156,7 +156,7 @@ jobs:
         run: |
           sudo apt-get update
           # Qt'nin X11 parçaları pakete girer; yoksa masaüstünde ayrıca kurulmaları gerekir.
-          sudo apt-get install --no-install-recommends -y libegl1 libgl1 rpm \
+          sudo apt-get install --no-install-recommends -y libegl1 libgl1 rpm zstd \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 \
             libxcb-shape0 libxcb-util1 libxcb-xinerama0 libxcb-xkb1 libxkbcommon-x11-0
       - name: Install fixed uv tool
